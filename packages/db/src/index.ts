@@ -15,3 +15,4 @@ export { type DesenlacePago, type PagoRenovacion, precioPublicado, resolverPagoR
 export { restablecerSegundoFactor, type ResultadoRestablecimiento } from './segundo-factor.js';
 export { borrarLeadsVencidos, CITA_ANONIMA, eliminarDatosTitular, huellaCorreo, type ResultadoRetencionLeads, type ResultadoTitular, RETENCION_LEADS_DIAS, retencionLeadsDias } from './leads-retencion.js';
 export { cargarSitioInicial, ELEMENTOS_INICIALES, ENLACES_INICIALES, erroresSitioInicial, PAGINAS_INICIALES, type ResultadoSitioInicial } from './sitio-inicial.js';
+export { cargarPlataformaInicial, erroresPlataformaInicial, FUENTES_INICIALES, POPUPS_INICIALES, PREGUNTAS_IA_INICIALES, RAPIDAS_INICIALES, TIPOS_REUNION_INICIALES, type ResultadoPlataformaInicial } from './plataforma-inicial.js';
