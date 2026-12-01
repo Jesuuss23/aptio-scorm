@@ -16,3 +16,4 @@ export { restablecerSegundoFactor, type ResultadoRestablecimiento } from './segu
 export { borrarLeadsVencidos, CITA_ANONIMA, eliminarDatosTitular, huellaCorreo, type ResultadoRetencionLeads, type ResultadoTitular, RETENCION_LEADS_DIAS, retencionLeadsDias } from './leads-retencion.js';
 export { cargarSitioInicial, ELEMENTOS_INICIALES, ENLACES_INICIALES, erroresSitioInicial, PAGINAS_INICIALES, type ResultadoSitioInicial } from './sitio-inicial.js';
 export { cargarPlataformaInicial, erroresPlataformaInicial, FUENTES_INICIALES, POPUPS_INICIALES, PREGUNTAS_IA_INICIALES, RAPIDAS_INICIALES, TIPOS_REUNION_INICIALES, type ResultadoPlataformaInicial } from './plataforma-inicial.js';
+export { claveUsuariosPrueba, crearUsuariosPrueba, NOMBRE_CLIENTE_PRUEBAS, NOMBRE_ORGANIZACION_PRUEBAS, type ResultadoUsuarioPrueba, SLUG_ORGANIZACION_PRUEBAS, type UsuarioPrueba, USUARIOS_PRUEBA } from './usuarios-prueba.js';

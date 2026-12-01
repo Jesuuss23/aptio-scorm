@@ -13,8 +13,8 @@ export const MENU: GrupoMenu[] = [
   { nombre: 'Captación', items: [{ ruta: '/captacion/popups', nombre: 'Popups' }, { ruta: '/captacion/chatbot', nombre: 'Chatbot' }, { ruta: '/captacion/agendamiento', nombre: 'Agendamiento' }, { ruta: '/captacion/leads', nombre: 'Leads y CRM' }] },
   // HU-1702 · Ventas: Planes. HU-1704: Pasarelas. HU-1707: Facturación. HU-1708: Suscripciones.
   { nombre: 'Ventas', items: [{ ruta: '/ventas/planes', nombre: 'Planes' }, { ruta: '/ventas/suscripciones', nombre: 'Suscripciones' }, { ruta: '/ventas/pruebas', nombre: 'Pruebas' }, { ruta: '/ventas/pasarelas', nombre: 'Pasarelas' }, { ruta: '/ventas/facturacion', nombre: 'Facturación' }] },
-  // HU-1509 · Configuración del sitio, también solo del superadmin. HU-1801: Llaves.
-  { nombre: 'Configuración', items: [{ ruta: '/sitio/ajustes', nombre: 'Ajustes del sitio' }, { ruta: '/configuracion/llaves', nombre: 'Llaves' }] },
+  // HU-1509 · Configuración del sitio, también solo del superadmin. HU-1801: Llaves. SUP-367: Superadmins.
+  { nombre: 'Configuración', items: [{ ruta: '/sitio/ajustes', nombre: 'Ajustes del sitio' }, { ruta: '/configuracion/llaves', nombre: 'Llaves' }, { ruta: '/configuracion/superadmins', nombre: 'Superadmins' }] },
 ];
 
 export const GRUPO_SITIO = 'Sitio web';
@@ -62,6 +62,7 @@ export function resolverVista(camino: string): { grupo: string; nombre: string; 
   if (camino === '/ventas/facturacion') return { grupo: 'Ventas', nombre: 'Facturación', activo: '/ventas/facturacion' };
   if (camino === '/sitio/ajustes') return { grupo: 'Configuración', nombre: 'Ajustes del sitio', activo: '/sitio/ajustes' };
   if (camino === '/configuracion/llaves') return { grupo: 'Configuración', nombre: 'Llaves', activo: '/configuracion/llaves' };
+  if (camino === '/configuracion/superadmins') return { grupo: 'Configuración', nombre: 'Superadmins', activo: '/configuracion/superadmins' };
   const editorPagina = camino.match(/^\/sitio\/paginas\/([0-9a-f-]{36})$/i);
   if (editorPagina) return { grupo: 'Sitio web', nombre: 'Editor de página', activo: '/sitio/paginas', id: editorPagina[1]!, sub: 'editor-pagina' };
   if (camino === '/conexiones-ia') return { grupo: 'Empresa', nombre: 'Conexiones IA', activo: '/conexiones-ia' };

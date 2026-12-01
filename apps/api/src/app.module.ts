@@ -29,6 +29,7 @@ import { SitioModule } from './sitio/sitio.module.js';
 import { CaptacionModule } from './captacion/captacion.module.js';
 import { VentasModule } from './ventas/ventas.module.js';
 import { LlavesModule } from './llaves/llaves.module.js';
+import { SuperadminsModule } from './superadmins/superadmins.module.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { LlavesModule } from './llaves/llaves.module.js';
     LlavesModule,
     AuthModule,
     UsuariosModule,
+    SuperadminsModule,
     TrabajosModule,
     ClientesModule,
     ProyectosModule,

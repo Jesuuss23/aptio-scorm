@@ -863,6 +863,9 @@ export interface SeccionLlaves { codigo: string; nombre: string; servicios: Serv
 export interface Llaves { boveda: { disponible: boolean; modo: 'kms' | 'clave' | 'desarrollo' | null }; secciones: SeccionLlaves[] }
 export interface PruebaLlaves { ok: boolean; modo: 'simulado' | 'real'; mensaje: string }
 
+/** SUP-367 · Configuración › Superadmins: quién administra la plataforma (sin clave ni secreto). */
+export interface Superadmin { id: string; email: string; nombre: string; activo: boolean; claveCreada: boolean; segundoFactor: boolean; ultimoIngreso: string | null; creadoEn: string; actual: boolean }
+
 /** SUP-365 · Usuarios de prueba: Ventas › Pruebas del superadmin y el medidor de la organización. */
 export interface PruebaVenta {
   id: string; organizacionId: string; organizacion: string; correo: string; nombre: string; rol: Exclude<Rol, 'SUPERADMIN'>; dias: number; capsulas: number; usadas: number;
@@ -1181,6 +1184,11 @@ export const api = {
   guardarLlave: (variable: string, valor: string) => pedir<void>(`/configuracion/llaves/${encodeURIComponent(variable)}`, json({ valor }, 'PUT')),
   eliminarLlave: (variable: string) => pedir<void>(`/configuracion/llaves/${encodeURIComponent(variable)}`, { method: 'DELETE' }),
   probarLlaves: (servicio: string) => pedir<PruebaLlaves>(`/configuracion/llaves/servicios/${encodeURIComponent(servicio)}/probar`, { method: 'POST' }),
+  // SUP-367 · Configuración › Superadmins (solo el superadmin).
+  superadmins: () => pedir<Superadmin[]>('/configuracion/superadmins'),
+  invitarSuperadmin: (datos: { email: string; nombre: string }) => pedir<Superadmin>('/configuracion/superadmins', json(datos)),
+  reenviarInvitacionSuperadmin: (id: string) => pedir<void>(`/configuracion/superadmins/${id}/invitacion`, { method: 'POST' }),
+  activarSuperadmin: (id: string, activo: boolean) => pedir<Superadmin>(`/configuracion/superadmins/${id}`, json({ activo }, 'PATCH')),
   pruebaOrg: () => pedir<PruebaOrg>('/organizacion/prueba'),
   // HU-1708 · Cobranza y suspensión
   cobranza: () => pedir<Cobranza>('/organizacion/cobranza'),

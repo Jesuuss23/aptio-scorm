@@ -68,7 +68,7 @@ Cada pasarela tiene un juego de llaves de **pruebas** y otro de **producción**.
 ### Culqi (cobros en soles)
 | Variable | Dónde se obtiene |
 | --- | --- |
-| `CULQI_LLAVE_PUBLICA_PRODUCCION` | [panel.culqi.com](https://panel.culqi.com) › Desarrollo › API Keys › llave pública (`pk_live_…`), con el comercio aprobado para producción. |
+| `CULQI_LLAVE_PUBLICA_PRODUCCION` | [culqipanel.culqi.com](https://culqipanel.culqi.com/login) › Desarrollo › API Keys › llave pública (`pk_live_…`), con el comercio aprobado para producción. |
 | `CULQI_LLAVE_SECRETA_PRODUCCION` | La misma pantalla › llave secreta (`sk_live_…`). |
 | `CULQI_SECRETO_WEBHOOK_PRODUCCION` | Desarrollo › Eventos o Webhooks: registra `https://<tu-dominio>/api/v1/webhooks/pago/culqi` y copia el secreto de firma que entrega Culqi. La firma se integró según su documentación pública y falta confirmarla en su sandbox (SUP-294). |
 | `CULQI_..._PRUEBAS` (las tres) | Las mismas llaves del ambiente de integración (`pk_test_…` y `sk_test_…`). |

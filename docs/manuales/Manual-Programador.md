@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.02 · 1 de diciembre de 2026**
+**Versión 1.03 · 1 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -117,6 +117,7 @@ Las decisiones del stack están en `CLAUDE.md` («Decisiones tomadas») y en `do
 | `pnpm db:migrate` / `db:seed` / `db:generate` | Migraciones en desarrollo, datos de ejemplo y cliente de Prisma |
 | `pnpm db:deploy` | `prisma migrate deploy`: aplica las migraciones pendientes sin borrar nada (la única forma en pruebas y producción) |
 | `pnpm respaldo:restaurar <fecha> --base … --bucket …` | Restaura una copia de seguridad en una base y un bucket nuevos (ver `Manual-Sistema.md`) |
+| `pnpm usuarios:prueba` | Crea un usuario de prueba por rol (`packages/db/src/usuarios-prueba.ts`): `prueba-superadmin@aptio.test` (sin organización), `prueba-admin`, `prueba-instruccional`, `prueba-grafico`, `prueba-productor` y `prueba-revisor` (`@aptio.test`), en la «Organización de pruebas» con su «Cliente de pruebas». No borra ni cambia nada: un correo que ya existe se deja como está. Clave: `USUARIOS_PRUEBA_CLAVE`; fuera de producción, por defecto la de desarrollo (`Aptio-local-2026`); en producción es obligatoria, de 16 caracteres o más y distinta de la de desarrollo |
 | `pnpm --filter @aptio/db restablecer-segundo-factor -- <correo> "<motivo>"` | Borra el segundo factor de un superadmin y cierra sus sesiones (HU-1515); sale con 0 si lo hizo y con 1 si no |
 
 Para las pruebas de almacenamiento en local: `AWS_ENDPOINT=http://localhost:9000 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test pnpm ci`.
@@ -668,6 +669,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.03 | 01-12-2026 | `pnpm usuarios:prueba` (un usuario de prueba por rol) y el módulo `apps/api/src/superadmins` (Configuración › Superadmins). |
 | 1.02 | 01-12-2026 | Bóveda de llaves (HU-1801): `BOVEDA_KMS_ID` y `BOVEDA_CLAVE_MAESTRA`, y la regla de leer las llaves de `process.env` en cada uso. |
 | 1.01 | 01-12-2026 | Suma `pnpm sitio:inicial` y la landing en la raíz con el ingreso en `/ingresar` (web y función de CloudFront). |
 | 1.00 | 19-11-2026 | Pasa a `docs/manuales/`. Reordenado: monorepo, stack, OpenAPI y migraciones de Prisma como capítulos propios. Suma los límites por IP en Redis (SUP-359), la retención del material del kit y de los leads con borrado a pedido del titular (SUP-139, SUP-237), los comandos `db:deploy` y `respaldo:restaurar`, y las variables nuevas. |

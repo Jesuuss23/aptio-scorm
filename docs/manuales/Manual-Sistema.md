@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.02 · 1 de diciembre de 2026**
+**Versión 1.03 · 1 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es como corre hoy el entorno de pruebas (staging).
 
@@ -388,6 +388,8 @@ Valores clave de los `.env` (las llaves de proveedores están en `Manual-APIs.md
 set -a; . packages/db/.env; set +a
 pnpm db:deploy                       # prisma migrate deploy: nunca reset en un servidor con datos
 SEED_CLAVE='<clave-de-16+-caracteres>' pnpm db:seed   # solo la primera vez, sobre la base vacía
+# Opcional: un usuario de prueba por rol, sin tocar los datos (se desactivan en el panel cuando ya no hagan falta)
+USUARIOS_PRUEBA_CLAVE='<clave-de-16+-caracteres>' NODE_ENV=production pnpm usuarios:prueba
 ```
 
 ### A.7 Compilar la web
@@ -1103,6 +1105,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 - **Protecciones:** el secreto se guarda cifrado con AES-256-GCM (`TOTP_CLAVE_CIFRADO`); los códigos de recuperación, solo como HMAC-SHA256; el último paso aceptado (`totpUltimoPaso`) impide reutilizar un código; los códigos equivocados cuentan para el bloqueo de 5 intentos y 15 minutos; el desafío deja de valer si cambia la versión de sesión (SUP-344, SUP-346).
 - **Datos:** migración `20261118120000_segundo_factor`: columnas `totp*` en `Usuario` y tabla `CodigoRecuperacion`.
 - **Restablecer:** sin recuperación por correo. `pnpm --filter @aptio/db restablecer-segundo-factor -- <correo> "<motivo>"` borra el secreto y los códigos, cierra las sesiones y audita `SEGUNDO_FACTOR_RESTABLECIDO` (SUP-347).
+- **Otros superadmins (SUP-367):** un superadmin invita a otro en Configuración › Superadmins (`POST /configuracion/superadmins`): queda con rol `SUPERADMIN`, sin organización ni clave, y recibe un token `INVITACION` (60 minutos, un solo uso); configura el segundo factor en su primer ingreso. Desactivar (`PATCH …/{id}` con `activo: false`) sube `versionSesion` y cierra sus sesiones; nadie puede desactivarse a sí mismo. Auditoría `SUPERADMIN_INVITADO`, `INVITACION_REENVIADA`, `SUPERADMIN_DESACTIVADO` y `SUPERADMIN_REACTIVADO`, y aviso por correo a los demás superadmins activos.
 - **Nube:** el secreto generado `aptio-<entorno>-totp-clave` llega como `TOTP_CLAVE_CIFRADO` solo a la tarea de la API y se conserva al borrar la pila.
 - **Auditoría:** `SEGUNDO_FACTOR_PEDIDO`, `SEGUNDO_FACTOR_FALLIDO`, `SEGUNDO_FACTOR_ACTIVADO`, `CODIGO_RECUPERACION_USADO` e `INGRESO` con `metodo: segundo_factor` (SUP-348).
 
@@ -1121,6 +1124,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.03 | 01-12-2026 | Otros superadmins desde el panel (SUP-367) y `pnpm usuarios:prueba` en la instalación del VPS (SUP-368). |
 | 1.02 | 01-12-2026 | Bóveda de llaves (HU-1801): tabla `Llave` cifrada con la clave KMS `aptio-<entorno>-llaves` en la nube o con `BOVEDA_CLAVE_MAESTRA` en el VPS, que manda sobre las variables de entorno. |
 | 1.01 | 01-12-2026 | La raíz sin sesión lleva a la landing del sitio (función de visor de CloudFront) y el ingreso pasa a `/ingresar`. Carga del sitio inicial con `pnpm sitio:inicial`. |
 | 1.00 | 19-11-2026 | Pasa a `docs/manuales/`. Nueva estructura: arquitectura en AWS CDK como capítulo principal (sa-east-1, con WAF en us-east-1), datos en PostgreSQL, Redis/BullMQ y S3, seguridad (2FA TOTP, CSP, WAF), retención y borrado (material del kit sin proyecto y leads, SUP-139 y SUP-237), copias y recuperación, despliegue y operación. Anexo A con la instalación en un VPS (Ubuntu, PM2, Nginx, PostgreSQL y Redis). Los flujos por función pasan al anexo B. Límites por IP en Redis (SUP-359). |
