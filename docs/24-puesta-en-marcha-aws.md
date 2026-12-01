@@ -112,7 +112,7 @@ Con el certificado del balanceador, CloudFront llega a él solo por HTTPS (TLS 1
 
 | Ruta | Origen | Caché | Notas |
 | --- | --- | --- | --- |
-| `/` y rutas de la aplicación | Bucket web (OAC) | Optimizada | Una función cambia toda ruta sin extensión por `/index.html`; los errores de la API no se reemplazan. |
+| `/` y rutas de la aplicación | Bucket web (OAC) | Optimizada | Una función (`CODIGO_RUTAS_SPA`) manda la raíz sin la cookie `sesion` a la landing `/s/` con un 302 sin caché (SUP-362) y cambia toda otra ruta sin extensión por `/index.html`; los errores de la API no se reemplazan. El ingreso de la aplicación está en `/ingresar`. |
 | `/assets/*` | Bucket web (OAC) | Optimizada | Archivos con hash, inmutables. |
 | `/api/*` | Balanceador | Sin caché | Todos los métodos, cookies, consulta y cabeceras del visitante (salvo `Host`). Incluye `/api/v1/publico/leads` y `/api/v1/publico/citas*` (SUP-250, SUP-255). |
 | `/s` y `/s/*` | Balanceador | La decide el origen con `Cache-Control` (SUP-197) | Sin cookies ni consulta (SUP-238). Deja pasar `POST /s/_lead`, `_popup`, `_cita` y `_visita` (SUP-238, SUP-250, SUP-255, SUP-274). |

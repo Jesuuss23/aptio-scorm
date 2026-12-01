@@ -14,3 +14,4 @@ export { esUuid, type IdConOrganizacion, NOMBRE_ORGANIZACION_BASE, organizacionD
 export { type DesenlacePago, type PagoRenovacion, precioPublicado, resolverPagoRenovacion, type ResultadoPagoRenovacion } from './renovaciones.js';
 export { restablecerSegundoFactor, type ResultadoRestablecimiento } from './segundo-factor.js';
 export { borrarLeadsVencidos, CITA_ANONIMA, eliminarDatosTitular, huellaCorreo, type ResultadoRetencionLeads, type ResultadoTitular, RETENCION_LEADS_DIAS, retencionLeadsDias } from './leads-retencion.js';
+export { cargarSitioInicial, ELEMENTOS_INICIALES, ENLACES_INICIALES, erroresSitioInicial, PAGINAS_INICIALES, type ResultadoSitioInicial } from './sitio-inicial.js';
