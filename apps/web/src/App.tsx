@@ -44,6 +44,8 @@ import { SitioPaginas } from './vistas/SitioPaginas';
 import { SitioResumen } from './vistas/SitioResumen';
 
 const PUBLICAS = ['/ingresar', '/olvido', '/clave', '/ingresar/segundo-factor'];
+/** La landing (el sitio comercial): quien llega a la raíz sin sesión la ve, y el ingreso queda en /ingresar. */
+export const RUTA_LANDING = '/s/';
 
 export function App() {
   const { camino, busqueda } = useRuta();
@@ -88,6 +90,11 @@ export function App() {
   }, [veConexiones, camino, vuelta]);
 
   useEffect(() => {
+    // Sin sesión, la raíz lleva a la landing (en la nube, CloudFront ya lo hace antes de cargar la web).
+    if (usuario === null && camino === '/') {
+      window.location.replace(RUTA_LANDING);
+      return;
+    }
     if (usuario === null && !PUBLICAS.includes(camino)) navegar('/ingresar');
     // HU-1501 · El superadmin no tiene organización: su panel es «Sitio web» y, desde la HU-1601, «Captación» (SUP-166);
     // desde la HU-1702, también «Ventas».
@@ -100,11 +107,13 @@ export function App() {
   if (camino === '/olvido') return <Olvido />;
   // HU-1515 · Después de la clave (o de Google), el superadmin escribe el código de su aplicación.
   if (camino === '/ingresar/segundo-factor') return <SegundoFactor alIngresar={setUsuario} />;
-  if (usuario === undefined) return <p className="sr" role="status">Cargando…</p>;
+  if (usuario === undefined || (usuario === null && camino === '/')) return <p className="sr" role="status">Cargando…</p>;
   if (usuario === null || camino === '/ingresar') return <Ingreso alIngresar={setUsuario} />;
 
   const salir = async () => {
     await api.salir().catch(() => undefined);
+    // Al salir se vuelve al ingreso (desde la raíz, sin sesión, se iría a la landing).
+    navegar('/ingresar');
     setUsuario(null);
   };
   const vista = resolverVista(camino);

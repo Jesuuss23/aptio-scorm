@@ -122,6 +122,9 @@ function Idiomas({ s, base, clase }: { s: SelectorIdioma; base: string; clase: s
     h('a', { href: `${base}${s.ruta}`, hrefLang: s.destino, lang: s.destino }, sigla(s.destino), h('span', { className: 'sr' }, ` (${INTERFAZ[s.destino].nombreIdioma})`)));
 }
 
+/** El ingreso de la aplicación (misma web, otra ruta que el sitio). */
+export const RUTA_INGRESO = '/ingresar';
+
 function Cabecera({ menu, base, idioma, actual, marca, selector }: { menu: EnlacePublico[]; base: string; idioma: Idioma; actual: string; marca: Marca; selector: SelectorIdioma | null }) {
   const t = INTERFAZ[idioma];
   const lista = () => h('ul', null, menu.map((e) => h('li', { key: e.ruta + e.texto }, h(Enlace, { e, base, actual }))));
@@ -130,6 +133,8 @@ function Cabecera({ menu, base, idioma, actual, marca, selector }: { menu: Enlac
       h('a', { className: 'wm', href: `${base}${idioma === 'en' ? '/en' : '/'}` }, h(Marcador, { marca, base })),
       menu.length ? h('nav', { className: 'nav-escritorio', 'aria-label': t.principal }, lista()) : null,
       selector ? h(Idiomas, { s: selector, base, clase: 'idiomas-escritorio' }) : null,
+      // La aplicación vive en el mismo dominio: «Ingresar» va a su ingreso, fuera del prefijo del sitio.
+      h('a', { className: 'btn ingresar', href: RUTA_INGRESO }, t.ingresar),
       menu.length || selector ? h('details', { className: 'menu-celular' },
         h('summary', null, t.menu),
         h('div', { className: 'nav-celular' },

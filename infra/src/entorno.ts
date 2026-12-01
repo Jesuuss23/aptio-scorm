@@ -49,6 +49,22 @@ export const CSP_WEB = [
 
 /** Cabecera que CloudFront agrega hacia el balanceador; sin ella (o con otro valor) el balanceador responde 403. */
 export const CABECERA_ORIGEN = 'X-Origen-Aptio';
+
+/**
+ * Función de CloudFront (viewer-request) de la web: quien llega a la raíz sin la cookie de sesión va a la landing del
+ * sitio comercial (`/s/`) con un 302 que no se guarda en caché; con sesión, la raíz es la aplicación. Las demás rutas
+ * sin extensión caen en index.html (la SPA). El ingreso de la aplicación queda en /ingresar.
+ */
+export const CODIGO_RUTAS_SPA = [
+  'function handler(event) {',
+  '  var r = event.request;',
+  "  if (r.uri === '/' && !(r.cookies && r.cookies.sesion)) {",
+  "    return { statusCode: 302, statusDescription: 'Found', headers: { location: { value: '/s/' }, 'cache-control': { value: 'no-store' } } };",
+  '  }',
+  "  if (r.uri.indexOf('.') === -1) { r.uri = '/index.html'; }",
+  '  return r;',
+  '}',
+].join('\n');
 /** Puerto de la API dentro del contenedor. */
 const PUERTO_API = 3000;
 /** Caracteres que no van en la clave de PostgreSQL: el punto de entrada arma DATABASE_URL sin codificarla (docker/entrada.sh). */
@@ -301,11 +317,9 @@ export class EntornoStack extends Stack {
     // Las rutas de la aplicación (React) vuelven a index.html sin tocar las respuestas de la API.
     const rutasSpa = new cloudfront.Function(this, 'RutasSpa', {
       functionName: nombre('rutas-spa'),
-      comment: 'Rutas de la web sin extensión → /index.html',
+      comment: 'Raíz sin sesión → landing (/s/); rutas de la web sin extensión → /index.html',
       runtime: cloudfront.FunctionRuntime.JS_2_0,
-      code: cloudfront.FunctionCode.fromInline(
-        "function handler(event) { var r = event.request; if (r.uri.indexOf('.') === -1) { r.uri = '/index.html'; } return r; }",
-      ),
+      code: cloudfront.FunctionCode.fromInline(CODIGO_RUTAS_SPA),
     });
     const origenWeb = origins.S3BucketOrigin.withOriginAccessControl(bucketWeb);
     const dominioPropio = c.dominio && c.certificadoCloudFrontArn;
