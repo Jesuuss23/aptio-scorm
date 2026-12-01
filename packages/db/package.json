@@ -13,7 +13,8 @@
     "seed": "prisma db seed",
     "test": "vitest run",
     "verificar-organizaciones": "tsx prisma/verificar-organizaciones.ts",
-    "restablecer-segundo-factor": "tsx prisma/restablecer-segundo-factor.ts"
+    "restablecer-segundo-factor": "tsx prisma/restablecer-segundo-factor.ts",
+    "sitio:inicial": "tsx prisma/sitio-inicial.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
