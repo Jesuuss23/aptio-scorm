@@ -51,6 +51,20 @@ const CON_PLAN = { plan: true, suscripcion: true } as const;
 
 /** HU-1709 · Un cupón del 100 % deja el total en 0: el pago en línea no cobra 0 (SUP-327). */
 const SIN_COBRO = 'Con este cupón no queda nada por pagar en línea: agenda una demo y activamos tu cuenta';
+/**
+ * SUP-365 · La prueba que se convierte al suscribirse con su correo: el usuario existe, su organización tiene una prueba
+ * sin convertir y todavía no tiene suscripción. Si no, null (y el correo sigue «en uso»).
+ */
+type LectorPrueba = Pick<Prisma.TransactionClient, 'usuario' | 'pruebaGratuita' | 'suscripcion'>;
+export async function pruebaConvertible(bd: LectorPrueba, correo: string): Promise<{ usuarioId: string; organizacionId: string; pruebaId: string } | null> {
+  const u = await bd.usuario.findUnique({ where: { email: correo }, select: { id: true, organizacionId: true } });
+  if (!u?.organizacionId) return null;
+  const p = await bd.pruebaGratuita.findUnique({ where: { organizacionId: u.organizacionId }, select: { id: true, estado: true, correo: true } });
+  if (!p || p.estado === 'CONVERTIDA' || p.correo !== correo) return null;
+  if (await bd.suscripcion.findUnique({ where: { organizacionId: u.organizacionId }, select: { id: true } })) return null;
+  return { usuarioId: u.id, organizacionId: u.organizacionId, pruebaId: p.id };
+}
+
 const noValido = (errores: { campo: string; mensaje: string }[]) => new UnprocessableEntityException({ codigo: 'NO_VALIDO', mensaje: errores.map((e) => e.mensaje).join('. '), detalles: errores });
 
 /**
@@ -177,7 +191,7 @@ export class SuscripcionesService implements OnModuleDestroy {
     if (empresa.tipoComprobante === 'BOLETA' && exigeDni('BOLETA', resumen.total, moneda) && !datos.dni) {
       throw noValido([errorDni(datos.dni, true)!]);
     }
-    if (await this.bd.usuario.findUnique({ where: { email: datos.correoAdmin } })) {
+    if (await this.bd.usuario.findUnique({ where: { email: datos.correoAdmin } }) && !(await pruebaConvertible(this.bd, datos.correoAdmin))) {
       throw new ConflictException({ codigo: 'CORREO_EN_USO', mensaje: 'Ese correo ya tiene una cuenta: inicia sesión en la plataforma o usa otro correo' });
     }
     const config = await this.pasarelas.elegir(moneda);
@@ -400,7 +414,7 @@ export class SuscripcionesService implements OnModuleDestroy {
    * la cuenta deja igual su cobro (sin suscripción), para reembolsarlo.
    */
   private async procesar(pasarela: string, ev: EventoPago, ahora: Date): Promise<WebhookRecibidoDto> {
-    type Alta = { lead: Awaited<ReturnType<LeadsService['guardarEnTransaccion']>> | null; envio: EnvioLead | null; token: string; solicitudId: string };
+    type Alta = { lead: Awaited<ReturnType<LeadsService['guardarEnTransaccion']>> | null; envio: EnvioLead | null; token: string | null; solicitudId: string };
     let alta: Alta | null = null;
     let cobroId: string | null = null;
     let duplicado = false;
@@ -476,16 +490,29 @@ export class SuscripcionesService implements OnModuleDestroy {
           await sinAlta('PAGO_MONTO_NO_COINCIDE', { esperado: Number(s.total), monedaEsperada: s.moneda, cobrado: ev.monto ?? null, monedaCobrada: ev.moneda ?? null });
           return false;
         }
+        // SUP-365 · Con el correo de una prueba sin suscripción, el alta queda en esa misma organización: nada se pierde.
+        const convertible = await pruebaConvertible(tx, s.correoAdmin);
         // Si el correo pasó a ser de un usuario mientras se pagaba, el pago queda aprobado sin alta para revisarlo a mano.
-        if (await tx.usuario.findUnique({ where: { email: s.correoAdmin } })) {
+        if (!convertible && await tx.usuario.findUnique({ where: { email: s.correoAdmin } })) {
           await tx.solicitudSuscripcion.update({ where: { id: s.id }, data: { motivoRechazo: 'CORREO_EN_USO: el pago se aprobó pero el correo ya tenía una cuenta' } });
           await sinAlta('SUSCRIPCION_SIN_ALTA', { motivo: 'CORREO_EN_USO' });
           return false;
         }
-        const org = await tx.organizacion.create({ data: { nombre: s.razonSocial, slug: slugOrganizacion(s.razonSocial, s.id.slice(0, 8)), ruc: s.ruc } });
-        const admin = await tx.usuario.create({ data: { email: s.correoAdmin, nombre: s.nombreAdmin, rol: 'ADMINISTRADOR', organizacionId: org.id } });
-        const { token, hashToken } = nuevoToken();
-        await tx.tokenAcceso.create({ data: { usuarioId: admin.id, tipo: 'INVITACION', hashToken, expira: new Date(ahora.getTime() + VIGENCIA_BIENVENIDA_MS) } });
+        let org: { id: string };
+        let admin: { id: string };
+        let token: string | null = null;
+        if (convertible) {
+          org = await tx.organizacion.update({ where: { id: convertible.organizacionId }, data: { nombre: s.razonSocial, ruc: s.ruc } });
+          // Quien paga queda como administrador de su cuenta (si probó como revisor, deja de estar ligado al cliente de ejemplo).
+          admin = await tx.usuario.update({ where: { id: convertible.usuarioId }, data: { rol: 'ADMINISTRADOR', clienteId: null } });
+          await tx.pruebaGratuita.update({ where: { id: convertible.pruebaId }, data: { estado: 'CONVERTIDA', convertidaEn: ahora } });
+        } else {
+          org = await tx.organizacion.create({ data: { nombre: s.razonSocial, slug: slugOrganizacion(s.razonSocial, s.id.slice(0, 8)), ruc: s.ruc } });
+          admin = await tx.usuario.create({ data: { email: s.correoAdmin, nombre: s.nombreAdmin, rol: 'ADMINISTRADOR', organizacionId: org.id } });
+          const nuevo = nuevoToken();
+          token = nuevo.token;
+          await tx.tokenAcceso.create({ data: { usuarioId: admin.id, tipo: 'INVITACION', hashToken: nuevo.hashToken, expira: new Date(ahora.getTime() + VIGENCIA_BIENVENIDA_MS) } });
+        }
         // HU-1709 · Con cupón: se suma su uso (con la fila bloqueada) y la suscripción guarda el porcentaje y los ciclos que
         // quedan. El precio pactado es el de lista: el descuento se aplica aparte en cada renovación.
         const descuento = s.cuponId
@@ -504,7 +531,7 @@ export class SuscripcionesService implements OnModuleDestroy {
         await tx.auditoria.create({
           data: {
             organizacionId: org.id, usuarioId: null, accion: 'SUSCRIPCION_CREADA', entidad: 'Suscripcion', entidadId: s.id,
-            datos: { pasarela, eventoId: ev.eventoId, planId: s.planId, ciclo: s.ciclo, total: Number(s.total), moneda: s.moneda, adminId: admin.id, cobroId: cobro.id, cuponId: s.cuponId, descuento: s.descuentoSinIgv === null ? null : Number(s.descuentoSinIgv) },
+            datos: { pasarela, eventoId: ev.eventoId, planId: s.planId, ciclo: s.ciclo, total: Number(s.total), moneda: s.moneda, adminId: admin.id, cobroId: cobro.id, cuponId: s.cuponId, descuento: s.descuentoSinIgv === null ? null : Number(s.descuentoSinIgv), pruebaConvertida: convertible?.pruebaId ?? null },
           },
         });
         alta = { lead, envio, token, solicitudId: s.id };
@@ -519,7 +546,9 @@ export class SuscripcionesService implements OnModuleDestroy {
     const hecho = alta as Alta | null;
     if (hecho) {
       if (hecho.lead && hecho.envio) this.leads.trasGuardar(hecho.lead.lead, hecho.lead.nuevo, hecho.envio);
-      const datos: DatosBienvenida = { solicitudId: hecho.solicitudId, enlace: this.auth.enlace(hecho.token) };
+      const datos: DatosBienvenida = hecho.token
+        ? { solicitudId: hecho.solicitudId, enlace: this.auth.enlace(hecho.token) }
+        : { solicitudId: hecho.solicitudId, enlace: `${process.env.WEB_URL ?? 'http://localhost:5173'}/ingresar`, prueba: true };
       tareas.push(this.colaSuscripciones.add(TAREA_BIENVENIDA, datos, opcionesTareaBienvenida(hecho.solicitudId))
         .catch((e: unknown) => this.log.error(`No se pudo encolar la bienvenida de la solicitud ${hecho.solicitudId}: ${e instanceof Error ? e.message : String(e)}`)));
     }

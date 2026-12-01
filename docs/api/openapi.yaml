@@ -4935,7 +4935,7 @@ paths:
         '401':
           $ref: '#/components/responses/NoAutenticado'
         '402':
-          description: CUOTA_AGOTADA · no quedan cápsulas este mes; `detalles[0]` es la `Cuota` (HU-1705). SUSCRIPCION_CANCELADA · la suscripción terminó (HU-1706)
+          description: CUOTA_AGOTADA · no quedan cápsulas este mes; `detalles[0]` es la `Cuota` (HU-1705). SUSCRIPCION_CANCELADA · la suscripción terminó (HU-1706). PRUEBA_AGOTADA o PRUEBA_VENCIDA · la prueba gratuita usó sus cápsulas o terminó, con la `Cuota` en `detalles[0]` (SUP-365)
           content:
             application/json:
               schema:
@@ -7655,6 +7655,131 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /ventas/pruebas:
+    get:
+      tags:
+      - Ventas
+      summary: Usuarios de prueba (SUP-365)
+      operationId: get_ventas_pruebas
+      description: |-
+        Solo SUPERADMIN. Ventas › Pruebas: cada prueba gratuita, la más nueva primero, con su organización, el rol del
+        invitado, las cápsulas usadas de las que tiene, los días que quedan, si ya entró (creó su clave) y su estado. Una
+        prueba ACTIVA cuya fecha ya pasó se informa VENCIDA aunque el worker todavía no la haya marcado.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaPruebas'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+    post:
+      tags:
+      - Ventas
+      summary: Invitar a probar (SUP-365)
+      operationId: post_ventas_pruebas
+      description: |-
+        Solo SUPERADMIN, con auditoría PRUEBA_CREADA. En una transacción crea la organización «Prueba · Empresa», un cliente
+        de ejemplo, el usuario invitado con el rol elegido (el REVISOR_CLIENTE queda ligado a ese cliente), un proyecto LOTO
+        con su tema listo para generar y la prueba; luego envía la invitación con el enlace para crear la clave (72 horas,
+        un solo uso). Valida con `@aptio/schema/pruebas`: días de 1 a 60 (14 por defecto), cápsulas de toda la prueba de 0
+        a 10 (1 por defecto) y `permiteDescarga` (false por defecto). 409 CORREO_EN_USO si el correo ya tiene cuenta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PruebaEntrada'
+      responses:
+        '201':
+          description: Creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prueba'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '409':
+          description: CORREO_EN_USO · ese correo ya tiene una cuenta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /ventas/pruebas/{id}/extender:
+    post:
+      tags:
+      - Ventas
+      summary: Extender una prueba (SUP-365)
+      operationId: post_ventas_pruebas_extender
+      description: |-
+        Solo SUPERADMIN, con auditoría PRUEBA_EXTENDIDA. Suma de 1 a 30 días al vencimiento (desde hoy si ya venció), la
+        deja ACTIVA (sale de solo lectura) y vuelve a habilitar los recordatorios. 422 PRUEBA_CONVERTIDA si ya se suscribió.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dias]
+              properties:
+                dias: { type: integer, minimum: 1, maximum: 30, example: 7 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prueba'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '422':
+          description: NO_VALIDO (días fuera de rango) o PRUEBA_CONVERTIDA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /organizacion/prueba:
+    get:
+      tags:
+      - Ventas
+      summary: El medidor de la prueba gratuita (SUP-365)
+      operationId: get_organizacion_prueba
+      description: |-
+        Roles de organización (también en solo lectura). Días y cápsulas que le quedan a la prueba, con el mensaje del
+        medidor y dónde ver los planes; `prueba` es null si la organización no es de prueba o ya se suscribió. Las cápsulas
+        son de toda la prueba (no por mes): sin disponibles, generar responde 402 PRUEBA_AGOTADA. Al vencer, toda escritura
+        responde 403 PRUEBA_VENCIDA (con `planes` en `detalles`) salvo la sesión, validar y exportar y
+        `/organizacion/suscripcion/*`; sin descarga, exportar responde 403 PRUEBA_SIN_DESCARGA. Al suscribirse con el mismo
+        correo, el alta queda en la misma organización con su trabajo.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PruebaOrganizacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
   /ventas/cupones:
     get:
       tags:
@@ -16931,6 +17056,63 @@ components:
         orden: { type: integer }
         beneficio: { type: string, example: '−20 % en los primeros 3 pagos' }
         estado: { type: string, enum: [ACTIVO, PROGRAMADO, VENCIDO, AGOTADO, OCULTO] }
+    PruebaEntrada:
+      type: object
+      description: SUP-365 · La invitación a probar.
+      required: [correo, nombre, empresa, rol]
+      properties:
+        correo: { type: string, format: email, maxLength: 254 }
+        nombre: { type: string, maxLength: 120 }
+        empresa: { type: string, maxLength: 120 }
+        rol: { type: string, enum: [ADMINISTRADOR, DISENADOR_INSTRUCCIONAL, DISENADOR_GRAFICO, PRODUCTOR, REVISOR_CLIENTE] }
+        dias: { type: integer, minimum: 1, maximum: 60, default: 14 }
+        capsulas: { type: integer, minimum: 0, maximum: 10, default: 1, description: 'Cápsulas propias de toda la prueba' }
+        permiteDescarga: { type: boolean, default: false, description: 'Sin esto, ve la vista previa pero no exporta el paquete' }
+    Prueba:
+      type: object
+      description: SUP-365 · Una prueba gratuita en Ventas › Pruebas.
+      required: [id, organizacionId, organizacion, correo, nombre, rol, dias, capsulas, usadas, permiteDescarga, estado, diasRestantes, iniciaEn, venceEn, ingreso]
+      properties:
+        id: { type: string, format: uuid }
+        organizacionId: { type: string, format: uuid }
+        organizacion: { type: string, example: 'Prueba · Minera Andina' }
+        correo: { type: string, format: email }
+        nombre: { type: string }
+        rol: { type: string, enum: [ADMINISTRADOR, DISENADOR_INSTRUCCIONAL, DISENADOR_GRAFICO, PRODUCTOR, REVISOR_CLIENTE] }
+        dias: { type: integer, description: 'Días totales, con las extensiones' }
+        capsulas: { type: integer }
+        usadas: { type: integer }
+        permiteDescarga: { type: boolean }
+        estado: { type: string, enum: [ACTIVA, VENCIDA, CONVERTIDA] }
+        diasRestantes: { type: integer, description: '0 si venció o se suscribió' }
+        iniciaEn: { type: string, format: date-time }
+        venceEn: { type: string, format: date-time }
+        ingreso: { type: boolean, description: 'El invitado ya creó su clave' }
+    ListaPruebas:
+      type: object
+      required: [pruebas]
+      properties:
+        pruebas: { type: array, items: { $ref: '#/components/schemas/Prueba' } }
+    PruebaOrganizacion:
+      type: object
+      description: SUP-365 · El medidor de la prueba para el equipo de la organización.
+      required: [prueba]
+      properties:
+        prueba:
+          type: object
+          nullable: true
+          required: [activa, vencida, diasRestantes, venceEn, capsulas, usadas, disponibles, permiteDescarga, mensaje, planes]
+          properties:
+            activa: { type: boolean }
+            vencida: { type: boolean }
+            diasRestantes: { type: integer, example: 9 }
+            venceEn: { type: string, format: date-time }
+            capsulas: { type: integer, example: 1 }
+            usadas: { type: integer, example: 0 }
+            disponibles: { type: integer, example: 1 }
+            permiteDescarga: { type: boolean }
+            mensaje: { type: string, example: 'Te quedan 9 días y 1 cápsula de prueba.' }
+            planes: { type: string, example: '/s/precios' }
     ListaCupones:
       type: object
       required: [cupones]
@@ -17154,7 +17336,7 @@ components:
     Cuota:
       type: object
       description: HU-1705 · La cuota de cápsulas de la ventana mensual vigente (REQ-085, RN-18-6).
-      required: [ilimitada, ventanaInicio, ventanaFin, incluidas, adicionales, usadas, disponibles, oferta, puedeComprar, planes, cancelada]
+      required: [ilimitada, ventanaInicio, ventanaFin, incluidas, adicionales, usadas, disponibles, oferta, puedeComprar, planes, cancelada, prueba]
       properties:
         ilimitada: { type: boolean, description: 'Sin suscripción (organización interna) o plan a medida' }
         ventanaInicio: { type: string, format: date-time }
@@ -17167,6 +17349,7 @@ components:
         puedeComprar: { type: boolean, description: 'El usuario es ADMINISTRADOR y hay oferta' }
         planes: { type: string, example: '/plan', description: 'Dónde subir de plan: HU-1706 · `/plan` (consola) para el ADMINISTRADOR con suscripción; si no, `/s/precios`' }
         cancelada: { type: boolean, description: 'HU-1706 · La suscripción terminó: la cuota es 0 y no hay oferta' }
+        prueba: { type: boolean, description: 'SUP-365 · Organización de prueba: la ventana es toda la prueba y `incluidas`, sus cápsulas (0 al vencer)' }
     CompraAdicionalesEntrada:
       type: object
       properties:
