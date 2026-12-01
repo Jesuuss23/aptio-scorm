@@ -6,7 +6,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { BaseStack } from '../src/base';
 import { type ConfigEntorno, leerConfig, llavesAplicacion, MIFACT_URL_DEMO, REGION } from '../src/config';
-import { CABECERA_ORIGEN, CSP_WEB, EntornoStack } from '../src/entorno';
+import { CABECERA_ORIGEN, CODIGO_RUTAS_SPA, CSP_WEB, EntornoStack } from '../src/entorno';
 import { LIMITE_WAF_AUTH, REGION_WAF, WafStack } from '../src/waf';
 
 const CUENTA = '123456789012';
@@ -249,6 +249,18 @@ describe('HU-1405 · comportamientos de CloudFront', () => {
     expect(porRuta['/assets/*'].CachePolicyId).toBe(CACHING_OPTIMIZED);
     // Sin respuestas de error personalizadas: un 404 de la API llega tal cual.
     expect(cfg.CustomErrorResponses).toBeUndefined();
+  });
+
+  it('la raíz sin cookie de sesión va a la landing (/s/) con un 302 sin caché; con sesión y en las demás rutas, la SPA', () => {
+    const correr = (uri: string, cookies: Record<string, { value: string }> = {}) =>
+      // La misma función que se sube a CloudFront, evaluada con un evento de viewer-request.
+      new Function('event', `${CODIGO_RUTAS_SPA}\nreturn handler(event);`)({ request: { uri, cookies } });
+    expect(correr('/')).toEqual({ statusCode: 302, statusDescription: 'Found', headers: { location: { value: '/s/' }, 'cache-control': { value: 'no-store' } } });
+    expect(correr('/', { sesion: { value: 'x' } })).toEqual({ uri: '/index.html', cookies: { sesion: { value: 'x' } } });
+    expect(correr('/ingresar').uri).toBe('/index.html');
+    expect(correr('/assets/app.js').uri).toBe('/assets/app.js');
+    const funciones = t.findResources('AWS::CloudFront::Function');
+    expect(Object.values(funciones).map((f) => (f as { Properties: { FunctionCode: string } }).Properties.FunctionCode)).toContain(CODIGO_RUTAS_SPA);
   });
 
   it('/api/* va al balanceador sin caché, con todos los métodos y las cookies, la consulta y las cabeceras del visitante', () => {

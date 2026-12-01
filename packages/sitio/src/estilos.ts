@@ -64,6 +64,8 @@ section{padding:96px 0}
 .idiomas a{color:var(--muted);text-decoration:none;display:inline-block;padding:12px 4px}
 .idiomas a:hover{color:var(--ink)}
 .idiomas-escritorio{margin-left:auto}
+.shead .ingresar{margin-left:auto;font-size:14px;padding:10px 16px;white-space:nowrap}
+.idiomas-escritorio~.ingresar{margin-left:0}
 .nav-celular .idiomas{border-top:1px solid var(--line);margin-top:8px}
 .menu-celular summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-family:var(--f-ui);font-size:14px;font-weight:700;min-height:44px}
 .menu-celular summary::-webkit-details-marker{display:none}
@@ -180,7 +182,8 @@ section{padding:96px 0}
 .cards3{grid-template-columns:minmax(0,1fr)}
 .nav-escritorio{display:none}
 .idiomas-escritorio{display:none}
-.menu-celular{display:block}
+.idiomas-escritorio~.ingresar{margin-left:auto}
+.menu-celular{display:block;margin-left:0}
 .shead .in{position:relative}
 .sfoot .cols{grid-template-columns:1fr 1fr}
 }

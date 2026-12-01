@@ -2,9 +2,16 @@
 import { expect, test } from '@playwright/test';
 import { simularApi, USUARIO } from './api-simulada';
 
-test('sin sesión lleva a Ingresar; con clave correcta entra a Proyectos y puede salir', async ({ page }) => {
-  await simularApi(page, { conSesion: false });
+const F = '2026-11-10T15:00:00.000Z';
+const INICIO = { id: '00000000-0000-4000-8000-000000000200', ruta: '/', idioma: 'es' as const, titulo: 'Inicio', estado: 'PUBLICADA' as const, publicarEn: null, publicadaEn: F, creadoEn: F, actualizadoEn: F };
+const PORTADA = { id: '00000000-0000-4000-9100-000000000200', paginaId: INICIO.id, tipo: 'hero', orden: 0, visible: true, ajustes: null, creadoEn: F, actualizadoEn: F };
+
+test('sin sesión, la raíz muestra la landing; «Ingresar» lleva al ingreso, que entra a Proyectos y deja salir', async ({ page }) => {
+  await simularApi(page, { conSesion: false, versionSitio: true, paginasSitio: [INICIO], bloquesSitio: [PORTADA] });
   await page.goto('/');
+  await expect(page).toHaveURL(/\/s\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Del material del cliente a un SCORM listo para el LMS');
+  await page.getByRole('banner').getByRole('link', { name: 'Ingresar' }).click();
   await expect(page).toHaveURL(/\/ingresar$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ingresar');
 
