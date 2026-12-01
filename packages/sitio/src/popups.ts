@@ -12,7 +12,7 @@
  * visita de la sesión (página de entrada, referente y `utm_*`) en `sessionStorage` para el lead del popup. Las animaciones solo corren sin `prefers-reduced-motion`.
  */
 import { CAMPO_TRAMPA, PARAMETROS_UTM } from '@aptio/schema/leads';
-import { DIA_MS, FRECUENCIA_MINIMA_DIAS, PREFIJO_ANCLA_POPUP, PREFIJO_PAGO } from '@aptio/schema/popups';
+import { DIA_MS, FRECUENCIA_MINIMA_DIAS, PREFIJO_ANCLA_POPUP, PREFIJO_PAGO, SALIDA_CELULAR } from '@aptio/schema/popups';
 import { CLAVE_SESION } from './captacion.js';
 import { TEXTOS } from './textos.js';
 
@@ -102,17 +102,18 @@ if(modal&&e.key==='Tab'){var q=enfocables(caja);if(!q.length)return;var i=q.inde
 abierto={raiz:raiz,tecla:tecla,previo:previo};document.addEventListener('keydown',tecla,true);document.body.appendChild(raiz);
 if(modal){var q=enfocables(caja);(q[1]||q[0]).focus()}
 marcar(p.id,'v');avisar(p.id,'impresion')}
-function disparar(p){if(automatico||abierto)return;automatico=true;abrir(p)}
+var otrosAutomaticos=false;
+function disparar(p){if(automatico||abierto)return;automatico=true;abrir(p._p||p)}
 function armar(p){var v=p.valorDisparador;if(p.disparador==='al_cargar')disparar(p);
 else if(p.disparador==='tiempo')setTimeout(function(){disparar(p)},(v||1)*1000);
 else if(p.disparador==='desplazamiento'){var h=function(){var e=document.documentElement,pct=(window.scrollY+window.innerHeight)/Math.max(1,e.scrollHeight)*100;if(pct>=(v||50)){window.removeEventListener('scroll',h);disparar(p)}};window.addEventListener('scroll',h,{passive:true})}
-else if(p.disparador==='intencion_salida'){if(window.matchMedia&&matchMedia('(pointer: coarse)').matches)return;var s=function(e){if(!e.relatedTarget&&e.clientY<=0){document.removeEventListener('mouseout',s);disparar(p)}};document.addEventListener('mouseout',s)}}
+else if(p.disparador==='intencion_salida'){if(window.matchMedia&&matchMedia('(pointer: coarse)').matches){if(otrosAutomaticos)return;armar({disparador:'desplazamiento',valorDisparador:${SALIDA_CELULAR.desplazamiento},_p:p});armar({disparador:'tiempo',valorDisparador:${SALIDA_CELULAR.segundos},_p:p});return}var s=function(e){if(!e.relatedTarget&&e.clientY<=0){document.removeEventListener('mouseout',s);disparar(p)}};document.addEventListener('mouseout',s)}}
 function iniciar(lista){var mios=lista.filter(function(p){return p.idioma===L});
 document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href^="#${PREFIJO_ANCLA_POPUP}"]');if(!a)return;var id=a.getAttribute('href').slice(${1 + PREFIJO_ANCLA_POPUP.length});
 var p=lista.filter(function(x){return x.id===id})[0];if(!p||ruta.indexOf(${JSON.stringify(PREFIJO_PAGO)})===0)return;e.preventDefault();abrir(p)});
 var hs=location.hash.indexOf('#${PREFIJO_ANCLA_POPUP}')===0?lista.filter(function(x){return x.id===location.hash.slice(${1 + PREFIJO_ANCLA_POPUP.length})})[0]:null;
 if(hs&&ruta.indexOf(${JSON.stringify(PREFIJO_PAGO)})!==0){abrir(hs);return}
-mios.filter(function(p){return p.disparador!=='clic_elemento'&&debe(p)}).forEach(armar)}
+var auto=mios.filter(function(p){return p.disparador!=='clic_elemento'&&debe(p)});otrosAutomaticos=auto.some(function(p){return p.disparador!=='intencion_salida'});auto.forEach(armar)}
 fetch(b+'/${ARCHIVO_POPUPS_JSON}',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():{popups:[]}}).then(function(d){iniciar(Array.isArray(d.popups)?d.popups:[])}).catch(function(){});
 }catch(e){}})();
 `;

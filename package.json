@@ -22,7 +22,8 @@
     "db:deploy": "pnpm --filter @aptio/db exec prisma migrate deploy",
     "ci": "pnpm lint && pnpm db:generate && pnpm typecheck && pnpm test && pnpm ia:casos",
     "sitio:lighthouse": "pnpm --filter @aptio/sitio run lighthouse",
-    "sitio:inicial": "pnpm --filter @aptio/db run sitio:inicial"
+    "sitio:inicial": "pnpm --filter @aptio/db run sitio:inicial",
+    "plataforma:inicial": "pnpm --filter @aptio/db run plataforma:inicial"
   },
   "devDependencies": {
     "ajv": "^8.17.1",

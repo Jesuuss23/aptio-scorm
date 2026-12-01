@@ -30,6 +30,12 @@ export type IdiomaPopup = (typeof IDIOMAS_POPUP)[number];
 
 /** RN-17-3 · Un popup se muestra una vez por visitante cada 7 días como mínimo. */
 export const FRECUENCIA_MINIMA_DIAS = 7;
+/**
+ * La intención de salida se detecta con el ratón; en el celular no existe. Ahí el popup sale al bajar este porcentaje de
+ * la página o a estos segundos de visita, lo que llegue primero (sigue siendo uno solo por visita), y solo si en esa
+ * página no hay otro popup automático: en el celular, el de salida cede el paso a los de tiempo o desplazamiento.
+ */
+export const SALIDA_CELULAR = { desplazamiento: 60, segundos: 45 } as const;
 export const DIA_MS = 86_400_000;
 export const LIMITES_POPUP = { nombre: 80, titulo: 120, texto: 400, boton: 40, paginas: 20, ruta: 200, frecuenciaMaxDias: 365 } as const;
 /** El ancla que abre un popup desde el contenido («Clic en elemento»): `#popup-<id>`. */

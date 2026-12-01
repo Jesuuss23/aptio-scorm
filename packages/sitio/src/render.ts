@@ -124,8 +124,12 @@ function Idiomas({ s, base, clase }: { s: SelectorIdioma; base: string; clase: s
 
 /** El ingreso de la aplicación (misma web, otra ruta que el sitio). */
 export const RUTA_INGRESO = '/ingresar';
+/** La página del agendador; con ella publicada, la cabecera lleva el botón «Agendar demo». */
+export const RUTA_DEMO = '/agendar-demo';
+/** ¿Está publicada la página de la demo en ese idioma? */
+export const hayDemo = (inst: Pick<Instantanea, 'paginas'> | null | undefined, idioma: string): boolean => !!inst?.paginas.some((p) => p.ruta === RUTA_DEMO && p.idioma === idioma);
 
-function Cabecera({ menu, base, idioma, actual, marca, selector }: { menu: EnlacePublico[]; base: string; idioma: Idioma; actual: string; marca: Marca; selector: SelectorIdioma | null }) {
+function Cabecera({ menu, base, idioma, actual, marca, selector, demo }: { menu: EnlacePublico[]; base: string; idioma: Idioma; actual: string; marca: Marca; selector: SelectorIdioma | null; demo: string | null }) {
   const t = INTERFAZ[idioma];
   const lista = () => h('ul', null, menu.map((e) => h('li', { key: e.ruta + e.texto }, h(Enlace, { e, base, actual }))));
   return h('header', { className: 'shead' },
@@ -135,6 +139,8 @@ function Cabecera({ menu, base, idioma, actual, marca, selector }: { menu: Enlac
       selector ? h(Idiomas, { s: selector, base, clase: 'idiomas-escritorio' }) : null,
       // La aplicación vive en el mismo dominio: «Ingresar» va a su ingreso, fuera del prefijo del sitio.
       h('a', { className: 'btn ingresar', href: RUTA_INGRESO }, t.ingresar),
+      // Como la referencia: «Agendar demo» siempre a mano, si esa página está publicada y no es la que se está viendo.
+      demo && actual !== RUTA_DEMO ? h('a', { className: 'btn primary demo', href: `${base}${rutaPublica(RUTA_DEMO, idioma)}` }, t.agendarDemo) : null,
       menu.length || selector ? h('details', { className: 'menu-celular' },
         h('summary', null, t.menu),
         h('div', { className: 'nav-celular' },
@@ -503,12 +509,12 @@ function Documento({ titulo, descripcion, canonical, alternas = [], idioma, ento
     h('body', null, children));
 }
 
-function Marco({ nav, op, idioma, actual, marca, landings, selector = null, cookies = false, children }: { nav: NavegacionPublica; op: OpcionesRender; idioma: Idioma; actual: string; marca: Marca; landings: LandingPublica[]; selector?: SelectorIdioma | null; cookies?: boolean; children?: ReactNode }) {
+function Marco({ nav, op, idioma, actual, marca, landings, selector = null, cookies = false, demo = false, children }: { nav: NavegacionPublica; op: OpcionesRender; idioma: Idioma; actual: string; marca: Marca; landings: LandingPublica[]; selector?: SelectorIdioma | null; demo?: boolean; cookies?: boolean; children?: ReactNode }) {
   const t = INTERFAZ[idioma];
   return h(Fragment, null,
     h('a', { className: 'saltar', href: '#contenido' }, t.saltar),
     op.entorno === 'pruebas' ? h('p', { className: 'aviso-pruebas' }, t.pruebas) : null,
-    h(Cabecera, { menu: nav.menu, base: op.base, idioma, actual, marca, selector }),
+    h(Cabecera, { menu: nav.menu, base: op.base, idioma, actual, marca, selector, demo: demo ? RUTA_DEMO : null }),
     h('main', { id: 'contenido', tabIndex: -1 }, children),
     h(Pie, { pie: nav.pie, base: op.base, idioma, anio: op.anio ?? new Date().getFullYear(), nombre: marca.nombre, landings, ultimos: (op.blog?.articulos ?? []).slice(0, ULTIMOS_BLOG), cookies }),
     marca.whatsapp ? h('a', { className: 'whatsapp', href: enlaceWhatsapp(marca.whatsapp), target: '_blank', rel: 'noopener', 'aria-label': `${t.whatsapp} ${t.pestanaNueva}` }, WHATSAPP) : null);
@@ -570,7 +576,7 @@ export function renderizarPagina(inst: Instantanea, ruta: string, idioma: string
     cookies: inst.sitio?.cookies ? atributosCookies(inst.sitio.cookies, privacidad ? `${op.base}${rutaPublica('/privacidad', p.idioma)}` : null) : null,
     og: { titulo, descripcion, url: canonical, sitio: marca.nombre, idioma: i },
     jsonLd: datosEstructurados(p, { titulo, descripcion, url: canonical, idioma: i, marca, sitioUrl: op.sitioUrl }),
-  }, h(Marco, { nav: navegacionDe(inst, i), op, idioma: i, actual: p.ruta, marca, landings, selector: selectorDe(inst, p.ruta, i), cookies: !!inst.sitio?.cookies }, cuerpo)));
+  }, h(Marco, { nav: navegacionDe(inst, i), op, idioma: i, actual: p.ruta, marca, landings, selector: selectorDe(inst, p.ruta, i), cookies: !!inst.sitio?.cookies, demo: hayDemo(inst, i) }, cuerpo)));
 }
 
 /** HU-1512 · El canonical: el propio (una ruta interna va con el dominio) o el de la página en el dominio publicado. */
@@ -605,7 +611,7 @@ export function renderizar404(inst: Instantanea | null, op: OpcionesRender, idio
   const t = INTERFAZ[i];
   const marca = marcaDe(inst);
   return documento(h(Documento, { titulo: `${t.noEncontrada} · ${marca.nombre}`, descripcion: t.noEncontradaTexto, canonical: null, idioma: i, entorno: op.entorno, base: op.base, favicon: marca.favicon },
-    h(Marco, { nav: inst ? navegacionDe(inst, i) : { menu: [], pie: [] }, op, idioma: i, actual: '', marca, landings: inst ? landingsDe(inst, i) : [] },
+    h(Marco, { nav: inst ? navegacionDe(inst, i) : { menu: [], pie: [] }, op, idioma: i, actual: '', marca, landings: inst ? landingsDe(inst, i) : [], demo: hayDemo(inst, i) },
       h('section', { className: 'no-encontrada' }, h('div', { className: 'in' },
         h('h1', null, t.noEncontrada), h('p', null, t.noEncontradaTexto),
         h('a', { className: 'btn primary', href: `${op.base}${i === 'en' ? '/en' : '/'}` }, t.volver))))));
@@ -618,7 +624,7 @@ export function renderizarGracias(inst: Instantanea, op: OpcionesRender, idioma:
   const marca = marcaDe(inst);
   return documento(h(Documento, { titulo: `${T.gracias} · ${marca.nombre}`, descripcion: T.graciasTexto, canonical: null, idioma: i, entorno: op.entorno, base: op.base, favicon: marca.favicon, robots: 'noindex, nofollow', captacion: true,
     cookies: inst.sitio?.cookies ? atributosCookies(inst.sitio.cookies, inst.paginas.some((x) => x.ruta === '/privacidad' && x.idioma === i) ? `${op.base}${rutaPublica('/privacidad', i)}` : null) : null },
-    h(Marco, { nav: navegacionDe(inst, i), op, idioma: i, actual: '', marca, landings: landingsDe(inst, i), cookies: !!inst.sitio?.cookies },
+    h(Marco, { nav: navegacionDe(inst, i), op, idioma: i, actual: '', marca, landings: landingsDe(inst, i), cookies: !!inst.sitio?.cookies, demo: hayDemo(inst, i) },
       h('section', { className: 'no-encontrada' }, h('div', { className: 'in' },
         h('h1', null, T.gracias), h('p', { role: 'status' }, T.graciasTexto),
         h('a', { className: 'btn primary', href: `${op.base}${i === 'en' ? '/en' : '/'}` }, INTERFAZ[i].volver))))));
