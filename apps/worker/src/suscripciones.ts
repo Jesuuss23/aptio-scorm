@@ -27,17 +27,20 @@ type Solicitud = NonNullable<Awaited<ReturnType<typeof leer>>>;
 export const fechaLarga = (d: Date) => new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima' }).format(d);
 
 /** El correo de bienvenida: texto plano, sin nada que el visitante escribió salvo su nombre y la razón social. */
-export function correoBienvenida(s: Solicitud, enlace: string): Correo {
+export function correoBienvenida(s: Solicitud, enlace: string, prueba = false): Correo {
   const ciclo = s.ciclo === 'ANUAL' ? 'anual' : 'mensual';
   const lineas = [
     `Hola, ${s.nombreAdmin}:`, '',
-    `Tu suscripción a Aptio SCORM está activa. Ya creamos la cuenta de ${s.razonSocial} y tú eres su administrador.`, '',
+    prueba
+      ? `Tu suscripción a Aptio SCORM está activa. Tu cuenta de prueba pasó a ser la cuenta de ${s.razonSocial}, con todo lo que hiciste, y tú eres su administrador.`
+      : `Tu suscripción a Aptio SCORM está activa. Ya creamos la cuenta de ${s.razonSocial} y tú eres su administrador.`, '',
     `Plan: ${s.plan.nombre} (${ciclo})`,
     `Total pagado: ${monto2(Number(s.total), s.moneda)} (incluye IGV de 18 %)`,
     ...(s.suscripcion ? [`Período pagado hasta el ${fechaLarga(s.suscripcion.finPeriodo)}`] : []),
     `Comprobante: ${s.tipoComprobante === 'FACTURA' ? `factura a nombre del RUC ${s.ruc}` : 'boleta de venta'}`, '',
-    'Crea tu clave con este enlace (vale 72 horas y un solo uso):', enlace, '',
-    'Si el enlace venció, usa «¿Olvidaste tu clave?» en la pantalla de ingreso con este mismo correo.', '',
+    ...(prueba
+      ? ['Entra con tu clave de siempre:', enlace, '']
+      : ['Crea tu clave con este enlace (vale 72 horas y un solo uso):', enlace, '', 'Si el enlace venció, usa «¿Olvidaste tu clave?» en la pantalla de ingreso con este mismo correo.', '']),
     'El equipo de Aptio SCORM',
   ];
   return { para: s.correoAdmin, asunto: `Bienvenido a Aptio SCORM · Plan ${s.plan.nombre}`, texto: lineas.join('\n') };
@@ -47,7 +50,7 @@ export async function procesarBienvenida(bd: PrismaClient, datos: DatosBienvenid
   const s = await leer(bd, datos.solicitudId);
   if (!s) return { estado: 'omitido', motivo: 'la solicitud no existe' };
   if (s.estado !== 'APROBADA' || !s.organizacionId) return { estado: 'omitido', motivo: 'la solicitud no tiene un alta aprobada' };
-  await enviar(correoBienvenida(s, datos.enlace));
+  await enviar(correoBienvenida(s, datos.enlace, datos.prueba === true));
   return { estado: 'enviado' };
 }
 

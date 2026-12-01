@@ -4,11 +4,14 @@ import { CobranzaService, RUTA_REGULARIZAR } from '../ventas/cobranza.service.js
 import { CLAVE_PERMITIDO_SUSPENDIDA, CLAVE_PUBLICO, type UsuarioSesion } from './roles.js';
 
 const LECTURA = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** SUP-365 · Adónde va quien terminó su prueba: los planes del sitio. */
+export const RUTA_PLANES_PRUEBA = '/s/precios';
 
 /**
  * HU-1708 · Solo lectura con la suscripción SUSPENDIDA (CP-150, RN-18-8). Va después de la guarda de roles: toda
  * escritura de un usuario de esa organización responde 403 SUSCRIPCION_SUSPENDIDA con lo necesario para regularizar,
  * salvo las rutas `@PermitidoSuspendida()` (sesión, exportar y descargar lo entregado, pagar). La lectura sigue igual.
+ * SUP-365 · Una prueba vencida también queda en solo lectura (403 PRUEBA_VENCIDA), con las mismas rutas permitidas.
  */
 @Injectable()
 export class GuardaSuspension implements CanActivate {
@@ -21,6 +24,13 @@ export class GuardaSuspension implements CanActivate {
     if (!u?.organizacionId || u.rol === 'SUPERADMIN') return true;
     const objetivos = [contexto.getHandler(), contexto.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(CLAVE_PUBLICO, objetivos) || this.reflector.getAllAndOverride<boolean>(CLAVE_PERMITIDO_SUSPENDIDA, objetivos)) return true;
+    if (await this.cobranza.pruebaVencida(u.organizacionId)) {
+      throw new ForbiddenException({
+        codigo: 'PRUEBA_VENCIDA',
+        mensaje: 'Tu prueba terminó y la cuenta quedó en solo lectura. Tu trabajo sigue guardado: suscríbete con este mismo correo para continuar donde lo dejaste.',
+        detalles: [{ planes: RUTA_PLANES_PRUEBA }],
+      });
+    }
     const s = await this.cobranza.suspendida(u.organizacionId);
     if (!s) return true;
     throw new ForbiddenException({

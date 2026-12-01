@@ -11,6 +11,7 @@ import { BadGatewayException, ConflictException, HttpException, HttpStatus, Inje
 import { COLA_SUSCRIPCIONES, type DatosIntentoRenovacion, opcionesRedis, opcionesTareaIntento, prefijoColas, TAREA_INTENTO_RENOVACION } from '@aptio/colas';
 import type { Prisma } from '@aptio/db';
 import { Queue } from 'bullmq';
+import { pruebaVencida } from '@aptio/schema/pruebas';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
@@ -52,6 +53,12 @@ export class CobranzaService implements OnModuleDestroy {
     if (s?.estado !== 'SUSPENDIDA') return null;
     const r = await renovacionAbierta(this.bd, s.id);
     return { renovacionId: r?.id ?? null, total: r ? Number(r.total) : null, moneda: r?.moneda ?? null };
+  }
+
+  /** SUP-365 · La guarda de solo lectura de una prueba vencida (sin suscripción): la fecha manda aunque el worker no la haya marcado. */
+  async pruebaVencida(organizacionId: string, ahora = new Date()): Promise<boolean> {
+    const p = await this.bd.pruebaGratuita.findUnique({ where: { organizacionId }, select: { estado: true, venceEn: true } });
+    return !!p && pruebaVencida(p, ahora);
   }
 
   /** `GET /organizacion/cobranza`: el aviso global (PNT-36). Sin suscripción, o el superadmin: al día. */
