@@ -1,4 +1,5 @@
-// Landing inicial (`pnpm sitio:inicial`): el contenido valida contra el catálogo y las colecciones, entra en BORRADOR
+// Landing inicial (`pnpm sitio:inicial`): separada por temas como la referencia, el contenido valida contra el catálogo,
+// las colecciones, las landings por sector y las rutas del menú, entra en BORRADOR
 // solo sobre un sitio vacío, no pisa lo que ya existe y, al publicar sus páginas, la versión lleva el Inicio con sus
 // bloques y sin los elementos ficticios en producción. Usa su propia base temporal (no toca la de desarrollo);
 // necesita PostgreSQL con permiso para crear bases; sin DATABASE_URL se omite la parte con base.
@@ -27,10 +28,25 @@ describe('contenido de la landing inicial', () => {
     expect(erroresSitioInicial()).toEqual([]);
   });
 
-  it('tiene el Inicio en / y un enlace del menú para cada página fuera del Inicio, y las cifras y testimonios van como ficticios', () => {
-    expect(PAGINAS_INICIALES.map((p) => p.ruta)).toEqual(['/', '/precios', '/agendar-demo', '/contacto']);
-    const menu = ENLACES_INICIALES.filter((l) => l.zona === 'menu').map((l) => l.ruta);
-    for (const p of PAGINAS_INICIALES.filter((x) => x.ruta !== '/')) expect(menu).toContain(p.ruta);
+  it('separa los temas en páginas como la referencia: Inicio, Producto, cinco landings por sector, Precios, Agendar demo y Contacto', () => {
+    expect(PAGINAS_INICIALES.map((p) => p.ruta)).toEqual([
+      '/', '/funcionalidades/personaje', '/sectores/mineria-y-energia', '/sectores/banca-y-seguros', '/sectores/retail-y-consumo',
+      '/sectores/educacion-superior', '/sectores/sector-publico', '/precios', '/agendar-demo', '/contacto',
+    ]);
+    expect(PAGINAS_INICIALES.filter((p) => p.sector).every((p) => p.bloques.join() === 'hero,metricas,pasos,testimonios,faq,bloglista,cta')).toBe(true);
+  });
+
+  it('el menú lleva Producto, Sectores, Cómo funciona, Precios y Blog (oculto hasta conectar WordPress) y el pie enlaza cada página', () => {
+    const menu = ENLACES_INICIALES.filter((l) => l.zona === 'menu');
+    expect(menu.map((l) => [l.texto, l.ruta, l.visible !== false])).toEqual([
+      ['Producto', '/funcionalidades/personaje', true], ['Sectores', '/#sectores', true], ['Cómo funciona', '/#pasos', true],
+      ['Precios', '/precios', true], ['Blog', '/#blog', false],
+    ]);
+    const pie = ENLACES_INICIALES.filter((l) => l.zona === 'pie').map((l) => l.ruta);
+    for (const p of PAGINAS_INICIALES.filter((x) => x.ruta !== '/')) expect(pie).toContain(p.ruta);
+  });
+
+  it('las cifras y los testimonios van como ficticios', () => {
     for (const e of ELEMENTOS_INICIALES.filter((x) => x.coleccion === 'cifras' || x.coleccion === 'testimonios')) expect(e.ficticio).toBe(true);
   });
 });
@@ -54,7 +70,7 @@ describe.skipIf(!URL_BASE)('cargar la landing inicial (pnpm sitio:inicial)', () 
 
   it('en un sitio vacío carga todo en borrador y visible, con el orden sin huecos y el pie con su columna', async () => {
     const r = await cargarSitioInicial(bd);
-    expect(r).toEqual({ cargado: true, paginas: 4, bloques: 14, elementos: ELEMENTOS_INICIALES.length, enlaces: 7, ficticios: 5 });
+    expect(r).toEqual({ cargado: true, paginas: 10, bloques: 56, elementos: ELEMENTOS_INICIALES.length, enlaces: 16, ficticios: 5 });
     const paginas = await bd.sitioPagina.findMany({ include: { bloques: { orderBy: { orden: 'asc' } } }, orderBy: { ruta: 'asc' } });
     expect(paginas.every((p) => p.estado === 'BORRADOR' && p.publicadaEn === null)).toBe(true);
     const inicio = paginas.find((p) => p.ruta === '/')!;
@@ -63,8 +79,12 @@ describe.skipIf(!URL_BASE)('cargar la landing inicial (pnpm sitio:inicial)', () 
     expect(inicio.bloques.every((b) => b.visible)).toBe(true);
     const cifras = await bd.sitioElemento.findMany({ where: { coleccion: 'cifras' }, orderBy: { orden: 'asc' } });
     expect(cifras.map((c) => c.orden)).toEqual([0, 1, 2]);
-    const columna = await bd.sitioEnlace.findFirstOrThrow({ where: { zona: 'pie', padreId: null } });
-    expect(await bd.sitioEnlace.count({ where: { padreId: columna.id } })).toBe(3);
+    const columnas = await bd.sitioEnlace.findMany({ where: { zona: 'pie', padreId: null }, orderBy: { orden: 'asc' }, include: { hijos: true } });
+    expect(columnas.map((c) => [c.texto, c.orden, c.hijos.length])).toEqual([['Producto', 0, 4], ['Sectores', 1, 5]]);
+    expect(await bd.sitioEnlace.findFirstOrThrow({ where: { zona: 'menu', texto: 'Blog' } })).toMatchObject({ visible: false, orden: 4 });
+    const mineria = paginas.find((p) => p.ruta === '/sectores/mineria-y-energia')!;
+    expect(mineria).toMatchObject({ tipo: 'sector', sector: 'Minería y energía', metaTitulo: 'Capacitación en minería y energía con cápsulas SCORM' });
+    expect(mineria.portada).toMatchObject({ titulo: 'Cápsulas de seguridad para operaciones mineras y de energía' });
   });
 
   it('si el sitio ya tiene contenido, no toca nada', async () => {
@@ -72,14 +92,15 @@ describe.skipIf(!URL_BASE)('cargar la landing inicial (pnpm sitio:inicial)', () 
     const r = await cargarSitioInicial(bd);
     expect(r.cargado).toBe(false);
     expect(await bd.sitioElemento.count()).toBe(antes);
-    expect(await bd.sitioPagina.count()).toBe(4);
+    expect(await bd.sitioPagina.count()).toBe(PAGINAS_INICIALES.length);
   });
 
   it('nada sale al sitio hasta publicar; al publicar, el Inicio entra y en producción sin los ficticios', async () => {
     expect((await armarInstantaneaActual(bd, 'pruebas')).paginas).toEqual([]);
     await bd.sitioPagina.updateMany({ data: { estado: 'PUBLICADA', publicadaEn: new Date() } });
     const pruebas = await armarInstantaneaActual(bd, 'pruebas');
-    expect(pruebas.paginas.map((p) => p.ruta).sort()).toEqual(['/', '/agendar-demo', '/contacto', '/precios']);
+    expect(pruebas.paginas.map((p) => p.ruta).sort()).toEqual(PAGINAS_INICIALES.map((p) => p.ruta).sort());
+    expect(pruebas.paginas.filter((p) => p.sector).map((p) => p.sector!.nombre)).toHaveLength(5);
     const produccion = await armarInstantaneaActual(bd, 'produccion');
     const elementos = (i: typeof produccion) => i.paginas.flatMap((p) => p.bloques.flatMap((b) => b.elementos ?? []));
     expect(elementos(pruebas).some((e) => e.ficticio)).toBe(true);

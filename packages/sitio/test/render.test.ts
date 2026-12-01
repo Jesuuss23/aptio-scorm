@@ -24,6 +24,14 @@ describe('sitio público pre-renderizado (HU-1508)', () => {
     expect(html).not.toContain('fonts.googleapis');
   });
 
+  it('la cabecera lleva «Agendar demo» solo si esa página está publicada, y no en la propia página de la demo', () => {
+    const boton = /<a class="btn primary demo" href="\/s\/agendar-demo">Agendar demo<\/a>/;
+    expect(renderizarPagina(instantaneaDeEjemplo(), '/', 'es', op)!).not.toMatch(boton);
+    const conAgenda = instantaneaDeEjemplo('produccion', { agenda: true });
+    expect(renderizarPagina(conAgenda, '/', 'es', op)!).toMatch(boton);
+    expect(renderizarPagina(conAgenda, '/agendar-demo', 'es', op)!).not.toContain('btn primary demo');
+  });
+
   it('un solo h1 y encabezados sin saltos; menú de celular con <details> nativo', () => {
     for (const [ruta, idioma] of [['/', 'es'], ['/funcionalidades/personaje', 'es'], ['/', 'en']] as const) {
       const n = niveles(renderizarPagina(instantaneaDeEjemplo(), ruta, idioma, op)!);

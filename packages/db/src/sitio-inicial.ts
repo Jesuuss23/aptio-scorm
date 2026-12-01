@@ -1,6 +1,7 @@
 /**
- * Landing inicial del sitio comercial: el Inicio, Precios, Agendar demo y Contacto con los bloques del prototipo, el
- * contenido de sus colecciones y el menú y el pie. Se carga con `pnpm sitio:inicial` sobre un sitio sin páginas, para
+ * Landing inicial del sitio comercial, separada por temas como la referencia: el Inicio con secciones con ancla, la página
+ * de Producto, las cinco landings por sector, Precios, Agendar demo y Contacto, con el contenido de sus colecciones y el
+ * menú y el pie. Se carga con `pnpm sitio:inicial` sobre un sitio sin páginas, para
  * que el superadmin no empiece de cero: todo entra visible pero en BORRADOR, se revisa en Sitio › Páginas y se
  * publica desde ahí (nada sale al público sin revisión). Las cifras y los testimonios son de ejemplo y van marcados
  * como ficticios: en pruebas se ven con su aviso y en producción bloquean la publicación hasta reemplazarlos (RN-16-3).
@@ -8,17 +9,65 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { type Coleccion, validarDatos } from '@aptio/schema/sitio-contenido';
 import { esTipoBloque } from '@aptio/schema/sitio-bloques';
+import { aplicarCambiosSector, type DatosSector, PLANTILLA_SECTOR, rutaSector } from '@aptio/schema/sitio-sectores';
+import { validarRuta, validarTextoEnlace } from '@aptio/schema/sitio-navegacion';
 
-type PaginaInicial = { ruta: string; titulo: string; metaDescripcion: string; bloques: string[]; datosEstructurados?: string };
+type PaginaInicial = {
+  ruta: string; titulo: string; metaDescripcion: string; bloques: string[]; datosEstructurados?: string;
+  /** Solo las landings por sector (HU-1514): nombre del sector, portada y meta título. */
+  sector?: { nombre: string; portada: { titulo: string; texto: string }; metaTitulo: string };
+};
 type ElementoInicial = { coleccion: Coleccion; datos: Record<string, string | number>; ficticio?: boolean };
-type EnlaceInicial = { clave: string; zona: 'menu' | 'pie'; texto: string; ruta: string | null; padre?: string };
+type EnlaceInicial = { clave: string; zona: 'menu' | 'pie'; texto: string; ruta: string | null; padre?: string; visible?: boolean };
 
+/** Las cinco landings por sector de la referencia (`docs/diseno/sitio-comercial.html`), con la plantilla de bloques. */
+const SECTORES_INICIALES: { nombre: string; portada: { titulo: string; texto: string }; metaTitulo: string; metaDescripcion: string }[] = [
+  {
+    nombre: 'Minería y energía', metaTitulo: 'Capacitación en minería y energía con cápsulas SCORM',
+    portada: { titulo: 'Cápsulas de seguridad para operaciones mineras y de energía', texto: 'Bloqueo y etiquetado, trabajos en altura y espacios confinados: convierte tus procedimientos en cápsulas de 5 minutos que el personal ve en el celular, en español e inglés.' },
+    metaDescripcion: 'Procedimientos de seguridad convertidos en cápsulas SCORM de 5 minutos, con voz y subtítulos, para minería y energía.',
+  },
+  {
+    nombre: 'Banca y seguros', metaTitulo: 'Capacitación en banca y seguros con cápsulas SCORM',
+    portada: { titulo: 'Cumplimiento normativo en cápsulas que sí se terminan', texto: 'Prevención de lavado de activos, seguridad de la información y atención al cliente en cápsulas cortas, con evaluación y registro en tu LMS.' },
+    metaDescripcion: 'Capacitación obligatoria para banca y seguros en cápsulas SCORM cortas, con evaluación registrada en el LMS.',
+  },
+  {
+    nombre: 'Retail y consumo', metaTitulo: 'Capacitación en retail y consumo con cápsulas SCORM',
+    portada: { titulo: 'Inducciones de tienda que caben entre dos turnos', texto: 'Producto, caja, atención y seguridad en cápsulas que el personal de tienda ve desde el celular, sin salir del piso de venta.' },
+    metaDescripcion: 'Inducciones y capacitación de tienda en cápsulas SCORM para celular.',
+  },
+  {
+    nombre: 'Educación superior', metaTitulo: 'Capacitación en educación superior con cápsulas SCORM',
+    portada: { titulo: 'Educación continua bilingüe sin doble producción', texto: 'Convierte tus clases y materiales en cápsulas en español e inglés dentro del mismo paquete, listas para Moodle, Canvas o Blackboard.' },
+    metaDescripcion: 'Cápsulas SCORM bilingües para universidades e institutos.',
+  },
+  {
+    nombre: 'Sector público', metaTitulo: 'Capacitación en sector público con cápsulas SCORM',
+    portada: { titulo: 'Capacitación para servidores públicos, accesible y en cualquier LMS', texto: 'Cápsulas accesibles con subtítulos y navegación por teclado, en paquetes SCORM estrictos para la plataforma de tu entidad.' },
+    metaDescripcion: 'Capacitación accesible para servidores públicos en cápsulas SCORM.',
+  },
+];
+
+/**
+ * Páginas separadas por tema, como la referencia: el Inicio resume con secciones con ancla (`/#pasos`, `/#sectores`,
+ * `/#blog`) y cada tema tiene su página (Producto, landings por sector, Precios, Agendar demo y Contacto).
+ */
 export const PAGINAS_INICIALES: PaginaInicial[] = [
   {
     ruta: '/', titulo: 'Inicio', datosEstructurados: 'FAQPage',
     metaDescripcion: 'Cápsulas SCORM de microaprendizaje con IA y revisión humana: interacciones, voz, subtítulos e inglés para cualquier LMS.',
-    bloques: ['hero', 'metricas', 'pasos', 'funcionalidades', 'lms', 'testimonios', 'planes', 'faq', 'cta'],
+    bloques: ['hero', 'metricas', 'pasos', 'funcionalidades', 'lms', 'sectores', 'testimonios', 'planes', 'faq', 'bloglista', 'cta'],
   },
+  {
+    ruta: '/funcionalidades/personaje', titulo: 'Personaje con boca sincronizada', datosEstructurados: 'Product',
+    metaDescripcion: 'Un personaje que habla con la boca sincronizada al audio, sin video. Cambias el texto y la voz, la boca y los subtítulos se rehacen solos.',
+    bloques: ['fhero', 'pasos', 'comparacion', 'faq', 'cta'],
+  },
+  ...SECTORES_INICIALES.map((x): PaginaInicial => ({
+    ruta: rutaSector(x.nombre), titulo: x.nombre, metaDescripcion: x.metaDescripcion, bloques: [...PLANTILLA_SECTOR],
+    sector: { nombre: x.nombre, portada: x.portada, metaTitulo: x.metaTitulo },
+  })),
   { ruta: '/precios', titulo: 'Precios', metaDescripcion: 'Planes de Aptio SCORM en soles, con factura electrónica en cada cobro.', bloques: ['precios', 'faq', 'cta'] },
   { ruta: '/agendar-demo', titulo: 'Agendar demo', metaDescripcion: 'Te mostramos el generador con un documento tuyo. Elige día y hora en horario de Lima.', bloques: ['agendador'] },
   { ruta: '/contacto', titulo: 'Contacto', metaDescripcion: 'Escríbenos y te respondemos con una propuesta para tu primera cápsula.', bloques: ['formulario_contacto'] },
@@ -55,24 +104,51 @@ export const ELEMENTOS_INICIALES: ElementoInicial[] = [
   { coleccion: 'preguntas', datos: { pregunta: '¿Puedo tenerlo en inglés?', respuesta: 'Sí. Cada cápsula puede llevar español e inglés en el mismo paquete, con voz y subtítulos por idioma.' } },
 ];
 
+/**
+ * Menú como la referencia: Producto, Sectores, Cómo funciona, Precios y Blog (el Blog nace oculto: su sección solo sale
+ * con WordPress conectado). En el pie, las columnas Producto y Sectores.
+ */
 export const ENLACES_INICIALES: EnlaceInicial[] = [
+  { clave: 'm-producto', zona: 'menu', texto: 'Producto', ruta: '/funcionalidades/personaje' },
+  { clave: 'm-sectores', zona: 'menu', texto: 'Sectores', ruta: '/#sectores' },
+  { clave: 'm-pasos', zona: 'menu', texto: 'Cómo funciona', ruta: '/#pasos' },
   { clave: 'm-precios', zona: 'menu', texto: 'Precios', ruta: '/precios' },
-  { clave: 'm-demo', zona: 'menu', texto: 'Agendar demo', ruta: '/agendar-demo' },
-  { clave: 'm-contacto', zona: 'menu', texto: 'Contacto', ruta: '/contacto' },
+  { clave: 'm-blog', zona: 'menu', texto: 'Blog', ruta: '/#blog', visible: false },
   { clave: 'p-producto', zona: 'pie', texto: 'Producto', ruta: null },
+  { clave: 'p-personaje', zona: 'pie', texto: 'Personaje y voz', ruta: '/funcionalidades/personaje', padre: 'p-producto' },
   { clave: 'p-precios', zona: 'pie', texto: 'Precios', ruta: '/precios', padre: 'p-producto' },
   { clave: 'p-demo', zona: 'pie', texto: 'Agendar demo', ruta: '/agendar-demo', padre: 'p-producto' },
   { clave: 'p-contacto', zona: 'pie', texto: 'Contacto', ruta: '/contacto', padre: 'p-producto' },
+  { clave: 'p-sectores', zona: 'pie', texto: 'Sectores', ruta: null },
+  ...SECTORES_INICIALES.map((x, n): EnlaceInicial => ({ clave: `p-sector-${n}`, zona: 'pie', texto: x.nombre, ruta: rutaSector(x.nombre), padre: 'p-sectores' })),
 ];
 
 export type ResultadoSitioInicial =
   | { cargado: true; paginas: number; bloques: number; elementos: number; enlaces: number; ficticios: number }
   | { cargado: false; motivo: string };
 
+const VACIO: DatosSector = { sector: null, portada: null, metaTitulo: null, blogCategoriaInicial: null };
+const datosSector = (x: NonNullable<PaginaInicial['sector']>) => aplicarCambiosSector(VACIO, { sector: x.nombre, portada: x.portada, metaTitulo: x.metaTitulo });
+
 /** Revisa el contenido inicial contra el catálogo de bloques y los campos de cada colección (sin tocar la base). */
 export function erroresSitioInicial(): string[] {
   const errores: string[] = [];
-  for (const p of PAGINAS_INICIALES) for (const t of p.bloques) if (!esTipoBloque(t)) errores.push(`${p.ruta}: el bloque «${t}» no está en el catálogo`);
+  for (const p of PAGINAS_INICIALES) {
+    for (const t of p.bloques) if (!esTipoBloque(t)) errores.push(`${p.ruta}: el bloque «${t}» no está en el catálogo`);
+    if (p.sector) {
+      const r = datosSector(p.sector);
+      if (!r.ok) errores.push(`${p.ruta}: ${r.errores.map((x) => x.mensaje).join('; ')}`);
+    }
+  }
+  const rutas = new Set(PAGINAS_INICIALES.map((p) => p.ruta));
+  for (const l of ENLACES_INICIALES) {
+    const t = validarTextoEnlace(l.texto);
+    if (!t.ok) errores.push(`Enlace «${l.texto}»: ${t.mensaje}`);
+    if (l.ruta === null) continue;
+    const r = validarRuta(l.ruta);
+    if (!r.ok) errores.push(`Enlace «${l.texto}»: ${r.mensaje}`);
+    else if (!rutas.has(l.ruta.split('#')[0]!)) errores.push(`Enlace «${l.texto}»: la página ${l.ruta} no está en la landing inicial`);
+  }
   for (const [i, e] of ELEMENTOS_INICIALES.entries()) {
     const r = validarDatos(e.coleccion, e.datos);
     if (!r.ok) errores.push(`${e.coleccion} #${i + 1}: ${r.errores.map((x) => x.mensaje).join('; ')}`);
@@ -84,6 +160,12 @@ export function erroresSitioInicial(): string[] {
  * Carga la landing inicial si el sitio no tiene páginas, menú, pie ni contenido; si ya tiene algo, no toca nada (no
  * pisa lo que armó el superadmin). Todo en una transacción.
  */
+function sectorGuardado(x: NonNullable<PaginaInicial['sector']>) {
+  const r = datosSector(x);
+  if (!r.ok) throw new Error(`${x.nombre}: ${r.errores.map((e) => e.mensaje).join('; ')}`);
+  return { sector: r.datos.sector, portada: { titulo: r.datos.portada!.titulo, texto: r.datos.portada!.texto }, metaTitulo: r.datos.metaTitulo };
+}
+
 export async function cargarSitioInicial(bd: PrismaClient): Promise<ResultadoSitioInicial> {
   const errores = erroresSitioInicial();
   if (errores.length) throw new Error(`El contenido inicial no valida:\n${errores.join('\n')}`);
@@ -98,6 +180,7 @@ export async function cargarSitioInicial(bd: PrismaClient): Promise<ResultadoSit
         data: {
           ruta: p.ruta, idioma: 'es', titulo: p.titulo, estado: 'BORRADOR', metaDescripcion: p.metaDescripcion,
           ...(p.datosEstructurados ? { datosEstructurados: p.datosEstructurados } : {}),
+          ...(p.sector ? { tipo: 'sector', ...sectorGuardado(p.sector) } : {}),
           bloques: { create: p.bloques.map((tipo, orden) => ({ tipo, orden, visible: true })) },
         },
       });
@@ -118,7 +201,7 @@ export async function cargarSitioInicial(bd: PrismaClient): Promise<ResultadoSit
       const grupo = `${l.zona}:${l.padre ?? ''}`;
       hermanos[grupo] = (hermanos[grupo] ?? -1) + 1;
       const creado = await tx.sitioEnlace.create({
-        data: { zona: l.zona, texto: l.texto, ruta: l.ruta, orden: hermanos[grupo]!, visible: true, idioma: 'es', padreId: l.padre ? ids.get(l.padre)! : null },
+        data: { zona: l.zona, texto: l.texto, ruta: l.ruta, orden: hermanos[grupo]!, visible: l.visible !== false, idioma: 'es', padreId: l.padre ? ids.get(l.padre)! : null },
       });
       ids.set(l.clave, creado.id);
     }

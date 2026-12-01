@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   cargarPlataformaInicial, erroresPlataformaInicial, FUENTES_INICIALES, POPUPS_INICIALES, PREGUNTAS_IA_INICIALES, RAPIDAS_INICIALES, TIPOS_REUNION_INICIALES,
 } from './plataforma-inicial.js';
-import { ELEMENTOS_INICIALES } from './sitio-inicial.js';
+import { ELEMENTOS_INICIALES, PAGINAS_INICIALES } from './sitio-inicial.js';
 
 const ejecutar = promisify(execFile);
 const URL_BASE = process.env.DATABASE_URL;
@@ -55,7 +55,7 @@ describe.skipIf(!URL_BASE)('cargar la puesta a punto (pnpm plataforma:inicial)',
 
   it('en un entorno vacío carga cada módulo, oculto o apagado', async () => {
     const r = await cargarPlataformaInicial(bd);
-    expect(r.sitio).toMatchObject({ cargado: true, paginas: 4, elementos: ELEMENTOS_INICIALES.length });
+    expect(r.sitio).toMatchObject({ cargado: true, paginas: PAGINAS_INICIALES.length, elementos: ELEMENTOS_INICIALES.length });
     expect(r.chatbot).toEqual({ cargado: true, cantidad: RAPIDAS_INICIALES.length + FUENTES_INICIALES.length });
     expect(r.popups).toEqual({ cargado: true, cantidad: POPUPS_INICIALES.length });
     expect(r.agenda).toEqual({ cargado: true, cantidad: TIPOS_REUNION_INICIALES.length });
