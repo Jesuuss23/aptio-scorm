@@ -52,7 +52,7 @@ export const SECCIONES_LLAVES: readonly SeccionCatalogo[] = [
         ],
       },
       {
-        codigo: 'culqi', nombre: 'Culqi', enlace: 'https://mipanel.culqi.com', probar: false,
+        codigo: 'culqi', nombre: 'Culqi', enlace: 'https://culqipanel.culqi.com/login', probar: false,
         llaves: [
           { variable: 'CULQI_LLAVE_PUBLICA_PRUEBAS', etiqueta: 'Llave pública de pruebas', formato: 'pk_test_…' },
           { variable: 'CULQI_LLAVE_SECRETA_PRUEBAS', etiqueta: 'Llave secreta de pruebas', formato: 'sk_test_…' },
