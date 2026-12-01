@@ -4,7 +4,7 @@
 // activar o apagar uno no pide publicar. Solo el superadmin (ADR-011).
 import {
   ACCIONES_POPUP, DISPARADORES_POPUP, type DatosPopup, ETIQUETA_ACCION, ETIQUETA_DISPARADOR, ETIQUETA_TIPO_POPUP, FRECUENCIA_MINIMA_DIAS, LIMITES_POPUP, POPUP_NUEVO,
-  PREFIJO_ANCLA_POPUP, PREFIJO_PAGO, textoDisparador, textoPaginas, TIPOS_POPUP, UNIDAD_DISPARADOR, validarPopup,
+  PREFIJO_ANCLA_POPUP, PREFIJO_PAGO, SALIDA_CELULAR, textoDisparador, textoPaginas, TIPOS_POPUP, UNIDAD_DISPARADOR, validarPopup,
 } from '@aptio/schema/popups';
 import { Cabecera } from '@aptio/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -210,7 +210,7 @@ function reglas(b: Borrador): string {
   const dias = Math.max(FRECUENCIA_MINIMA_DIAS, Number(b.frecuenciaDias) || FRECUENCIA_MINIMA_DIAS);
   const valor = Number(b.valorDisparador);
   const cuando = textoDisparador(b.disparador, UNIDAD_DISPARADOR[b.disparador] && Number.isFinite(valor) && b.valorDisparador !== '' ? valor : null);
-  const extra = b.disparador === 'intencion_salida' ? ' En celulares y tabletas no se muestra solo.' : b.disparador === 'clic_elemento' ? ` Se abre con un enlace a #${PREFIJO_ANCLA_POPUP}… en el contenido.` : '';
+  const extra = b.disparador === 'intencion_salida' ? ` En celulares y tabletas sale al bajar el ${SALIDA_CELULAR.desplazamiento} % de la página o a los ${SALIDA_CELULAR.segundos} s de visita, si en esa página no hay otro popup automático.` : b.disparador === 'clic_elemento' ? ` Se abre con un enlace a #${PREFIJO_ANCLA_POPUP}… en el contenido.` : '';
   return `${ETIQUETA_TIPO_POPUP[b.tipo]} en ${paginas.length ? textoPaginas(paginas) : '(sin páginas)'} (${b.idioma === 'en' ? 'inglés' : 'español'}) · ${cuando} · una vez cada ${dias} días por visitante · nunca en ${PREFIJO_PAGO}.${extra}`;
 }
 

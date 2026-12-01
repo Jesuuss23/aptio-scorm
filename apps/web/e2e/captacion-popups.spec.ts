@@ -139,7 +139,7 @@ for (const ancho of [390, 1280]) {
   });
 }
 
-test('el deslizable y la barra son fijos y no roban el foco; el enlace cuenta el clic; en pantalla táctil la salida no se dispara', async ({ browser }) => {
+test('el deslizable y la barra son fijos y no roban el foco; el enlace cuenta el clic; en pantalla táctil la salida cede el paso al otro popup', async ({ browser }) => {
   const contexto = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
   const page = await contexto.newPage();
   const BARRA = popup(5, { nombre: 'Barra', tipo: 'barra', titulo: 'Nuevo: versión en inglés en el mismo paquete', texto: '', boton: 'Ver cómo funciona', accion: 'enlace_interno', enlaceDestino: '/precios', paginas: ['/precios'] });
@@ -168,6 +168,32 @@ test('el deslizable y la barra son fijos y no roban el foco; el enlace cuenta el
   await expect(barra).toHaveCount(0);
   await contexto.close();
 });
+
+for (const via of ['desplazamiento', 'tiempo'] as const) {
+  test(`en el celular, el popup de salida sin otro automático en la página sale por ${via === 'desplazamiento' ? 'bajar el 60 %' : 'los 45 s de visita'}`, async ({ browser }) => {
+    const contexto = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+    const page = await contexto.newPage();
+    if (via === 'tiempo') await page.clock.install();
+    await simularApi(page, { ...SITIO, popupsSitio: [GUIA] });
+    const lista = listo(page);
+    await page.goto('/s/');
+    await lista;
+    const guia = dialogo(page, 'Llévate la guía de microaprendizaje');
+    if (via === 'desplazamiento') {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight * 0.2));
+      await page.waitForTimeout(200);
+      await expect(guia).toHaveCount(0);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    } else {
+      await page.clock.fastForward(44_000);
+      await expect(guia).toHaveCount(0);
+      await page.clock.fastForward(1_500);
+    }
+    await expect(guia).toBeVisible();
+    await expect.poll(() => eventosPopupSim.filter((e) => e.evento === 'impresion').length).toBe(1);
+    await contexto.close();
+  });
+}
 
 test('«Probar en el sitio» abre el popup con #popup-<id> aunque el visitante ya lo haya visto', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

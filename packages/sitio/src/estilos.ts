@@ -66,6 +66,7 @@ section{padding:96px 0}
 .idiomas-escritorio{margin-left:auto}
 .shead .ingresar{margin-left:auto;font-size:14px;padding:10px 16px;white-space:nowrap}
 .idiomas-escritorio~.ingresar{margin-left:0}
+.shead .demo{font-size:14px;padding:10px 16px;white-space:nowrap}
 .nav-celular .idiomas{border-top:1px solid var(--line);margin-top:8px}
 .menu-celular summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-family:var(--f-ui);font-size:14px;font-weight:700;min-height:44px}
 .menu-celular summary::-webkit-details-marker{display:none}
@@ -195,6 +196,7 @@ section{padding:56px 0}
 .hero{padding:40px 0 48px}
 .in{padding:0 16px}
 .shead .in{gap:12px;min-height:64px}
+.shead .demo{display:none}
 .wm{font-size:16px}
 .stage .scene{grid-template-columns:88px minmax(0,1fr);padding:16px;gap:12px}
 .stage .slide b{font-size:20px}

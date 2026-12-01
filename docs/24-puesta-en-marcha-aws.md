@@ -89,7 +89,8 @@ Luego se cambia el modo a real con un despliegue que lleve `-c modoProveedores=r
 ## 6. Crear el primer usuario y verificar CP-105
 
 1. Sembrar los datos iniciales con una tarea efímera sobre la imagen de la API (comando `pnpm db:seed`, con `SEED_CLAVE` definida solo en esa ejecución) o invitar al primer administrador según `docs/manuales/Manual-Sistema.md`. En la nube la semilla corre con `NODE_ENV=production` y por eso **exige `SEED_CLAVE` de al menos 16 caracteres** (distinta de la de desarrollo), **solo corre sobre una base vacía** (no borra nada) y no escribe la clave en el registro. Genera la clave con `openssl rand -base64 24`, entra enseguida como superadmin para configurar su segundo factor y cambia las claves de los usuarios de ejemplo.
-2. Completar CP-105 en el entorno, y anotar el resultado en `docs/ESTADO.md`:
+2. Dejar el panel superadmin con contenido de partida con otra tarea efímera: `pnpm plataforma:inicial`. Carga la landing inicial (Inicio, Producto, cinco landings por sector, Precios, Agendar demo y Contacto) y, en cada módulo vacío, las respuestas rápidas y la base de conocimiento del chatbot, dos popups, el tipo de reunión «Demo de Aptio SCORM» y las preguntas objetivo del SEO para IA. Todo queda en borrador, oculto o apagado, y no pisa lo que ya exista. Después, en el panel: los datos de la empresa en *Sitio › Ajustes*, los precios reales de los planes, el asesor de demos, las cifras y los testimonios reales, y las llaves; luego se publica.
+3. Completar CP-105 en el entorno, y anotar el resultado en `docs/ESTADO.md`:
    - `GET https://<UrlWeb>/api/v1/salud` responde 200 con `baseDatos: ok`.
    - `http://<UrlWeb>/` responde 301 hacia HTTPS.
    - Entrar, crear un proyecto, subir un documento (va al bucket de material cifrado con la clave `alias/aptio-pruebas-datos`) y exportar LOTO en SCORM 1.2.
