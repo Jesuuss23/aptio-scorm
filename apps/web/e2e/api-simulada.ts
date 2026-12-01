@@ -42,6 +42,7 @@ import { crearPasarelasSim, type PasarelasSitioSim } from './pasarelas-simuladas
 import { crearComprobantesSim, type FacturacionSitioSim } from './comprobantes-simulados';
 import { crearCuponesSim } from './cupones-simulados';
 import { crearPruebasSim, type PruebaOrgSim } from './pruebas-simuladas';
+import { crearLlavesSim, type LlavesSitioSim } from './llaves-simuladas';
 import { crearFacturacionOrgSim, type FacturacionOrgSitioSim } from './facturacion-org-simulada';
 import { fechaLima, horaLima } from '@aptio/schema/agenda';
 import { contarPorDia, conversionPaginas, esPeriodoResumen, indicador, repartoOrigen, serieDiaria, type Tramo, validarVisita, ventanaResumen } from '@aptio/schema/resumen-sitio';
@@ -225,6 +226,8 @@ export interface OpcionesSimulacion {
   cobranzaSitio?: CobranzaSitioSim;
   /** SUP-365 · La organización con sesión es de prueba: su medidor, la solo lectura al vencer y la descarga cerrada. */
   pruebaOrg?: PruebaOrgSim;
+  /** HU-1801 · Configuración › Llaves: las variables que el servidor tiene en su .env y si la bóveda está disponible. */
+  llavesSitio?: LlavesSitioSim;
   /** HU-1710 · Las suscripciones del panel de ingresos de Ventas › Planes (sin ellas, todo en 0). */
   ingresosSitio?: IngresosSitioSim;
   /** HU-1711 · Facturación de la organización (plan, medio de pago, datos y comprobantes); el consumo sale de `cuotaSitio`. */
@@ -505,7 +508,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -513,6 +516,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const facturacionOrgSim = crearFacturacionOrgSim(facturacionOrgSitio, () => rol ?? USUARIO.rol, () => cuotasSim.panel('/organizacion/cuota', 'GET', {}, '')?.body ?? null);
   const cobranzaSim = crearCobranzaSim(cobranzaSitio, cuotaSitio?.plan ?? 'productora', () => rol ?? USUARIO.rol);
   const pruebasSim = crearPruebasSim(pruebaOrg, () => [USUARIO.email]);
+  const llavesSim = crearLlavesSim(llavesSitio);
   const enlacesSim = enlacesSitio.map((e) => ({ creadoEn: '2026-11-01T00:00:00.000Z', actualizadoEn: '2026-11-01T00:00:00.000Z', idioma: 'es' as 'es' | 'en', ...e }));
   let enlacesCreados = 0;
   const elementosSim: ElementoSitioSim[] = elementosSitio.map((e) => ({ ficticio: false, idioma: 'es', ...e, datos: { ...e.datos } }));
@@ -1435,6 +1439,12 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (usuario.rol !== 'SUPERADMIN') return responder(403, { codigo: 'SIN_PERMISO', mensaje: 'Tu rol no permite esta acción' });
       const r = agendaSim.panel(ruta, req.method(), (req.postDataJSON() ?? {}) as Record<string, unknown>, new URL(req.url()).searchParams);
       return responder(r.status, r.body);
+    }
+    // HU-1801 · Configuración › Llaves, solo el superadmin.
+    if (ruta.startsWith('/configuracion/llaves')) {
+      if (usuario.rol !== 'SUPERADMIN') return responder(403, { codigo: 'SIN_PERMISO', mensaje: 'Tu rol no permite esta acción' });
+      const r = llavesSim.panel(ruta, req.method(), (['GET', 'DELETE'].includes(req.method()) ? {} : req.postDataJSON() ?? {}) as Record<string, unknown>);
+      if (r) return responder(r.status, r.body);
     }
     // SUP-365 · Ventas › Pruebas y el medidor; con la prueba vencida, la escritura responde 403 PRUEBA_VENCIDA.
     if (ruta.startsWith('/ventas/pruebas')) {

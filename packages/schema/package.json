@@ -69,6 +69,7 @@
     "./pasarelas": "./src/pasarelas.ts",
     "./cuotas": "./src/cuotas.ts",
     "./pruebas": "./src/pruebas.ts",
+    "./llaves": "./src/llaves.ts",
     "./cambio-plan": "./src/cambio-plan.ts",
     "./cobranza": "./src/cobranza.ts",
     "./cupones": "./src/cupones.ts",

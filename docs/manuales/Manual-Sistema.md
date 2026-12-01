@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.01 · 1 de diciembre de 2026**
+**Versión 1.02 · 1 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es como corre hoy el entorno de pruebas (staging).
 
@@ -209,7 +209,8 @@ Todo objeto se guarda con `ServerSideEncryption: aws:kms` y la clave de `KMS_KEY
 | **Archivos** | Cifrados con KMS en buckets privados, solo con URL firmadas de 15 minutos; tipo verificado por contenido y SVG saneado. |
 | **Inyección en la IA** | El material del cliente va escapado y delimitado en `<material_cliente>`. Lo que parece una orden se marca y nunca se obedece. Toda salida de IA se valida contra su esquema antes de guardarse. |
 | **Pagos** | Los webhooks de Stripe y Culqi se aceptan solo con su firma. La app nunca guarda datos completos de tarjeta: solo los 4 últimos dígitos. |
-| **Secretos** | En local, `.env` fuera del repositorio. En la nube, solo en Secrets Manager cifrados con KMS. GitHub despliega con OIDC, sin llaves de AWS. |
+| **Secretos** | En local, `.env` fuera del repositorio. En la nube, solo en Secrets Manager cifrados con KMS. GitHub despliega con OIDC, sin llaves de AWS. Los secretos de arranque (base, Redis, sesión, segundo factor) siempre quedan ahí. |
+| **Bóveda de llaves (HU-1801)** | Las llaves de proveedores que el superadmin guarda en **Configuración › Llaves** van a la tabla `Llave`, cifradas y ligadas al nombre de su variable. En la nube, con cifrado de sobre: la clave KMS `aptio-<entorno>-llaves` (con rotación, se conserva al borrar la pila) da una clave de datos por llave, y solo los roles de la API y del worker pueden descifrar (`BOVEDA_KMS_ID`). En un VPS sin KMS, AES-256-GCM con `BOVEDA_CLAVE_MAESTRA`. La bóveda manda sobre las variables de entorno: la API la aplica al guardar y, como el worker, la vuelve a leer cada minuto. Ninguna respuesta incluye una llave; guardar y eliminar quedan en `Auditoria` (`LLAVE_GUARDADA`, `LLAVE_ELIMINADA`, sin el valor) y avisan por correo a los superadmins. |
 | **Entrada en la nube** | Solo HTTPS (TLS 1.2 o más). El balanceador solo acepta a CloudFront con su cabecera secreta, y la API toma la IP real del visitante con `TRUST_PROXY`. |
 | **Semilla** | Con `NODE_ENV=production` exige `SEED_CLAVE` de 16 caracteres o más, solo corre sobre una base vacía y nunca escribe la clave en el registro. |
 | **Auditoría** | Subidas, ingresos con Google, cambios del sitio, cobros, comprobantes y borrados quedan en `Auditoria`. Los borrados a pedido de un titular guardan solo la huella SHA-256 de su correo. |
@@ -378,6 +379,7 @@ Valores clave de los `.env` (las llaves de proveedores están en `Manual-APIs.md
 | `AWS_REGION`, `S3_BUCKET_NAME`, `S3_BUCKET_RESPALDOS`, `KMS_KEY_ID` | Región, buckets y clave de A.1 |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Del usuario IAM de permisos mínimos. **No** definas `AWS_ENDPOINT` (eso es para LocalStack). |
 | `PROVEEDORES_MODO` | `simulado` o `real` |
+| `BOVEDA_CLAVE_MAESTRA` (API y worker) | `openssl rand -base64 48`, **la misma** en los dos `.env`. Sin ella, el panel de Llaves no deja guardar. Si se pierde o se cambia, las llaves guardadas no se leen: se eliminan y se pegan de nuevo. Guárdala fuera del servidor. |
 | `SMTP_URL`, `CORREO_REMITENTE` | Del proveedor de correo |
 
 ### A.6 Migraciones y datos iniciales
@@ -1119,6 +1121,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.02 | 01-12-2026 | Bóveda de llaves (HU-1801): tabla `Llave` cifrada con la clave KMS `aptio-<entorno>-llaves` en la nube o con `BOVEDA_CLAVE_MAESTRA` en el VPS, que manda sobre las variables de entorno. |
 | 1.01 | 01-12-2026 | La raíz sin sesión lleva a la landing del sitio (función de visor de CloudFront) y el ingreso pasa a `/ingresar`. Carga del sitio inicial con `pnpm sitio:inicial`. |
 | 1.00 | 19-11-2026 | Pasa a `docs/manuales/`. Nueva estructura: arquitectura en AWS CDK como capítulo principal (sa-east-1, con WAF en us-east-1), datos en PostgreSQL, Redis/BullMQ y S3, seguridad (2FA TOTP, CSP, WAF), retención y borrado (material del kit sin proyecto y leads, SUP-139 y SUP-237), copias y recuperación, despliegue y operación. Anexo A con la instalación en un VPS (Ubuntu, PM2, Nginx, PostgreSQL y Redis). Los flujos por función pasan al anexo B. Límites por IP en Redis (SUP-359). |
 | 0.65 y anteriores | hasta 13-11-2026 | `MANUAL-SISTEMA.md` en la raíz; su historial completo está en el historial de git de ese archivo. La 0.90 se armó en la rama `docs/manuales` y no llegó a main: su contenido está incluido en esta 1.00. |

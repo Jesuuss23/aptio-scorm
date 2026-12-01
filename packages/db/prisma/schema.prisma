@@ -1880,3 +1880,18 @@ model PruebaGratuita {
   @@index([estado, venceEn])
 }
 
+/// HU-1801 (ADR-013) · Bóveda de llaves del superadmin: una fila por variable del catálogo (`@aptio/schema/llaves`).
+/// El valor va cifrado (sobre con KMS o con la clave maestra) y nunca se devuelve por la API: solo se prueba o se borra.
+model Llave {
+  id            String    @id @default(uuid()) @db.Uuid
+  /// El nombre de la variable de entorno que reemplaza, p. ej. ANTHROPIC_API_KEY.
+  variable      String    @unique
+  /// `kms1.…` (sobre con KMS) o `c1.…` (clave maestra); ligado a la variable como dato adicional autenticado.
+  cifrado       String
+  guardadaPorId String?   @db.Uuid
+  guardadaEn    DateTime  @default(now())
+  /// La última vez que se probó desde el panel y su resultado (sin la llave).
+  pruebaEn      DateTime?
+  pruebaOk      Boolean?
+  pruebaMensaje String?
+}

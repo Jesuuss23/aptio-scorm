@@ -45,6 +45,16 @@ describe('transcripción', () => {
     await expect(transcriptorDesdeEntorno({ PROVEEDORES_MODO: 'real' }).transcribir(tramo, 'es-US')).rejects.toThrow('GOOGLE_STT_API_KEY');
   });
 
+  it('HU-1801 · la clave se lee en cada uso: la que llega después del arranque vale sin reiniciar', async () => {
+    const env: NodeJS.ProcessEnv = { PROVEEDORES_MODO: 'real' };
+    const t = transcriptorDesdeEntorno(env);
+    expect(t.modelo).toBe('-');
+    await expect(t.transcribir(tramo, 'es-US')).rejects.toThrow('GOOGLE_STT_API_KEY');
+    env.GOOGLE_STT_API_KEY = 'llave-guardada-en-el-panel';
+    expect(t.nombre).toBe('google');
+    expect(t.modelo).not.toBe('-');
+  });
+
   it('cuesta por minuto de audio según el proveedor; el simulado no cuesta', () => {
     expect(costoTranscripcion('google', 150)).toBe(0.04);
     expect(costoTranscripcion('simulado', 150)).toBe(0);

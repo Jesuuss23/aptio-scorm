@@ -51,18 +51,33 @@ export function proveedorAnthropic(o: OpcionesAnthropic = {}): ProveedorTexto {
   };
 }
 
-/** Elige el proveedor según PROVEEDORES_MODO: `simulado` (por defecto, sin red) o `real` (necesita ANTHROPIC_API_KEY). */
+/**
+ * Elige el proveedor según PROVEEDORES_MODO: `simulado` (por defecto, sin red) o `real` (necesita ANTHROPIC_API_KEY).
+ * HU-1801 · En modo real la clave se lee en cada llamada: la guardada en Configuración › Llaves vale sin reiniciar el
+ * worker. El cliente se reutiliza mientras la clave no cambie.
+ */
 export function proveedorDesdeEntorno(entorno: NodeJS.ProcessEnv, simulado: () => ProveedorTexto): ProveedorTexto {
   if ((entorno.PROVEEDORES_MODO ?? 'simulado') === 'simulado') return simulado();
-  return proveedorAnthropic({
-    ...(entorno.ANTHROPIC_API_KEY ? { apiKey: entorno.ANTHROPIC_API_KEY } : {}),
-    modelos: {
-      ANTHROPIC_MODEL_TEXTO: entorno.ANTHROPIC_MODEL_TEXTO,
-      ANTHROPIC_MODEL_RAPIDO: entorno.ANTHROPIC_MODEL_RAPIDO,
-      ANTHROPIC_MODEL_PANTALLAS: entorno.ANTHROPIC_MODEL_PANTALLAS,
-    },
-    ...(entorno.ANTHROPIC_ESFUERZO ? { esfuerzo: entorno.ANTHROPIC_ESFUERZO as Esfuerzo } : {}),
-  });
+  let actual: { clave: string | undefined; proveedor: ProveedorTexto } | undefined;
+  const vigente = (): ProveedorTexto => {
+    const clave = entorno.ANTHROPIC_API_KEY || undefined;
+    if (!actual || actual.clave !== clave) {
+      actual = {
+        clave,
+        proveedor: proveedorAnthropic({
+          ...(clave ? { apiKey: clave } : {}),
+          modelos: {
+            ANTHROPIC_MODEL_TEXTO: entorno.ANTHROPIC_MODEL_TEXTO,
+            ANTHROPIC_MODEL_RAPIDO: entorno.ANTHROPIC_MODEL_RAPIDO,
+            ANTHROPIC_MODEL_PANTALLAS: entorno.ANTHROPIC_MODEL_PANTALLAS,
+          },
+          ...(entorno.ANTHROPIC_ESFUERZO ? { esfuerzo: entorno.ANTHROPIC_ESFUERZO as Esfuerzo } : {}),
+        }),
+      };
+    }
+    return actual.proveedor;
+  };
+  return { nombre: 'anthropic', modeloPara: (variable) => vigente().modeloPara(variable), completar: (pedido) => vigente().completar(pedido) };
 }
 
 /**

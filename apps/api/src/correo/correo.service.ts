@@ -10,27 +10,34 @@ export interface Correo {
 
 /**
  * Envío de correos (invitaciones y cambio de clave). En local usa Mailpit (SMTP_URL); sin SMTP_URL
- * escribe el correo en el registro para no bloquear el desarrollo.
+ * escribe el correo en el registro para no bloquear el desarrollo. HU-1801 · SMTP_URL se lee en cada envío: la llave
+ * guardada en Configuración › Llaves vale desde el siguiente correo, sin reiniciar.
  */
 @Injectable()
 export class CorreoService {
   private readonly log = new Logger('Correo');
-  private readonly transporte?: Transporter;
+  private conexion?: { url: string; transporte: Transporter };
   private readonly remitente: string;
 
   constructor(config: ConfigService) {
-    const smtp = config.get<string>('SMTP_URL');
     this.remitente = config.get<string>('CORREO_REMITENTE') ?? 'no-responder@aptio.test';
-    if (smtp) this.transporte = nodemailer.createTransport(smtp);
+  }
+
+  private get transporte(): Transporter | undefined {
+    const url = process.env.SMTP_URL;
+    if (!url) return undefined;
+    if (this.conexion?.url !== url) this.conexion = { url, transporte: nodemailer.createTransport(url) };
+    return this.conexion.transporte;
   }
 
   async enviar(correo: Correo): Promise<void> {
-    if (!this.transporte) {
+    const transporte = this.transporte;
+    if (!transporte) {
       // En producción no se escribe el cuerpo: lleva enlaces de un solo uso.
       if (process.env.NODE_ENV === 'production') throw new Error('SMTP_URL no definido: no se puede enviar correo');
       this.log.warn(`SMTP_URL no definido. Correo para ${correo.para}: ${correo.asunto}\n${correo.texto}`);
       return;
     }
-    await this.transporte.sendMail({ from: this.remitente, to: correo.para, subject: correo.asunto, text: correo.texto });
+    await transporte.sendMail({ from: this.remitente, to: correo.para, subject: correo.asunto, text: correo.texto });
   }
 }

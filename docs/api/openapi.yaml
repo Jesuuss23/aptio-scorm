@@ -55,6 +55,8 @@ tags:
   description: Leads del sitio con su origen y UTM, el embudo comercial y su envío a CRM o a un webhook firmado; la consulta es solo del superadmin (M17, ADR-011)
 - name: Ventas
   description: Planes y precios de la página de precios; suscripciones y facturación llegan con sus historias. Solo del superadmin (M18, ADR-012)
+- name: Configuración
+  description: Bóveda de llaves de los proveedores (IA, pasarelas, facturación, CRM, correo e ingreso con Google). Solo del superadmin (ADR-013)
 paths:
   /salud:
     get:
@@ -7780,6 +7782,139 @@ paths:
           $ref: '#/components/responses/NoAutenticado'
         '403':
           $ref: '#/components/responses/SinPermiso'
+  /configuracion/llaves:
+    get:
+      tags:
+      - Configuración
+      summary: Las llaves por sección (HU-1801)
+      operationId: get_configuracion_llaves
+      description: |-
+        Solo SUPERADMIN, sin caché. Configuración › Llaves: las secciones del catálogo (`@aptio/schema/llaves`) con cada
+        servicio, dónde conseguir su llave, si tiene prueba automática y el estado de cada llave: `origen` `boveda`
+        (guardada desde el panel; manda), `entorno` (viene del .env o de Secrets Manager) o null (sin configurar), quién y
+        cuándo la guardó y la última prueba. Nunca devuelve el valor de una llave. `boveda.disponible` es false en
+        producción sin BOVEDA_KMS_ID ni BOVEDA_CLAVE_MAESTRA. Una fila guardada que este servidor no puede descifrar trae
+        `guardadaEn` con un `origen` distinto de `boveda`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Llaves'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+  /configuracion/llaves/{variable}:
+    parameters:
+    - name: variable
+      in: path
+      required: true
+      description: La variable de entorno que reemplaza, del catálogo (p. ej. ANTHROPIC_API_KEY)
+      schema:
+        type: string
+        pattern: ^[A-Z0-9_]+$
+    put:
+      tags:
+      - Configuración
+      summary: Guardar una llave (HU-1801)
+      operationId: put_configuracion_llave
+      description: |-
+        Solo SUPERADMIN. Guarda la llave cifrada (sobre con KMS en la nube, o AES-256-GCM con la clave maestra del servidor),
+        ligada a su variable; desde ese momento manda sobre la del entorno en esta API, y el worker y las otras réplicas la
+        toman en menos de un minuto. No se vuelve a mostrar: solo se prueba o se elimina. Auditoría LLAVE_GUARDADA (sin el
+        valor) y aviso por correo a los superadmins activos. 409 LLAVE_GUARDADA si ya hay una: para cambiarla se elimina
+        primero. 503 BOVEDA_NO_DISPONIBLE en producción sin KMS ni clave maestra.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LlaveEntrada'
+      responses:
+        '204':
+          description: Guardada
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          description: NO_ENCONTRADO, la variable no está en el catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: LLAVE_GUARDADA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/NoValido'
+        '503':
+          description: BOVEDA_NO_DISPONIBLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Configuración
+      summary: Eliminar una llave (HU-1801)
+      operationId: delete_configuracion_llave
+      description: |-
+        Solo SUPERADMIN. Borra la llave de la bóveda; vuelve a mandar la del entorno, si hay. Auditoría LLAVE_ELIMINADA y
+        aviso por correo a los superadmins. 404 si no está guardada.
+      responses:
+        '204':
+          description: Eliminada
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          description: NO_ENCONTRADO, fuera del catálogo o no guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /configuracion/llaves/servicios/{servicio}/probar:
+    post:
+      tags:
+      - Configuración
+      summary: Probar las llaves de un servicio (HU-1801)
+      operationId: post_configuracion_llaves_probar
+      description: |-
+        Solo SUPERADMIN. Una llamada mínima al proveedor con la llave que manda hoy (bóveda o entorno): Claude (1 token),
+        la lista de voces de Google Text-to-Speech, el usuario de ElevenLabs, el saldo de Stripe (por cada modo con llave),
+        una lectura del CRM y la conexión SMTP. En PROVEEDORES_MODO=simulado no sale a la red. Los servicios sin prueba
+        automática lo dicen. El resultado queda en las llaves guardadas del servicio; el mensaje nunca trae la llave.
+      parameters:
+      - name: servicio
+        in: path
+        required: true
+        schema:
+          type: string
+          example: anthropic
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoPruebaLlaves'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          description: NO_ENCONTRADO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /ventas/cupones:
     get:
       tags:
@@ -17088,6 +17223,111 @@ components:
         iniciaEn: { type: string, format: date-time }
         venceEn: { type: string, format: date-time }
         ingreso: { type: boolean, description: 'El invitado ya creó su clave' }
+    LlaveEntrada:
+      type: object
+      additionalProperties: false
+      required: [valor]
+      properties:
+        valor:
+          type: string
+          writeOnly: true
+          maxLength: 4096
+          description: La llave tal como la da el proveedor; sin espacios internos ni caracteres de control. SMTP_URL empieza con smtp:// o smtps://
+    EstadoLlave:
+      type: object
+      required: [variable, etiqueta, origen, guardadaEn, guardadaPor, prueba]
+      properties:
+        variable:
+          type: string
+          example: ANTHROPIC_API_KEY
+        etiqueta:
+          type: string
+          example: API key
+        formato:
+          type: string
+          example: sk-ant-…
+        origen:
+          type: string
+          enum: [boveda, entorno]
+          nullable: true
+        guardadaEn:
+          type: string
+          format: date-time
+          nullable: true
+        guardadaPor:
+          type: string
+          nullable: true
+        prueba:
+          type: object
+          nullable: true
+          required: [en, ok, mensaje]
+          properties:
+            en:
+              type: string
+              format: date-time
+            ok:
+              type: boolean
+            mensaje:
+              type: string
+    Llaves:
+      type: object
+      required: [boveda, secciones]
+      properties:
+        boveda:
+          type: object
+          required: [disponible, modo]
+          properties:
+            disponible:
+              type: boolean
+            modo:
+              type: string
+              enum: [kms, clave, desarrollo]
+              nullable: true
+        secciones:
+          type: array
+          items:
+            type: object
+            required: [codigo, nombre, servicios]
+            properties:
+              codigo:
+                type: string
+                enum: [ia, pasarelas, facturacion, crm, correo, google]
+              nombre:
+                type: string
+                example: IA
+              servicios:
+                type: array
+                items:
+                  type: object
+                  required: [codigo, nombre, enlace, probar, llaves]
+                  properties:
+                    codigo:
+                      type: string
+                      example: anthropic
+                    nombre:
+                      type: string
+                      example: Claude (Anthropic)
+                    enlace:
+                      type: string
+                      format: uri
+                    probar:
+                      type: boolean
+                    llaves:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/EstadoLlave'
+    ResultadoPruebaLlaves:
+      type: object
+      required: [ok, modo, mensaje]
+      properties:
+        ok:
+          type: boolean
+        modo:
+          type: string
+          enum: [simulado, real]
+        mensaje:
+          type: string
+          example: Claude respondió con claude-opus-5-5
     ListaPruebas:
       type: object
       required: [pruebas]

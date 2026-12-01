@@ -38,6 +38,7 @@ import { VentasPasarelas } from './vistas/VentasPasarelas';
 import { VentasPlanes } from './vistas/VentasPlanes';
 import { VentasSuscripciones } from './vistas/VentasSuscripciones';
 import { VentasPruebas } from './vistas/VentasPruebas';
+import { ConfiguracionLlaves } from './vistas/ConfiguracionLlaves';
 import { AvisoPrueba } from './vistas/AvisoPrueba';
 import { CobranzaContexto, EVENTO_COBRANZA, PruebaContexto } from './cobranza';
 import { AvisoCobranza } from './vistas/AvisoCobranza';
@@ -111,7 +112,7 @@ export function App() {
     // desde la HU-1702, también «Ventas».
     const inicio = usuario && VEN_SITIO.includes(usuario.rol) ? '/sitio' : '/';
     if (usuario && camino === '/ingresar') navegar(inicio);
-    else if (usuario && inicio === '/sitio' && !camino.startsWith('/sitio') && !camino.startsWith('/captacion') && !camino.startsWith('/ventas')) navegar('/sitio');
+    else if (usuario && inicio === '/sitio' && !camino.startsWith('/sitio') && !camino.startsWith('/captacion') && !camino.startsWith('/ventas') && !camino.startsWith('/configuracion')) navegar('/sitio');
   }, [usuario, camino]);
 
   if (camino === '/clave') return <NuevaClave token={new URLSearchParams(busqueda).get('token') ?? ''} />;
@@ -212,6 +213,8 @@ export function App() {
         <VentasSuscripciones />
       ) : vista?.activo === '/ventas/pruebas' && veSitio ? (
         <VentasPruebas />
+      ) : vista?.activo === '/configuracion/llaves' && veSitio ? (
+        <ConfiguracionLlaves />
       ) : vista?.activo === '/ventas/pasarelas' && veSitio ? (
         <VentasPasarelas />
       ) : vista?.activo === '/ventas/facturacion' && veSitio ? (

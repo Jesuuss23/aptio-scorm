@@ -18,8 +18,6 @@ type Jwk = JsonWebKey & { kid?: string };
 @Injectable()
 export class GoogleService {
   private readonly log = new Logger('Google');
-  private readonly clientId: string | undefined;
-  private readonly clientSecret: string | undefined;
   readonly redirectUri: string;
   private claves: { lista: Jwk[]; hasta: number } | null = null;
   /** Se reemplaza en las pruebas para simular a Google. */
@@ -31,9 +29,16 @@ export class GoogleService {
     private readonly auth: AuthService,
     private readonly baseDatos: BaseDatosService,
   ) {
-    this.clientId = config.get<string>('GOOGLE_CLIENT_ID') || undefined;
-    this.clientSecret = config.get<string>('GOOGLE_CLIENT_SECRET') || undefined;
     this.redirectUri = config.get<string>('GOOGLE_REDIRECT_URI') || `${this.sesion.urlWeb}/api/v1/auth/google/callback`;
+  }
+
+  /** HU-1801 · Se leen en cada uso: la llave guardada en Configuración › Llaves vale sin reiniciar. */
+  private get clientId(): string | undefined {
+    return process.env.GOOGLE_CLIENT_ID || undefined;
+  }
+
+  private get clientSecret(): string | undefined {
+    return process.env.GOOGLE_CLIENT_SECRET || undefined;
   }
 
   get disponible(): boolean {

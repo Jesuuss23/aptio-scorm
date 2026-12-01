@@ -150,6 +150,21 @@ describe('HU-1405 · buckets privados y cifrados con KMS', () => {
     t.resourceCountIs('AWS::CloudFront::OriginAccessControl', 1);
     for (const k of recursos(t, 'AWS::KMS::Key')) expect(k.Properties.EnableKeyRotation).toBe(true);
   });
+
+  it('HU-1801 · la bóveda de llaves tiene su propia clave KMS, que se conserva, y la API y el worker la usan', () => {
+    const alias = recursos(t, 'AWS::KMS::Alias').find((a) => a.Properties.AliasName === 'alias/aptio-pruebas-llaves')!;
+    expect(alias).toBeDefined();
+    const id = alias.Properties.TargetKeyId['Fn::GetAtt'][0];
+    expect(t.toJSON().Resources[id].DeletionPolicy).toBe('Retain');
+    const tareas = recursos(t, 'AWS::ECS::TaskDefinition').flatMap((d) => d.Properties.ContainerDefinitions as any[]);
+    for (const nombre of ['api', 'worker']) {
+      const c = tareas.find((x) => x.Name === nombre)!;
+      expect(JSON.stringify(c.Environment.find((v: { Name: string }) => v.Name === 'BOVEDA_KMS_ID').Value)).toContain(id);
+    }
+    const politicas = JSON.stringify(recursos(t, 'AWS::IAM::Policy').map((p) => p.Properties.PolicyDocument));
+    expect(politicas).toContain('kms:GenerateDataKey*');
+    expect(politicas.split(id).length).toBeGreaterThan(2);
+  });
 });
 
 describe('HU-1405 · cero secretos en texto plano', () => {

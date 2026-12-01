@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.00 · 19 de noviembre de 2026**
+**Versión 1.01 · 1 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -32,10 +32,12 @@ Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM
 
 ## 1. Dónde van las variables
 
+**Lo más simple: el panel.** El superadmin pega cada llave en **Configuración › Llaves** (HU-1801), en su sección: IA (Anthropic, Google Text-to-Speech y Speech-to-Text, ElevenLabs), Pasarelas (Stripe y Culqi, de pruebas y de producción), Facturación (Mifact), CRM (HubSpot, Pipedrive y Zoho), Correo (`SMTP_URL`) e Ingreso con Google. La llave queda cifrada, no se vuelve a mostrar y vale al instante, sin desplegar; para cambiarla se elimina y se guarda la nueva. «Probar» confirma que funciona en Anthropic, Google Text-to-Speech, ElevenLabs, Stripe, los tres CRM y el SMTP. Una llave del panel manda sobre la del entorno; si no hay en el panel, vale la variable de entorno de siempre:
+
 | Entorno | Dónde | Notas |
 | --- | --- | --- |
 | Nube (AWS, pruebas y producción) | AWS Secrets Manager, secreto `aptio-<entorno>-aplicacion` | Nunca en el repositorio ni en GitHub. Después de cambiar una llave, fuerza un despliegue nuevo de la API y del worker (`docs/24-puesta-en-marcha-aws.md`, paso 5). |
-| VPS de pruebas | Archivos `.env` del servidor, fuera del repositorio | Ver el anexo VPS de `Manual-Sistema.md`. |
+| VPS de pruebas | Archivos `.env` del servidor, fuera del repositorio | Ver el anexo VPS de `Manual-Sistema.md`. Para usar el panel de Llaves, define antes `BOVEDA_CLAVE_MAESTRA` (la misma en la API y en el worker). |
 | Local | `apps/api/.env`, `apps/worker/.env` y `packages/db/.env` | Copias de los `.env.example`; no se suben al repositorio. |
 
 El sistema funciona sin llaves en **modo simulado** (`PROVEEDORES_MODO=simulado`): la IA responde con el caso LOTO grabado y la voz devuelve silencio. Para usar los servicios reales, el worker y la API corren con `PROVEEDORES_MODO=real`.
@@ -346,4 +348,5 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.01 | 01-12-2026 | Las llaves también se guardan en el panel, en **Configuración › Llaves** (HU-1801), y mandan sobre las variables de entorno. Los costos referenciales no se volvieron a consultar. |
 | 1.00 | 19-11-2026 | Primera versión: amplía `apiskey.md` con planes, costos referenciales, límites de uso y verificación de cada servicio, y agrega los servicios previstos. |

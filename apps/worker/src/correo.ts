@@ -15,17 +15,19 @@ export interface Correo {
 }
 export type EnviarCorreo = (correo: Correo) => Promise<void>;
 
+/** HU-1801 · SMTP_URL se lee en cada envío: la llave guardada en Configuración › Llaves vale sin reiniciar el worker. */
 export function correoDesdeEntorno(env: NodeJS.ProcessEnv = process.env): EnviarCorreo {
-  const remitente = env.CORREO_REMITENTE ?? 'no-responder@aptio.test';
-  if (!env.SMTP_URL) {
-    return async (c) => {
+  let conexion: { url: string; transporte: ReturnType<typeof nodemailer.createTransport> } | undefined;
+  return async (c) => {
+    const remitente = env.CORREO_REMITENTE ?? 'no-responder@aptio.test';
+    const url = env.SMTP_URL;
+    if (!url) {
       if (env.NODE_ENV === 'production') throw new Error('SMTP_URL no definido: no se puede enviar correo');
       console.warn(`SMTP_URL no definido. Correo para ${c.para}: ${c.asunto}\n${c.texto}`);
-    };
-  }
-  const transporte = nodemailer.createTransport(env.SMTP_URL);
-  return async (c) => {
-    await transporte.sendMail({
+      return;
+    }
+    if (conexion?.url !== url) conexion = { url, transporte: nodemailer.createTransport(url) };
+    await conexion.transporte.sendMail({
       from: remitente, to: c.para, subject: c.asunto, text: c.texto, ...(c.copia ? { cc: c.copia } : {}),
       ...(c.calendario ? { icalEvent: { method: c.calendario.metodo, filename: c.calendario.archivo, content: c.calendario.contenido } } : {}),
       ...(c.adjuntos?.length ? { attachments: c.adjuntos.map((a) => ({ filename: a.archivo, content: typeof a.contenido === 'string' ? a.contenido : Buffer.from(a.contenido), contentType: a.mime })) } : {}),

@@ -28,6 +28,7 @@ import { LimitadorModule } from './comun/limitador.js';
 import { SitioModule } from './sitio/sitio.module.js';
 import { CaptacionModule } from './captacion/captacion.module.js';
 import { VentasModule } from './ventas/ventas.module.js';
+import { LlavesModule } from './llaves/llaves.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,8 @@ import { VentasModule } from './ventas/ventas.module.js';
     BaseDatosModule,
     LimitadorModule,
     CorreoModule,
+    // HU-1801 · La bóveda de llaves se pone sobre el entorno antes que el resto lea sus llaves.
+    LlavesModule,
     AuthModule,
     UsuariosModule,
     TrabajosModule,

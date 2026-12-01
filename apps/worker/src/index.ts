@@ -54,7 +54,12 @@ import { TAREA_KIT } from '@aptio/schema/extraccion-kit';
 import { TAREA_GRABACION, TAREA_LIMPIAR } from '@aptio/schema/grabacion';
 import { borrarDocumentosVencidos, COLA_MANTENIMIENTO, PATRON_BORRADO, TAREA_BORRADO } from './retencion.js';
 import { CADA_PRUEBAS_MS, revisarPruebas, TAREA_PRUEBAS } from './pruebas.js';
+import { CADA_RECARGA_LLAVES_MS, crearRecargaLlaves } from './llaves.js';
 
+// HU-1801 · Antes que nada, la bóveda de llaves sobre el entorno; luego se vuelve a leer cada minuto.
+const llaves = crearRecargaLlaves(prisma);
+await llaves.recargar();
+const relojLlaves = setInterval(() => void llaves.recargar(), CADA_RECARGA_LLAVES_MS);
 const redis = crearRedis();
 // HU-1403 · Aviso por correo al llegar al límite de gasto (no detiene ni demora el trabajo).
 configurarAvisoLimite(correoDesdeEntorno(process.env));
@@ -144,7 +149,9 @@ await mantenimiento.upsertJobScheduler(TAREA_PRUEBAS, { every: CADA_PRUEBAS_MS }
 // HU-1712 · Cada 10 minutos consulta en el OSE real el estado de los comprobantes pendientes.
 await mantenimiento.upsertJobScheduler(TAREA_CONSULTAR_COMPROBANTES, { every: CADA_CONSULTAR_COMPROBANTES_MS }, { name: TAREA_CONSULTAR_COMPROBANTES });
 const depsComprobantes: DependenciasComprobantes = {
-  proveedores: proveedoresOseDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), enviar: correoDesdeEntorno(process.env),
+  // HU-1801 · Se arman en cada uso: el MIFACT_TOKEN guardado en Configuración › Llaves vale sin reiniciar.
+  get proveedores() { return proveedoresOseDesdeEntorno(process.env); },
+  subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), enviar: correoDesdeEntorno(process.env),
 };
 // Al arrancar, la última versión que no quedó lista (anterior a la HU-1508 o con un trabajo perdido) se pre-renderiza.
 const pendiente = await versionPendienteDePrerender(prisma);
@@ -239,6 +246,7 @@ for (const t of trabajadores) {
 console.log(`Worker escuchando las colas ${[...COLAS, COLA_MANTENIMIENTO, COLA_CRM, COLA_AGENDA, COLA_SUSCRIPCIONES].join(', ')} en ${opcionesRedis().host}:${opcionesRedis().port}`);
 
 async function cerrar() {
+  clearInterval(relojLlaves);
   await Promise.all([...trabajadores.map((t) => t.close()), mantenedor.close(), mantenimiento.close(), crm.close(), agenda.close(), suscripciones.close(), comprobantes.close(), colaComprobantes.close(), colaSuscripciones.close()]);
   await cerrarOcr();
   redis.disconnect();
