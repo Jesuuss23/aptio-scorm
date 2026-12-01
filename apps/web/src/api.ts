@@ -853,6 +853,16 @@ export interface PagoRenovacion { renovacion: Renovacion; pago?: PagoCompra; sus
 export interface Cobranza {
   estado: 'AL_DIA' | 'PAGO_PENDIENTE' | 'SUSPENDIDA'; total: number | null; moneda: 'PEN' | 'USD' | null; finPeriodo: string | null; suspensionEn: string | null; puedePagar: boolean; regularizar: string;
 }
+/** HU-1801 · Configuración › Llaves: el estado de cada llave, nunca su valor. */
+export interface EstadoLlave {
+  variable: string; etiqueta: string; formato?: string; origen: 'boveda' | 'entorno' | null; guardadaEn: string | null; guardadaPor: string | null;
+  prueba: { en: string; ok: boolean; mensaje: string } | null;
+}
+export interface ServicioLlaves { codigo: string; nombre: string; enlace: string; probar: boolean; llaves: EstadoLlave[] }
+export interface SeccionLlaves { codigo: string; nombre: string; servicios: ServicioLlaves[] }
+export interface Llaves { boveda: { disponible: boolean; modo: 'kms' | 'clave' | 'desarrollo' | null }; secciones: SeccionLlaves[] }
+export interface PruebaLlaves { ok: boolean; modo: 'simulado' | 'real'; mensaje: string }
+
 /** SUP-365 · Usuarios de prueba: Ventas › Pruebas del superadmin y el medidor de la organización. */
 export interface PruebaVenta {
   id: string; organizacionId: string; organizacion: string; correo: string; nombre: string; rol: Exclude<Rol, 'SUPERADMIN'>; dias: number; capsulas: number; usadas: number;
@@ -1166,6 +1176,11 @@ export const api = {
   pruebas: () => pedir<{ pruebas: PruebaVenta[] }>('/ventas/pruebas'),
   invitarPrueba: (d: InvitacionPrueba) => pedir<PruebaVenta>('/ventas/pruebas', json(d)),
   extenderPrueba: (id: string, dias: number) => pedir<PruebaVenta>(`/ventas/pruebas/${id}/extender`, json({ dias })),
+  // HU-1801 · Configuración › Llaves (solo el superadmin).
+  llaves: () => pedir<Llaves>('/configuracion/llaves'),
+  guardarLlave: (variable: string, valor: string) => pedir<void>(`/configuracion/llaves/${encodeURIComponent(variable)}`, json({ valor }, 'PUT')),
+  eliminarLlave: (variable: string) => pedir<void>(`/configuracion/llaves/${encodeURIComponent(variable)}`, { method: 'DELETE' }),
+  probarLlaves: (servicio: string) => pedir<PruebaLlaves>(`/configuracion/llaves/servicios/${encodeURIComponent(servicio)}/probar`, { method: 'POST' }),
   pruebaOrg: () => pedir<PruebaOrg>('/organizacion/prueba'),
   // HU-1708 · Cobranza y suspensión
   cobranza: () => pedir<Cobranza>('/organizacion/cobranza'),

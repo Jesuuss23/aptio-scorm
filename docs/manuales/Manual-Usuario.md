@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.01 · 1 de diciembre de 2026**
+**Versión 1.02 · 1 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -170,6 +170,7 @@ Cada capítulo dice qué hace ese rol, en qué orden y por qué. Los enlaces lle
 | 5 | [Leads y CRM](#191-leads-y-crm) | Sigue cada lead y envíalo al CRM; borra los datos de quien lo pida | Ventas trabaja ordenado y se cumple la Ley 29733 |
 | 6 | [Planes](#201-planes-y-precios), [pasarelas](#204-pasarelas-de-pago) y [cupones](#206-cupones-y-convenios) | Define qué se vende, a qué precio y cómo se cobra | La página de precios cobra sola |
 | 7 | [Ingresos](#202-ingresos-del-mes), [suscripciones](#203-suscripciones) y [comprobantes](#205-comprobantes-electrónicos) | Revisa el negocio y la facturación SUNAT | Cada cobro queda facturado y visible |
+| 8 | [Llaves](#207-llaves-de-los-proveedores) | Guarda las llaves de IA, pagos, facturación, CRM, correo y Google | El sistema usa los servicios reales sin que nadie vea las llaves |
 
 ![Páginas del sitio](capturas/superadmin-sitio-paginas.png)
 
@@ -1667,6 +1668,34 @@ En **Ventas › Facturación**, la pestaña **Cupones** lista los cupones de cam
 
 Los descuentos son siempre en porcentaje: por ahora no hay descuentos por un monto fijo, ni pruebas gratis, ni cupones para cápsulas adicionales o cambios de plan. Un cupón del 100 % no se puede pagar en línea. Todo queda registrado y se usa con el teclado.
 
+### 20.7 Llaves de los proveedores
+
+**Qué es.** El lugar donde guardas las llaves de los servicios que usa Aptio SCORM: la IA, las pasarelas de pago, la facturación electrónica, los CRM, el correo y el ingreso con Google.
+
+**Por qué.** Para poner o cambiar una llave sin pedir ayuda técnica, y sin que nadie, ni tú, pueda volver a verla.
+
+**Cómo se usa.**
+
+En **Configuración › Llaves** hay una pestaña por sección: **IA**, **Pasarelas**, **Facturación**, **CRM**, **Correo** e **Ingreso con Google**. Te mueves entre ellas con un clic o con las flechas del teclado. Cada servicio tiene su tarjeta con el botón **Conseguir la llave**, que abre la página del proveedor donde la creas.
+
+Cada llave muestra su estado:
+
+- **Guardada ✓:** la pusiste aquí. Se ve la fecha y quién la guardó, nunca la llave.
+- **Desde el servidor (.env):** el sistema usa la que dejó el equipo técnico en el servidor. Si guardas una aquí, la tuya pasa a mandar.
+- **Sin configurar:** no hay llave; ese servicio no funciona hasta que la pongas.
+
+Para guardar una llave:
+
+1. Copia la llave en la página del proveedor.
+2. Pégala en su campo (los caracteres se ven como puntos) y pulsa **Guardar**.
+3. La llave queda **Guardada ✓** y el campo desaparece. Desde ese momento el sistema la usa, sin reiniciar nada.
+
+Una llave guardada **no se puede ver ni editar**: solo **Probar** o **Eliminar**. Para cambiarla, pulsa **Eliminar**, confirma con **Sí, eliminar** y pega la nueva. Al eliminarla, si el servidor tiene una en su .env, se vuelve a usar esa.
+
+**Probar** hace una consulta mínima al proveedor y te dice si la llave funciona, sin mostrarla. Algunos servicios (Culqi, Mifact, Speech-to-Text y el ingreso con Google) todavía no tienen prueba automática: los verás funcionar al usarlos.
+
+Cada vez que alguien guarda o elimina una llave, todos los superadmins reciben un correo con quién lo hizo y cuándo. Si no reconoces el cambio, elimina la llave y cámbiala en la página del proveedor. Si el panel dice que el servidor **todavía no puede guardar llaves**, pide al equipo técnico que lo prepare; mientras tanto se usan las del servidor. Todo se usa con el teclado.
+
 ## 21. Plan y facturación de tu organización (administrador)
 
 ### 21.1 Cápsulas del mes
@@ -1844,6 +1873,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.02 | 01-12-2026 | Nuevo módulo **Configuración › Llaves** del superadmin (§20.7): guardar una vez, nunca ver, probar y eliminar. |
 | 1.01 | 01-12-2026 | La dirección principal muestra el sitio comercial a quien no ha ingresado y el ingreso pasa a `/ingresar`, con el botón **Ingresar** en el sitio. Sitio inicial en borrador para el superadmin. |
 | 1.00 | 19-11-2026 | Pasa a `docs/manuales/`. Organizado por los 6 roles más el visitante y comprador, con qué es, por qué y cómo se usa cada módulo, y capturas del caso LOTO. Suma arrastrar y soltar en clasificar y ordenar, el glosario, la ayuda y el panel de accesibilidad de la cápsula, las letras del kit dentro del paquete, la reutilización de pantallas al continuar, la retención de leads y del material del kit, y el borrado a pedido del titular. |
 | 0.65 y anteriores | hasta 13-11-2026 | `MANUAL-USUARIO.md` en la raíz; su historial completo está en el historial de git de ese archivo. La 0.90 se armó en la rama `docs/manuales` y no llegó a main: su contenido está incluido en esta 1.00. |

@@ -330,9 +330,9 @@ M16–M18 son de la fase comercial: su especificación (reglas RN-16, RN-17 y RN
 - **Reglas:**
   - RN-13-1: costo por SCORM = horas × tarifa + IA por API × tipo de cambio + licencias del mes ÷ SCORM al mes.
   - RN-13-2: cambiar de proveedor no rehace nada ya generado; aplica a lo próximo.
-  - RN-13-3: las claves nunca se muestran; solo "configurada sí o no".
-- **Datos:** TrabajoIA, ConfigProveedor, ParametrosNegocio, MedicionProceso.
-- **API:** `/costos`, `/negocio/*`, `/conexiones-ia/*`.
+  - RN-13-3 (cambiada por ADR-013, HU-1801): las llaves se guardan en Configuración › Llaves (solo el superadmin), cifradas, y nunca se vuelven a mostrar; solo se prueban o se eliminan. Si no hay llave en la bóveda, vale la variable de entorno. Los secretos de arranque siguen en el entorno.
+- **Datos:** TrabajoIA, ConfigProveedor, ParametrosNegocio, MedicionProceso, Llave.
+- **API:** `/costos`, `/negocio/*`, `/conexiones-ia/*`, `/configuracion/llaves/*`.
 - **Demo:** cargar las horas medidas de un proyecto y ver la rentabilidad con datos reales.
 
 ## M14 Recursos y biblioteca

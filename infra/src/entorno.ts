@@ -103,6 +103,13 @@ export class EntornoStack extends Stack {
       enableKeyRotation: true,
       removalPolicy: RemovalPolicy.RETAIN,
     });
+    // HU-1801 (ADR-013) · La bóveda de llaves del superadmin: cifrado de sobre, una clave de datos por llave.
+    const claveLlaves = new kms.Key(this, 'ClaveLlaves', {
+      alias: `alias/${nombre('llaves')}`,
+      description: `Aptio SCORM ${c.entorno}: llaves de proveedores guardadas desde Configuración › Llaves (ADR-013)`,
+      enableKeyRotation: true,
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
     const claveWeb = new kms.Key(this, 'ClaveWeb', {
       alias: `alias/${nombre('web')}`,
       description: `Aptio SCORM ${c.entorno}: archivos de la web estática`,
@@ -397,6 +404,7 @@ export class EntornoStack extends Stack {
       S3_BUCKET_NAME: bucketMaterial.bucketName,
       S3_BUCKET_RESPALDOS: bucketRespaldos.bucketName,
       KMS_KEY_ID: claveDatos.keyArn,
+      BOVEDA_KMS_ID: claveLlaves.keyArn,
       REDIS_HOST: redis.attrPrimaryEndPointAddress,
       REDIS_PORT: redis.attrPrimaryEndPointPort,
       REDIS_TLS: 'true',
@@ -431,6 +439,7 @@ export class EntornoStack extends Stack {
       bucketRespaldos.grantReadWrite(tarea.taskRole);
       bucketRespaldos.grantDelete(tarea.taskRole);
       claveDatos.grantEncryptDecrypt(tarea.taskRole);
+      claveLlaves.grantEncryptDecrypt(tarea.taskRole);
     };
 
     // API

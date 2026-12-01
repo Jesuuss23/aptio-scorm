@@ -2243,6 +2243,49 @@ Y si SUNAT lo rechaza (104), queda rechazado con el motivo y no se envía
 
 Subtareas sugeridas: Backend, Worker, Frontend, Infraestructura.
 
+### HU-1801 · Módulo Llaves del superadmin (ADR-013)
+
+Como superadmin de la plataforma, quiero guardar desde el panel las llaves de los proveedores, separadas por sección (IA, pasarelas, facturación, CRM, correo e ingreso con Google), sin que se vuelvan a mostrar, para configurar el sistema sin desplegar y sin exponer las llaves.
+
+**CP-164 · Guardar una vez y nunca ver**
+
+```gherkin
+Dado el superadmin en Configuración › Llaves, sección IA, sin llave de Claude
+Cuando pega la llave y la guarda
+Entonces la llave queda «Guardada ✓» con la fecha y quién la puso, sin campo ni valor en la página
+Y la fila de la base no tiene la llave en claro
+Y queda LLAVE_GUARDADA en la auditoría, sin el valor, con un correo a los superadmins
+Y guardar otra vez la misma llave responde 409 LLAVE_GUARDADA
+```
+
+**CP-165 · La bóveda manda sobre el .env**
+
+```gherkin
+Dado una llave en el .env del servidor
+Cuando el superadmin guarda otra en la bóveda
+Entonces la API la usa desde ese momento y el worker en menos de un minuto, sin reiniciar
+Y al eliminarla (con confirmación) vuelve a usarse la del .env
+```
+
+**CP-166 · Probar sin mostrar**
+
+```gherkin
+Dado una llave guardada o en el .env
+Cuando el superadmin pulsa «Probar» en su servicio
+Entonces el sistema hace una llamada mínima al proveedor y dice si funcionó, sin la llave en la respuesta
+Y en modo simulado no sale a la red
+```
+
+**CP-167 · Solo el superadmin**
+
+```gherkin
+Dado un administrador de una organización
+Cuando pide /configuracion/llaves
+Entonces la API responde 403 y el menú no muestra Llaves
+```
+
+Subtareas sugeridas: Backend, Worker, Frontend, Infraestructura.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

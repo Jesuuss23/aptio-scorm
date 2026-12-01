@@ -14,7 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
-| ADR-013 | Módulo Llaves del superadmin (IA, pasarelas, facturación, CRM, correo), IA en tres roles (planificar, ejecutar, revisar) y presupuesto de IA por plan (modifica RN-13-3 y la decisión 12 de `CLAUDE.md`) | Propuesta (2026-12-01) |
+| ADR-013 | Módulo Llaves del superadmin (IA, pasarelas, facturación, CRM, correo), IA en tres roles (planificar, ejecutar, revisar) y presupuesto de IA por plan (modifica RN-13-3 y la decisión 12 de `CLAUDE.md`) | Decisión 1 (Llaves) aprobada y entregada (HU-1801); 2 a 4 en propuesta (2026-12-01) |
 
 ---
 
@@ -212,4 +212,10 @@
   2. Al agotar el presupuesto, ¿se frena o se cobra el excedente? Recomiendo frenar y que el superadmin amplíe a pedido. Cobrar excedentes exige cambios en la facturación SUNAT.
   3. ¿Se permiten llaves propias por organización? Recomiendo que no en esta etapa.
   4. ¿Qué presupuesto lleva cada plan? Es un dato de negocio: no se completa aquí y entra como supuesto con el campo vacío (sin tope) hasta que lo definas.
-- **Estado:** propuesta el 2026-12-01. Al aprobarse se empieza por HU-1801.
+- **Estado:** propuesta el 2026-12-01. La decisión 1 (módulo Llaves) la pidió y aprobó el responsable del producto ese día y se entregó como HU-1801; las decisiones 2 a 4 y sus preguntas abiertas siguen en propuesta.
+- **Cómo quedó HU-1801:**
+  - Menú **Configuración › Llaves**, una pestaña por sección. Cada llave es la misma variable de entorno que el sistema ya leía (catálogo en `@aptio/schema/llaves`), y «Probar» va por servicio.
+  - Tabla `Llave` con una fila por variable: el texto cifrado lleva dentro la clave de datos cifrada por KMS (`kms1.…`) y la variable va como dato adicional autenticado; la sección y el servicio salen del catálogo.
+  - Tres modos: KMS con `BOVEDA_KMS_ID` (la nube, clave `aptio-<entorno>-llaves`); clave maestra con `BOVEDA_CLAVE_MAESTRA` para un servidor propio sin KMS (SUP-366); y una clave de desarrollo fuera de producción. En producción sin ninguna de las dos el panel no deja guardar y se usan las del entorno.
+  - La API pone la bóveda sobre su entorno al arrancar y al guardar; el worker y las otras réplicas la vuelven a leer cada minuto. Los proveedores leen su llave en cada uso.
+  - Pendiente: pasar `CrmConexion.secreto` (el secreto HMAC del webhook) a la bóveda.

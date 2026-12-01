@@ -87,14 +87,25 @@ export const transcriptorSimulado: ProveedorTranscripcion = {
   },
 };
 
-/** En modo real sin clave no se inventa texto: el material queda en error con el motivo. */
+/**
+ * En modo real sin clave no se inventa texto: el material queda en error con el motivo. HU-1801 · La clave se lee en
+ * cada transcripción: la guardada en Configuración › Llaves vale sin reiniciar el worker.
+ */
 export function transcriptorDesdeEntorno(entorno: NodeJS.ProcessEnv): ProveedorTranscripcion {
   if ((entorno.PROVEEDORES_MODO ?? 'simulado') === 'simulado') return transcriptorSimulado;
-  if (!entorno.GOOGLE_STT_API_KEY) {
-    return {
-      nombre: 'google', modelo: '-',
-      transcribir: async () => { throw new TranscripcionNoDisponible('Falta la clave de Google Speech-to-Text (GOOGLE_STT_API_KEY)'); },
-    };
-  }
-  return transcriptorGoogle({ apiKey: entorno.GOOGLE_STT_API_KEY, ...(entorno.GOOGLE_STT_MODELO ? { modelo: entorno.GOOGLE_STT_MODELO } : {}) });
+  let actual: { clave: string | undefined; proveedor: ProveedorTranscripcion } | undefined;
+  const vigente = (): ProveedorTranscripcion => {
+    const clave = entorno.GOOGLE_STT_API_KEY || undefined;
+    if (actual && actual.clave === clave) return actual.proveedor;
+    const proveedor: ProveedorTranscripcion = clave
+      ? transcriptorGoogle({ apiKey: clave, ...(entorno.GOOGLE_STT_MODELO ? { modelo: entorno.GOOGLE_STT_MODELO } : {}) })
+      : { nombre: 'google', modelo: '-', transcribir: async () => { throw new TranscripcionNoDisponible('Falta la clave de Google Speech-to-Text (GOOGLE_STT_API_KEY)'); } };
+    actual = { clave, proveedor };
+    return proveedor;
+  };
+  return {
+    get nombre() { return vigente().nombre; },
+    get modelo() { return vigente().modelo; },
+    transcribir: (tramo, idioma) => vigente().transcribir(tramo, idioma),
+  };
 }

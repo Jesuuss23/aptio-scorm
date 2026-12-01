@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.01 · 1 de diciembre de 2026**
+**Versión 1.02 · 1 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -616,6 +616,8 @@ En el reproductor, `packages/player/src/boca.ts` reúne `bocaEn`, `mostrarBoca`,
 | `SEED_CLAVE` | db | Clave de los usuarios de ejemplo. Con `NODE_ENV=production` es obligatoria (16 caracteres o más) y la semilla solo corre sobre una base vacía (`src/semilla.ts`) |
 | `TOTP_CLAVE_CIFRADO` | api | Cifra el secreto TOTP del superadmin y firma sus códigos de recuperación (HU-1515). Obligatoria en producción; en local, un valor de desarrollo con aviso |
 | `AWS_*`, `S3_BUCKET_NAME`, `KMS_KEY_ID` | api, worker | Almacenamiento cifrado |
+| `BOVEDA_KMS_ID` | api, worker | HU-1801 · Clave KMS de la bóveda de llaves (cifrado de sobre). La pone la infraestructura en la nube |
+| `BOVEDA_CLAVE_MAESTRA` | api, worker | HU-1801 · Sin KMS (un VPS): clave de 32 caracteres o más, la misma en los dos. Sin ninguna de las dos, fuera de producción se usa una clave de desarrollo y en producción no se puede guardar |
 | `SMTP_URL`, `CORREO_REMITENTE` | api, worker | Invitaciones, recuperación de clave, aviso de comentario nuevo (api) y aviso del límite de gasto (worker) |
 | `S3_BUCKET_RESPALDOS` | worker, `respaldo:restaurar` | Bucket de las copias de seguridad (por defecto `aptio-scorm-respaldos`) |
 | `SITIO_URL` | api, worker | Dominio del sitio comercial para el canonical y el sitemap (por defecto `https://aptioscorm.com`, hasta la HU-1509) |
@@ -639,6 +641,8 @@ En el reproductor, `packages/player/src/boca.ts` reúne `bocaEn`, `mostrarBoca`,
 | `LIMITES_PREFIJO` | api | Prefijo de las claves de los límites en Redis (por defecto `aptio:limite`; las pruebas usan uno por archivo) |
 | `RETENCION_LEADS_DIAS` | worker | Días sin actividad tras los que se borra un lead (730 por defecto; entre 30 y 3.650) |
 | `HUBSPOT_TOKEN`, `PIPEDRIVE_TOKEN`, `ZOHO_*` | api, worker | CRM de los leads (ver `Manual-APIs.md`) |
+
+Las variables de proveedores del catálogo `@aptio/schema/llaves` (IA, pasarelas, Mifact, CRM, `SMTP_URL` y Google OAuth) también se pueden guardar en **Configuración › Llaves** (HU-1801). Si están en la bóveda, mandan sobre el `.env`: `CapaLlaves` (`@aptio/almacen`) las escribe en `process.env` de la API al arrancar y al guardar, y la API y el worker las vuelven a leer cada minuto (`apps/worker/src/llaves.ts`). Por eso todo código que use una llave la lee de `process.env` **en cada uso**, nunca una sola vez al arrancar: ver `proveedorDesdeEntorno`, `transcriptorDesdeEntorno`, `correoDesdeEntorno`, `CorreoService` y `GoogleService`. Para sumar una llave nueva, agrégala al catálogo con su sección, su enlace y, si se puede, su prueba en `LlavesService.llamar`.
 
 Ninguna clave real va al repositorio.
 
@@ -664,6 +668,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.02 | 01-12-2026 | Bóveda de llaves (HU-1801): `BOVEDA_KMS_ID` y `BOVEDA_CLAVE_MAESTRA`, y la regla de leer las llaves de `process.env` en cada uso. |
 | 1.01 | 01-12-2026 | Suma `pnpm sitio:inicial` y la landing en la raíz con el ingreso en `/ingresar` (web y función de CloudFront). |
 | 1.00 | 19-11-2026 | Pasa a `docs/manuales/`. Reordenado: monorepo, stack, OpenAPI y migraciones de Prisma como capítulos propios. Suma los límites por IP en Redis (SUP-359), la retención del material del kit y de los leads con borrado a pedido del titular (SUP-139, SUP-237), los comandos `db:deploy` y `respaldo:restaurar`, y las variables nuevas. |
 | 0.65 y anteriores | hasta 13-11-2026 | `MANUAL-PROGRAMADOR.md` en la raíz; su historial completo está en el historial de git de ese archivo. La 0.90 se armó en la rama `docs/manuales` y no llegó a main: su contenido está incluido en esta 1.00. |
