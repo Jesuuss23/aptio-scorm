@@ -95,7 +95,8 @@ export const COLA_SUSCRIPCIONES = 'suscripciones';
 export const TAREA_BIENVENIDA = 'suscripcion-bienvenida';
 export const ESPERAS_SUSCRIPCIONES_MS = [30_000, 120_000, 480_000] as const;
 export const INTENTOS_SUSCRIPCIONES = ESPERAS_SUSCRIPCIONES_MS.length + 1;
-export interface DatosBienvenida { solicitudId: string; enlace: string }
+/** `prueba`: la suscripción quedó en la organización de prueba del mismo correo (SUP-365); el enlace es el ingreso, no crear clave. */
+export interface DatosBienvenida { solicitudId: string; enlace: string; prueba?: boolean }
 export const idTareaBienvenida = (solicitudId: string) => `bienvenida-${solicitudId}`;
 export const opcionesTareaBienvenida = (solicitudId: string) => ({
   jobId: idTareaBienvenida(solicitudId), attempts: INTENTOS_SUSCRIPCIONES, backoff: { type: 'suscripciones' },

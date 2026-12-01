@@ -23,6 +23,7 @@ export class CuotaDto {
   @ApiProperty({ description: 'El usuario es ADMINISTRADOR y hay una oferta disponible' }) puedeComprar: boolean;
   @ApiProperty({ example: '/plan', description: 'Subir de plan: `/plan` en la consola para el administrador de una organización suscrita (HU-1706); si no, `/s/precios`' }) planes: string;
   @ApiProperty({ description: 'HU-1706 · La suscripción terminó (cancelada al fin del período): cuota 0 y sin adicionales' }) cancelada: boolean;
+  @ApiProperty({ description: 'SUP-365 · Organización de prueba: las cápsulas son de toda la prueba (la ventana va del inicio al vencimiento)' }) prueba: boolean;
 }
 
 /** Datos no confiables: los valida `@aptio/schema/cuotas`. */

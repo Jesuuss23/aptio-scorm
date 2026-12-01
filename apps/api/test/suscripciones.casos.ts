@@ -99,7 +99,8 @@ describe.skipIf(!hayBase && !process.env.CI)('alta de suscripción (HU-1703)', (
     await prisma.cobro.deleteMany({ where: { solicitudSuscripcionId: { in: ids } } });
     await prisma.suscripcion.deleteMany({ where: { solicitudId: { in: ids } } });
     await prisma.solicitudSuscripcion.deleteMany({ where: { id: { in: ids } } });
-    await prisma.organizacion.deleteMany({ where: { id: { in: orgs } } });
+    await prisma.proyecto.deleteMany({ where: { organizacionId: { in: orgs } } });
+    await prisma.organizacion.deleteMany({ where: { OR: [{ id: { in: orgs } }, { slug: slug('prueba-minera') }] } });
     await prisma.lead.deleteMany({ where: { correo: { endsWith: `-${sufijo}@suscripciones.test` } } });
     await prisma.plan.deleteMany({ where: { slug: { endsWith: `-${sufijo}` } } });
     await prisma.planesAjustes.deleteMany();
@@ -194,6 +195,36 @@ describe.skipIf(!hayBase && !process.env.CI)('alta de suscripción (HU-1703)', (
     const e = await estado(c.body.id);
     expect(e.body).toMatchObject({ estado: 'APROBADA', nombrePlan: 'Productora', total: 1522.2, moneda: 'PEN', motivoRechazo: null });
     expect(e.body.finPeriodo).toBe(s.suscripcion!.finPeriodo.toISOString());
+  });
+
+  it('SUP-365 · con el correo de una prueba, el alta queda en la misma organización con su trabajo y sin nueva invitación', async () => {
+    const correo = correoDe('probando');
+    const org = await prisma.organizacion.create({ data: { nombre: 'Prueba · Minera Andina', slug: slug('prueba-minera') } });
+    const cliente = await prisma.cliente.create({ data: { organizacionId: org.id, nombre: 'Cliente de ejemplo', idiomas: ['es'] } });
+    const u = await prisma.usuario.create({ data: { email: correo, nombre: 'Ana Prueba', rol: Rol.REVISOR_CLIENTE, organizacionId: org.id, clienteId: cliente.id, hashClave: await hashearClave(CLAVE), emailVerificado: true } });
+    await prisma.proyecto.create({ data: { organizacionId: org.id, clienteId: cliente.id, nombre: 'Lo que hizo en la prueba', creadoPorId: u.id } });
+    const ahora = new Date();
+    const p = await prisma.pruebaGratuita.create({ data: { organizacionId: org.id, correo, rol: Rol.REVISOR_CLIENTE, dias: 14, capsulas: 1, iniciaEn: ahora, venceEn: new Date(ahora.getTime() - 1000), estado: 'VENCIDA' } });
+
+    const c = await checkout(empresa(correo));
+    expect(c.status).toBe(201);
+    const w = await webhook(evento({ id: `evt_${sufijo}_prueba`, tipo: 'pago.aprobado', solicitudId: c.body.id }));
+    expect(w.status).toBe(200);
+
+    const s = (await prisma.solicitudSuscripcion.findUnique({ where: { id: c.body.id }, include: { suscripcion: true } }))!;
+    expect(s).toMatchObject({ estado: 'APROBADA', organizacionId: org.id });
+    expect(s.suscripcion).toMatchObject({ organizacionId: org.id, estado: 'ACTIVA' });
+    expect(await prisma.organizacion.findUnique({ where: { id: org.id } })).toMatchObject({ nombre: 'Minera Andina SAC', ruc: '20131312955' });
+    expect(await prisma.usuario.findUnique({ where: { id: u.id } })).toMatchObject({ rol: 'ADMINISTRADOR', clienteId: null, organizacionId: org.id });
+    expect(await prisma.proyecto.count({ where: { organizacionId: org.id } })).toBe(1);
+    expect(await prisma.pruebaGratuita.findUnique({ where: { id: p.id } })).toMatchObject({ estado: 'CONVERTIDA' });
+    expect(await prisma.tokenAcceso.count({ where: { usuarioId: u.id } })).toBe(0);
+    await servicio().ultimoEncolado;
+    const job = await servicio().colaSuscripciones.getJob(idTareaBienvenida(c.body.id));
+    expect(job?.data).toMatchObject({ prueba: true });
+    expect(job?.data.enlace).toMatch(/\/ingresar$/);
+    // Ya convertida, el mismo correo vuelve a ser un correo en uso.
+    expect((await checkout(empresa(correo))).body.codigo).toBe('CORREO_EN_USO');
   });
 
   it('RN-18-3 · el mismo evento dos veces (o otro evento de una solicitud ya resuelta) no crea otra organización', async () => {

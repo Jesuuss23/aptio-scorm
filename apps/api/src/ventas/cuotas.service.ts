@@ -14,6 +14,7 @@ import type { Prisma } from '@aptio/db';
 import { calcularCuota, type EstadoCuota, origenDelConsumo, precioAdicionales, precioUnitarioAdicional, validarCantidadAdicionales, type Ventana, ventanaMensual } from '@aptio/schema/cuotas';
 import { CATALOGO_PASARELAS, type ConfigPasarela, esCodigoPasarela } from '@aptio/schema/pasarelas';
 import type { EventoPago, Moneda } from '@aptio/schema/suscripciones';
+import { pruebaVencida } from '@aptio/schema/pruebas';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
@@ -40,7 +41,7 @@ const mesCalendario = (ahora: Date): Ventana => ventanaMensual(new Date(Date.UTC
  */
 export const estaCancelada = (s: { estado: string; cancelarAlFin: boolean; finPeriodo: Date }, ahora: Date) => s.estado === 'CANCELADA' || (s.cancelarAlFin && s.finPeriodo.getTime() <= ahora.getTime());
 
-interface Situacion { suscripcion: SuscripcionConPlan | null; ventana: Ventana; cuota: EstadoCuota; cancelada: boolean }
+interface Situacion { suscripcion: SuscripcionConPlan | null; ventana: Ventana; cuota: EstadoCuota; cancelada: boolean; prueba: { vencida: boolean } | null }
 
 /** Lo que devuelve el webhook al procesar el pago de una compra: si era repetido y el cobro que dejó. */
 export interface ResultadoCompra { duplicado: boolean; cobroId: string | null }
@@ -58,13 +59,23 @@ export class CuotasService {
   /** La situación de la organización en la ventana vigente: lo incluido, lo comprado y lo consumido. */
   private async situacion(tx: Tx, organizacionId: string, ahora: Date): Promise<Situacion> {
     const suscripcion = await tx.suscripcion.findUnique({ where: { organizacionId }, include: CON_PLAN });
+    if (!suscripcion) {
+      // SUP-365 · Organización de prueba: las cápsulas son de toda la prueba (no por mes) y al vencer la cuota es 0.
+      const prueba = await tx.pruebaGratuita.findUnique({ where: { organizacionId } });
+      if (prueba && prueba.estado !== 'CONVERTIDA') {
+        const ventana = { inicio: prueba.iniciaEn, fin: prueba.venceEn };
+        const usadas = await tx.consumoCapsula.count({ where: { organizacionId } });
+        const vencida = pruebaVencida(prueba, ahora);
+        return { suscripcion, ventana, cuota: calcularCuota({ capsulasMes: vencida ? 0 : prueba.capsulas, adicionales: 0, usadas }), cancelada: false, prueba: { vencida } };
+      }
+    }
     const ventana = suscripcion ? ventanaMensual(suscripcion.inicioPeriodo, ahora) : mesCalendario(ahora);
     const usadas = await tx.consumoCapsula.count({ where: { organizacionId, ventanaInicio: ventana.inicio } });
-    if (!suscripcion) return { suscripcion, ventana, cuota: calcularCuota({ capsulasMes: null, adicionales: 0, usadas }), cancelada: false };
+    if (!suscripcion) return { suscripcion, ventana, cuota: calcularCuota({ capsulasMes: null, adicionales: 0, usadas }), cancelada: false, prueba: null };
     // HU-1706 · Cancelada: la cuota es 0 y no se ofrecen adicionales (las cápsulas en revisión siguen editables).
-    if (estaCancelada(suscripcion, ahora)) return { suscripcion, ventana, cuota: calcularCuota({ capsulasMes: 0, adicionales: 0, usadas }), cancelada: true };
+    if (estaCancelada(suscripcion, ahora)) return { suscripcion, ventana, cuota: calcularCuota({ capsulasMes: 0, adicionales: 0, usadas }), cancelada: true, prueba: null };
     const compradas = await tx.compraCapsulas.aggregate({ where: { suscripcionId: suscripcion.id, estado: 'APROBADA', ventanaInicio: ventana.inicio }, _sum: { cantidad: true } });
-    return { suscripcion, ventana, cuota: calcularCuota({ capsulasMes: suscripcion.plan.capsulasMes, adicionales: compradas._sum.cantidad ?? 0, usadas }), cancelada: false };
+    return { suscripcion, ventana, cuota: calcularCuota({ capsulasMes: suscripcion.plan.capsulasMes, adicionales: compradas._sum.cantidad ?? 0, usadas }), cancelada: false, prueba: null };
   }
 
   /** La pasarela de la compra (o del cambio de plan): la de la suscripción si sigue activa y cobra esa moneda; si no, la primera que la cobre. */
@@ -74,7 +85,7 @@ export class CuotasService {
     return this.pasarelas.elegir(moneda(s.moneda));
   }
 
-  private async aDto(rol: UsuarioSesion['rol'], { suscripcion, ventana, cuota, cancelada }: Situacion): Promise<CuotaDto> {
+  private async aDto(rol: UsuarioSesion['rol'], { suscripcion, ventana, cuota, cancelada, prueba }: Situacion): Promise<CuotaDto> {
     const unitario = suscripcion && !cuota.ilimitada && !cancelada ? precioUnitarioAdicional(suscripcion.plan, moneda(suscripcion.moneda)) : null;
     const oferta = suscripcion && unitario !== null
       ? (() => { const p = precioAdicionales(unitario, 1, moneda(suscripcion.moneda)); return { unitario, igv: p.igv, total: p.total, moneda: p.moneda, disponible: false }; })()
@@ -83,7 +94,7 @@ export class CuotasService {
     return {
       ilimitada: cuota.ilimitada, ventanaInicio: ventana.inicio.toISOString(), ventanaFin: ventana.fin.toISOString(), incluidas: cuota.incluidas, adicionales: cuota.adicionales,
       usadas: cuota.usadas, disponibles: cuota.disponibles, oferta, puedeComprar: rol === 'ADMINISTRADOR' && Boolean(oferta?.disponible), planes: rol === 'ADMINISTRADOR' && suscripcion ? ENLACE_PLAN_CONSOLA : ENLACE_PLANES,
-      cancelada,
+      cancelada, prueba: prueba !== null,
     };
   }
 
@@ -101,7 +112,22 @@ export class CuotasService {
     if (await tx.consumoCapsula.findUnique({ where: { proyectoId }, select: { id: true } })) return null;
     // Cerrojo de la suscripción: dos proyectos lanzados a la vez esperan su turno y ven el conteo del otro.
     await tx.$queryRaw`SELECT "id" FROM "Suscripcion" WHERE "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "PruebaGratuita" WHERE "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
     const s = await this.situacion(tx, organizacionId, ahora);
+    if (s.prueba?.vencida) {
+      throw new HttpException({
+        codigo: 'PRUEBA_VENCIDA',
+        mensaje: 'Tu prueba terminó. Tu trabajo sigue guardado: suscríbete con este mismo correo para seguir creando cápsulas.',
+        detalles: [{ ...(await this.aDto(u.rol, s)) }],
+      }, HttpStatus.PAYMENT_REQUIRED);
+    }
+    if (s.prueba && s.cuota.disponibles === 0) {
+      throw new HttpException({
+        codigo: 'PRUEBA_AGOTADA',
+        mensaje: `Usaste ${s.cuota.incluidas === 1 ? 'la cápsula' : `las ${s.cuota.incluidas} cápsulas`} de tu prueba. Suscríbete con este mismo correo para crear más sin perder lo que hiciste.`,
+        detalles: [{ ...(await this.aDto(u.rol, s)) }],
+      }, HttpStatus.PAYMENT_REQUIRED);
+    }
     if (s.cancelada) {
       throw new HttpException({
         codigo: 'SUSCRIPCION_CANCELADA',

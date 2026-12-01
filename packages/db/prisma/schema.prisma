@@ -54,6 +54,7 @@ model Organizacion {
   comprobantes      Comprobante[]
   renovaciones      Renovacion[]
   datosFacturacion  DatosFacturacionOrg?
+  prueba            PruebaGratuita?
 }
 
 // ---------- Personas y acceso ----------
@@ -1840,3 +1841,42 @@ model DatosFacturacionOrg {
   creadoEn                 DateTime        @default(now())
   actualizadoEn            DateTime        @updatedAt
 }
+
+// ---------- Usuarios de prueba (2026-12-01, SUP-365) ----------
+
+enum EstadoPrueba {
+  ACTIVA
+  /// Pasó la fecha sin suscribirse: la organización queda en solo lectura y su trabajo se guarda.
+  VENCIDA
+  /// Se suscribió con el correo de la prueba: la suscripción quedó en esta misma organización.
+  CONVERTIDA
+}
+
+/// Prueba gratuita de una organización creada por el superadmin al invitar un correo con cualquier rol. El superadmin
+/// elige los días, las cápsulas propias que puede generar en toda la prueba y si puede descargar lo exportado. Reglas
+/// en `@aptio/schema/pruebas`.
+model PruebaGratuita {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizacionId  String       @unique @db.Uuid
+  organizacion    Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  /// En minúsculas y sin espacios: el del usuario invitado.
+  correo          String
+  rol             Rol
+  dias            Int
+  /// Cápsulas que puede generar en toda la prueba (no por mes).
+  capsulas        Int
+  permiteDescarga Boolean      @default(false)
+  estado          EstadoPrueba @default(ACTIVA)
+  iniciaEn        DateTime
+  venceEn         DateTime
+  invitadoPorId   String?      @db.Uuid
+  /// Recordatorios por correo ya enviados (a 3 días y a 1 día del vencimiento).
+  aviso3DiasEn    DateTime?
+  aviso1DiaEn     DateTime?
+  convertidaEn    DateTime?
+  creadoEn        DateTime     @default(now())
+  actualizadoEn   DateTime     @updatedAt
+
+  @@index([estado, venceEn])
+}
+

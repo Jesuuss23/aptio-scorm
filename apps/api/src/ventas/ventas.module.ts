@@ -20,6 +20,8 @@ import { CobrosController, PasarelasController } from './pasarelas.controller.js
 import { PasarelasService } from './pasarelas.service.js';
 import { PlanesController, PlanesPublicoController } from './planes.controller.js';
 import { PlanesService } from './planes.service.js';
+import { PruebaOrgController, PruebasController } from './pruebas.controller.js';
+import { PruebasService } from './pruebas.service.js';
 import { CheckoutPublicoController, WebhooksPagoController } from './suscripciones.controller.js';
 import { SuscripcionesService } from './suscripciones.service.js';
 
@@ -29,13 +31,14 @@ import { SuscripcionesService } from './suscripciones.service.js';
  * `CuotasService` para descontar al lanzar una generación). HU-1706: cambio de plan con prorrateo y cancelación. HU-1707: comprobantes electrónicos SUNAT, datos fiscales y el
  * webhook del OSE. HU-1708: cobranza, suspensión a solo lectura y Ventas › Suscripciones (exporta `CobranzaService` para la guarda).
  * HU-1709: cupones y convenios en el pago y la pestaña Cupones. HU-1710: panel de ingresos de Ventas › Planes.
- * HU-1711: portal de facturación de la organización.
+ * HU-1711: portal de facturación de la organización. SUP-365: usuarios de prueba (Ventas › Pruebas y el medidor).
  */
 @Module({
   imports: [AuthModule, CaptacionModule],
   controllers: [PlanesController, PlanesPublicoController, CheckoutPublicoController, WebhooksPagoController, PasarelasController, CobrosController, CuotaController, SuscripcionOrgController,
-    ComprobantesController, DatosFiscalesController, WebhooksOseController, CobranzaOrgController, SuscripcionesVentasController, CuponesController, IngresosController, FacturacionOrgController],
-  providers: [PlanesService, SuscripcionesService, PasarelasService, CobrosService, CuotasService, CambioPlanService, ComprobantesService, AlmacenService, CobranzaService, CuponesService, IngresosService, FacturacionOrgService],
+    ComprobantesController, DatosFiscalesController, WebhooksOseController, CobranzaOrgController, SuscripcionesVentasController, CuponesController, IngresosController, FacturacionOrgController,
+    PruebasController, PruebaOrgController],
+  providers: [PlanesService, SuscripcionesService, PasarelasService, CobrosService, CuotasService, CambioPlanService, ComprobantesService, AlmacenService, CobranzaService, CuponesService, IngresosService, FacturacionOrgService, PruebasService],
   exports: [CuotasService, CobranzaService],
 })
 export class VentasModule {}

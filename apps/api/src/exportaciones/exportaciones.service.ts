@@ -8,7 +8,7 @@
 // HU-1205 · KIT_GAMIFICACION: insignias, plan y guía del LMS de `perfilLms`; sin él, el LMS del cliente que dicen los datos
 // técnicos del proyecto (SUP-164). No se valida antes: `validar` sigue siendo de SCORM 1.2 y HTML. Con `mismo-paquete`
 // los nombres van en los dos idiomas y lo que no tenga inglés queda en español con una advertencia (no bloquea).
-import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { TAREA_EXPORTAR } from '@aptio/colas';
 import type { Exportacion } from '@aptio/db';
 import { armarCreditos, codigoReproductor, cursoBilingue, type ModoIdioma, textosEnIngles, validarExportacion } from '@aptio/exporters';
@@ -92,8 +92,17 @@ export class ExportacionesService {
     return { ...v, origenLimite: formato === 'HTML' ? null : origenLimite, creditos };
   }
 
+  /** SUP-365 · Una prueba sin descarga ve la cápsula en la vista previa, pero no exporta el paquete. */
+  private async sinDescarga(organizacionId: string): Promise<boolean> {
+    const p = await this.bd.pruebaGratuita.findUnique({ where: { organizacionId }, select: { estado: true, permiteDescarga: true } });
+    return !!p && p.estado !== 'CONVERTIDA' && !p.permiteDescarga;
+  }
+
   async exportar(u: UsuarioSesion, cursoId: string, dto: ExportacionEntradaDto): Promise<ExportacionDto> {
     const c = await this.curso(u, cursoId);
+    if (await this.sinDescarga(c.organizacionId)) {
+      throw new ForbiddenException({ codigo: 'PRUEBA_SIN_DESCARGA', mensaje: 'En tu prueba puedes ver la cápsula en la vista previa; para descargar el paquete, suscríbete con este mismo correo.' });
+    }
     const { formato, modoIdioma } = this.formatoDisponible(dto, true);
     const html = formato === 'HTML';
     const kit = formato === 'KIT_GAMIFICACION';

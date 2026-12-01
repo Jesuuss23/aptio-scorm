@@ -53,6 +53,7 @@ import { crearExtraccionKit } from './kit.js';
 import { TAREA_KIT } from '@aptio/schema/extraccion-kit';
 import { TAREA_GRABACION, TAREA_LIMPIAR } from '@aptio/schema/grabacion';
 import { borrarDocumentosVencidos, COLA_MANTENIMIENTO, PATRON_BORRADO, TAREA_BORRADO } from './retencion.js';
+import { CADA_PRUEBAS_MS, revisarPruebas, TAREA_PRUEBAS } from './pruebas.js';
 
 const redis = crearRedis();
 // HU-1403 · Aviso por correo al llegar al límite de gasto (no detiene ni demora el trabajo).
@@ -138,6 +139,8 @@ const encolarPrerender = (numero: number) =>
   mantenimiento.add(TAREA_PRERENDER, { numero } satisfies DatosPrerender, { jobId: idPrerender(numero), removeOnComplete: true, removeOnFail: 100 });
 // HU-1511 · Cada minuto revisa si toca leer WordPress (según la frecuencia elegida); si algo cambió, re-renderiza.
 await mantenimiento.upsertJobScheduler(TAREA_BLOG, { every: CADA_BLOG_MS }, { name: TAREA_BLOG, data: {} satisfies DatosBlog });
+// SUP-365 · Cada hora marca las pruebas vencidas y envía los recordatorios a 3 días y a 1 día.
+await mantenimiento.upsertJobScheduler(TAREA_PRUEBAS, { every: CADA_PRUEBAS_MS }, { name: TAREA_PRUEBAS });
 // HU-1712 · Cada 10 minutos consulta en el OSE real el estado de los comprobantes pendientes.
 await mantenimiento.upsertJobScheduler(TAREA_CONSULTAR_COMPROBANTES, { every: CADA_CONSULTAR_COMPROBANTES_MS }, { name: TAREA_CONSULTAR_COMPROBANTES });
 const depsComprobantes: DependenciasComprobantes = {
@@ -163,6 +166,12 @@ const mantenedor = new Worker(
         const v = await ultimaVersion(prisma);
         if (v) await mantenimiento.add(TAREA_PRERENDER, { numero: v.numero } satisfies DatosPrerender, { jobId: idRehacerPrerender(v.numero), removeOnComplete: true, removeOnFail: 100 });
       }
+      return r;
+    }
+    if (job.name === TAREA_PRUEBAS) {
+      const r = await revisarPruebas(prisma, depsComprobantes.enviar);
+      if (r.vencidas || r.avisos) console.log(`Pruebas: ${r.vencidas} vencidas y ${r.avisos} recordatorios enviados`);
+      for (const e of r.errores) console.error(`[${COLA_MANTENIMIENTO}] el recordatorio de la prueba ${e}`);
       return r;
     }
     if (job.name === TAREA_CONSULTAR_COMPROBANTES) {
