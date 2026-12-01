@@ -14,6 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-013 | Módulo Llaves del superadmin (IA, pasarelas, facturación, CRM, correo), IA en tres roles (planificar, ejecutar, revisar) y presupuesto de IA por plan (modifica RN-13-3 y la decisión 12 de `CLAUDE.md`) | Propuesta (2026-12-01) |
 
 ---
 
@@ -155,3 +156,60 @@
   - Migración de todas las tablas con `organizacionId` (HU-1701), antes de cualquier venta.
   - La tasa y el umbral de detracción se validan con el contador antes de producción.
 - **Estado:** aceptada el 2026-11-17 para empezar el S13 con la HU-1701. Los datos ya vivían por organización desde el S0; la HU-1701 asegura la organización base AulasEducativas con una migración idempotente y audita el acceso cruzado. Los precios de los planes (DA-12) siguen como supuesto para la HU-1702 y la tasa y el umbral de detracción, para la HU-1707 (SUP-277).
+
+## ADR-013 · Módulo Llaves, IA en tres roles y presupuesto por plan
+
+- **Contexto:** pedido del responsable del producto (2026-12-01).
+  - **Llaves:** hoy las llaves de los servicios externos (proveedores de IA, pasarelas, Mifact, CRM, SMTP y Google) viven en variables de entorno o en Secrets Manager (RN-13-3). Es seguro, pero cada cambio pasa por despliegue. Se quiere administrarlas desde un módulo del panel, con secciones por tipo de servicio y con la máxima seguridad.
+  - **Modelos:** *Conexiones IA* (HU-1304) es del administrador de cada organización. Elige proveedor y modelo por grupo de tareas: texto, pantallas, traducción, calidad, voz, imagen, boca y transcripción. Nada impide que la revisión de calidad (IA-12) use el mismo modelo que generó el contenido que revisa.
+  - **Costos:** el costo por llamada ya se registra en `TrabajoIA`, con proveedor, modelo, consumo y USD, y se ve en Costos y Rentabilidad. Los planes (ADR-012) limitan cápsulas y usuarios, pero no el gasto de IA, que es el costo variable del producto.
+- **Decisión propuesta:**
+  1. **Módulo Llaves (solo superadmin).** Un módulo propio del panel administra todas las llaves de servicios externos, separadas por sección:
+     - **IA:** Anthropic, Google (voz y transcripción), ElevenLabs y los proveedores que se sumen.
+     - **Pasarelas:** Culqi y Stripe, con sus secretos de webhook.
+     - **Facturación:** el token de Mifact.
+     - **CRM:** HubSpot, Pipedrive, Zoho y el secreto HMAC del webhook, que hoy está en `CrmConexion.secreto` y pasa a la bóveda.
+     - **Correo:** la clave SMTP.
+     - **Ingreso con Google:** el secreto del cliente OAuth.
+     - **Quedan en Secrets Manager** los secretos que la aplicación necesita para arrancar: base de datos, Redis, firma de la sesión, cifrado del segundo factor y cabecera secreta del origen. Si estuvieran en la bóveda, una falla de la bóveda dejaría el sistema sin poder iniciar, y quien entre al panel podría tocar la base.
+     - **Cifrado:** cada llave se cifra con cifrado de sobre. KMS (clave propia `aptio-<entorno>-llaves`) entrega la clave de datos y la llave se guarda cifrada con AES-256-GCM en una tabla nueva (`Llave`: sección, servicio, nombre, texto cifrado, clave de datos cifrada, quién y cuándo la guardó, última prueba y su resultado). Solo los roles de tarea de la API y del worker pueden descifrar, y la llave descifrada vive solo en memoria y por poco tiempo.
+     - **Guardar y nunca ver:** al guardar, la llave queda marcada «Guardada ✓», con la fecha y quién la puso, y no se puede volver a ver. Ninguna respuesta de la API la incluye, ni completa ni en parte. Esto mantiene el espíritu de RN-13-3.
+     - **Solo eliminar:** no hay editar ni ver. Para cambiar una llave, se elimina (con confirmación) y se guarda la nueva. No se pide de nuevo la clave ni el código del autenticador: el superadmin ya entró con segundo factor (HU-1515). Cada guardado y cada eliminación quedan en `Auditoria` y avisan por correo a los superadmin.
+     - **Probar:** cada llave tiene «Probar», que dice si funciona sin mostrarla.
+     - **Orden de lectura:** primero la bóveda y, si no hay llave ahí, la variable de entorno de hoy, para no romper los entornos ya desplegados.
+  2. **IA en tres roles.** Las tareas de texto se agrupan en tres roles, cada uno con su proveedor y modelo:
+     - **Planificador:** IA-01 a IA-05, IA-13 e IA-14 (mapa de temas, alcance, resumen, estructura, storyboard, acta y navegación).
+     - **Ejecutor:** IA-06 a IA-11, IA-15, IA-16 e IA-18 (interacciones, preguntas, video, traducción, prompts de imagen, pantallas, retoques y kit).
+     - **Revisor:** IA-12 e IA-17 (calidad y alineación).
+     - **Regla:** el modelo del Revisor no puede ser el del Ejecutor. La API responde 422 `REVISOR_IGUAL_EJECUTOR` y el panel no deja guardar. Voz, imagen, boca y transcripción siguen como grupos propios. IA-19 (SEO para IA del sitio) es de la plataforma y queda fuera de los roles.
+     - La revisión humana sigue siendo la decisión final (ADR-004).
+  3. **Quién decide qué.**
+     - **El superadmin:** pone las llaves, define qué proveedores y modelos se ofrecen y mantiene la tabla de precios por modelo. Los precios dejan el código y pasan a una tabla editable, con fecha de vigencia.
+     - **El administrador de cada organización:** elige, entre los modelos ofrecidos, el de cada rol en *Conexiones IA*.
+  4. **Presupuesto de IA por plan.**
+     - **En el plan:** `Plan` suma `presupuestoIaMesUsd`; vacío significa sin tope. El gasto del mes, en hora de Lima, sale de `TrabajoIA` de la organización.
+     - **Al 80 %:** aviso en el panel y por correo al administrador.
+     - **Al 100 %:** se frenan las generaciones nuevas, con 422 `PRESUPUESTO_IA_AGOTADO`. Lo que ya está en curso termina. El superadmin puede ampliar el mes de una organización, y la ampliación queda auditada.
+     - **Para la organización:** ve el porcentaje usado y una estimación de cuántas cápsulas le quedan, no los dólares.
+     - **Para el superadmin:** un tablero de consumo por organización, proveedor, rol y mes, con el margen frente al precio del plan.
+     - El límite mensual que ya existe por grupo en `ConfigProveedor` se mantiene como tope interno.
+- **Alternativas:**
+  - **Llaves solo en Secrets Manager:** es lo de hoy. Es seguro, pero cada cambio pide un despliegue.
+  - **Llaves en Secrets Manager escritas desde el panel:** daría a la API permiso de escritura sobre secretos de la cuenta, un permiso más amplio que una tabla cifrada con una clave KMS propia.
+  - **Llaves propias por organización (BYOK):** se deja para después. Complica la facturación y el soporte.
+  - **Un solo modelo para todo:** es más simple, pero el revisor tiende a aprobar lo que él mismo escribió.
+- **Consecuencias:**
+  - Épica nueva E18 (M13 ampliado). Historias propuestas, una por PR:
+    - **HU-1801:** módulo Llaves con sus secciones.
+    - **HU-1802:** IA en tres roles con la regla del revisor.
+    - **HU-1803:** catálogo de modelos y precios del superadmin.
+    - **HU-1804:** presupuesto de IA por plan, con sus avisos y el tablero.
+  - Migraciones aditivas: `Llave`, catálogo y precios, `Plan.presupuestoIaMesUsd` y la ampliación del mes. `ConfigProveedor` pasa de grupos a roles con una migración que copia texto al Planificador, pantallas y traducción al Ejecutor, y calidad al Revisor.
+  - En `infra/`, la clave KMS `aptio-<entorno>-llaves`, con permiso de descifrar solo para la API y el worker. En local se usa LocalStack.
+  - Cambia RN-13-3: «las llaves se guardan en el módulo Llaves y nunca se vuelven a mostrar; solo se prueban o se eliminan». Hay que actualizar `docs/14-modulos.md` (M13), `docs/api/openapi.yaml`, `docs/16-historias-y-pruebas.md` y los manuales.
+- **Preguntas abiertas (con recomendación):**
+  1. ¿El Revisor también debe ser distinto del Planificador? Recomiendo que sea obligatorio solo frente al Ejecutor, con un aviso si coincide con el Planificador.
+  2. Al agotar el presupuesto, ¿se frena o se cobra el excedente? Recomiendo frenar y que el superadmin amplíe a pedido. Cobrar excedentes exige cambios en la facturación SUNAT.
+  3. ¿Se permiten llaves propias por organización? Recomiendo que no en esta etapa.
+  4. ¿Qué presupuesto lleva cada plan? Es un dato de negocio: no se completa aquí y entra como supuesto con el campo vacío (sin tope) hasta que lo definas.
+- **Estado:** propuesta el 2026-12-01. Al aprobarse se empieza por HU-1801.

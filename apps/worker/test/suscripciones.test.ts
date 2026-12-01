@@ -72,6 +72,16 @@ describe.skipIf(!hayBase)('cola suscripciones (HU-1703)', () => {
     expect(c.texto).toContain(ENLACE);
   });
 
+  it('SUP-365 · quien venía de una prueba entra con su clave de siempre: sin enlace de crear clave', async () => {
+    const s = await solicitud(true);
+    const correo = smtp();
+    await procesarBienvenida(prisma, { solicitudId: s.id, enlace: 'https://app.aptio.example/ingresar', prueba: true }, correo.enviar);
+    const t = correo.enviados[0]!.texto;
+    expect(t).toContain('Tu cuenta de prueba pasó a ser la cuenta de');
+    expect(t).toContain('Entra con tu clave de siempre:\nhttps://app.aptio.example/ingresar');
+    expect(t).not.toContain('Crea tu clave');
+  });
+
   it('HU-1704 · una suscripción en dólares muestra el total en USD', async () => {
     const s = await solicitud(true);
     await prisma.solicitudSuscripcion.update({ where: { id: s.id }, data: { moneda: 'USD', subtotal: 349, igv: 62.82, total: 411.82 } });

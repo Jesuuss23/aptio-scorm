@@ -9,6 +9,7 @@ import type { EstadoTraduccion } from '@aptio/schema/traduccion';
 import type { DatosTecnicos, EstadoProyecto, PerfilLms } from '@aptio/schema/proyecto';
 import type { ParametrosNegocio } from '@aptio/schema/rentabilidad';
 import type { Operacion } from '@aptio/schema/operacion';
+import type { EstadoPruebaPublico, InvitacionPrueba } from '@aptio/schema/pruebas';
 import type { AjustesPlanes, DatosPlan } from '@aptio/schema/planes';
 import type { CodigoPasarela, ModoPasarela } from '@aptio/schema/pasarelas';
 import type { DatosPopup } from '@aptio/schema/popups';
@@ -852,6 +853,12 @@ export interface PagoRenovacion { renovacion: Renovacion; pago?: PagoCompra; sus
 export interface Cobranza {
   estado: 'AL_DIA' | 'PAGO_PENDIENTE' | 'SUSPENDIDA'; total: number | null; moneda: 'PEN' | 'USD' | null; finPeriodo: string | null; suspensionEn: string | null; puedePagar: boolean; regularizar: string;
 }
+/** SUP-365 · Usuarios de prueba: Ventas › Pruebas del superadmin y el medidor de la organización. */
+export interface PruebaVenta {
+  id: string; organizacionId: string; organizacion: string; correo: string; nombre: string; rol: Exclude<Rol, 'SUPERADMIN'>; dias: number; capsulas: number; usadas: number;
+  permiteDescarga: boolean; estado: 'ACTIVA' | 'VENCIDA' | 'CONVERTIDA'; diasRestantes: number; iniciaEn: string; venceEn: string; ingreso: boolean;
+}
+export interface PruebaOrg { prueba: (EstadoPruebaPublico & { planes: string }) | null }
 export interface SuscripcionVenta {
   id: string; organizacion: { id: string; nombre: string }; plan: PlanBreve; ciclo: 'MENSUAL' | 'ANUAL'; estado: EstadoSuscripcion; finPeriodo: string; pasarela: string;
   ultimos4Digitos: string | null; renovacion: Renovacion | null; reintentable: boolean;
@@ -1155,6 +1162,11 @@ export const api = {
   tokenCambio: (id: string, token: string) => pedir<CambioPlan>(`/organizacion/suscripcion/cambios/${id}/token`, json({ token })),
   cancelarSuscripcion: () => pedir<SuscripcionOrg>('/organizacion/suscripcion/cancelar', { method: 'POST' }),
   reanudarSuscripcion: () => pedir<SuscripcionOrg>('/organizacion/suscripcion/reanudar', { method: 'POST' }),
+  // SUP-365 · Usuarios de prueba
+  pruebas: () => pedir<{ pruebas: PruebaVenta[] }>('/ventas/pruebas'),
+  invitarPrueba: (d: InvitacionPrueba) => pedir<PruebaVenta>('/ventas/pruebas', json(d)),
+  extenderPrueba: (id: string, dias: number) => pedir<PruebaVenta>(`/ventas/pruebas/${id}/extender`, json({ dias })),
+  pruebaOrg: () => pedir<PruebaOrg>('/organizacion/prueba'),
   // HU-1708 · Cobranza y suspensión
   cobranza: () => pedir<Cobranza>('/organizacion/cobranza'),
   pagarRenovacion: () => pedir<PagoRenovacion>('/organizacion/suscripcion/renovacion/pago', { method: 'POST' }),
