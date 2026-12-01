@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.00 · 19 de noviembre de 2026**
+**Versión 1.01 · 1 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -85,6 +85,8 @@ Cada persona entra con su propio usuario y ve solo lo que le corresponde a su ro
 ## 3. Ingresar
 
 ![Pantalla de ingreso](capturas/ingreso.png)
+
+La dirección principal de Aptio SCORM muestra el sitio comercial a quien no ha ingresado. Para entrar, pulsa **Ingresar** arriba a la derecha del sitio, o abre directamente la dirección terminada en `/ingresar`. Si ya habías ingresado, la dirección principal te lleva a tus proyectos, y al pulsar **Salir** vuelves a la pantalla de ingreso.
 
 ### 3.1 Primera vez: crear tu clave
 
@@ -281,7 +283,7 @@ El productor ve el kit de marca, pero no lo cambia.
 
 **Quién es:** una persona o empresa que conoce Aptio SCORM en el sitio y decide comprar. No necesita usuario para navegar ni para pagar.
 
-1. **Conoce el producto** en el sitio (`/s/`): inicio, landings por sector, blog y chatbot. Puede dejar sus datos en un formulario o un popup, o **agendar una demo**. *Por qué:* puede resolver sus dudas antes de hablar con ventas.
+1. **Conoce el producto** en el sitio, que es lo primero que ve al abrir la dirección principal de Aptio SCORM: inicio, landings por sector, blog y chatbot. Puede dejar sus datos en un formulario o un popup, o **agendar una demo**. *Por qué:* puede resolver sus dudas antes de hablar con ventas.
 2. **Elige un plan en Precios** (`/s/precios`): cada plan muestra su precio sin IGV y lo que incluye; con la opción anual ve el descuento. *Por qué:* compara sin pedir una cotización.
 
    ![Página de precios](capturas/visitante-precios.png)
@@ -1110,7 +1112,10 @@ Quien tiene el usuario de **superadmin de la plataforma** entra directo a **Siti
 
 Los leads y las demos son los mismos de Captación. Las visitas se cuentan sin cookies ni datos personales: no cuentan los buscadores ni los robots, ni tus visitas cuando entras al sitio con tu sesión de superadmin. Empiezan a contarse cuando publicas el sitio después de esta actualización.
 
-En **Sitio web › Páginas** están todas las páginas del sitio comercial, con su ruta, idioma, estado y fecha:
+En **Sitio web › Páginas** están todas las páginas del sitio comercial, con su ruta, idioma, estado y fecha.
+
+**Sitio inicial.** En un entorno nuevo, el equipo técnico puede cargar un sitio de partida para que no empieces de cero: el Inicio (con portada, cifras, pasos, funcionalidades, LMS, testimonios, planes, preguntas frecuentes y llamado a la acción), Precios, Agendar demo y Contacto, con el menú y el pie. Todo llega en **borrador**: revisa cada página, cambia los textos que quieras y publícala desde aquí. Las cifras y los testimonios son de ejemplo y van marcados como ficticios: en el sitio de pruebas se ven con el aviso «Dato de ejemplo», y en producción no se pueden publicar hasta que los reemplaces por datos reales en **Contenido**.
+
 
 1. **Nueva página:** escribe el título, la ruta (empieza con `/` y solo lleva minúsculas, números y guiones, por ejemplo `/precios` o `/sectores/mineria`) y el idioma, y pulsa **Crear borrador**. No puede haber dos páginas con la misma ruta en el mismo idioma.
 2. **Publicar:** la página se ve en el sitio desde ese momento y entra al sitemap. Publicar una página también publica todo lo que tengas pendiente (ver «Publicar cambios y versiones»).
@@ -1839,5 +1844,6 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.01 | 01-12-2026 | La dirección principal muestra el sitio comercial a quien no ha ingresado y el ingreso pasa a `/ingresar`, con el botón **Ingresar** en el sitio. Sitio inicial en borrador para el superadmin. |
 | 1.00 | 19-11-2026 | Pasa a `docs/manuales/`. Organizado por los 6 roles más el visitante y comprador, con qué es, por qué y cómo se usa cada módulo, y capturas del caso LOTO. Suma arrastrar y soltar en clasificar y ordenar, el glosario, la ayuda y el panel de accesibilidad de la cápsula, las letras del kit dentro del paquete, la reutilización de pantallas al continuar, la retención de leads y del material del kit, y el borrado a pedido del titular. |
 | 0.65 y anteriores | hasta 13-11-2026 | `MANUAL-USUARIO.md` en la raíz; su historial completo está en el historial de git de ese archivo. La 0.90 se armó en la rama `docs/manuales` y no llegó a main: su contenido está incluido en esta 1.00. |

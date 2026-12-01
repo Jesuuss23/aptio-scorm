@@ -1,6 +1,6 @@
 # Aptio SCORM · Manual del programador
 
-El manual vigente es la **versión 1.00** y está en `docs/manuales/`, en Markdown y en Word:
+El manual vigente es la **versión 1.01** y está en `docs/manuales/`, en Markdown y en Word:
 
 - [`docs/manuales/Manual-Programador.md`](docs/manuales/Manual-Programador.md)
 - [`docs/manuales/Manual-Programador.docx`](docs/manuales/Manual-Programador.docx)

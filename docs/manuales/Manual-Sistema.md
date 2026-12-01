@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.00 · 19 de noviembre de 2026**
+**Versión 1.01 · 1 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es como corre hoy el entorno de pruebas (staging).
 
@@ -132,7 +132,7 @@ flowchart TB
 | --- | --- | --- |
 | Red | VPC de 2 zonas: subredes públicas (/24, balanceador y NAT), privadas con salida (/22, tareas) y aisladas (/24, datos). 1 NAT Gateway. Endpoint de S3 tipo gateway. | Los datos no tienen salida a internet; las tareas salen a los proveedores por el NAT; S3 se alcanza sin pasar por el NAT. |
 | Grupos de seguridad | PostgreSQL (5432) y Redis (6379) aceptan solo desde las tareas. El balanceador acepta solo la lista de prefijos de CloudFront. | Mínimo acceso. |
-| CloudFront | Origen S3 con OAC para la web; `/api/*` y `/s/*` al balanceador. HTTP/2 y HTTP/3, TLS 1.2 (2021) como mínimo, HSTS de un año. Una función de visor manda las rutas sin extensión a `index.html`. | Una sola entrada HTTPS para web, API y sitio. |
+| CloudFront | Origen S3 con OAC para la web; `/api/*` y `/s/*` al balanceador. HTTP/2 y HTTP/3, TLS 1.2 (2021) como mínimo, HSTS de un año. Una función de visor (`CODIGO_RUTAS_SPA` en `infra/src/entorno.ts`) responde la raíz `/` sin la cookie `sesion` con un 302 a `/s/` (la landing del sitio, `cache-control: no-store`) y manda las demás rutas sin extensión a `index.html`. | Una sola entrada HTTPS para web, API y sitio. |
 | Caché | Web y `/assets/*`: caché optimizada. `/api/*`: sin caché, reenvía todo menos `Host`. `/s/*`: respeta el `Cache-Control` del origen y no reenvía cookies ni cadena de consulta. | El sitio público cachea lo publicado; la API nunca. |
 | Cabeceras | Web y API con la CSP `CSP_WEB` (sin scripts en línea ni `eval`), `X-Frame-Options: SAMEORIGIN`, `nosniff` y `strict-origin-when-cross-origin`. El sitio conserva la CSP de cada versión y `DENY`. | Defensa contra XSS y clickjacking. |
 | Balanceador (ALB) | Solo acepta a CloudFront con la cabecera secreta del origen. Con `dominioOrigen` y `certificadoAlbArn`, CloudFront le habla por HTTPS (obligatorio en producción). | Nadie llega a la API sin pasar por CloudFront y WAF. |
@@ -1119,5 +1119,6 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.01 | 01-12-2026 | La raíz sin sesión lleva a la landing del sitio (función de visor de CloudFront) y el ingreso pasa a `/ingresar`. Carga del sitio inicial con `pnpm sitio:inicial`. |
 | 1.00 | 19-11-2026 | Pasa a `docs/manuales/`. Nueva estructura: arquitectura en AWS CDK como capítulo principal (sa-east-1, con WAF en us-east-1), datos en PostgreSQL, Redis/BullMQ y S3, seguridad (2FA TOTP, CSP, WAF), retención y borrado (material del kit sin proyecto y leads, SUP-139 y SUP-237), copias y recuperación, despliegue y operación. Anexo A con la instalación en un VPS (Ubuntu, PM2, Nginx, PostgreSQL y Redis). Los flujos por función pasan al anexo B. Límites por IP en Redis (SUP-359). |
 | 0.65 y anteriores | hasta 13-11-2026 | `MANUAL-SISTEMA.md` en la raíz; su historial completo está en el historial de git de ese archivo. La 0.90 se armó en la rama `docs/manuales` y no llegó a main: su contenido está incluido en esta 1.00. |

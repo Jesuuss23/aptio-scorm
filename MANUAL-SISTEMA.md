@@ -1,6 +1,6 @@
 # Aptio SCORM · Manual del sistema
 
-El manual vigente es la **versión 1.00** y está en `docs/manuales/`, en Markdown y en Word:
+El manual vigente es la **versión 1.01** y está en `docs/manuales/`, en Markdown y en Word:
 
 - [`docs/manuales/Manual-Sistema.md`](docs/manuales/Manual-Sistema.md)
 - [`docs/manuales/Manual-Sistema.docx`](docs/manuales/Manual-Sistema.docx)

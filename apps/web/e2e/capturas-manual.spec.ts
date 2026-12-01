@@ -31,7 +31,7 @@ const titulo = (nombre: RegExp | string) => async (page: Page) => { await expect
 
 const CAPTURAS: Captura[] = [
   // Ingreso
-  { archivo: 'ingreso', ruta: '/', opciones: { conSesion: false }, espera: titulo('Ingresar') },
+  { archivo: 'ingreso', ruta: '/ingresar', opciones: { conSesion: false }, espera: titulo('Ingresar') },
   // Superadministrador
   { archivo: 'superadmin-sitio-resumen', ruta: '/sitio', opciones: { ...SITIO, conSesion: true, rol: 'SUPERADMIN', entornoSitio: 'pruebas' } },
   { archivo: 'superadmin-sitio-paginas', ruta: '/sitio/paginas', opciones: { ...SITIO, conSesion: true, rol: 'SUPERADMIN', entornoSitio: 'pruebas' } },
