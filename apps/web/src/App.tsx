@@ -39,6 +39,7 @@ import { VentasPlanes } from './vistas/VentasPlanes';
 import { VentasSuscripciones } from './vistas/VentasSuscripciones';
 import { VentasPruebas } from './vistas/VentasPruebas';
 import { ConfiguracionLlaves } from './vistas/ConfiguracionLlaves';
+import { ConfiguracionSuperadmins } from './vistas/ConfiguracionSuperadmins';
 import { AvisoPrueba } from './vistas/AvisoPrueba';
 import { CobranzaContexto, EVENTO_COBRANZA, PruebaContexto } from './cobranza';
 import { AvisoCobranza } from './vistas/AvisoCobranza';
@@ -215,6 +216,8 @@ export function App() {
         <VentasPruebas />
       ) : vista?.activo === '/configuracion/llaves' && veSitio ? (
         <ConfiguracionLlaves />
+      ) : vista?.activo === '/configuracion/superadmins' && veSitio ? (
+        <ConfiguracionSuperadmins />
       ) : vista?.activo === '/ventas/pasarelas' && veSitio ? (
         <VentasPasarelas />
       ) : vista?.activo === '/ventas/facturacion' && veSitio ? (

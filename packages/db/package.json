@@ -15,7 +15,8 @@
     "verificar-organizaciones": "tsx prisma/verificar-organizaciones.ts",
     "restablecer-segundo-factor": "tsx prisma/restablecer-segundo-factor.ts",
     "sitio:inicial": "tsx prisma/sitio-inicial.ts",
-    "plataforma:inicial": "tsx prisma/plataforma-inicial.ts"
+    "plataforma:inicial": "tsx prisma/plataforma-inicial.ts",
+    "usuarios:prueba": "tsx prisma/usuarios-prueba.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

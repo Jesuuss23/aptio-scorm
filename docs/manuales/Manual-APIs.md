@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.01 · 1 de diciembre de 2026**
+**Versión 1.02 · 1 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -182,7 +182,7 @@ El excedente de Multilingual v2 cuesta $0,08 por cada 1.000 caracteres ($80 por 
 
 **Cómo obtener la credencial.**
 1. Crea el comercio en [culqi.com](https://culqi.com) y completa su validación para producción.
-2. En [panel.culqi.com](https://panel.culqi.com) › **Desarrollo › API Keys**, copia la llave pública (`pk_live_…`) y la secreta (`sk_live_…`). En el ambiente de integración son `pk_test_…` y `sk_test_…`.
+2. En [culqipanel.culqi.com](https://culqipanel.culqi.com/login) › **Desarrollo › API Keys**, copia la llave pública (`pk_live_…`) y la secreta (`sk_live_…`). En el ambiente de integración son `pk_test_…` y `sk_test_…`.
 3. En **Desarrollo › Eventos / Webhooks**, registra `https://<tu-dominio>/api/v1/webhooks/pago/culqi` y copia el secreto de firma.
 
 **Costos referenciales** ([tarifas](https://culqi.com/productos/online-pasarela-de-pagos/), consultado el 19-11-2026, referencial): Culqi Online y Culqi Link cobran 3,44 % por tarjeta nacional y 3,99 % por internacional, más US$0,20 fijos por operación. Bajo S/ 87,72 se aplica un mínimo de S/ 3,50. La página indica que las comisiones están inafectas a IGV. Varían por volumen.
@@ -348,5 +348,6 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.02 | 01-12-2026 | El panel de Culqi está en `culqipanel.culqi.com`. |
 | 1.01 | 01-12-2026 | Las llaves también se guardan en el panel, en **Configuración › Llaves** (HU-1801), y mandan sobre las variables de entorno. Los costos referenciales no se volvieron a consultar. |
 | 1.00 | 19-11-2026 | Primera versión: amplía `apiskey.md` con planes, costos referenciales, límites de uso y verificación de cada servicio, y agrega los servicios previstos. |

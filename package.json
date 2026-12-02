@@ -23,7 +23,8 @@
     "ci": "pnpm lint && pnpm db:generate && pnpm typecheck && pnpm test && pnpm ia:casos",
     "sitio:lighthouse": "pnpm --filter @aptio/sitio run lighthouse",
     "sitio:inicial": "pnpm --filter @aptio/db run sitio:inicial",
-    "plataforma:inicial": "pnpm --filter @aptio/db run plataforma:inicial"
+    "plataforma:inicial": "pnpm --filter @aptio/db run plataforma:inicial",
+    "usuarios:prueba": "pnpm --filter @aptio/db run usuarios:prueba"
   },
   "devDependencies": {
     "ajv": "^8.17.1",

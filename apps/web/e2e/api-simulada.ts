@@ -43,6 +43,7 @@ import { crearComprobantesSim, type FacturacionSitioSim } from './comprobantes-s
 import { crearCuponesSim } from './cupones-simulados';
 import { crearPruebasSim, type PruebaOrgSim } from './pruebas-simuladas';
 import { crearLlavesSim, type LlavesSitioSim } from './llaves-simuladas';
+import { crearSuperadminsSim } from './superadmins-simulados';
 import { crearFacturacionOrgSim, type FacturacionOrgSitioSim } from './facturacion-org-simulada';
 import { fechaLima, horaLima } from '@aptio/schema/agenda';
 import { contarPorDia, conversionPaginas, esPeriodoResumen, indicador, repartoOrigen, serieDiaria, type Tramo, validarVisita, ventanaResumen } from '@aptio/schema/resumen-sitio';
@@ -517,6 +518,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const cobranzaSim = crearCobranzaSim(cobranzaSitio, cuotaSitio?.plan ?? 'productora', () => rol ?? USUARIO.rol);
   const pruebasSim = crearPruebasSim(pruebaOrg, () => [USUARIO.email]);
   const llavesSim = crearLlavesSim(llavesSitio);
+  const superadminsSim = crearSuperadminsSim({ id: USUARIO.id, email: USUARIO.email, nombre: USUARIO.nombre });
   const enlacesSim = enlacesSitio.map((e) => ({ creadoEn: '2026-11-01T00:00:00.000Z', actualizadoEn: '2026-11-01T00:00:00.000Z', idioma: 'es' as 'es' | 'en', ...e }));
   let enlacesCreados = 0;
   const elementosSim: ElementoSitioSim[] = elementosSitio.map((e) => ({ ficticio: false, idioma: 'es', ...e, datos: { ...e.datos } }));
@@ -1444,6 +1446,12 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     if (ruta.startsWith('/configuracion/llaves')) {
       if (usuario.rol !== 'SUPERADMIN') return responder(403, { codigo: 'SIN_PERMISO', mensaje: 'Tu rol no permite esta acción' });
       const r = llavesSim.panel(ruta, req.method(), (['GET', 'DELETE'].includes(req.method()) ? {} : req.postDataJSON() ?? {}) as Record<string, unknown>);
+      if (r) return responder(r.status, r.body);
+    }
+    // SUP-367 · Configuración › Superadmins, solo el superadmin.
+    if (ruta.startsWith('/configuracion/superadmins')) {
+      if (usuario.rol !== 'SUPERADMIN') return responder(403, { codigo: 'SIN_PERMISO', mensaje: 'Tu rol no permite esta acción' });
+      const r = superadminsSim.panel(ruta, req.method(), (['GET', 'DELETE'].includes(req.method()) ? {} : req.postDataJSON() ?? {}) as Record<string, unknown>);
       if (r) return responder(r.status, r.body);
     }
     // SUP-365 · Ventas › Pruebas y el medidor; con la prueba vencida, la escritura responde 403 PRUEBA_VENCIDA.

@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.02 · 1 de diciembre de 2026**
+**Versión 1.03 · 1 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1696,6 +1696,28 @@ Una llave guardada **no se puede ver ni editar**: solo **Probar** o **Eliminar**
 
 Cada vez que alguien guarda o elimina una llave, todos los superadmins reciben un correo con quién lo hizo y cuándo. Si no reconoces el cambio, elimina la llave y cámbiala en la página del proveedor. Si el panel dice que el servidor **todavía no puede guardar llaves**, pide al equipo técnico que lo prepare; mientras tanto se usan las del servidor. Todo se usa con el teclado.
 
+### 20.8 Otros superadmins
+
+**Qué es.** La lista de las personas que administran la plataforma contigo, y el lugar para invitar a otra.
+
+**Por qué.** Para repartir el trabajo del sitio, la captación y las ventas sin compartir tu usuario, y para quitar el acceso a quien ya no debe tenerlo.
+
+**Cómo se usa.**
+
+En **Configuración › Superadmins**:
+
+1. En **Invitar a un superadmin**, escribe su **Nombre** y su **Correo** y pulsa **Enviar invitación**.
+2. Le llega un correo con un enlace para crear su clave. El enlace vale 60 minutos y sirve una sola vez.
+3. En su primer ingreso configura su aplicación de autenticación (§3.3.1), como hiciste tú. Tendrá los mismos permisos que tú.
+
+Cada superadmin muestra su estado: **Activo**, **Invitado: falta crear la clave** o **Desactivado**, si ya configuró su **Autenticador** y cuándo ingresó por última vez. Tú apareces con **(tú)**.
+
+- **Reenviar invitación:** si el enlace venció antes de que creara su clave.
+- **Desactivar:** pide confirmación con **Sí, desactivar**. Se cierran sus sesiones y ya no puede ingresar. Nadie puede desactivarse a sí mismo, así que siempre queda al menos un superadmin.
+- **Reactivar:** le devuelve el acceso con la clave y el autenticador que ya tenía.
+
+Cada invitación, desactivación o reactivación avisa por correo a los demás superadmins. Si alguien perdió su teléfono con el autenticador, pide al equipo técnico que le restablezca la verificación en dos pasos. Todo se usa con el teclado.
+
 ## 21. Plan y facturación de tu organización (administrador)
 
 ### 21.1 Cápsulas del mes
@@ -1873,6 +1895,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.03 | 01-12-2026 | Nuevo módulo **Configuración › Superadmins** (§20.8): invitar a otros superadmins, reenviar la invitación, desactivar y reactivar. |
 | 1.02 | 01-12-2026 | Nuevo módulo **Configuración › Llaves** del superadmin (§20.7): guardar una vez, nunca ver, probar y eliminar. |
 | 1.01 | 01-12-2026 | La dirección principal muestra el sitio comercial a quien no ha ingresado y el ingreso pasa a `/ingresar`, con el botón **Ingresar** en el sitio. Sitio inicial en borrador para el superadmin. |
 | 1.00 | 19-11-2026 | Pasa a `docs/manuales/`. Organizado por los 6 roles más el visitante y comprador, con qué es, por qué y cómo se usa cada módulo, y capturas del caso LOTO. Suma arrastrar y soltar en clasificar y ordenar, el glosario, la ayuda y el panel de accesibilidad de la cápsula, las letras del kit dentro del paquete, la reutilización de pantallas al continuar, la retención de leads y del material del kit, y el borrado a pedido del titular. |

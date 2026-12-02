@@ -7915,6 +7915,143 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /configuracion/superadmins:
+    get:
+      tags:
+      - Configuración
+      summary: Listar superadmins (SUP-367)
+      operationId: get_configuracion_superadmins
+      description: |-
+        Solo SUPERADMIN. Todos los superadmins de plataforma, activos primero: si ya crearon su clave, si configuraron su
+        aplicación de autenticación (segundo factor, HU-1515), su último ingreso y cuál es quien consulta (`actual`).
+        Nunca devuelve la clave ni el secreto del segundo factor.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Superadmin'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+    post:
+      tags:
+      - Configuración
+      summary: Invitar a un superadmin (SUP-367)
+      operationId: post_configuracion_superadmins
+      description: |-
+        Solo SUPERADMIN. Crea un superadmin sin organización y sin clave, y le envía la invitación con un enlace de un solo
+        uso (60 min) para crear su clave; en su primer ingreso configura el segundo factor. Auditoría SUPERADMIN_INVITADO y
+        aviso por correo a los demás superadmins activos. 409 CORREO_EN_USO si el correo ya existe (de cualquier rol).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuperadminEntrada'
+      responses:
+        '201':
+          description: Invitado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Superadmin'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '409':
+          description: CORREO_EN_USO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /configuracion/superadmins/{usuarioId}:
+    parameters:
+    - name: usuarioId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      tags:
+      - Configuración
+      summary: Desactivar o reactivar un superadmin (SUP-367)
+      operationId: patch_configuracion_superadmin
+      description: |-
+        Solo SUPERADMIN. `activo: false` lo desactiva y cierra sus sesiones; `true` lo reactiva. Nadie puede desactivarse a
+        sí mismo (422), así que siempre queda al menos un superadmin activo. Auditoría SUPERADMIN_DESACTIVADO o
+        SUPERADMIN_REACTIVADO y aviso por correo a los demás. 404 si el usuario no es superadmin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuperadminCambio'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Superadmin'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          description: NO_ENCONTRADO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /configuracion/superadmins/{usuarioId}/invitacion:
+    parameters:
+    - name: usuarioId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - Configuración
+      summary: Reenviar la invitación de un superadmin (SUP-367)
+      operationId: post_configuracion_superadmin_invitacion
+      description: |-
+        Solo SUPERADMIN. Envía un enlace nuevo (60 min, un solo uso) a quien todavía no creó su clave. Auditoría
+        INVITACION_REENVIADA. 409 CLAVE_CREADA si ya la creó (si la olvidó, usa «¿Olvidaste tu clave?»); 422 si está
+        desactivado.
+      responses:
+        '204':
+          description: Enviada
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          description: NO_ENCONTRADO
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CLAVE_CREADA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /ventas/cupones:
     get:
       tags:
@@ -17269,6 +17406,56 @@ components:
               type: boolean
             mensaje:
               type: string
+    Superadmin:
+      type: object
+      required: [id, email, nombre, activo, claveCreada, segundoFactor, ultimoIngreso, creadoEn, actual]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        nombre:
+          type: string
+        activo:
+          type: boolean
+          description: false si está desactivado (no puede ingresar)
+        claveCreada:
+          type: boolean
+          description: false mientras el invitado no cree su clave
+        segundoFactor:
+          type: boolean
+          description: Ya configuró su aplicación de autenticación
+        ultimoIngreso:
+          type: string
+          format: date-time
+          nullable: true
+        creadoEn:
+          type: string
+          format: date-time
+        actual:
+          type: boolean
+          description: Es quien hace la consulta
+    SuperadminEntrada:
+      type: object
+      required: [email, nombre]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        nombre:
+          type: string
+          minLength: 2
+          maxLength: 120
+    SuperadminCambio:
+      type: object
+      required: [activo]
+      properties:
+        activo:
+          type: boolean
+          description: false desactiva y cierra sus sesiones; true lo reactiva
     Llaves:
       type: object
       required: [boveda, secciones]
