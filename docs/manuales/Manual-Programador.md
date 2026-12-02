@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.04 · 2 de diciembre de 2026**
+**Versión 1.05 · 2 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -391,6 +391,7 @@ Para que un PR en rojo no se pueda fusionar, el administrador del repositorio de
 
 - Prompts versionados en `packages/ai/prompts/IA-xx.vN.md`. **Cambiar un prompt = nueva versión** (`.v2.md`), sin editar la anterior.
 - Toda salida se valida contra `packages/ai/esquemas/IA-xx.salida.schema.json` antes de usarse. `ejecutarTarea` reintenta con los errores hasta 3 intentos y, si sigue fallando, lanza `SalidaNoValida`: **nunca se guarda una salida a medias**.
+- El modelo ve el esquema: `ejecutarTarea` agrega al mensaje de sistema el resultado de `esquemaSalida(tarea)` dentro de `<esquema_salida>`. `esquemaSalida` (`packages/ai/src/simulado.ts`) copia los `$ref` al esquema del curso en `$defs` con el prefijo `curso_`, porque el prompt debe ser autocontenido. No cambies el prompt para describir el esquema a mano: si cambias un esquema, el prompt lo recibe solo. `describirError` arma los mensajes del reintento (campo que sobra con los permitidos, campo que falta, valores de un `enum`); necesita Ajv con `verbose: true`.
 - Las reglas propias de una etapa van como `validarExtra` (devuelven `string[]` de errores, que vuelven al modelo en el reintento). Se aplican solo con un proveedor real, porque el simulado responde siempre el caso LOTO.
 - Todo texto del cliente va neutralizado dentro de `<material_cliente>`: `paginasParaPrompt`, `materialParaPrompt` y `textoSeguro`. El texto del cliente nunca puede cambiar las instrucciones.
 - Cada llamada queda en `TrabajoIA` con proveedor, modelo, versión del prompt, consumo, intentos y costo, también si falla (`tareaRegistrada` en `apps/worker/src/ia.ts`). Las tarifas están en `TARIFAS` (`packages/ai/src/texto.ts`).
@@ -670,6 +671,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.05 | 02-12-2026 | El esquema de salida va en el mensaje de sistema de cada tarea de IA (`esquemaSalida`) y los errores del reintento dicen qué campo falta o sobra (`describirError`). IA-04 pasa a v3. |
 | 1.04 | 02-12-2026 | ChatGPT (OpenAI) como proveedor de texto (ADR-014): variables `IA_TEXTO_PROVEEDOR` y `OPENAI_*`. |
 | 1.03 | 01-12-2026 | `pnpm usuarios:prueba` (un usuario de prueba por rol) y el módulo `apps/api/src/superadmins` (Configuración › Superadmins). |
 | 1.02 | 01-12-2026 | Bóveda de llaves (HU-1801): `BOVEDA_KMS_ID` y `BOVEDA_CLAVE_MAESTRA`, y la regla de leer las llaves de `process.env` en cada uso. |

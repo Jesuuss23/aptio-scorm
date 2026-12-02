@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.04 · 2 de diciembre de 2026**
+**Versión 1.05 · 2 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es como corre hoy el entorno de pruebas (staging).
 
@@ -538,7 +538,7 @@ sequenceDiagram
 | Etapa | Tareas de IA | Resultado |
 | --- | --- | --- |
 | 1 · Leer y resumir | IA-01 mapa de temas, IA-02 conservar, complementario u omitir, IA-03 ideas clave por tema, IA-13 acta | Ideas clave con archivo y página, y acta de omitidos (CP-038) |
-| 2 · Objetivos y estructura | IA-04 v2 | Objetivos con nivel de Bloom, y pantallas con tipo, objetivo, actividad y página. Número exacto de pantallas y mínimo de actividades (CP-039) |
+| 2 · Objetivos y estructura | IA-04 v3 | Objetivos con nivel de Bloom, y pantallas con tipo, objetivo, actividad y página. Número exacto de pantallas y mínimo de actividades (CP-039) |
 | 3 · Storyboard y guion | IA-05 v2 (por cápsula) | Título, texto en pantalla, narración, visual, actividad y origen. Advertencia si pasa de 30 palabras en pantalla o 45 de narración (CP-040) |
 | 4 · Pantallas con el kit | IA-15 v2 (por pantalla, hasta 4 a la vez) e IA-07 v2 (por actividad) | Disposición del kit, fondo y campos por pantalla, y los datos de cada actividad (CP-044; el reto final es sumativo), guardados como avance mientras corre (CP-043). Al terminar, el documento del curso validado en `Curso` con su versión (CP-042) |
 | 6 · Voz en español | Google Text-to-Speech con la voz y la velocidad del kit (hasta 4 a la vez, 3 intentos por pantalla) | Un audio por pantalla con narración, con el diccionario de pronunciación aplicado, guardado como `Recurso` del cliente con su duración, y una `Narracion` ACTUALIZADA por pantalla. El curso enlaza el audio y su duración; la narración queda `pendiente` hasta la boca y los subtítulos (CP-071, SUP-34) |
@@ -1125,6 +1125,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.05 | 02-12-2026 | La etapa 2 «Objetivos y estructura» usa IA-04 v3 y cada tarea de IA envía su esquema de salida al modelo. |
 | 1.04 | 02-12-2026 | ChatGPT (OpenAI) como alternativa de texto por tarea (ADR-014) y `OPENAI_API_KEY` entre las llaves comunes de la nube. |
 | 1.03 | 01-12-2026 | Otros superadmins desde el panel (SUP-367) y `pnpm usuarios:prueba` en la instalación del VPS (SUP-368). |
 | 1.02 | 01-12-2026 | Bóveda de llaves (HU-1801): tabla `Llave` cifrada con la clave KMS `aptio-<entorno>-llaves` en la nube o con `BOVEDA_CLAVE_MAESTRA` en el VPS, que manda sobre las variables de entorno. |

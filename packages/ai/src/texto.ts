@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { leerSalidaSimulada, validarSalida } from './simulado.js';
+import { esquemaSalida, leerSalidaSimulada, validarSalida } from './simulado.js';
 
 const PROMPTS = fileURLToPath(new URL('../prompts/', import.meta.url));
 /** Intentos totales: el primero y 2 reintentos con el error (CP-041). */
@@ -168,6 +168,11 @@ export async function ejecutarTarea<T = unknown>(
   opciones: { version?: string; validarExtra?: (datos: unknown) => string[]; preparar?: (datos: unknown) => unknown } = {},
 ): Promise<ResultadoTarea<T>> {
   const prompt = armarPrompt(tarea, variables, opciones.version);
+  // El esquema va en el mensaje de sistema (se guarda en caché): la IA ve los campos obligatorios y que no admite otros.
+  const esquema = esquemaSalida(tarea);
+  const sistema = esquema
+    ? `${prompt.sistema}\n\nEsquema de salida de ${tarea} (JSON Schema 2020-12). Tu respuesta es UN objeto JSON que valida contra él: incluye todos los campos de cada "required" y no agregues campos que no estén en "properties" cuando "additionalProperties" es false.\n<esquema_salida>\n${JSON.stringify(esquema)}\n</esquema_salida>`
+    : prompt.sistema;
   const modeloPedido = proveedor.modeloPara(prompt.variableModelo);
   const inicio = Date.now();
   const mensajes: MensajeProveedor[] = [{ rol: 'user', texto: prompt.usuario }];
@@ -177,7 +182,7 @@ export async function ejecutarTarea<T = unknown>(
   let errores: string[] = [];
 
   for (let intento = 1; intento <= INTENTOS_MAXIMOS; intento++) {
-    const r = await proveedor.completar({ tarea, modelo: modeloPedido, sistema: prompt.sistema, mensajes, maxTokens: prompt.maxTokens });
+    const r = await proveedor.completar({ tarea, modelo: modeloPedido, sistema, mensajes, maxTokens: prompt.maxTokens });
     modelo = r.modelo;
     consumo = sumar(consumo, r.consumo);
     costoUsd = Math.round((costoUsd + costoTexto(r.modelo, r.consumo)) * 10_000) / 10_000;
@@ -314,14 +319,14 @@ function traduccionSimulada(grabada: unknown, usuario: string, sistema: string):
 /** HU-1104 · La salida grabada de IA-14 al crear un patrón («tablero de misiones de seguridad»). */
 export const PATRON_CREADO = 'X-IA-14-patron-tablero.json';
 
-export function proveedorSimulado(guion: Partial<Record<string, string[]>> = {}): ProveedorTexto & { llamadas: { tarea: string; mensajes: MensajeProveedor[] }[] } {
-  const llamadas: { tarea: string; mensajes: MensajeProveedor[] }[] = [];
+export function proveedorSimulado(guion: Partial<Record<string, string[]>> = {}): ProveedorTexto & { llamadas: { tarea: string; sistema: string; mensajes: MensajeProveedor[] }[] } {
+  const llamadas: { tarea: string; sistema: string; mensajes: MensajeProveedor[] }[] = [];
   return {
     nombre: 'simulado',
     llamadas,
     modeloPara: () => 'simulado-loto',
     async completar({ tarea, mensajes, sistema }) {
-      llamadas.push({ tarea, mensajes: mensajes.map((m) => ({ ...m })) });
+      llamadas.push({ tarea, sistema, mensajes: mensajes.map((m) => ({ ...m })) });
       const forzada = guion[tarea]?.shift();
       const pedido = mensajes[0]?.texto ?? '';
       // IA-14 (HU-1104): «crear» responde el patrón personalizado grabado; «recomendar», la recomendación de LOTO.

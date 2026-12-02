@@ -1,4 +1,4 @@
-// HU-0403 · Etapa 2 «Objetivos y estructura» (IA-04 v2): el número de pantallas pedido, el mínimo de pantallas con
+// HU-0403 · Etapa 2 «Objetivos y estructura» (IA-04 v3): el número de pantallas pedido, el mínimo de pantallas con
 // actividad según el % del proyecto y cada actividad ligada a un objetivo (CP-039). PostgreSQL real.
 import { prisma } from '@aptio/db';
 import { conActividad, type EstructuraCurso } from '@aptio/schema/generacion';
@@ -91,7 +91,7 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 2 en el generador', () => 
     expect(datos.objetivos.map((o) => o.nivelBloom)).toEqual(['recordar', 'comprender', 'aplicar']);
     // Cada pantalla con fragmentos lleva las páginas del material de donde salen.
     expect(pantallas.find((p) => p.id === 'p06')!.paginas).toEqual([13]);
-    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-04' } })).versionPrompt).toBe('IA-04.v2');
+    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-04' } })).versionPrompt).toBe('IA-04.v3');
     expect(await conteo(generacionId)).toMatchObject({ 'IA-04': 1 });
   });
 
