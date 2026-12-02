@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.04 · 2 de diciembre de 2026**
+**Versión 1.05 · 2 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1062,7 +1062,7 @@ Los montos están en dólares, como los cobra cada proveedor, y debajo del total
 **Cómo se usa.**
 
 En **Empresa → Conexiones IA** (solo administración) hay una fila por tarea: resumen, estructura y guion; pantallas animadas; traducción al inglés; control de calidad; voz; ilustraciones; boca del personaje y transcripción.
-1. En **Proveedor y modelo** elige el proveedor y el modelo. En las tareas de texto puedes elegir **Claude (Anthropic)** o **ChatGPT (OpenAI)**: al cambiar de proveedor, la lista de modelos cambia a la de ese proveedor. Los dos siguen las mismas reglas y su resultado se revisa igual antes de usarse. En **Voz** puedes elegir Google Text-to-Speech o ElevenLabs (Azure Speech no está conectado) y escribir la voz en español y en inglés: se usa cuando la voz del kit es de otro proveedor. Ilustraciones, boca y transcripción tienen un proveedor fijo.
+1. En **Proveedor y modelo** elige el proveedor y el modelo. En las tareas de texto puedes elegir **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)**: al cambiar de proveedor, la lista de modelos cambia a la de ese proveedor. Los tres siguen las mismas reglas y su resultado se revisa igual antes de usarse. En **Voz** puedes elegir Google Text-to-Speech o ElevenLabs (Azure Speech no está conectado) y escribir la voz en español y en inglés: se usa cuando la voz del kit es de otro proveedor. Ilustraciones, boca y transcripción tienen un proveedor fijo.
 2. **Clave** dice **Sí** o **No**: si el servidor tiene la clave de ese proveedor. La clave nunca se muestra ni se escribe aquí; la configura quien administra el servidor.
 3. Verás el **costo estimado por SCORM** y el **gasto del mes** (con la hora de Lima). En **Límite mensual (US$)** escribe el tope de esa tarea o déjalo vacío para no tener límite.
 4. Pulsa **Guardar** en la fila. El cambio vale para lo próximo que se genere: lo ya generado no se rehace.
@@ -1678,7 +1678,7 @@ Los descuentos son siempre en porcentaje: por ahora no hay descuentos por un mon
 
 En **Configuración › Llaves** hay una pestaña por sección: **IA**, **Pasarelas**, **Facturación**, **CRM**, **Correo** e **Ingreso con Google**. Te mueves entre ellas con un clic o con las flechas del teclado. Cada servicio tiene su tarjeta con el botón **Conseguir la llave**, que abre la página del proveedor donde la creas.
 
-Entre los servicios de **IA** están **Claude (Anthropic)** y **ChatGPT (OpenAI)**: guarda la llave del que vayan a usar en Conexiones IA.
+Entre los servicios de **IA** están **Claude (Anthropic)**, **ChatGPT (OpenAI)** y **Gemini (Google)**: guarda la llave del que vayan a usar en Conexiones IA.
 
 Cada llave muestra su estado:
 
@@ -1897,6 +1897,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.05 | 02-12-2026 | Gemini (Google) como otra alternativa en las tareas de texto de **Conexiones IA** (§17.2) y su llave en **Configuración › Llaves** (§20.7). |
 | 1.04 | 02-12-2026 | ChatGPT (OpenAI) como alternativa a Claude en las tareas de texto de **Conexiones IA** (§17.2) y su llave en **Configuración › Llaves** (§20.7). |
 | 1.03 | 01-12-2026 | Nuevo módulo **Configuración › Superadmins** (§20.8): invitar a otros superadmins, reenviar la invitación, desactivar y reactivar. |
 | 1.02 | 01-12-2026 | Nuevo módulo **Configuración › Llaves** del superadmin (§20.7): guardar una vez, nunca ver, probar y eliminar. |

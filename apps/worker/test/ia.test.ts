@@ -74,4 +74,25 @@ describe.skipIf(!baseLista && !process.env.CI)('registro de trabajos de IA', () 
       await prisma.configProveedor.deleteMany({ where: { organizacionId: orgId } });
     }
   });
+
+  it('ADR-015 · la organización que eligió Gemini usa Gemini con su modelo y su tarifa', async () => {
+    const base = proveedorSimulado();
+    const llamados: string[] = [];
+    const conConsumo = (nombre: string): ProveedorTexto => ({
+      nombre, modeloPara: () => (nombre === 'gemini' ? 'gemini-4-argon' : 'claude-opus-5-5'),
+      completar: async (p) => { llamados.push(`${nombre}:${p.modelo}`); return { ...(await base.completar(p)), modelo: p.modelo, consumo: { tokensEntrada: 1_000_000, tokensSalida: 0, tokensCacheLeidos: 0, tokensCacheEscritos: 0 } }; },
+    });
+    const gemini = conConsumo('gemini');
+    const proveedor: ProveedorTexto = { ...conConsumo('anthropic'), con: (n) => (n === 'gemini' ? gemini : null) };
+    await prisma.configProveedor.create({ data: { organizacionId: orgId, tarea: 'TEXTO', proveedor: 'gemini', modelo: 'gemini-3.8-flash' } });
+    try {
+      const r = await tareaRegistrada(prisma, { organizacionId: orgId }, proveedor, 'IA-01', variables);
+      expect(llamados).toEqual(['gemini:gemini-3.8-flash']);
+      const fila = await prisma.trabajoIA.findUniqueOrThrow({ where: { id: r.trabajoId } });
+      expect(fila).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-3.8-flash', estado: 'COMPLETADO' });
+      expect(Number(fila.costoUsd)).toBe(1.5);
+    } finally {
+      await prisma.configProveedor.deleteMany({ where: { organizacionId: orgId } });
+    }
+  });
 });

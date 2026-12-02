@@ -1,6 +1,7 @@
 // Proveedor de texto con la API de Anthropic (Claude). Responde JSON en texto: el esquema se valida con Ajv en
 // ejecutarTarea, porque los modelos actuales no aceptan forzar una herramienta y los esquemas usan $ref al del curso.
 import Anthropic from '@anthropic-ai/sdk';
+import { proveedorGemini } from './gemini.js';
 import { proveedorOpenAI } from './openai.js';
 import type { MensajeProveedor, ProveedorTexto, RespuestaProveedor } from './texto.js';
 
@@ -52,8 +53,8 @@ export function proveedorAnthropic(o: OpcionesAnthropic = {}): ProveedorTexto {
   };
 }
 
-/** Proveedores de texto que se pueden elegir (ADR-014). */
-export const PROVEEDORES_TEXTO = ['anthropic', 'openai'] as const;
+/** Proveedores de texto que se pueden elegir (ADR-014, ADR-015). */
+export const PROVEEDORES_TEXTO = ['anthropic', 'openai', 'gemini'] as const;
 export type NombreProveedorTexto = (typeof PROVEEDORES_TEXTO)[number];
 
 /** Un proveedor que vuelve a armarse solo cuando cambia su clave (HU-1801: la llave guardada vale sin reiniciar). */
@@ -69,8 +70,8 @@ function conClaveVigente(nombre: string, leerClave: () => string | undefined, ar
 
 /**
  * Elige el proveedor según PROVEEDORES_MODO: `simulado` (por defecto, sin red) o `real`. En modo real el proveedor por
- * defecto es IA_TEXTO_PROVEEDOR (`anthropic`, si no se indica, u `openai`) y `con(nombre)` da el otro, para la
- * organización que eligió ChatGPT o Claude en Conexiones IA (ADR-014). HU-1801 · La clave se lee en cada llamada: la
+ * defecto es IA_TEXTO_PROVEEDOR (`anthropic`, si no se indica, `openai` o `gemini`) y `con(nombre)` da otro, para la
+ * organización que eligió Claude, ChatGPT o Gemini en Conexiones IA (ADR-014, ADR-015). HU-1801 · La clave se lee en cada llamada: la
  * guardada en Configuración › Llaves vale sin reiniciar el worker. El cliente se reutiliza mientras la clave no cambie.
  */
 export function proveedorDesdeEntorno(entorno: NodeJS.ProcessEnv, simulado: () => ProveedorTexto): ProveedorTexto {
@@ -93,6 +94,15 @@ export function proveedorDesdeEntorno(entorno: NodeJS.ProcessEnv, simulado: () =
         OPENAI_MODEL_PANTALLAS: entorno.OPENAI_MODEL_PANTALLAS,
       },
       ...(entorno.OPENAI_ESFUERZO ? { esfuerzo: entorno.OPENAI_ESFUERZO as Esfuerzo } : {}),
+    })),
+    gemini: conClaveVigente('gemini', () => entorno.GEMINI_API_KEY, (clave) => proveedorGemini({
+      ...(clave ? { apiKey: clave } : {}),
+      modelos: {
+        GEMINI_MODEL_TEXTO: entorno.GEMINI_MODEL_TEXTO,
+        GEMINI_MODEL_RAPIDO: entorno.GEMINI_MODEL_RAPIDO,
+        GEMINI_MODEL_PANTALLAS: entorno.GEMINI_MODEL_PANTALLAS,
+      },
+      ...(entorno.GEMINI_ESFUERZO ? { esfuerzo: entorno.GEMINI_ESFUERZO as Esfuerzo } : {}),
     })),
   };
   const pedido = (entorno.IA_TEXTO_PROVEEDOR ?? '').trim().toLowerCase();

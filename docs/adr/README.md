@@ -14,6 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-015 | Gemini (API de Google) como tercera alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md`, sigue el patrón de ADR-014) | Aceptada (2026-12-02) |
 | ADR-014 | ChatGPT (API de OpenAI) como alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md` y ADR-004) | Aceptada (2026-12-02) |
 | ADR-013 | Módulo Llaves del superadmin (IA, pasarelas, facturación, CRM, correo), IA en tres roles (planificar, ejecutar, revisar) y presupuesto de IA por plan (modifica RN-13-3 y la decisión 12 de `CLAUDE.md`) | Decisión 1 (Llaves) aprobada y entregada (HU-1801); 2 a 4 en propuesta (2026-12-01) |
 
@@ -231,3 +232,16 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-015 · Gemini como alternativa de IA de texto
+
+- **Contexto:** el responsable del producto pidió el 2026-12-02 poder usar Gemini con su API, igual que ChatGPT (ADR-014). Claude sigue siendo el proveedor por defecto.
+- **Decisión:**
+  - `@aptio/ai` suma `proveedorGemini` sobre `generateContent` del SDK oficial `@google/genai`, con el mismo contrato `ProveedorTexto`: los mismos prompts versionados (con el esquema de salida en el sistema, SUP-370), la respuesta en JSON (`responseMimeType: application/json`) y la validación con Ajv en `ejecutarTarea`, con sus reintentos. Un pedido bloqueado, un corte por el límite de tokens o por seguridad son error; nunca se guarda a medias.
+  - No se envía `responseJsonSchema`: la guía de salidas estructuradas de Gemini dice que ignora las palabras del esquema que no admite y que puede rechazar esquemas grandes o muy anidados (IA-07 pasa de 7 000 caracteres); Ajv valida igual.
+  - Se usa `generateContent`, que Google marca como API anterior («legacy») frente a la nueva API de Interactions, porque es la que documenta en detalle la salida JSON, el razonamiento y el consumo en el SDK; pasar a Interactions queda pendiente si Google retira `generateContent`.
+  - Cada organización elige Claude, ChatGPT o Gemini, y el modelo, por tarea de texto en **Empresa › Conexiones IA**. `IA_TEXTO_PROVEEDOR=gemini` lo vuelve el proveedor por defecto (también del chatbot y del SEO para IA).
+  - La llave es `GEMINI_API_KEY` (Google AI Studio), en el entorno o en **Configuración › Llaves › IA**, con «Probar» (lista los modelos, sin costo). Modelos con tarifa registrada: `gemini-4-argon` (por defecto), `gemini-3.8-flash` y `gemini-3.5-flash-lite`; las variables `GEMINI_MODEL_TEXTO`, `GEMINI_MODEL_RAPIDO`, `GEMINI_MODEL_PANTALLAS` y `GEMINI_ESFUERZO` (low, medium o high) son las equivalentes a las de Anthropic.
+  - El razonamiento se cobra como salida y la lectura de caché implícita se registra aparte.
+- **Alternativas:** Gemini por Vertex AI (descartado por ahora: pide un proyecto de Google Cloud y credenciales de servicio; la API de Gemini con llave es igual a como se conectan Claude y ChatGPT); enviar el esquema como `responseJsonSchema` (descartado por los límites anteriores).
+- **Consecuencias:** las salidas de Gemini pasan por los mismos esquemas y casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente. ADR-010 aplica: solo el nivel de pago, donde la página de precios de Google dice que el contenido no se usa para mejorar sus productos (en el nivel gratuito sí se usa).

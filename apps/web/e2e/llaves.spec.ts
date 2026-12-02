@@ -33,6 +33,10 @@ for (const ancho of [1280, 390]) {
     const chatgpt = page.getByRole('region', { name: 'ChatGPT (OpenAI)' });
     await expect(chatgpt).toContainText('Sin configurar');
     await expect(chatgpt.getByRole('link', { name: /Conseguir la llave de ChatGPT/ })).toHaveAttribute('href', 'https://platform.openai.com/api-keys');
+    // ADR-015 · Gemini (Google) también.
+    const gemini = page.getByRole('region', { name: 'Gemini (Google)' });
+    await expect(gemini).toContainText('Sin configurar');
+    await expect(gemini.getByRole('link', { name: /Conseguir la llave de Gemini/ })).toHaveAttribute('href', 'https://aistudio.google.com/app/apikey');
     await sinViolaciones(page);
     await sinDesbordeHorizontal(page);
 

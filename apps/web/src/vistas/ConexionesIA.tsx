@@ -98,7 +98,7 @@ function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => v
   const [estado, setEstado] = useState<{ tipo: 'ok' | 'error' | 'prueba'; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const leido = leerLimite(limite);
-  // ADR-014 · Cada proveedor de texto tiene sus modelos: al cambiar de Claude a ChatGPT se toma el primero del otro.
+  // ADR-014 y ADR-015 · Cada proveedor de texto tiene sus modelos: al cambiar de proveedor se toma el primero del otro.
   const modelos = c.opciones.find((o) => o.proveedor === proveedor)?.modelos ?? c.modelos;
   const elegirProveedor = (p: string) => {
     setProveedor(p);
