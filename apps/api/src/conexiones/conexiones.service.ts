@@ -1,8 +1,8 @@
 import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { ConfigProveedor, Prisma } from '@aptio/db';
-import { MODELO_ELEVENLABS, MODELO_POR_DEFECTO, probarAnthropic, sintetizarElevenLabs, sintetizarGoogle } from '@aptio/ai';
+import { MODELO_ELEVENLABS, MODELO_OPENAI_POR_DEFECTO, MODELO_POR_DEFECTO, probarAnthropic, probarOpenAI, sintetizarElevenLabs, sintetizarGoogle, variableOpenAI } from '@aptio/ai';
 import {
-  CONEXIONES, type DefinicionConexion, definicionConexion, inicioMesLima, type TareaConexion, tareaDeRuta, type VocesConexion,
+  CONEXIONES, type DefinicionConexion, definicionConexion, inicioMesLima, modelosDe, type TareaConexion, tareaDeRuta, type VocesConexion,
 } from '@aptio/schema/conexiones';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
@@ -41,16 +41,23 @@ export class ConexionesService {
     return variable ? Boolean(process.env[variable]) : !d.opciones.find((o) => o.proveedor === proveedor)?.proximamente;
   }
 
+  /** Modelo del entorno para el proveedor: ANTHROPIC_MODEL_* para Claude, OPENAI_MODEL_* para ChatGPT (ADR-014). */
+  private modeloPorDefecto(d: DefinicionConexion, proveedor: string): string {
+    const variable = VARIABLE_MODELO[d.tarea];
+    if (proveedor === 'openai') return (variable && process.env[variableOpenAI(variable)]) || MODELO_OPENAI_POR_DEFECTO;
+    if (proveedor === 'elevenlabs') return MODELO_ELEVENLABS;
+    return variable ? process.env[variable] || MODELO_POR_DEFECTO : d.modeloPorDefecto;
+  }
+
   private aDto(d: DefinicionConexion, fila: ConfigProveedor | undefined, gasto: number): ConexionIADto {
     const proveedor = fila?.proveedor ?? d.proveedorPorDefecto;
-    const variable = VARIABLE_MODELO[d.tarea];
-    const modelo = fila?.modelo ?? (variable ? process.env[variable] || MODELO_POR_DEFECTO : d.modeloPorDefecto);
+    const modelo = fila?.modelo ?? this.modeloPorDefecto(d, proveedor);
     const limite = fila?.limiteGastoMensualUsd == null ? null : Number(fila.limiteGastoMensualUsd);
     const voces = d.tarea === 'VOZ' ? (((fila?.parametros as { voces?: VocesConexion } | null)?.voces ?? {}) as VocesConexion) : null;
     return {
       tarea: d.tarea, nombre: d.nombre, proveedor, modelo,
-      opciones: d.opciones.map((o) => ({ proveedor: o.proveedor, nombre: o.nombre, ...(o.proximamente ? { proximamente: true } : {}) })),
-      modelos: d.modelos, fijo: d.fijo, voces, claveConfigurada: this.claveConfigurada(d, proveedor), costoEstimadoScormUsd: d.costoEstimadoScorm,
+      opciones: d.opciones.map((o) => ({ proveedor: o.proveedor, nombre: o.nombre, ...(o.proximamente ? { proximamente: true } : {}), ...(o.modelos ? { modelos: o.modelos } : {}) })),
+      modelos: modelosDe(d, proveedor), fijo: d.fijo, voces, claveConfigurada: this.claveConfigurada(d, proveedor), costoEstimadoScormUsd: d.costoEstimadoScorm,
       gastoMesUsd: redondear(gasto), limiteGastoMensualUsd: limite, limiteAlcanzado: limite !== null && gasto >= limite,
       configurada: Boolean(fila), actualizadoEn: fila?.actualizadoEn.toISOString() ?? null,
     };
@@ -86,11 +93,12 @@ export class ConexionesService {
       throw new UnprocessableEntityException({ codigo: 'PROVEEDOR_NO_VALIDO', mensaje: opcion ? `${opcion.nombre} llega próximamente` : `${proveedor} no es un proveedor de ${d.nombre}` });
     }
     const cambiaProveedor = proveedor !== (actual?.proveedor ?? d.proveedorPorDefecto);
-    const porDefecto = proveedor === 'elevenlabs' ? MODELO_ELEVENLABS : this.aDto(d, undefined, 0).modelo;
+    const porDefecto = this.modeloPorDefecto(d, proveedor);
     const modelo = dto.modelo ?? (cambiaProveedor ? porDefecto : actual?.modelo ?? porDefecto);
-    // Los modelos de texto deben tener tarifa registrada: sin ella el worker no puede calcular el costo.
-    if (d.modelos.length && !d.modelos.includes(modelo)) {
-      throw new UnprocessableEntityException({ codigo: 'MODELO_NO_VALIDO', mensaje: `${modelo} no tiene tarifa registrada; elige ${d.modelos.join(', ')}` });
+    // Los modelos de texto deben tener tarifa registrada y ser del proveedor elegido: sin ella el worker no puede calcular el costo.
+    const modelos = modelosDe(d, proveedor);
+    if (modelos.length && !modelos.includes(modelo)) {
+      throw new UnprocessableEntityException({ codigo: 'MODELO_NO_VALIDO', mensaje: `${modelo} no es un modelo de ${opcion.nombre} con tarifa registrada; elige ${modelos.join(', ')}` });
     }
     const vocesAntes = ((actual?.parametros as { voces?: VocesConexion } | null)?.voces ?? {}) as VocesConexion;
     const voces: VocesConexion = { ...vocesAntes, ...(dto.voces?.es ? { es: dto.voces.es.trim() } : {}), ...(dto.voces?.en ? { en: dto.voces.en.trim() } : {}) };
@@ -132,9 +140,13 @@ export class ConexionesService {
     const clave = variable ? process.env[variable] : undefined;
     if (variable && !clave) return fin(false, `Falta la clave: define ${variable} en el entorno del servidor`);
     try {
-      if (d.opciones[0]?.proveedor === 'anthropic') {
+      if (c.proveedor === 'anthropic') {
         const r = await probarAnthropic({ apiKey: clave!, modelo: c.modelo });
         return fin(true, `Claude respondió con ${r.modelo}`);
+      }
+      if (c.proveedor === 'openai') {
+        await probarOpenAI({ apiKey: clave! });
+        return fin(true, 'OpenAI aceptó la llave');
       }
       if (tarea === 'VOZ') {
         const pedido = { ssml: 'Hola', idioma: 'es' as const, voz: c.voces?.es ?? VOZ_PRUEBA.es, modelo: c.modelo };

@@ -16560,7 +16560,7 @@ components:
           type: string
         proveedor:
           type: string
-          description: anthropic, google, elevenlabs, rhubarb…
+          description: anthropic, openai, google, elevenlabs, rhubarb…
         modelo:
           type: string
         opciones:
@@ -16578,9 +16578,14 @@ components:
               proximamente:
                 type: boolean
                 description: Sin ejecutor todavía (p. ej. Azure Speech)
+              modelos:
+                type: array
+                description: ADR-014 · Modelos de este proveedor en las tareas de texto (Claude u OpenAI), con tarifa registrada
+                items:
+                  type: string
         modelos:
           type: array
-          description: Modelos que se pueden elegir (los de texto, con tarifa registrada); vacío si el proveedor no tiene lista
+          description: Modelos que se pueden elegir con el proveedor actual (los de texto, con tarifa registrada); vacío si el proveedor no tiene lista
           items:
             type: string
         fijo:

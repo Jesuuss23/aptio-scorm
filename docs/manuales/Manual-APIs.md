@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.02 · 1 de diciembre de 2026**
+**Versión 1.03 · 2 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -49,6 +49,7 @@ Las pasarelas de pago tienen dos juegos de llaves, `*_PRUEBAS` y `*_PRODUCCION`.
 | Servicio | Para qué | Variables | ¿Imprescindible? | Costo referencial (19-11-2026) |
 | --- | --- | --- | --- | --- |
 | Anthropic | IA de texto del generador y del chatbot | `ANTHROPIC_API_KEY` | Sí | Opus 5.5: $4 entrada / $20 salida por millón de tokens |
+| OpenAI (ChatGPT) | Alternativa de IA de texto, por tarea (ADR-014) | `OPENAI_API_KEY` | Opcional | gpt-6.2-astra: $8 entrada / $40 salida por millón de tokens (02-12-2026) |
 | Google Text-to-Speech | Voz por defecto | `GOOGLE_TTS_API_KEY` | Sí | Neural2 $16 por millón de caracteres (1 millón gratis al mes) |
 | Google Speech-to-Text | Transcribir audio y video del cliente | `GOOGLE_STT_API_KEY` | Recomendada | V2 estándar $0,016 por minuto |
 | ElevenLabs | Voz alternativa | `ELEVENLABS_API_KEY` | Opcional | Planes desde $6 al mes |
@@ -91,6 +92,29 @@ MTok es un millón de tokens. La escritura de caché de 5 minutos cuesta $5 por 
 1. En **Empresa › Conexiones IA**, pulsa **Probar** en una tarea de texto: debe mostrar «✓» con el mensaje y la latencia en ms.
 2. Genera un curso corto en el entorno de pruebas y revisa en **Rentabilidad** que aparezca el consumo de tokens y su costo.
 3. Si falla, el mensaje dice el motivo (llave inválida, sin crédito o límite).
+
+## 3.1 OpenAI (ChatGPT)
+
+**Para qué sirve.** Es la alternativa a Claude para las tareas de texto (ADR-014): usa los mismos prompts y la misma validación de la salida. Cada organización la elige por tarea en **Empresa › Conexiones IA**, con su modelo. Con `IA_TEXTO_PROVEEDOR=openai` pasa a ser el proveedor por defecto, también del chatbot y del SEO para IA.
+
+**Cómo obtener la credencial.**
+1. Crea la cuenta de la organización en [platform.openai.com](https://platform.openai.com) y carga saldo en **Billing** (ADR-010: plan de pago con uso comercial).
+2. En [platform.openai.com/api-keys](https://platform.openai.com/api-keys) pulsa **Create new secret key** y cópiala.
+
+**Costos referenciales** (páginas de cada modelo en [developers.openai.com](https://developers.openai.com/api/docs/pricing), consultadas el 02-12-2026, tarifa estándar, referencial):
+
+| Modelo | Entrada | Salida | Lectura de caché | Uso en Aptio |
+| --- | --- | --- | --- | --- |
+| `gpt-6.2-astra` | $8 / MTok | $40 / MTok | $0,40 / MTok | Modelo por defecto con ChatGPT |
+| `gpt-6.2-sol` | $2 / MTok | $10 / MTok | $0,10 / MTok | Alternativa más barata |
+| `gpt-6-luna` | $0,10 / MTok | $0,50 / MTok | $0,01 / MTok | Tareas cortas. La página de precios general mostraba otra cifra ese día: revísala antes de elegirlo |
+
+**Dónde va.** `OPENAI_API_KEY` en el `.env` de la API y del worker (la misma), en `aptio-<entorno>-aplicacion` en la nube, o en **Configuración › Llaves › IA**. Opcionales: `IA_TEXTO_PROVEEDOR`, `OPENAI_MODEL_TEXTO`, `OPENAI_MODEL_RAPIDO`, `OPENAI_MODEL_PANTALLAS` y `OPENAI_ESFUERZO`.
+
+**Cómo verificar.**
+1. En **Configuración › Llaves › IA**, pulsa **Probar** en ChatGPT (OpenAI): lista los modelos de la cuenta, sin costo.
+2. En **Empresa › Conexiones IA**, elige ChatGPT en una tarea de texto y pulsa **Probar**.
+3. Genera un curso corto en el entorno de pruebas y revisa en **Rentabilidad** el consumo con el proveedor `openai`.
 
 ## 4. Google Cloud Text-to-Speech
 
@@ -348,6 +372,7 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.03 | 02-12-2026 | OpenAI (ChatGPT) como alternativa de IA de texto (ADR-014), con sus modelos y costos referenciales. |
 | 1.02 | 01-12-2026 | El panel de Culqi está en `culqipanel.culqi.com`. |
 | 1.01 | 01-12-2026 | Las llaves también se guardan en el panel, en **Configuración › Llaves** (HU-1801), y mandan sobre las variables de entorno. Los costos referenciales no se volvieron a consultar. |
 | 1.00 | 19-11-2026 | Primera versión: amplía `apiskey.md` con planes, costos referenciales, límites de uso y verificación de cada servicio, y agrega los servicios previstos. |

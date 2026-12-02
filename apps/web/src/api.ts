@@ -1016,7 +1016,7 @@ export type { Operacion };
 export interface ConexionIA {
   tarea: 'TEXTO' | 'PANTALLAS' | 'TRADUCCION' | 'CALIDAD' | 'VOZ' | 'IMAGEN' | 'BOCA' | 'TRANSCRIPCION';
   nombre: string; proveedor: string; modelo: string;
-  opciones: { proveedor: string; nombre: string; proximamente?: boolean }[];
+  opciones: { proveedor: string; nombre: string; proximamente?: boolean; modelos?: string[] }[];
   modelos: string[]; fijo: boolean; voces: { es?: string; en?: string } | null; claveConfigurada: boolean;
   costoEstimadoScormUsd: number; gastoMesUsd: number; limiteGastoMensualUsd: number | null; limiteAlcanzado: boolean;
   configurada: boolean; actualizadoEn: string | null;

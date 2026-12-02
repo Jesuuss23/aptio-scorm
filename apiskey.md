@@ -39,6 +39,12 @@ Esto no se arregla con una llave. Conviene saberlo antes de comprar planes o con
 - **Opcionales:** `ANTHROPIC_MODEL_TEXTO`, `ANTHROPIC_MODEL_RAPIDO` y `ANTHROPIC_MODEL_PANTALLAS` cambian el modelo por tarea (por defecto `claude-opus-5-5`). `ANTHROPIC_ESFUERZO` fija el esfuerzo.
 - **Sin ella:** en modo real, las etapas de IA fallan con un motivo claro.
 
+### OpenAI (ChatGPT): `OPENAI_API_KEY` (opcional, ADR-014)
+- **Dónde:** [platform.openai.com/api-keys](https://platform.openai.com/api-keys) › Create new secret key. Necesita saldo en Billing (ADR-010: solo planes de pago con uso comercial).
+- **Para qué sirve:** es la alternativa a Claude para las tareas de texto. Cada organización la elige por tarea en Empresa › Conexiones IA; `IA_TEXTO_PROVEEDOR=openai` la vuelve el proveedor por defecto (también del chatbot y del SEO para IA).
+- **Opcionales:** `OPENAI_MODEL_TEXTO`, `OPENAI_MODEL_RAPIDO` y `OPENAI_MODEL_PANTALLAS` (por defecto `gpt-6.2-astra`; también `gpt-6.2-sol` y `gpt-6-luna`). `OPENAI_ESFUERZO` fija el esfuerzo.
+- **Sin ella:** solo se puede usar Claude.
+
 ### Google Cloud Text-to-Speech: `GOOGLE_TTS_API_KEY`
 - **Dónde:** [console.cloud.google.com](https://console.cloud.google.com). Crea un proyecto, activa **Cloud Text-to-Speech API** (APIs y servicios › Biblioteca) y crea una clave en APIs y servicios › Credenciales › Crear credenciales › Clave de API. Restríngela a esa API. Necesita la facturación activada.
 - **Para qué sirve:** es la voz por defecto del personaje (voces GA). Genera las narraciones de la etapa 6 y la muestra de voz en el kit de marca.

@@ -74,6 +74,32 @@ test.describe('conexiones IA (HU-1304)', () => {
     expect(await violaciones(page, ['main', '.medidor-ia'])).toEqual([]);
   });
 
+  test('ADR-014 · una tarea de texto pasa a ChatGPT con sus modelos, con el teclado', async ({ page }) => {
+    await simularApi(page, { conSesion: true, rol: 'ADMINISTRADOR' });
+    await page.goto('/conexiones-ia');
+    const traduccion = fila(page, 'Traducción al inglés');
+    const proveedor = traduccion.getByLabel('Proveedor para Traducción al inglés');
+    const modelo = traduccion.getByLabel('Modelo para Traducción al inglés');
+    await expect(proveedor.getByRole('option')).toHaveText(['Claude (Anthropic)', 'ChatGPT (OpenAI)']);
+    await proveedor.selectOption('openai');
+    // Al elegir ChatGPT la lista de modelos cambia a la de OpenAI y toma el primero.
+    await expect(modelo.getByRole('option')).toHaveText(['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna']);
+    await expect(modelo).toHaveValue('gpt-6.2-astra');
+    await modelo.selectOption('gpt-6.2-sol');
+    const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/conexiones-ia/traduccion'));
+    await traduccion.getByRole('button', { name: 'Guardar Traducción al inglés' }).focus();
+    await page.keyboard.press('Enter');
+    expect((await put).postDataJSON()).toEqual({ proveedor: 'openai', modelo: 'gpt-6.2-sol', limiteGastoMensualUsd: null });
+    await expect(proveedor).toHaveValue('openai');
+    await expect(modelo).toHaveValue('gpt-6.2-sol');
+    await expect(traduccion.getByRole('button', { name: 'Guardar Traducción al inglés' })).toBeDisabled();
+    // De vuelta a Claude sin guardar, vuelve su modelo.
+    await proveedor.selectOption('anthropic');
+    await expect(modelo.getByRole('option')).toHaveCount(6);
+    await expect(modelo).toHaveValue('claude-opus-5-5');
+    expect(await violaciones(page, ['main'])).toEqual([]);
+  });
+
   test('CP-100 · con el texto al tope: aviso, medidor en rojo y «Continuar» tras subir el límite', async ({ page }) => {
     await simularApi(page, { conSesion: true, conProyectos: true, rol: 'ADMINISTRADOR', generacion: 'limite' });
     await page.goto(PROYECTO);

@@ -34,6 +34,7 @@ export const SECCIONES_LLAVES: readonly SeccionCatalogo[] = [
     codigo: 'ia', nombre: 'IA',
     servicios: [
       { codigo: 'anthropic', nombre: 'Claude (Anthropic)', enlace: 'https://console.anthropic.com/settings/keys', probar: true, llaves: [{ variable: 'ANTHROPIC_API_KEY', etiqueta: 'API key', formato: 'sk-ant-…' }] },
+      { codigo: 'openai', nombre: 'ChatGPT (OpenAI)', enlace: 'https://platform.openai.com/api-keys', probar: true, llaves: [{ variable: 'OPENAI_API_KEY', etiqueta: 'API key', formato: 'sk-…' }] },
       { codigo: 'google-tts', nombre: 'Google Text-to-Speech', enlace: 'https://console.cloud.google.com/apis/credentials', probar: true, llaves: [{ variable: 'GOOGLE_TTS_API_KEY', etiqueta: 'API key', formato: 'AIza…' }] },
       { codigo: 'google-stt', nombre: 'Google Speech-to-Text', enlace: 'https://console.cloud.google.com/apis/credentials', probar: false, llaves: [{ variable: 'GOOGLE_STT_API_KEY', etiqueta: 'API key', formato: 'AIza…' }] },
       { codigo: 'elevenlabs', nombre: 'ElevenLabs', enlace: 'https://elevenlabs.io/app/settings/api-keys', probar: true, llaves: [{ variable: 'ELEVENLABS_API_KEY', etiqueta: 'API key' }] },

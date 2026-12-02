@@ -8,7 +8,8 @@ export {
   armarPrompt, type Consumo, costoTexto, ejecutarTarea, INTENTOS_MAXIMOS, leerJson, type MensajeProveedor, type PromptArmado, type ProveedorTexto,
   proveedorSimulado, type RespuestaProveedor, type ResultadoTarea, SalidaNoValida, SIN_CONSUMO, TARIFAS,
 } from './texto.js';
-export { MODELO_POR_DEFECTO, probarAnthropic, proveedorAnthropic, proveedorDesdeEntorno } from './anthropic.js';
+export { MODELO_POR_DEFECTO, type NombreProveedorTexto, probarAnthropic, proveedorAnthropic, proveedorDesdeEntorno, PROVEEDORES_TEXTO } from './anthropic.js';
+export { MODELO_OPENAI_POR_DEFECTO, probarOpenAI, proveedorOpenAI, textoDeRespuesta, variableOpenAI } from './openai.js';
 export {
   costoTranscripcion, type ProveedorTranscripcion, SEGUNDOS_POR_TRAMO, type SegmentoTranscripcion, TARIFA_TRANSCRIPCION_USD_MINUTO, TranscripcionNoDisponible,
   transcriptorDesdeEntorno, transcriptorGoogle, transcriptorSimulado, type TramoAudio,

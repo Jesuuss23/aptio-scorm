@@ -31,7 +31,7 @@ import { erroresMarcadores } from '@aptio/schema/marcadores';
 import { aplicarPausas, type PropuestaPausas } from '@aptio/schema/pausas';
 import { rangoPeriodo } from '../src/vistas/costos-periodo.ts';
 import { CLAVES_ETAPA, normalizarParametros, PARAMETROS_EJEMPLO } from '@aptio/schema/rentabilidad';
-import { CONEXIONES, definicionConexion, mensajeLimiteGasto, tareaDeRuta } from '@aptio/schema/conexiones';
+import { CONEXIONES, definicionConexion, mensajeLimiteGasto, modelosDe, tareaDeRuta } from '@aptio/schema/conexiones';
 import { type AgendaSitioSim, crearAgendaSim } from './agenda-simulada';
 import { type ChatbotSitioSim, crearChatbotSim } from './chatbot-simulado';
 import { crearPlanesSim, type PlanesSitioSim } from './planes-simulados';
@@ -874,7 +874,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const GASTO_SIM: Record<string, number> = { TEXTO: 40, PANTALLAS: 9.3, TRADUCCION: 2.1, CALIDAD: 0.6, VOZ: 6.2 };
   const conexionesSim = CONEXIONES.map((d) => ({
     tarea: d.tarea, nombre: d.nombre, proveedor: d.proveedorPorDefecto, modelo: d.modelos[0] ?? d.modeloPorDefecto,
-    opciones: d.opciones.map((o) => ({ proveedor: o.proveedor, nombre: o.nombre, ...(o.proximamente ? { proximamente: true } : {}) })),
+    opciones: d.opciones.map((o) => ({ proveedor: o.proveedor, nombre: o.nombre, ...(o.proximamente ? { proximamente: true } : {}), ...(o.modelos ? { modelos: o.modelos } : {}) })),
     modelos: d.modelos, fijo: d.fijo, voces: d.tarea === 'VOZ' ? {} as { es?: string; en?: string } : null,
     claveConfigurada: !['IMAGEN', 'TRANSCRIPCION'].includes(d.tarea), costoEstimadoScormUsd: d.costoEstimadoScorm, gastoMesUsd: GASTO_SIM[d.tarea] ?? 0,
     limiteGastoMensualUsd: d.tarea === 'TEXTO' && generacion === 'limite' ? 40 : null as number | null, limiteAlcanzado: false, configurada: d.tarea === 'TEXTO' && generacion === 'limite',
@@ -1796,12 +1796,14 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (req.method() === 'PUT') {
         const d = req.postDataJSON() as { proveedor?: string; modelo?: string; voces?: { es?: string; en?: string }; limiteGastoMensualUsd?: number | null };
         const def = definicionConexion(c.tarea);
-        if (d.modelo && def.modelos.length && !def.modelos.includes(d.modelo)) return responder(422, { codigo: 'MODELO_NO_VALIDO', mensaje: `${d.modelo} no tiene tarifa registrada` });
+        const lista = modelosDe(def, d.proveedor ?? c.proveedor);
+        if (d.modelo && lista.length && !lista.includes(d.modelo)) return responder(422, { codigo: 'MODELO_NO_VALIDO', mensaje: `${d.modelo} no tiene tarifa registrada` });
         if (d.proveedor && d.proveedor !== c.proveedor) {
           const o = def.opciones.find((x) => x.proveedor === d.proveedor);
           if (!o || o.proximamente) return responder(422, { codigo: 'PROVEEDOR_NO_VALIDO', mensaje: `${d.proveedor} no está disponible` });
           c.proveedor = d.proveedor;
-          c.modelo = d.proveedor === 'elevenlabs' ? 'eleven_multilingual_v2' : def.modeloPorDefecto;
+          c.modelo = d.proveedor === 'elevenlabs' ? 'eleven_multilingual_v2' : o.modeloPorDefecto ?? def.modeloPorDefecto;
+          c.modelos = modelosDe(def, d.proveedor);
         }
         if (d.modelo) c.modelo = d.modelo;
         if (d.voces && c.voces) c.voces = { ...c.voces, ...d.voces };
