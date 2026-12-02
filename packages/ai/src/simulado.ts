@@ -30,7 +30,8 @@ function cargarValidadores(): Map<string, ValidateFunction> {
   if (validadores) return validadores;
   type FormatsPlugin = (ajv: Ajv2020) => Ajv2020;
   const formatos = ((formatosModulo as unknown as { default?: FormatsPlugin }).default ?? formatosModulo) as unknown as FormatsPlugin;
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  // verbose: los errores traen el esquema del nodo, para decir qué campos se permiten (describirError).
+  const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true });
   formatos(ajv);
   ajv.addSchema(JSON.parse(readFileSync(ESQUEMA_CURSO, 'utf8')));
   validadores = new Map();
@@ -48,6 +49,22 @@ export function tareasSimuladas(): string[] {
   return [...new Set(ia)].sort().concat(Object.keys(OTRAS));
 }
 
+/**
+ * Un error de Ajv en palabras que la IA pueda corregir en el reintento: además del mensaje, qué campo sobra (y cuáles se
+ * permiten) o qué valores se aceptan. Sin esto, «must NOT have additional properties» no dice qué quitar.
+ */
+export function describirError(e: ErrorObject): string {
+  const ruta = e.instancePath || '/';
+  const p = e.params as Record<string, unknown>;
+  if (e.keyword === 'additionalProperties') {
+    const permitidas = Object.keys(((e.parentSchema as { properties?: object } | undefined)?.properties) ?? {});
+    return `${ruta} tiene el campo «${String(p.additionalProperty)}», que no está permitido: quítalo${permitidas.length ? ` (campos permitidos: ${permitidas.join(', ')})` : ''}`;
+  }
+  if (e.keyword === 'required') return `${ruta} must have required property '${String(p.missingProperty)}' (falta el campo «${String(p.missingProperty)}»: agrégalo)`;
+  if (e.keyword === 'enum') return `${ruta} ${e.message ?? ''}: ${(p.allowedValues as unknown[]).map((v) => JSON.stringify(v)).join(', ')}`;
+  return `${ruta} ${e.message ?? ''}`.trim();
+}
+
 /** Valida una salida contra el esquema de su tarea. Las tareas sin esquema (VOZ, BOCA) no se validan aquí. */
 export function validarSalida(tarea: string, datos: unknown): string[] {
   const validar = cargarValidadores().get(tarea);
@@ -55,9 +72,58 @@ export function validarSalida(tarea: string, datos: unknown): string[] {
   const lista = Array.isArray(datos) ? datos : [datos];
   const errores: string[] = [];
   for (const d of lista) {
-    if (!validar(d)) errores.push(...(validar.errors ?? []).map((e: ErrorObject) => `${e.instancePath || '/'} ${e.message ?? ''}`.trim()));
+    if (!validar(d)) errores.push(...(validar.errors ?? []).map(describirError));
   }
   return errores;
+}
+
+const cacheEsquemas = new Map<string, object | null>();
+
+/**
+ * El esquema de salida de la tarea listo para ponerlo en el prompt: los `$ref` al esquema del curso se copian dentro, en
+ * `$defs` con el prefijo `curso_`, para que la IA vea todos los campos obligatorios y que no se permiten otros. Sin esto
+ * la IA solo sabía el nombre del archivo y adivinaba los campos. null si la tarea no tiene esquema.
+ */
+export function esquemaSalida(tarea: string): object | null {
+  if (cacheEsquemas.has(tarea)) return cacheEsquemas.get(tarea)!;
+  const archivo = readdirSync(ESQUEMAS).find((f) => f.startsWith(`${tarea}.`) && f.endsWith('.salida.schema.json'));
+  if (!archivo) {
+    cacheEsquemas.set(tarea, null);
+    return null;
+  }
+  const propio = JSON.parse(readFileSync(join(ESQUEMAS, archivo), 'utf8')) as Record<string, unknown>;
+  const curso = JSON.parse(readFileSync(ESQUEMA_CURSO, 'utf8')) as Record<string, unknown> & { $id: string };
+  const agregados: Record<string, unknown> = {};
+  const nombreDe = (puntero: string) => `curso_${puntero.replace(/^\/(\$defs|properties)\//, '').replace(/\//g, '_')}`;
+  const resolver = (puntero: string): unknown => puntero.split('/').slice(1).reduce<unknown>((n, k) => (n as Record<string, unknown>)[k.replace(/~1/g, '/').replace(/~0/g, '~')], curso);
+  // `delCurso`: el nodo viene del esquema del curso, así que sus `#/…` apuntan al curso y no al de la tarea.
+  const copiar = (nodo: unknown, delCurso: boolean): unknown => {
+    if (Array.isArray(nodo)) return nodo.map((x) => copiar(x, delCurso));
+    if (!nodo || typeof nodo !== 'object') return nodo;
+    const salida: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(nodo)) {
+      if (k === '$ref' && typeof v === 'string') {
+        const puntero = v.startsWith(`${curso.$id}#`) ? v.slice(curso.$id.length + 1) : delCurso && v.startsWith('#') ? v.slice(1) : null;
+        if (puntero === null) {
+          salida[k] = v;
+          continue;
+        }
+        const nombre = nombreDe(puntero);
+        if (!(nombre in agregados)) {
+          agregados[nombre] = true;
+          agregados[nombre] = copiar(resolver(puntero), true);
+        }
+        salida[k] = `#/$defs/${nombre}`;
+      } else salida[k] = copiar(v, delCurso);
+    }
+    return salida;
+  };
+  const esquema = copiar(propio, false) as Record<string, unknown>;
+  delete esquema.$schema;
+  delete esquema.$id;
+  if (Object.keys(agregados).length) esquema.$defs = { ...((esquema.$defs as object | undefined) ?? {}), ...agregados };
+  cacheEsquemas.set(tarea, esquema);
+  return esquema;
 }
 
 /** Devuelve la salida grabada de la tarea (o el archivo `cual`), ya validada. Lanza un error si no existe o no valida. */

@@ -1,4 +1,4 @@
-// HU-0403 · Etapa 2 «Objetivos y estructura» (IA-04 v2): objetivos con verbo y nivel de Bloom y la lista de pantallas
+// HU-0403 · Etapa 2 «Objetivos y estructura» (IA-04 v3): objetivos con verbo y nivel de Bloom y la lista de pantallas
 // con su tipo, objetivo, fragmentos y actividad sugerida, con el número de pantallas y el % de actividades pedidos (CP-039).
 import { textoSeguro } from '@aptio/ai';
 import { conActividad, type EstructuraCurso, type PantallaEstructura, type ResumenMaterial } from '@aptio/schema/generacion';
@@ -11,7 +11,7 @@ type SalidaIa = Omit<EstructuraCurso, 'actividades' | 'supuestos' | 'modulos'> &
   })[];
 };
 
-export const VERSION_PROMPT = 'v2';
+export const VERSION_PROMPT = 'v3';
 const pantallasDe = (s: SalidaIa) => s.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
 
 /** Pantallas con actividad pedidas: el % del proyecto sobre el total, redondeado hacia arriba (30 × 40 % = 12). */
