@@ -323,7 +323,7 @@ M16–M18 son de la fase comercial: su especificación (reglas RN-16, RN-17 y RN
     - fuente "supuestos" o "mediciones".
   - **Mediciones:** registrar horas reales por etapa de proyectos medidos (campos vacíos para llenar).
   - **Conexiones IA:**
-    - proveedor y modelo por tarea;
+    - proveedor y modelo por tarea (en las de texto, Claude o ChatGPT, ADR-014);
     - prueba de conexión;
     - costo estimado por SCORM;
     - límite de gasto mensual.

@@ -29,6 +29,10 @@ for (const ancho of [1280, 390]) {
     await expect(claude).toContainText('Sin configurar');
     await expect(claude.getByRole('link', { name: /Conseguir la llave de Claude/ })).toHaveAttribute('href', 'https://console.anthropic.com/settings/keys');
     await expect(page.getByRole('region', { name: 'Google Text-to-Speech' })).toContainText('Desde el servidor (.env)');
+    // ADR-014 · ChatGPT (OpenAI) también se configura aquí.
+    const chatgpt = page.getByRole('region', { name: 'ChatGPT (OpenAI)' });
+    await expect(chatgpt).toContainText('Sin configurar');
+    await expect(chatgpt.getByRole('link', { name: /Conseguir la llave de ChatGPT/ })).toHaveAttribute('href', 'https://platform.openai.com/api-keys');
     await sinViolaciones(page);
     await sinDesbordeHorizontal(page);
 

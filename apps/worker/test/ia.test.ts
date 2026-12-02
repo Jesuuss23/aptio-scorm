@@ -2,7 +2,7 @@
 import { leerSalidaSimulada, type ProveedorTexto, proveedorSimulado, SalidaNoValida } from '@aptio/ai';
 import { prisma } from '@aptio/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { tareaRegistrada } from '../src/ia.js';
+import { proveedorDe, tareaRegistrada } from '../src/ia.js';
 
 const baseLista = await prisma.$queryRaw`SELECT 1`.then(() => true, () => false);
 const variables = { cliente: { nombre: 'Minera Andina' }, documento: { id: 'doc-1', nombre: 'm.pdf', rango: '1-2', texto_por_pagina: 'x' } };
@@ -49,5 +49,29 @@ describe.skipIf(!baseLista && !process.env.CI)('registro de trabajos de IA', () 
     const roto: ProveedorTexto = { nombre: 'anthropic', modeloPara: () => 'claude-opus-5-5', completar: () => Promise.reject(new Error('529 sobrecargado')) };
     await expect(tareaRegistrada(prisma, { organizacionId: orgId }, roto, 'IA-01', variables)).rejects.toThrow('529');
     expect(await prisma.trabajoIA.count({ where: { organizacionId: orgId, error: '529 sobrecargado' } })).toBe(1);
+  });
+
+  it('ADR-014 · la organización que eligió ChatGPT en Conexiones IA usa OpenAI con su modelo, y queda registrado', async () => {
+    const base = proveedorSimulado();
+    const llamados: string[] = [];
+    const conConsumo = (nombre: string): ProveedorTexto => ({
+      nombre, modeloPara: () => (nombre === 'openai' ? 'gpt-6.2-astra' : 'claude-opus-5-5'),
+      completar: async (p) => { llamados.push(`${nombre}:${p.modelo}`); return { ...(await base.completar(p)), modelo: p.modelo, consumo: { tokensEntrada: 1_000_000, tokensSalida: 0, tokensCacheLeidos: 0, tokensCacheEscritos: 0 } }; },
+    });
+    const otro = conConsumo('openai');
+    const proveedor: ProveedorTexto = { ...conConsumo('anthropic'), con: (n) => (n === 'openai' ? otro : null) };
+    await prisma.configProveedor.create({ data: { organizacionId: orgId, tarea: 'TEXTO', proveedor: 'openai', modelo: 'gpt-6.2-sol' } });
+    try {
+      const r = await tareaRegistrada(prisma, { organizacionId: orgId }, proveedor, 'IA-01', variables);
+      expect(llamados).toEqual(['openai:gpt-6.2-sol']);
+      expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: r.trabajoId } })).toMatchObject({ proveedor: 'openai', modelo: 'gpt-6.2-sol', estado: 'COMPLETADO' });
+      expect(Number((await prisma.trabajoIA.findUniqueOrThrow({ where: { id: r.trabajoId } })).costoUsd)).toBe(2);
+      // Sin el otro proveedor disponible, el trabajo falla con un mensaje claro en lugar de usar el que no se eligió.
+      const solo: ProveedorTexto = conConsumo('anthropic');
+      await expect(tareaRegistrada(prisma, { organizacionId: orgId }, solo, 'IA-01', variables)).rejects.toThrow('El proveedor openai no está disponible');
+      expect(proveedorDe(proveedorSimulado(), 'openai').nombre).toBe('simulado');
+    } finally {
+      await prisma.configProveedor.deleteMany({ where: { organizacionId: orgId } });
+    }
   });
 });

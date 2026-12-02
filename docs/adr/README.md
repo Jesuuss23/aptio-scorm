@@ -14,6 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-014 | ChatGPT (API de OpenAI) como alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md` y ADR-004) | Aceptada (2026-12-02) |
 | ADR-013 | Módulo Llaves del superadmin (IA, pasarelas, facturación, CRM, correo), IA en tres roles (planificar, ejecutar, revisar) y presupuesto de IA por plan (modifica RN-13-3 y la decisión 12 de `CLAUDE.md`) | Decisión 1 (Llaves) aprobada y entregada (HU-1801); 2 a 4 en propuesta (2026-12-01) |
 
 ---
@@ -219,3 +220,14 @@
   - Tres modos: KMS con `BOVEDA_KMS_ID` (la nube, clave `aptio-<entorno>-llaves`); clave maestra con `BOVEDA_CLAVE_MAESTRA` para un servidor propio sin KMS (SUP-366); y una clave de desarrollo fuera de producción. En producción sin ninguna de las dos el panel no deja guardar y se usan las del entorno.
   - La API pone la bóveda sobre su entorno al arrancar y al guardar; el worker y las otras réplicas la vuelven a leer cada minuto. Los proveedores leen su llave en cada uso.
   - Pendiente: pasar `CrmConexion.secreto` (el secreto HMAC del webhook) a la bóveda.
+
+## ADR-014 · ChatGPT como alternativa de IA de texto
+
+- **Contexto:** el responsable del producto pidió el 2026-12-02 poder usar ChatGPT con su API, igual que se llama a Claude. Claude sigue siendo el proveedor por defecto (decisión 2 de `CLAUDE.md`, ADR-004).
+- **Decisión:**
+  - `@aptio/ai` suma `proveedorOpenAI` sobre la API de Responses de OpenAI (SDK oficial `openai`), con el mismo contrato `ProveedorTexto` que Claude: los mismos prompts versionados de `packages/ai/prompts`, la respuesta en JSON (modo `json_object`) y la validación con Ajv en `ejecutarTarea`, con sus reintentos. Un rechazo del modelo o una respuesta cortada son error; nunca se guarda a medias.
+  - Cada organización elige Claude o ChatGPT, y el modelo, por tarea de texto (resumen y guion, pantallas, traducción y calidad) en **Empresa › Conexiones IA**. Sin elección, vale `IA_TEXTO_PROVEEDOR` del entorno (`anthropic` por defecto u `openai`), que también usan el chatbot y el SEO para IA del sitio.
+  - La llave es `OPENAI_API_KEY`, en el entorno o en **Configuración › Llaves › IA** (HU-1801), con «Probar» (lista los modelos, sin costo). Modelos con tarifa registrada: `gpt-6.2-astra` (por defecto), `gpt-6.2-sol` y `gpt-6-luna`; las variables `OPENAI_MODEL_TEXTO`, `OPENAI_MODEL_RAPIDO`, `OPENAI_MODEL_PANTALLAS` y `OPENAI_ESFUERZO` son las equivalentes a las de Anthropic.
+  - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
+- **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
+- **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.

@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.03 · 1 de diciembre de 2026**
+**Versión 1.04 · 2 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -633,6 +633,7 @@ En el reproductor, `packages/player/src/boca.ts` reúne `bocaEn`, `mostrarBoca`,
 | `PG_BIN_DIR` | worker, `respaldo:restaurar` | Carpeta de `pg_dump` y `pg_restore` de la versión del servidor (en CI, `/usr/lib/postgresql/16/bin`) |
 | `PROVEEDORES_MODO` | api, worker | `simulado` o `real` |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL_*`, `ANTHROPIC_ESFUERZO` | worker | IA de texto |
+| `IA_TEXTO_PROVEEDOR`, `OPENAI_API_KEY`, `OPENAI_MODEL_*`, `OPENAI_ESFUERZO` | API y worker | ADR-014 · ChatGPT como alternativa de texto: `proveedorOpenAI` (`packages/ai/src/openai.ts`, API de Responses con `json_object`); `proveedorDesdeEntorno` da el proveedor por defecto y `con(nombre)` el otro, y el worker usa el que eligió la organización en Conexiones IA (`proveedorDe` en `apps/worker/src/ia.ts`). Los modelos nuevos necesitan su tarifa en `TARIFAS` y en `MODELOS_OPENAI` |
 | `GOOGLE_STT_API_KEY`, `GOOGLE_STT_MODELO` | worker | Transcripción |
 | `RHUBARB_PATH` | worker | Ejecutable de Rhubarb Lip Sync para la boca en modo real (vacío = `rhubarb` del PATH) |
 | `GOOGLE_TTS_API_KEY` | api, worker | Muestra de voz (api) y narración de la etapa 6 en modo real (worker) |
@@ -669,6 +670,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.04 | 02-12-2026 | ChatGPT (OpenAI) como proveedor de texto (ADR-014): variables `IA_TEXTO_PROVEEDOR` y `OPENAI_*`. |
 | 1.03 | 01-12-2026 | `pnpm usuarios:prueba` (un usuario de prueba por rol) y el módulo `apps/api/src/superadmins` (Configuración › Superadmins). |
 | 1.02 | 01-12-2026 | Bóveda de llaves (HU-1801): `BOVEDA_KMS_ID` y `BOVEDA_CLAVE_MAESTRA`, y la regla de leer las llaves de `process.env` en cada uso. |
 | 1.01 | 01-12-2026 | Suma `pnpm sitio:inicial` y la landing en la raíz con el ingreso en `/ingresar` (web y función de CloudFront). |

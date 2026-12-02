@@ -1,6 +1,7 @@
 // Proveedor de texto con la API de Anthropic (Claude). Responde JSON en texto: el esquema se valida con Ajv en
 // ejecutarTarea, porque los modelos actuales no aceptan forzar una herramienta y los esquemas usan $ref al del curso.
 import Anthropic from '@anthropic-ai/sdk';
+import { proveedorOpenAI } from './openai.js';
 import type { MensajeProveedor, ProveedorTexto, RespuestaProveedor } from './texto.js';
 
 /** Modelo por defecto de todas las variables de modelo, salvo que el entorno indique otro. */
@@ -51,33 +52,52 @@ export function proveedorAnthropic(o: OpcionesAnthropic = {}): ProveedorTexto {
   };
 }
 
+/** Proveedores de texto que se pueden elegir (ADR-014). */
+export const PROVEEDORES_TEXTO = ['anthropic', 'openai'] as const;
+export type NombreProveedorTexto = (typeof PROVEEDORES_TEXTO)[number];
+
+/** Un proveedor que vuelve a armarse solo cuando cambia su clave (HU-1801: la llave guardada vale sin reiniciar). */
+function conClaveVigente(nombre: string, leerClave: () => string | undefined, armar: (clave: string | undefined) => ProveedorTexto): ProveedorTexto {
+  let actual: { clave: string | undefined; proveedor: ProveedorTexto } | undefined;
+  const vigente = (): ProveedorTexto => {
+    const clave = leerClave() || undefined;
+    if (!actual || actual.clave !== clave) actual = { clave, proveedor: armar(clave) };
+    return actual.proveedor;
+  };
+  return { nombre, modeloPara: (variable) => vigente().modeloPara(variable), completar: (pedido) => vigente().completar(pedido) };
+}
+
 /**
- * Elige el proveedor según PROVEEDORES_MODO: `simulado` (por defecto, sin red) o `real` (necesita ANTHROPIC_API_KEY).
- * HU-1801 · En modo real la clave se lee en cada llamada: la guardada en Configuración › Llaves vale sin reiniciar el
- * worker. El cliente se reutiliza mientras la clave no cambie.
+ * Elige el proveedor según PROVEEDORES_MODO: `simulado` (por defecto, sin red) o `real`. En modo real el proveedor por
+ * defecto es IA_TEXTO_PROVEEDOR (`anthropic`, si no se indica, u `openai`) y `con(nombre)` da el otro, para la
+ * organización que eligió ChatGPT o Claude en Conexiones IA (ADR-014). HU-1801 · La clave se lee en cada llamada: la
+ * guardada en Configuración › Llaves vale sin reiniciar el worker. El cliente se reutiliza mientras la clave no cambie.
  */
 export function proveedorDesdeEntorno(entorno: NodeJS.ProcessEnv, simulado: () => ProveedorTexto): ProveedorTexto {
   if ((entorno.PROVEEDORES_MODO ?? 'simulado') === 'simulado') return simulado();
-  let actual: { clave: string | undefined; proveedor: ProveedorTexto } | undefined;
-  const vigente = (): ProveedorTexto => {
-    const clave = entorno.ANTHROPIC_API_KEY || undefined;
-    if (!actual || actual.clave !== clave) {
-      actual = {
-        clave,
-        proveedor: proveedorAnthropic({
-          ...(clave ? { apiKey: clave } : {}),
-          modelos: {
-            ANTHROPIC_MODEL_TEXTO: entorno.ANTHROPIC_MODEL_TEXTO,
-            ANTHROPIC_MODEL_RAPIDO: entorno.ANTHROPIC_MODEL_RAPIDO,
-            ANTHROPIC_MODEL_PANTALLAS: entorno.ANTHROPIC_MODEL_PANTALLAS,
-          },
-          ...(entorno.ANTHROPIC_ESFUERZO ? { esfuerzo: entorno.ANTHROPIC_ESFUERZO as Esfuerzo } : {}),
-        }),
-      };
-    }
-    return actual.proveedor;
+  const proveedores: Record<NombreProveedorTexto, ProveedorTexto> = {
+    anthropic: conClaveVigente('anthropic', () => entorno.ANTHROPIC_API_KEY, (clave) => proveedorAnthropic({
+      ...(clave ? { apiKey: clave } : {}),
+      modelos: {
+        ANTHROPIC_MODEL_TEXTO: entorno.ANTHROPIC_MODEL_TEXTO,
+        ANTHROPIC_MODEL_RAPIDO: entorno.ANTHROPIC_MODEL_RAPIDO,
+        ANTHROPIC_MODEL_PANTALLAS: entorno.ANTHROPIC_MODEL_PANTALLAS,
+      },
+      ...(entorno.ANTHROPIC_ESFUERZO ? { esfuerzo: entorno.ANTHROPIC_ESFUERZO as Esfuerzo } : {}),
+    })),
+    openai: conClaveVigente('openai', () => entorno.OPENAI_API_KEY, (clave) => proveedorOpenAI({
+      ...(clave ? { apiKey: clave } : {}),
+      modelos: {
+        OPENAI_MODEL_TEXTO: entorno.OPENAI_MODEL_TEXTO,
+        OPENAI_MODEL_RAPIDO: entorno.OPENAI_MODEL_RAPIDO,
+        OPENAI_MODEL_PANTALLAS: entorno.OPENAI_MODEL_PANTALLAS,
+      },
+      ...(entorno.OPENAI_ESFUERZO ? { esfuerzo: entorno.OPENAI_ESFUERZO as Esfuerzo } : {}),
+    })),
   };
-  return { nombre: 'anthropic', modeloPara: (variable) => vigente().modeloPara(variable), completar: (pedido) => vigente().completar(pedido) };
+  const pedido = (entorno.IA_TEXTO_PROVEEDOR ?? '').trim().toLowerCase();
+  const porDefecto = proveedores[(PROVEEDORES_TEXTO as readonly string[]).includes(pedido) ? (pedido as NombreProveedorTexto) : 'anthropic'];
+  return { ...porDefecto, con: (nombre) => proveedores[nombre as NombreProveedorTexto] ?? null };
 }
 
 /**

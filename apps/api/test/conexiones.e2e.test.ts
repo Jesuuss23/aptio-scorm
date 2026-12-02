@@ -155,4 +155,31 @@ describe.skipIf(!hayBase && !process.env.CI)('conexiones IA (HU-1304)', () => {
       process.env.PROVEEDORES_MODO = 'simulado';
     }
   });
+  it('ADR-014 · una tarea de texto puede usar ChatGPT con sus propios modelos', async () => {
+    const r = await como('admin').get().expect(200);
+    const traduccion = r.body.conexiones.find((c: { tarea: string }) => c.tarea === 'TRADUCCION');
+    expect(traduccion.opciones.map((o: { proveedor: string }) => o.proveedor)).toEqual(['anthropic', 'openai']);
+    expect(traduccion.opciones[1]).toEqual({ proveedor: 'openai', nombre: 'ChatGPT (OpenAI)', modelos: ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna'] });
+    // Al pasar a ChatGPT toma su modelo por defecto y su lista; un modelo de Claude con ChatGPT se rechaza.
+    const t = await como('admin').put('traduccion', { proveedor: 'openai' }).expect(200);
+    sinSecretos(t.body);
+    expect(t.body).toMatchObject({ proveedor: 'openai', modelo: 'gpt-6.2-astra', modelos: ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna'] });
+    expect((await como('admin').put('traduccion', { modelo: 'claude-sonnet-5-5' }).expect(422)).body).toMatchObject({ codigo: 'MODELO_NO_VALIDO' });
+    expect((await como('admin').put('traduccion', { modelo: 'gpt-6-luna' }).expect(200)).body).toMatchObject({ proveedor: 'openai', modelo: 'gpt-6-luna' });
+    const fila = await prisma.configProveedor.findFirstOrThrow({ where: { organizacionId: orgs[0]!, tarea: 'TRADUCCION' } });
+    expect(fila).toMatchObject({ proveedor: 'openai', modelo: 'gpt-6-luna' });
+    // De vuelta a Claude, el modelo vuelve a uno de Claude.
+    expect((await como('admin').put('traduccion', { proveedor: 'anthropic' }).expect(200)).body.modelo).toMatch(/^claude-/);
+    await como('admin').put('traduccion', { proveedor: 'openai' }).expect(200);
+    const antes = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    process.env.PROVEEDORES_MODO = 'real';
+    try {
+      expect((await como('admin').get().expect(200)).body.conexiones.find((c: { tarea: string }) => c.tarea === 'TRADUCCION').claveConfigurada).toBe(false);
+      expect((await como('admin').probar('traduccion').expect(200)).body).toMatchObject({ ok: false, proveedor: 'openai', mensaje: 'Falta la clave: define OPENAI_API_KEY en el entorno del servidor' });
+    } finally {
+      process.env.PROVEEDORES_MODO = 'simulado';
+      if (antes !== undefined) process.env.OPENAI_API_KEY = antes;
+    }
+  });
 });

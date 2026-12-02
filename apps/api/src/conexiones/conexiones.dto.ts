@@ -7,6 +7,7 @@ export class OpcionProveedorDto {
   @ApiProperty() proveedor: string;
   @ApiProperty() nombre: string;
   @ApiPropertyOptional({ description: 'Sin ejecutor todavía: se muestra deshabilitada' }) proximamente?: boolean;
+  @ApiPropertyOptional({ type: [String], description: 'ADR-014 · Modelos de este proveedor, cuando la tarea tiene más de un proveedor con lista (texto)' }) modelos?: string[];
 }
 
 export class VocesConexionDto {
@@ -23,7 +24,7 @@ export class ConexionIADto {
   @ApiProperty() proveedor: string;
   @ApiProperty() modelo: string;
   @ApiProperty({ type: [OpcionProveedorDto] }) opciones: OpcionProveedorDto[];
-  @ApiProperty({ type: [String], description: 'Modelos que se pueden elegir (vacío: el proveedor no tiene lista)' }) modelos: string[];
+  @ApiProperty({ type: [String], description: 'Modelos que se pueden elegir con el proveedor actual (vacío: el proveedor no tiene lista)' }) modelos: string[];
   @ApiProperty({ description: 'El proveedor no se elige (Imagen, Boca, Transcripción)' }) fijo: boolean;
   @ApiProperty({ type: VocesConexionDto, nullable: true, description: 'Solo en voz: la voz por idioma cuando la del kit es de otro proveedor' }) voces: VocesConexionDto | null;
   @ApiProperty({ description: 'Solo informa si existe la variable de entorno con la clave' }) claveConfigurada: boolean;

@@ -98,6 +98,13 @@ function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => v
   const [estado, setEstado] = useState<{ tipo: 'ok' | 'error' | 'prueba'; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const leido = leerLimite(limite);
+  // ADR-014 · Cada proveedor de texto tiene sus modelos: al cambiar de Claude a ChatGPT se toma el primero del otro.
+  const modelos = c.opciones.find((o) => o.proveedor === proveedor)?.modelos ?? c.modelos;
+  const elegirProveedor = (p: string) => {
+    setProveedor(p);
+    const lista = c.opciones.find((o) => o.proveedor === p)?.modelos;
+    if (lista && !lista.includes(modelo)) setModelo(p === c.proveedor ? c.modelo : lista[0]!);
+  };
   const cambio = proveedor !== c.proveedor || modelo !== c.modelo || vozEs !== (c.voces?.es ?? '') || vozEn !== (c.voces?.en ?? '')
     || !('valor' in leido) || leido.valor !== c.limiteGastoMensualUsd;
 
@@ -111,7 +118,7 @@ function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => v
     try {
       const guardada = await api.guardarConexionIA(c.tarea, {
         ...(proveedor !== c.proveedor ? { proveedor } : {}),
-        ...(c.modelos.length && modelo !== c.modelo ? { modelo } : {}),
+        ...(modelos.length && (modelo !== c.modelo || proveedor !== c.proveedor) ? { modelo } : {}),
         ...(c.voces ? { voces: { ...(vozEs.trim() ? { es: vozEs.trim() } : {}), ...(vozEn.trim() ? { en: vozEn.trim() } : {}) } } : {}),
         limiteGastoMensualUsd: leido.valor,
       });
@@ -148,15 +155,15 @@ function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => v
           {c.fijo ? (
             <span>{nombreProveedor}</span>
           ) : (
-            <select aria-label={`Proveedor para ${c.nombre}`} value={proveedor} onChange={(e) => setProveedor(e.target.value)}>
+            <select aria-label={`Proveedor para ${c.nombre}`} value={proveedor} onChange={(e) => elegirProveedor(e.target.value)}>
               {c.opciones.map((o) => (
                 <option key={o.proveedor} value={o.proveedor} disabled={o.proximamente}>{o.nombre}{o.proximamente ? ' (próximamente)' : ''}</option>
               ))}
             </select>
           )}
-          {c.modelos.length ? (
+          {modelos.length ? (
             <select aria-label={`Modelo para ${c.nombre}`} value={modelo} onChange={(e) => setModelo(e.target.value)}>
-              {c.modelos.map((m) => <option key={m} value={m}>{m}</option>)}
+              {modelos.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           ) : c.voces ? (
             <>

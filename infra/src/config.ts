@@ -91,6 +91,7 @@ export function leerConfig(leer: LeerContexto): ConfigEntorno {
 /** Llaves comunes a todo entorno: proveedores de IA y voz, ingreso con Google, correo y CRM (ver apiskey.md). */
 const LLAVES_COMUNES = [
   'ANTHROPIC_API_KEY',
+  'OPENAI_API_KEY',
   'GOOGLE_TTS_API_KEY',
   'GOOGLE_STT_API_KEY',
   'ELEVENLABS_API_KEY',

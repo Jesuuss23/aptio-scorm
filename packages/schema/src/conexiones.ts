@@ -12,6 +12,10 @@ export interface OpcionProveedor {
   proximamente?: boolean;
   /** Variable de entorno con la clave (nunca se guarda en la base ni se devuelve). */
   variableClave?: string;
+  /** ADR-014 · Modelos de este proveedor, cuando la tarea tiene más de uno (texto: Claude o ChatGPT). */
+  modelos?: string[];
+  /** Modelo de este proveedor cuando no se indica otro. */
+  modeloPorDefecto?: string;
 }
 
 export interface DefinicionConexion {
@@ -31,10 +35,18 @@ export interface DefinicionConexion {
 
 /** Modelos de Claude con tarifa registrada en `TARIFAS` de @aptio/ai (el worker rechaza otro). */
 export const MODELOS_CLAUDE = ['claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-5-5'];
-const CLAUDE: OpcionProveedor = { proveedor: 'anthropic', nombre: 'Claude (Anthropic)', variableClave: 'ANTHROPIC_API_KEY' };
+/** ADR-014 · Modelos de OpenAI con tarifa registrada en `TARIFAS` de @aptio/ai. */
+export const MODELOS_OPENAI = ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna'];
+const CLAUDE: OpcionProveedor = { proveedor: 'anthropic', nombre: 'Claude (Anthropic)', variableClave: 'ANTHROPIC_API_KEY', modelos: MODELOS_CLAUDE, modeloPorDefecto: 'claude-opus-5-5' };
+const CHATGPT: OpcionProveedor = { proveedor: 'openai', nombre: 'ChatGPT (OpenAI)', variableClave: 'OPENAI_API_KEY', modelos: MODELOS_OPENAI, modeloPorDefecto: 'gpt-6.2-astra' };
 const texto = (tarea: TareaConexion, nombre: string, costoEstimadoScorm: number): DefinicionConexion => ({
-  tarea, nombre, opciones: [CLAUDE], fijo: false, proveedorPorDefecto: 'anthropic', modeloPorDefecto: 'claude-opus-5-5', modelos: MODELOS_CLAUDE, costoEstimadoScorm,
+  tarea, nombre, opciones: [CLAUDE, CHATGPT], fijo: false, proveedorPorDefecto: 'anthropic', modeloPorDefecto: 'claude-opus-5-5', modelos: MODELOS_CLAUDE, costoEstimadoScorm,
 });
+
+/** Los modelos que se pueden elegir con ese proveedor (los de la opción o, si no tiene, los de la tarea). */
+export function modelosDe(d: DefinicionConexion, proveedor: string): string[] {
+  return d.opciones.find((o) => o.proveedor === proveedor)?.modelos ?? d.modelos;
+}
 
 export const CONEXIONES: DefinicionConexion[] = [
   texto('TEXTO', 'Resumen, estructura y guion', 0.9),

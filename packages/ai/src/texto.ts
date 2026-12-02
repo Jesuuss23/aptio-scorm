@@ -30,11 +30,13 @@ export interface MensajeProveedor {
 }
 
 export interface ProveedorTexto {
-  /** anthropic | simulado */
+  /** anthropic | openai | simulado */
   nombre: string;
   /** Modelo según la variable del prompt (ANTHROPIC_MODEL_TEXTO, …). */
   modeloPara(variable: string): string;
   completar(p: { tarea: string; modelo: string; sistema: string; mensajes: MensajeProveedor[]; maxTokens: number }): Promise<RespuestaProveedor>;
+  /** ADR-014 · Otro proveedor de texto por su nombre (el que eligió la organización), o null si no está disponible. */
+  con?(nombre: string): ProveedorTexto | null;
 }
 
 export interface PromptArmado {
@@ -128,7 +130,10 @@ export const SIN_CONSUMO: Consumo = { tokensEntrada: 0, tokensSalida: 0, tokensC
 
 // ---------- Costos (HU-1301) ----------
 
-/** USD por millón de tokens, tarifas de la API de Anthropic (revisadas el 2026-11-03). Ver docs/19-proveedores-y-licencias.md. */
+/**
+ * USD por millón de tokens (tarifa estándar). Anthropic, revisadas el 2026-11-03; OpenAI (ADR-014), revisadas el
+ * 2026-12-02 en las páginas de cada modelo. Ver docs/19-proveedores-y-licencias.md.
+ */
 export const TARIFAS: Record<string, { entrada: number; salida: number; cacheLectura: number }> = {
   'claude-opus-5-5': { entrada: 4, salida: 20, cacheLectura: 0.2 },
   'claude-opus-5': { entrada: 5, salida: 25, cacheLectura: 0.5 },
@@ -136,6 +141,9 @@ export const TARIFAS: Record<string, { entrada: number; salida: number; cacheLec
   'claude-sonnet-5-5': { entrada: 2, salida: 10, cacheLectura: 0.1 },
   'claude-sonnet-5': { entrada: 2, salida: 10, cacheLectura: 0.2 },
   'claude-haiku-5-5': { entrada: 0.1, salida: 0.5, cacheLectura: 0.01 },
+  'gpt-6.2-astra': { entrada: 8, salida: 40, cacheLectura: 0.4 },
+  'gpt-6.2-sol': { entrada: 2, salida: 10, cacheLectura: 0.1 },
+  'gpt-6-luna': { entrada: 0.1, salida: 0.5, cacheLectura: 0.01 },
 };
 
 /** Costo en USD de un consumo. La escritura de caché cuesta 1,25 veces la entrada. Un modelo sin tarifa conocida lanza error. */

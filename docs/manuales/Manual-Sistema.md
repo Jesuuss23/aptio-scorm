@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.03 · 1 de diciembre de 2026**
+**Versión 1.04 · 2 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es como corre hoy el entorno de pruebas (staging).
 
@@ -787,7 +787,8 @@ Cada organización elige proveedor, modelo y límite mensual por tarea (`ConfigP
 - **En caliente (CP-099, RN-13-2):** el worker lee la conexión al empezar cada trabajo; no hace falta reiniciarlo. En texto, `tareaRegistrada` registra el tipo real (texto, pantallas con IA-15/IA-16, traducción con IA-10, calidad con IA-12) y usa el modelo de la conexión, que debe tener tarifa en `TARIFAS`. En voz, la etapa 6 usa el proveedor activo: la voz del kit si es de ese proveedor o la voz por idioma de la conexión; una narración ya lista se conserva.
 - **Límite (CP-100, RN-04-7):** antes de llamar al proveedor (texto, voz y transcripción) se suma `TrabajoIA.costoUsd` de la organización y el tipo desde el día 1 del mes de Lima. Si llega al límite, el trabajo queda en error con «LIMITE_GASTO: …», se audita LIMITE_GASTO_ALCANZADO y no se llama al proveedor; la generación se continúa con `POST /generaciones/{id}/continuar` después de subirlo. Desde HU-1403, el primer tope del mes con ese límite avisa por correo a cada administración activa (el worker usa `SMTP_URL`; un fallo queda en el registro y no cambia nada).
 - **API (solo administración):** `GET /conexiones-ia` (las 8 tareas con opciones, `claveConfigurada`, costo estimado, gasto del mes, límite y `limiteAlcanzado`, más el total del mes y la suma de límites para el medidor), `PUT /conexiones-ia/{tarea}` (auditoría CONEXION_IA_GUARDADA; 422 PROVEEDOR_NO_VALIDO, MODELO_NO_VALIDO o un campo de clave) y `POST /conexiones-ia/{tarea}/probar` (llamada mínima en modo real, «simulado, OK» en simulado; no se registra en TrabajoIA).
-- **Claves (RN-13-3):** solo en variables de entorno (`ANTHROPIC_API_KEY`, `GOOGLE_TTS_API_KEY`, `ELEVENLABS_API_KEY`); nunca se guardan ni se devuelven (SUP-146 a SUP-150).
+- **Claves (RN-13-3):** en variables de entorno o en Configuración › Llaves (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_TTS_API_KEY`, `ELEVENLABS_API_KEY`); nunca se devuelven (SUP-146 a SUP-150).
+- **ChatGPT (ADR-014):** las tareas de texto ofrecen Claude (`anthropic`) u OpenAI (`openai`), cada uno con sus modelos con tarifa (`modelos` de cada opción). El worker usa el proveedor de la conexión de la organización (`proveedorDe`); sin conexión, el de `IA_TEXTO_PROVEEDOR` (`anthropic` por defecto), que también usa la API para el chatbot y el SEO para IA. OpenAI se llama por la API de Responses con `store: false` y salida `json_object`; `TrabajoIA.proveedor` queda en `openai`. Con un proveedor elegido pero sin llave, el trabajo falla con el motivo.
 
 ### B.9 Comentarios del revisor del cliente (HU-0506)
 
@@ -1124,6 +1125,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.04 | 02-12-2026 | ChatGPT (OpenAI) como alternativa de texto por tarea (ADR-014) y `OPENAI_API_KEY` entre las llaves comunes de la nube. |
 | 1.03 | 01-12-2026 | Otros superadmins desde el panel (SUP-367) y `pnpm usuarios:prueba` en la instalación del VPS (SUP-368). |
 | 1.02 | 01-12-2026 | Bóveda de llaves (HU-1801): tabla `Llave` cifrada con la clave KMS `aptio-<entorno>-llaves` en la nube o con `BOVEDA_CLAVE_MAESTRA` en el VPS, que manda sobre las variables de entorno. |
 | 1.01 | 01-12-2026 | La raíz sin sesión lleva a la landing del sitio (función de visor de CloudFront) y el ingreso pasa a `/ingresar`. Carga del sitio inicial con `pnpm sitio:inicial`. |
