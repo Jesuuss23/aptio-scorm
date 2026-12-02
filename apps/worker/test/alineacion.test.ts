@@ -1,4 +1,4 @@
-// HU-1002 · Corregir la alineación con IA (IA-17 v2, CP-084): el worker manda las alertas vigentes y las pantallas con
+// HU-1002 · Corregir la alineación con IA (IA-17 v3, CP-084): el worker manda las alertas vigentes y las pantallas con
 // sus rutas, y guarda la corrección como Propuesta de tipo alineacion del curso entero, sin tocar el curso. Una salida
 // fuera de lo permitido se reintenta con los errores. PostgreSQL real; IA con las salidas grabadas del caso LOTO.
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import type { CursoDoc } from '@aptio/schema/revision';
 import { proveedorSimulado, type ProveedorTexto } from '@aptio/ai';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { crearCorrecciones, pantallasParaPrompt } from '../src/alineacion.js';
+import { crearCorrecciones, idsParaPrompt, pantallaModelo, pantallasParaPrompt } from '../src/alineacion.js';
 import { AI, baseLista, comoReal, escenario } from './apoyo-generacion.js';
 
 const loto = () => JSON.parse(readFileSync(`${AI}/casos/loto/curso-esperado-es.json`, 'utf8'));
@@ -50,13 +50,34 @@ describe.skipIf(!baseLista && !process.env.CI)('corrección de la alineación co
     const c = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } });
     expect(c.version).toBe(7);
     expect(c.documento).toEqual(loto());
-    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-17.v2', proveedor: 'anthropic', intentos: 1 });
+    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-17.v3', proveedor: 'anthropic', intentos: 1 });
     // El prompt lleva las alertas vigentes y las pantallas dentro de <material_cliente>, con sus rutas y sin la voz.
     const mensaje = proveedor.llamadas[0]!.mensajes[0]!.texto;
     expect(mensaje).toContain('Se evalúa solo en «recordar», menor que «aplicar»');
     expect(mensaje).toMatch(/<material_cliente archivo="pantallas del curso">\n\[/);
     expect(mensaje).toContain('"ruta": "/modulos/0/capsulas/0/pantallas/27/bloques/1/interaccion/datos/preguntas/5"');
     expect(mensaje).not.toMatch(/hashTexto|recursoAudioId/);
+    // SUP-372 · Los ids ocupados (también p09, que no cuenta para la alineación), los siguientes libres, la pantalla
+    // modelo y el esquema de la pantalla, para que no repita ids ni agregue campos.
+    expect(mensaje).toContain('"siguientePantalla":"p31"');
+    expect(mensaje).toContain('"siguientePregunta":"bq-09"');
+    expect(mensaje).toMatch(/"pantallas":\[[^\]]*"p09"/);
+    expect(mensaje).toMatch(/<material_cliente archivo="pantalla modelo">\n\{/);
+    expect(mensaje).toContain('<esquema_pantalla>');
+    expect(mensaje).toContain('"minItems":3');
+  });
+
+  it('SUP-372 · los ids del curso, los siguientes libres y la pantalla modelo sin narración', () => {
+    const doc = loto() as CursoDoc;
+    const ids = idsParaPrompt(doc);
+    expect(ids.pantallas).toHaveLength(30);
+    expect(ids.pantallas).toContain('p09');
+    expect(ids).toMatchObject({ siguientePantalla: 'p31', siguientePregunta: 'bq-09' });
+    const modelo = pantallaModelo(doc) as { id: string; narracion?: unknown; bloques: { interaccion?: { datos: { preguntas: unknown[] } } }[] };
+    expect(modelo.id).toBe('p28');
+    expect(modelo.narracion).toBeUndefined();
+    expect(modelo.bloques.find((b) => b.interaccion)!.interaccion!.datos.preguntas).toHaveLength(3);
+    expect(pantallaModelo({ ...doc, modulos: [] } as CursoDoc)).toBeNull();
   });
 
   it('las pantallas del prompt son las que cuentan, con su rol y sus preguntas', () => {

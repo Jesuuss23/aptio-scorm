@@ -1,9 +1,9 @@
-// HU-1002 · Corregir la alineación con IA (IA-17 v2, CP-084, RN-10-3): con las alertas vigentes del informe (calculado
+// HU-1002 · Corregir la alineación con IA (IA-17 v3, CP-084, RN-10-3): con las alertas vigentes del informe (calculado
 // sin IA), la IA propone preguntas o pantallas nuevas y se guarda como `Propuesta` de tipo `alineacion` del curso entero
 // (sin pantalla), con la versión base. El curso no cambia hasta que alguien la aplica. Cola ia, tarea IA-17; el trabajo
 // es el TrabajoIA que creó la API. La salida se valida con Ajv y con `erroresCorreccion` (rutas permitidas, curso
 // válido y 0 alertas en los objetivos tratados); si no, se reintenta con los errores (3 intentos en total).
-import { neutralizar, type ProveedorTexto } from '@aptio/ai';
+import { esquemaCurso, neutralizar, type ProveedorTexto } from '@aptio/ai';
 import { type EventoTrabajo, publicarEvento } from '@aptio/colas';
 import type { Prisma, PrismaClient } from '@aptio/db';
 import { erroresCurso } from '@aptio/schema';
@@ -13,7 +13,7 @@ import type { Redis } from 'ioredis';
 import { tareaRegistrada } from './ia.js';
 import type { TrabajoEnCola } from './procesar.js';
 
-export const VERSION_PROMPT = 'v2';
+export const VERSION_PROMPT = 'v3';
 export const TIPO_ALINEACION = 'alineacion';
 
 type Pregunta = { id: string; objetivoId?: string; nivelBloom?: string; enunciado?: { es?: string } };
@@ -37,6 +37,49 @@ export function pantallasParaPrompt(doc: CursoDoc) {
     });
   })));
   return salida;
+}
+
+/** El número más alto de los ids con ese prefijo (p09 → 9), para proponer el siguiente libre. */
+const siguiente = (ids: string[], prefijo: string) => {
+  const n = Math.max(0, ...ids.map((id) => new RegExp(`^${prefijo}(\\d+)$`).exec(id)).filter(Boolean).map((m) => Number(m![1])));
+  return `${prefijo}${String(n + 1).padStart(2, '0')}`;
+};
+
+/**
+ * SUP-372 · Los ids que ya usa el curso (todas las pantallas, no solo las que cuentan para la alineación, y todas las
+ * preguntas) y los siguientes libres: sin esto la IA proponía crear «p09» aunque ya existía.
+ */
+export function idsParaPrompt(doc: CursoDoc) {
+  const pantallas = doc.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas.map((p) => p.id)));
+  const preguntas = doc.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas.flatMap((p) => p.bloques.flatMap((b) =>
+    ((b.interaccion as { datos?: { preguntas?: { id: string }[] } } | undefined)?.datos?.preguntas ?? []).map((q) => q.id)))));
+  return {
+    pantallas, siguientePantalla: siguiente(pantallas, 'p'),
+    preguntas, siguientePregunta: siguiente(preguntas, 'bq-'),
+  };
+}
+
+/**
+ * SUP-372 · Una pantalla de evaluación del curso (con su cuestionario INT-05) como modelo de forma para crear otra, sin
+ * la narración ni los retoques del editor, y con 3 preguntas. null si el curso no tiene ninguna.
+ */
+export function pantallaModelo(doc: CursoDoc): unknown {
+  const todas = doc.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
+  const quiz = (p: (typeof todas)[number], modo?: string) => p.bloques.some((b) => {
+    const i = b.interaccion as { tipo?: string; modo?: string } | undefined;
+    return i?.tipo === 'INT-05' && (!modo || i.modo === modo);
+  });
+  // Mejor una evaluación sumativa; si no hay, cualquier cuestionario.
+  const conQuiz = todas.find((p) => quiz(p, 'sumativa')) ?? todas.find((p) => quiz(p));
+  if (!conQuiz) return null;
+  const { narracion: _n, ajustes: _a, ...resto } = conQuiz as typeof conQuiz & { narracion?: unknown; ajustes?: unknown };
+  return {
+    ...resto,
+    bloques: conQuiz.bloques.map((b) => {
+      const i = b.interaccion as { tipo?: string; datos?: { preguntas?: unknown[] } } | undefined;
+      return i?.tipo === 'INT-05' && i.datos?.preguntas ? { ...b, interaccion: { ...i, datos: { ...i.datos, preguntas: i.datos.preguntas.slice(0, 3) } } } : b;
+    }),
+  };
 }
 
 export function crearCorrecciones({ bd, redis, proveedor }: { bd: PrismaClient; redis: Redis; proveedor: ProveedorTexto }) {
@@ -67,6 +110,11 @@ export function crearCorrecciones({ bd, redis, proveedor }: { bd: PrismaClient; 
           // Los textos de las pantallas salen del documento del cliente: van neutralizados dentro de <material_cliente>.
           pantallas: neutralizar(JSON.stringify(pantallasParaPrompt(doc), null, 2)),
           disposiciones: disposiciones.join(', ') || 'las que ya usa el curso',
+          ids: JSON.stringify(idsParaPrompt(doc)),
+          // El modelo de pantalla también sale del curso del cliente: va neutralizado, como las pantallas.
+          pantallaModelo: neutralizar(JSON.stringify(pantallaModelo(doc) ?? '(el curso no tiene una evaluación con cuestionario)')),
+          // Sin la narración ni los retoques: una pantalla nueva no los lleva.
+          esquemaPantalla: JSON.stringify(esquemaCurso('pantalla', ['narracion', 'ajustes'])),
         },
         { version: VERSION_PROMPT, validarExtra: (d) => erroresCorreccion(doc, d as CorreccionAlineacion, erroresCurso) },
       );

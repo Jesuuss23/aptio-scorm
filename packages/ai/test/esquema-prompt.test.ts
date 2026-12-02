@@ -2,7 +2,7 @@
 // las pantallas traían campos de más. La IA solo conocía el nombre del archivo del esquema. Ahora el esquema empaquetado
 // va en el mensaje de sistema y el reintento dice qué campo falta o sobra.
 import { describe, expect, it } from 'vitest';
-import { describirError, esquemaSalida, leerSalidaSimulada, tareasSimuladas, validarSalida } from '../src/simulado.js';
+import { describirError, esquemaCurso, esquemaSalida, leerSalidaSimulada, tareasSimuladas, validarSalida } from '../src/simulado.js';
 import { armarPrompt, ejecutarTarea, proveedorSimulado } from '../src/texto.js';
 
 const refs = (n: unknown, acc: string[] = []): string[] => {
@@ -42,6 +42,16 @@ describe('esquema de salida empaquetado para el prompt', () => {
       expect(refs(e).filter((r) => puntero(e, r) === undefined)).toEqual([]);
       expect({ t, errores: validarSalida(t, leerSalidaSimulada(t).datos) }).toEqual({ t, errores: [] });
     }
+  });
+
+  it('SUP-372 · el esquema de una pantalla del curso, sin los campos que la tarea no escribe', () => {
+    const e = esquemaCurso('pantalla', ['narracion', 'ajustes']) as { $ref: string; $defs: Record<string, { properties?: Record<string, unknown>; required?: string[] }> };
+    expect(e.$ref).toBe('#/$defs/curso_pantalla');
+    expect(refs(e).filter((r) => puntero(e, r) === undefined)).toEqual([]);
+    expect(Object.keys(e.$defs.curso_pantalla!.properties!)).not.toContain('narracion');
+    expect(Object.keys(e.$defs)).not.toContain('curso_narracion');
+    expect(JSON.stringify(e.$defs.curso_datosQuiz)).toContain('"minItems":3');
+    expect(e.$defs.curso_pantalla!.required).toEqual(expect.arrayContaining(['id', 'titulo', 'tipo', 'plantilla', 'estado', 'obligatoria', 'bloques']));
   });
 
   it('una tarea sin esquema devuelve null', () => {
