@@ -16580,7 +16580,7 @@ components:
                 description: Sin ejecutor todavía (p. ej. Azure Speech)
               modelos:
                 type: array
-                description: ADR-014 · Modelos de este proveedor en las tareas de texto (Claude u OpenAI), con tarifa registrada
+                description: ADR-014 y ADR-015 · Modelos de este proveedor en las tareas de texto (Claude, OpenAI o Gemini), con tarifa registrada
                 items:
                   type: string
         modelos:

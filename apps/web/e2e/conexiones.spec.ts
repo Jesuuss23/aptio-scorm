@@ -80,7 +80,7 @@ test.describe('conexiones IA (HU-1304)', () => {
     const traduccion = fila(page, 'Traducción al inglés');
     const proveedor = traduccion.getByLabel('Proveedor para Traducción al inglés');
     const modelo = traduccion.getByLabel('Modelo para Traducción al inglés');
-    await expect(proveedor.getByRole('option')).toHaveText(['Claude (Anthropic)', 'ChatGPT (OpenAI)']);
+    await expect(proveedor.getByRole('option')).toHaveText(['Claude (Anthropic)', 'ChatGPT (OpenAI)', 'Gemini (Google)']);
     await proveedor.selectOption('openai');
     // Al elegir ChatGPT la lista de modelos cambia a la de OpenAI y toma el primero.
     await expect(modelo.getByRole('option')).toHaveText(['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna']);
@@ -97,6 +97,16 @@ test.describe('conexiones IA (HU-1304)', () => {
     await proveedor.selectOption('anthropic');
     await expect(modelo.getByRole('option')).toHaveCount(6);
     await expect(modelo).toHaveValue('claude-opus-5-5');
+    // ADR-015 · Gemini con sus modelos.
+    await proveedor.selectOption('gemini');
+    await expect(modelo.getByRole('option')).toHaveText(['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    await expect(modelo).toHaveValue('gemini-4-argon');
+    await modelo.selectOption('gemini-3.8-flash');
+    const putGemini = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/conexiones-ia/traduccion'));
+    await traduccion.getByRole('button', { name: 'Guardar Traducción al inglés' }).focus();
+    await page.keyboard.press('Enter');
+    expect((await putGemini).postDataJSON()).toEqual({ proveedor: 'gemini', modelo: 'gemini-3.8-flash', limiteGastoMensualUsd: null });
+    await expect(proveedor).toHaveValue('gemini');
     expect(await violaciones(page, ['main'])).toEqual([]);
   });
 

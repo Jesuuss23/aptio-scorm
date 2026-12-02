@@ -30,7 +30,7 @@ export interface MensajeProveedor {
 }
 
 export interface ProveedorTexto {
-  /** anthropic | openai | simulado */
+  /** anthropic | openai | gemini | simulado */
   nombre: string;
   /** Modelo según la variable del prompt (ANTHROPIC_MODEL_TEXTO, …). */
   modeloPara(variable: string): string;
@@ -132,7 +132,9 @@ export const SIN_CONSUMO: Consumo = { tokensEntrada: 0, tokensSalida: 0, tokensC
 
 /**
  * USD por millón de tokens (tarifa estándar). Anthropic, revisadas el 2026-11-03; OpenAI (ADR-014), revisadas el
- * 2026-12-02 en las páginas de cada modelo. Ver docs/19-proveedores-y-licencias.md.
+ * 2026-12-02 en las páginas de cada modelo; Gemini (ADR-015), revisadas el 2026-12-02 en las páginas de novedades de
+ * cada modelo (gemini-3.8-flash con su tarifa desde el 2027-01-01; la lectura de caché de los Flash es un supuesto: el
+ * 10 % de la entrada, como en los modelos anteriores). Ver docs/19-proveedores-y-licencias.md.
  */
 export const TARIFAS: Record<string, { entrada: number; salida: number; cacheLectura: number }> = {
   'claude-opus-5-5': { entrada: 4, salida: 20, cacheLectura: 0.2 },
@@ -144,6 +146,9 @@ export const TARIFAS: Record<string, { entrada: number; salida: number; cacheLec
   'gpt-6.2-astra': { entrada: 8, salida: 40, cacheLectura: 0.4 },
   'gpt-6.2-sol': { entrada: 2, salida: 10, cacheLectura: 0.1 },
   'gpt-6-luna': { entrada: 0.1, salida: 0.5, cacheLectura: 0.01 },
+  'gemini-4-argon': { entrada: 4, salida: 20, cacheLectura: 0.2 },
+  'gemini-3.8-flash': { entrada: 1.5, salida: 7.5, cacheLectura: 0.15 },
+  'gemini-3.5-flash-lite': { entrada: 0.3, salida: 2.5, cacheLectura: 0.03 },
 };
 
 /** Costo en USD de un consumo. La escritura de caché cuesta 1,25 veces la entrada. Un modelo sin tarifa conocida lanza error. */

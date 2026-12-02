@@ -6,7 +6,7 @@
  * Cada cambio queda en la auditoría (sin el valor) y se avisa por correo a los superadmins.
  */
 import { ConflictException, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
-import { MODELO_POR_DEFECTO, probarAnthropic, probarOpenAI } from '@aptio/ai';
+import { MODELO_POR_DEFECTO, probarAnthropic, probarGemini, probarOpenAI } from '@aptio/ai';
 import { type Boveda, bovedaDesdeEnv, CapaLlaves } from '@aptio/almacen';
 import { probarCrm } from '@aptio/schema/crm-envio';
 import { SECCIONES_LLAVES, servicioDeVariable, servicioPorCodigo, validarLlave, VARIABLES_LLAVES } from '@aptio/schema/llaves';
@@ -154,6 +154,10 @@ export class LlavesService implements OnModuleInit, OnModuleDestroy {
       if (codigo === 'openai') {
         await probarOpenAI({ apiKey: env.OPENAI_API_KEY! });
         return { ok: true, mensaje: 'OpenAI aceptó la llave' };
+      }
+      if (codigo === 'gemini') {
+        await probarGemini({ apiKey: env.GEMINI_API_KEY! });
+        return { ok: true, mensaje: 'Gemini aceptó la llave' };
       }
       if (codigo === 'google-tts') {
         const r = await this.pedir('https://texttospeech.googleapis.com/v1/voices?languageCode=es-US', { headers: { 'x-goog-api-key': env.GOOGLE_TTS_API_KEY! } });

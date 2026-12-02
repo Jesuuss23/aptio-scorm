@@ -45,6 +45,12 @@ Esto no se arregla con una llave. Conviene saberlo antes de comprar planes o con
 - **Opcionales:** `OPENAI_MODEL_TEXTO`, `OPENAI_MODEL_RAPIDO` y `OPENAI_MODEL_PANTALLAS` (por defecto `gpt-6.2-astra`; también `gpt-6.2-sol` y `gpt-6-luna`). `OPENAI_ESFUERZO` fija el esfuerzo.
 - **Sin ella:** solo se puede usar Claude.
 
+### Google Gemini: `GEMINI_API_KEY` (opcional, ADR-015)
+- **Dónde:** [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey) › Create API key, en un proyecto con la facturación activada (ADR-010: solo el nivel de pago; en el gratuito Google usa el contenido para mejorar sus productos). Es una llave distinta de la de Text-to-Speech.
+- **Para qué sirve:** es otra alternativa a Claude para las tareas de texto. Cada organización la elige por tarea en Empresa › Conexiones IA; `IA_TEXTO_PROVEEDOR=gemini` la vuelve el proveedor por defecto (también del chatbot y del SEO para IA).
+- **Opcionales:** `GEMINI_MODEL_TEXTO`, `GEMINI_MODEL_RAPIDO` y `GEMINI_MODEL_PANTALLAS` (por defecto `gemini-4-argon`; también `gemini-3.8-flash` y `gemini-3.5-flash-lite`). `GEMINI_ESFUERZO` fija el nivel de razonamiento (low, medium o high).
+- **Sin ella:** no se puede elegir Gemini.
+
 ### Google Cloud Text-to-Speech: `GOOGLE_TTS_API_KEY`
 - **Dónde:** [console.cloud.google.com](https://console.cloud.google.com). Crea un proyecto, activa **Cloud Text-to-Speech API** (APIs y servicios › Biblioteca) y crea una clave en APIs y servicios › Credenciales › Crear credenciales › Clave de API. Restríngela a esa API. Necesita la facturación activada.
 - **Para qué sirve:** es la voz por defecto del personaje (voces GA). Genera las narraciones de la etapa 6 y la muestra de voz en el kit de marca.

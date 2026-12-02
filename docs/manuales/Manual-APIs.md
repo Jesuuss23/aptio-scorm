@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.03 · 2 de diciembre de 2026**
+**Versión 1.04 · 2 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -50,6 +50,7 @@ Las pasarelas de pago tienen dos juegos de llaves, `*_PRUEBAS` y `*_PRODUCCION`.
 | --- | --- | --- | --- | --- |
 | Anthropic | IA de texto del generador y del chatbot | `ANTHROPIC_API_KEY` | Sí | Opus 5.5: $4 entrada / $20 salida por millón de tokens |
 | OpenAI (ChatGPT) | Alternativa de IA de texto, por tarea (ADR-014) | `OPENAI_API_KEY` | Opcional | gpt-6.2-astra: $8 entrada / $40 salida por millón de tokens (02-12-2026) |
+| Google Gemini | Alternativa de IA de texto, por tarea (ADR-015) | `GEMINI_API_KEY` | Opcional | gemini-4-argon: $4 entrada / $20 salida por millón de tokens (02-12-2026) |
 | Google Text-to-Speech | Voz por defecto | `GOOGLE_TTS_API_KEY` | Sí | Neural2 $16 por millón de caracteres (1 millón gratis al mes) |
 | Google Speech-to-Text | Transcribir audio y video del cliente | `GOOGLE_STT_API_KEY` | Recomendada | V2 estándar $0,016 por minuto |
 | ElevenLabs | Voz alternativa | `ELEVENLABS_API_KEY` | Opcional | Planes desde $6 al mes |
@@ -115,6 +116,31 @@ MTok es un millón de tokens. La escritura de caché de 5 minutos cuesta $5 por 
 1. En **Configuración › Llaves › IA**, pulsa **Probar** en ChatGPT (OpenAI): lista los modelos de la cuenta, sin costo.
 2. En **Empresa › Conexiones IA**, elige ChatGPT en una tarea de texto y pulsa **Probar**.
 3. Genera un curso corto en el entorno de pruebas y revisa en **Rentabilidad** el consumo con el proveedor `openai`.
+
+## 3.2 Google Gemini
+
+**Para qué sirve.** Es otra alternativa a Claude para las tareas de texto (ADR-015), con los mismos prompts y la misma validación de la salida. Cada organización la elige por tarea en **Empresa › Conexiones IA**, con su modelo. Con `IA_TEXTO_PROVEEDOR=gemini` pasa a ser el proveedor por defecto, también del chatbot y del SEO para IA.
+
+**Cómo obtener la credencial.**
+1. En [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey) pulsa **Create API key** en un proyecto de Google con la facturación activada. Usa solo el nivel de pago (ADR-010): en el gratuito Google usa el contenido para mejorar sus productos.
+2. Copia la llave. Es distinta de la de Text-to-Speech.
+
+**Costos referenciales** (páginas de novedades de cada modelo en [ai.google.dev](https://ai.google.dev/gemini-api/docs/pricing), consultadas el 02-12-2026, nivel de pago estándar, referencial):
+
+| Modelo | Entrada | Salida (incluye razonamiento) | Lectura de caché | Uso en Aptio |
+| --- | --- | --- | --- | --- |
+| `gemini-4-argon` | $4 / MTok | $20 / MTok | $0,20 / MTok | Modelo por defecto con Gemini. Tarifa desde el 01-12-2026 |
+| `gemini-3.8-flash` | $1,50 / MTok | $7,50 / MTok | $0,15 / MTok (supuesto) | Alternativa más barata. Hasta el 31-12-2026 Google cobra $0,75 y $3,75; Aptio registra la tarifa de 2027 |
+| `gemini-3.5-flash-lite` | $0,30 / MTok | $2,50 / MTok | $0,03 / MTok (supuesto) | Tareas cortas |
+
+Las páginas no dan la lectura de caché de los dos modelos Flash: se registra el 10 % de la entrada, como en los modelos anteriores, hasta confirmarla.
+
+**Dónde va.** `GEMINI_API_KEY` en el `.env` de la API y del worker (la misma), en `aptio-<entorno>-aplicacion` en la nube, o en **Configuración › Llaves › IA**. Opcionales: `IA_TEXTO_PROVEEDOR`, `GEMINI_MODEL_TEXTO`, `GEMINI_MODEL_RAPIDO`, `GEMINI_MODEL_PANTALLAS` y `GEMINI_ESFUERZO`.
+
+**Cómo verificar.**
+1. En **Configuración › Llaves › IA**, pulsa **Probar** en Gemini (Google): lista los modelos, sin costo.
+2. En **Empresa › Conexiones IA**, elige Gemini en una tarea de texto y pulsa **Probar**.
+3. Genera un curso corto en el entorno de pruebas y revisa en **Rentabilidad** el consumo con el proveedor `gemini`.
 
 ## 4. Google Cloud Text-to-Speech
 
@@ -372,6 +398,7 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.04 | 02-12-2026 | Google Gemini como alternativa de IA de texto (ADR-015), con sus modelos y costos referenciales. |
 | 1.03 | 02-12-2026 | OpenAI (ChatGPT) como alternativa de IA de texto (ADR-014), con sus modelos y costos referenciales. |
 | 1.02 | 01-12-2026 | El panel de Culqi está en `culqipanel.culqi.com`. |
 | 1.01 | 01-12-2026 | Las llaves también se guardan en el panel, en **Configuración › Llaves** (HU-1801), y mandan sobre las variables de entorno. Los costos referenciales no se volvieron a consultar. |

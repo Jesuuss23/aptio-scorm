@@ -26,7 +26,7 @@ const QUE: Record<Idioma, Record<Clase, string>> = {
 /** Nombre comercial de cada proveedor; uno que no está en la lista se muestra tal cual. */
 const NOMBRE_PROVEEDOR: Record<string, string> = {
   google: 'Google', azure: 'Microsoft Azure', elevenlabs: 'ElevenLabs', recraft: 'Recraft', firefly: 'Adobe Firefly',
-  ideogram: 'Ideogram', openai: 'OpenAI', anthropic: 'Anthropic', runway: 'Runway', simulado: 'Simulado (pruebas)',
+  ideogram: 'Ideogram', openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini', runway: 'Runway', simulado: 'Simulado (pruebas)',
 };
 export const nombreProveedor = (p: string): string => NOMBRE_PROVEEDOR[p.toLowerCase()] ?? p;
 

@@ -158,7 +158,7 @@ describe.skipIf(!hayBase && !process.env.CI)('conexiones IA (HU-1304)', () => {
   it('ADR-014 · una tarea de texto puede usar ChatGPT con sus propios modelos', async () => {
     const r = await como('admin').get().expect(200);
     const traduccion = r.body.conexiones.find((c: { tarea: string }) => c.tarea === 'TRADUCCION');
-    expect(traduccion.opciones.map((o: { proveedor: string }) => o.proveedor)).toEqual(['anthropic', 'openai']);
+    expect(traduccion.opciones.map((o: { proveedor: string }) => o.proveedor)).toEqual(['anthropic', 'openai', 'gemini']);
     expect(traduccion.opciones[1]).toEqual({ proveedor: 'openai', nombre: 'ChatGPT (OpenAI)', modelos: ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna'] });
     // Al pasar a ChatGPT toma su modelo por defecto y su lista; un modelo de Claude con ChatGPT se rechaza.
     const t = await como('admin').put('traduccion', { proveedor: 'openai' }).expect(200);
@@ -180,6 +180,26 @@ describe.skipIf(!hayBase && !process.env.CI)('conexiones IA (HU-1304)', () => {
     } finally {
       process.env.PROVEEDORES_MODO = 'simulado';
       if (antes !== undefined) process.env.OPENAI_API_KEY = antes;
+    }
+  });
+  it('ADR-015 · una tarea de texto puede usar Gemini con sus propios modelos', async () => {
+    const r = await como('admin').get().expect(200);
+    const texto = r.body.conexiones.find((c: { tarea: string }) => c.tarea === 'CALIDAD');
+    expect(texto.opciones[2]).toEqual({ proveedor: 'gemini', nombre: 'Gemini (Google)', modelos: ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] });
+    const t = await como('admin').put('calidad', { proveedor: 'gemini' }).expect(200);
+    sinSecretos(t.body);
+    expect(t.body).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-4-argon', modelos: ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] });
+    expect((await como('admin').put('calidad', { modelo: 'gpt-6-luna' }).expect(422)).body).toMatchObject({ codigo: 'MODELO_NO_VALIDO' });
+    expect((await como('admin').put('calidad', { modelo: 'gemini-3.5-flash-lite' }).expect(200)).body).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-3.5-flash-lite' });
+    const antes = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    process.env.PROVEEDORES_MODO = 'real';
+    try {
+      expect((await como('admin').probar('calidad').expect(200)).body).toMatchObject({ ok: false, proveedor: 'gemini', mensaje: 'Falta la clave: define GEMINI_API_KEY en el entorno del servidor' });
+    } finally {
+      process.env.PROVEEDORES_MODO = 'simulado';
+      if (antes !== undefined) process.env.GEMINI_API_KEY = antes;
+      await como('admin').put('calidad', { proveedor: 'anthropic' }).expect(200);
     }
   });
 });

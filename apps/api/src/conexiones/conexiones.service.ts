@@ -1,6 +1,9 @@
 import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { ConfigProveedor, Prisma } from '@aptio/db';
-import { MODELO_ELEVENLABS, MODELO_OPENAI_POR_DEFECTO, MODELO_POR_DEFECTO, probarAnthropic, probarOpenAI, sintetizarElevenLabs, sintetizarGoogle, variableOpenAI } from '@aptio/ai';
+import {
+  MODELO_ELEVENLABS, MODELO_GEMINI_POR_DEFECTO, MODELO_OPENAI_POR_DEFECTO, MODELO_POR_DEFECTO, probarAnthropic, probarGemini, probarOpenAI, sintetizarElevenLabs, sintetizarGoogle,
+  variableGemini, variableOpenAI,
+} from '@aptio/ai';
 import {
   CONEXIONES, type DefinicionConexion, definicionConexion, inicioMesLima, modelosDe, type TareaConexion, tareaDeRuta, type VocesConexion,
 } from '@aptio/schema/conexiones';
@@ -41,10 +44,11 @@ export class ConexionesService {
     return variable ? Boolean(process.env[variable]) : !d.opciones.find((o) => o.proveedor === proveedor)?.proximamente;
   }
 
-  /** Modelo del entorno para el proveedor: ANTHROPIC_MODEL_* para Claude, OPENAI_MODEL_* para ChatGPT (ADR-014). */
+  /** Modelo del entorno para el proveedor: ANTHROPIC_MODEL_* para Claude, OPENAI_MODEL_* para ChatGPT (ADR-014), GEMINI_MODEL_* para Gemini (ADR-015). */
   private modeloPorDefecto(d: DefinicionConexion, proveedor: string): string {
     const variable = VARIABLE_MODELO[d.tarea];
     if (proveedor === 'openai') return (variable && process.env[variableOpenAI(variable)]) || MODELO_OPENAI_POR_DEFECTO;
+    if (proveedor === 'gemini') return (variable && process.env[variableGemini(variable)]) || MODELO_GEMINI_POR_DEFECTO;
     if (proveedor === 'elevenlabs') return MODELO_ELEVENLABS;
     return variable ? process.env[variable] || MODELO_POR_DEFECTO : d.modeloPorDefecto;
   }
@@ -147,6 +151,10 @@ export class ConexionesService {
       if (c.proveedor === 'openai') {
         await probarOpenAI({ apiKey: clave! });
         return fin(true, 'OpenAI aceptó la llave');
+      }
+      if (c.proveedor === 'gemini') {
+        await probarGemini({ apiKey: clave! });
+        return fin(true, 'Gemini aceptó la llave');
       }
       if (tarea === 'VOZ') {
         const pedido = { ssml: 'Hola', idioma: 'es' as const, voz: c.voces?.es ?? VOZ_PRUEBA.es, modelo: c.modelo };

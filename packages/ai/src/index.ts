@@ -10,6 +10,7 @@ export {
 } from './texto.js';
 export { MODELO_POR_DEFECTO, type NombreProveedorTexto, probarAnthropic, proveedorAnthropic, proveedorDesdeEntorno, PROVEEDORES_TEXTO } from './anthropic.js';
 export { MODELO_OPENAI_POR_DEFECTO, probarOpenAI, proveedorOpenAI, textoDeRespuesta, variableOpenAI } from './openai.js';
+export { MODELO_GEMINI_POR_DEFECTO, probarGemini, proveedorGemini, textoDeGemini, variableGemini } from './gemini.js';
 export {
   costoTranscripcion, type ProveedorTranscripcion, SEGUNDOS_POR_TRAMO, type SegmentoTranscripcion, TARIFA_TRANSCRIPCION_USD_MINUTO, TranscripcionNoDisponible,
   transcriptorDesdeEntorno, transcriptorGoogle, transcriptorSimulado, type TramoAudio,

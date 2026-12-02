@@ -8,7 +8,7 @@ Revisión de los términos oficiales de cada proveedor, consultados el **31/10/2
 
 | Necesidad | Proveedor recomendado | Por qué | Alternativa |
 | --- | --- | --- | --- |
-| Texto, estructura, pantallas | **Claude API (Anthropic)**, cuenta comercial | Uso comercial permitido, la salida es del cliente, no entrena con nuestros datos e incluye indemnización por propiedad intelectual | ChatGPT (API de OpenAI), elegible por tarea en Conexiones IA (ADR-014) |
+| Texto, estructura, pantallas | **Claude API (Anthropic)**, cuenta comercial | Uso comercial permitido, la salida es del cliente, no entrena con nuestros datos e incluye indemnización por propiedad intelectual | ChatGPT (API de OpenAI) y Gemini (API de Google), elegibles por tarea en Conexiones IA (ADR-014, ADR-015) |
 | Voz ES/EN | **Google Text-to-Speech**, solo voces **GA** (Chirp 3 HD es-US / en-US) | Es la que usa el equipo hoy; Google declara que no registra el texto ni el audio | Azure Speech con voces prebuilt (exige avisar que la voz es sintética) |
 | Transcripción de video y audio | **Google Speech-to-Text** v1, mismo proyecto de Google Cloud que la voz (HU-0305) | Ya está en la cuenta de Google del equipo; reconoce es-US y en-US con tiempos por palabra | Azure Speech to Text |
 | Ilustraciones SVG | **Recraft API** | SVG vectorial nativo, la salida es nuestra y la API no entrena con nuestros datos | **Adobe Firefly Services** cuando el cliente exija indemnización (cubre Text to Vector Graphic) |
@@ -32,6 +32,7 @@ Con esto se actualiza **DA-03** (proveedor de imágenes): Recraft, a confirmar c
 | Proveedor | Uso comercial | Dueño de la salida | Indemnización | Entrena con nuestros datos | A tener en cuenta | Fuente |
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenAI API (texto, ChatGPT, ADR-014) | Sí, en planes de pago (los mismos términos de servicio que OpenAI Images) | El cliente | Sí, con exclusiones (salidas modificadas o combinadas) | No por defecto | La retención de los datos de la API está por confirmar en sus términos antes de usarlo con un cliente (SUP-369). Aptio envía `store: false` | [Términos de servicio](https://openai.com/policies/service-terms/) |
+| Gemini API (texto, ADR-015) | Solo el nivel de pago (el gratuito usa el contenido para mejorar los productos de Google) | Por confirmar en sus términos | Por confirmar en sus términos | No en el nivel de pago, según la página de precios de Google (2026-12-02) | Usar solo modelos estables, no Preview. Confirmar en los términos de la API de Gemini la propiedad de la salida, la indemnización y la retención antes de usarlo con un cliente (SUP-371) | [Precios](https://ai.google.dev/gemini-api/docs/pricing) · [Términos](https://ai.google.dev/gemini-api/terms) |
 | Anthropic Claude API | Sí. Prohíbe revender el servicio sin aprobación y crear un producto competidor | El cliente | Sí, por reclamos de PI de terceros. No cubre salidas modificadas por nosotros | No | Por defecto no guarda prompts ni respuestas, con excepciones (Batch 29 días, Files API hasta borrar). Retención cero bajo pedido a ventas. Perú es país soportado | [Términos comerciales](https://www.anthropic.com/legal/commercial-terms) · [Retención](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) |
 
 ### Voz

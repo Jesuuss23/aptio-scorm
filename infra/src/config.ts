@@ -92,6 +92,7 @@ export function leerConfig(leer: LeerContexto): ConfigEntorno {
 const LLAVES_COMUNES = [
   'ANTHROPIC_API_KEY',
   'OPENAI_API_KEY',
+  'GEMINI_API_KEY',
   'GOOGLE_TTS_API_KEY',
   'GOOGLE_STT_API_KEY',
   'ELEVENLABS_API_KEY',
