@@ -36,12 +36,17 @@ export interface ResultadoValidacion {
 type Nodo = Record<string, unknown>;
 const esObjeto = (v: unknown): v is Nodo => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** SUP-372 · Qué campo sobra («must NOT have additional properties» no lo dice), para que el error se pueda corregir (la IA lo recibe en el reintento). */
+function detalle(p: Record<string, unknown>): string {
+  return typeof p.additionalProperty === 'string' ? ` (campo «${p.additionalProperty}» no permitido)` : '';
+}
+
 /** Errores del curso. Lista vacía = válido. */
 export function erroresCurso(documento: unknown): string[] {
   const validar = compilar();
   const errores: string[] = [];
   if (!validar(documento)) {
-    for (const e of validar.errors ?? []) errores.push(`esquema ${e.instancePath || '/'}: ${e.message ?? 'no válido'}`);
+    for (const e of validar.errors ?? []) errores.push(`esquema ${e.instancePath || '/'}: ${e.message ?? 'no válido'}${detalle(e.params as Record<string, unknown>)}`);
     return errores; // las reglas siguientes asumen estructura válida
   }
   const curso = documento as Curso;

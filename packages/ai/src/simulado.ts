@@ -87,12 +87,52 @@ const cacheEsquemas = new Map<string, object | null>();
 export function esquemaSalida(tarea: string): object | null {
   if (cacheEsquemas.has(tarea)) return cacheEsquemas.get(tarea)!;
   const archivo = readdirSync(ESQUEMAS).find((f) => f.startsWith(`${tarea}.`) && f.endsWith('.salida.schema.json'));
-  if (!archivo) {
-    cacheEsquemas.set(tarea, null);
-    return null;
+  const esquema = archivo ? empaquetar(JSON.parse(readFileSync(join(ESQUEMAS, archivo), 'utf8')) as Record<string, unknown>) : null;
+  cacheEsquemas.set(tarea, esquema);
+  return esquema;
+}
+
+/**
+ * SUP-372 · Un nodo de `$defs` del esquema del curso (p. ej. `pantalla`), empaquetado igual que `esquemaSalida`, para
+ * las tareas que crean partes del curso dentro de un patch (IA-17): la IA ve los campos permitidos y los mínimos.
+ * `sinCampos` quita campos del nodo que la tarea no debe escribir.
+ */
+export function esquemaCurso(definicion: string, sinCampos: string[] = []): object {
+  const clave = `curso:${definicion}:${sinCampos.join(',')}`;
+  if (!cacheEsquemas.has(clave)) {
+    const esquema = empaquetar({ $ref: `${leerCurso().$id}#/$defs/${definicion}` }) as Record<string, unknown> & { $defs: Record<string, Record<string, unknown>> };
+    // Los campos que la tarea no debe escribir (p. ej. la narración de una pantalla) se quitan, y con ellos sus $defs.
+    const raiz = esquema.$defs[`curso_${definicion}`]!;
+    const propiedades = { ...(raiz.properties as Record<string, unknown>) };
+    for (const c of sinCampos) delete propiedades[c];
+    esquema.$defs[`curso_${definicion}`] = { ...raiz, properties: propiedades };
+    const usados = new Set<string>();
+    const marcar = (n: unknown): void => {
+      if (Array.isArray(n)) return n.forEach(marcar);
+      if (!n || typeof n !== 'object') return;
+      for (const [k, v] of Object.entries(n)) {
+        if (k === '$ref' && typeof v === 'string' && v.startsWith('#/$defs/')) {
+          const nombre = v.slice('#/$defs/'.length);
+          if (!usados.has(nombre)) {
+            usados.add(nombre);
+            marcar(esquema.$defs[nombre]);
+          }
+        } else marcar(v);
+      }
+    };
+    marcar({ $ref: esquema.$ref });
+    esquema.$defs = Object.fromEntries(Object.entries(esquema.$defs).filter(([k]) => usados.has(k)));
+    cacheEsquemas.set(clave, esquema);
   }
-  const propio = JSON.parse(readFileSync(join(ESQUEMAS, archivo), 'utf8')) as Record<string, unknown>;
-  const curso = JSON.parse(readFileSync(ESQUEMA_CURSO, 'utf8')) as Record<string, unknown> & { $id: string };
+  return cacheEsquemas.get(clave)!;
+}
+
+let cursoLeido: (Record<string, unknown> & { $id: string }) | undefined;
+const leerCurso = () => (cursoLeido ??= JSON.parse(readFileSync(ESQUEMA_CURSO, 'utf8')) as Record<string, unknown> & { $id: string });
+
+/** Copia los `$ref` al esquema del curso dentro de `$defs` (prefijo `curso_`), para que el esquema sea autocontenido. */
+function empaquetar(propio: Record<string, unknown>): Record<string, unknown> {
+  const curso = leerCurso();
   const agregados: Record<string, unknown> = {};
   const nombreDe = (puntero: string) => `curso_${puntero.replace(/^\/(\$defs|properties)\//, '').replace(/\//g, '_')}`;
   const resolver = (puntero: string): unknown => puntero.split('/').slice(1).reduce<unknown>((n, k) => (n as Record<string, unknown>)[k.replace(/~1/g, '/').replace(/~0/g, '~')], curso);
@@ -122,7 +162,6 @@ export function esquemaSalida(tarea: string): object | null {
   delete esquema.$schema;
   delete esquema.$id;
   if (Object.keys(agregados).length) esquema.$defs = { ...((esquema.$defs as object | undefined) ?? {}), ...agregados };
-  cacheEsquemas.set(tarea, esquema);
   return esquema;
 }
 

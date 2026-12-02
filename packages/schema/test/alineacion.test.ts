@@ -147,5 +147,16 @@ describe('corrección de la alineación con IA (HU-1002)', () => {
     // Una pantalla nueva que no figura en los cambios, o con un id que ya existe, se rechaza.
     expect(erroresCorreccion(doc, { ...correccion, cambios: [{ ...correccion.cambios[0]!, tipo: 'nueva-pregunta', pantallaId: 'p28' }] }, erroresCurso)).toContain('La pantalla nueva p31 no figura en los cambios (tipo nueva-pantalla)');
     expect(erroresCorreccion(doc, { ...correccion, patch: [{ op: 'add', path: P28, value: { ...nueva, id: 'p05' } }] }, erroresCurso)).toEqual(['Operación 1: ya existe una pantalla con el id p05']);
+    // SUP-372 · Lo que hacía la IA real: campos de más en el título y en un bloque, y un cuestionario de 2 preguntas.
+    // El error nombra el campo que sobra, para que el reintento lo corrija.
+    const quiz = nueva.bloques[1]!.interaccion!.datos;
+    const mala = {
+      ...nueva, titulo: { es: 'Reto de prácticas', corto: 'Reto' },
+      bloques: [{ ...nueva.bloques[0]!, nota: 'x' }, { ...nueva.bloques[1]!, interaccion: { ...nueva.bloques[1]!.interaccion!, datos: { ...quiz, preguntasPorIntento: 2, preguntas: quiz.preguntas.slice(0, 2) } } }],
+    };
+    const errores = erroresCorreccion(doc, { ...correccion, patch: [{ op: 'add', path: P28, value: mala }] }, erroresCurso);
+    expect(errores).toContain('el curso queda inválido: esquema /modulos/0/capsulas/0/pantallas/27/titulo: must NOT have additional properties (campo «corto» no permitido)');
+    expect(errores).toContain('el curso queda inválido: esquema /modulos/0/capsulas/0/pantallas/27/bloques/0: must NOT have additional properties (campo «nota» no permitido)');
+    expect(errores).toContain('el curso queda inválido: esquema /modulos/0/capsulas/0/pantallas/27/bloques/1/interaccion/datos/preguntas: must NOT have fewer than 3 items');
   });
 });

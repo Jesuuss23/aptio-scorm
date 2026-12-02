@@ -1,4 +1,4 @@
-export { leerSalidaSimulada, tareasSimuladas, validarSalida, type ResultadoSimulado } from './simulado.js';
+export { describirError, esquemaCurso, esquemaSalida, leerSalidaSimulada, tareasSimuladas, validarSalida, type ResultadoSimulado } from './simulado.js';
 export {
   type AudioVoz, costoVoz, duracionAudio, hashNarracion, idiomaDeVoz, licenciaVoz, MODELO_ELEVENLABS, MS_POR_CARACTER_SIMULADO, type PedidoVoz, type Sintetizador,
   sintetizadorDesdeEntorno, sintetizarElevenLabs, sintetizarGoogle, TARIFA_ELEVENLABS_USD_MILLON, TARIFA_VOZ_USD_MILLON, textoHablado, VozNoDisponible, vozSimulada,
