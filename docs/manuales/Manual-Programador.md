@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.11 · 3 de diciembre de 2026**
+**Versión 1.12 · 3 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -479,6 +479,7 @@ Las 11 etapas están en `ETAPAS` (`packages/schema/src/generacion.ts`). Una etap
    - crea una versión nueva de su prompt con las variables `propuestaAnterior` e `indicaciones` dentro de `<propuesta_anterior>` e `<indicaciones_disenador>`, y pásalas con `...variablesRevision(ctx, anterior)` (`apps/worker/src/etapas/revision.ts`, que las neutraliza);
    - al rehacer, `ctx.indicaciones` trae lo pedido y `ctx.anterior` la propuesta guardada (no llega `ctx.parcial`). Conviene mantener los ids de la propuesta anterior, porque el diseñador los cita.
    - después de rehacer, `crearGenerador` corre IA-21 con `verificarIndicaciones` (`apps/worker/src/etapas/verificacion.ts`) y guarda el informe en `RevisionEtapa.verificacion`; no hay que hacer nada en el ejecutor. Si la etapa necesita otro contexto para detectar contradicciones, amplía `contexto()` en ese archivo. Las pruebas que no tratan de la verificación pueden pasar `verificacionIA: false`.
+   - si la etapa trabaja por partes (como Pantallas), no hace falta rehacerlo todo: `pantallasARehacer` e `indicacionesDePantalla` (`@aptio/schema/generacion`) dicen qué pantallas se recomponen y qué indicaciones recibe cada una; las demás se copian de `ctx.anterior`. Control de calidad pasa a cada lote sus observaciones anteriores. Si la propuesta guarda datos pesados que la IA revisora no necesita, recórtalos en `paraVerificar()` (`verificacion.ts`).
 7. Pruebas:
    - worker: con `apps/worker/test/apoyo-generacion.ts`, que trae `escenario()`, `comoReal()` (proveedor «real» sobre salidas grabadas, con consumo) y `etapaDe()`; `escenario().correr` usa `revisionHumana: false` para probar la etapa sola (la revisión se prueba en `generar.test.ts`);
    - unitarias de las reglas propias;
@@ -679,6 +680,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.12 | 03-12-2026 | Indicaciones en Pantallas y Control de calidad (ADR-017 fase 3 parte 1, SUP-377): `pantallasARehacer`, `indicacionesDePantalla`, `paraVerificar`, IA-15 v3, IA-07 v3 e IA-12 v3 (§12.1). |
 | 1.11 | 03-12-2026 | IA revisora de las indicaciones (ADR-017 fase 2, SUP-376): `verificarIndicaciones`, `VerificacionEtapa` y la opción `verificacionIA` de `crearGenerador` (§12.1). |
 | 1.10 | 03-12-2026 | Revisión humana en cada etapa (ADR-017, SUP-375): estado `EN_REVISION`, modelo `RevisionEtapa`, opción `revisionHumana` de `crearGenerador`, `ETAPAS_CON_INDICACIONES` y `variablesRevision` para los prompts (§12.1). |
 | 1.09 | 03-12-2026 | Cifrado del almacén configurable (ADR-016, SUP-374): `ALMACEN_CIFRADO`, `parametrosCifrado` y `cifradoEsperado` en `@aptio/almacen`. |

@@ -86,6 +86,12 @@ function InformeVerificacion({ v, alPedirMejoras }: { v: VerificacionEtapa; alPe
   );
 }
 
+/** ADR-017 · fase 3: cómo se aplican las indicaciones en las etapas que no se rehacen enteras. */
+const AYUDA_ETAPA: Partial<Record<Etapa, string>> = {
+  PANTALLAS: 'Si en Elemento citas pantallas (p04), solo se rehacen esas. Una indicación sin pantalla o el comentario general rehacen todas, menos las que pongas en Conservar.',
+  CONTROL_CALIDAD: 'Por ejemplo: «no marques el tuteo, es el estilo del cliente» o «revisa con más cuidado las cifras de la pantalla p07».',
+};
+
 export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: {
   generacionId: string;
   etapa: Etapa;
@@ -143,6 +149,7 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
       <p className="sec">
         La generación sigue cuando apruebes esta etapa.{admite ? ' Si algo no te convence, pide que se rehaga con tus indicaciones.' : ' En esta etapa por ahora solo se aprueba; los ajustes se hacen después en su vista o en el editor.'}
       </p>
+      {admite && AYUDA_ETAPA[etapa] ? <p className="sec">{AYUDA_ETAPA[etapa]}</p> : null}
       {revisiones.length ? (
         <ol className="rondas-revision" aria-label="Rondas de revisión">
           {revisiones.map((r) => (

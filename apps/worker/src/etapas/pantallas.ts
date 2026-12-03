@@ -6,19 +6,21 @@
 import { createHash } from 'node:crypto';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import { conservarRetoques } from '@aptio/schema/retoques';
-import { hashNarracion, textoSeguro } from '@aptio/ai';
+import { hashNarracion, neutralizar, textoSeguro } from '@aptio/ai';
 import { type Prisma, recalcularReglas } from '@aptio/db';
 import { validarCurso, VERSION_ESQUEMA } from '@aptio/schema';
 import {
   type CamposPantalla, DISPOSICION_DE_ACTIVIDAD, DISPOSICIONES_DE_JUEGO, type EstructuraCurso, type GuionCurso, type PantallaCompuesta,
-  type PantallaGuion, type PantallasCurso, repeticionesSeguidas, type ResumenMaterial,
+  indicacionesDePantalla, indicacionesParaPrompt, type PantallaGuion, type PantallasCurso, pantallasARehacer, repeticionesSeguidas,
+  type ResumenMaterial,
 } from '@aptio/schema/generacion';
 import { type Disposicion, KIT_INICIAL, modelosParaGenerar, type Paleta, type RolColor } from '@aptio/schema/marca';
 import type { ContextoEtapa, EjecutorEtapa } from '../generar.js';
 import { FICHAS_INTERACCION, interaccionDe, modoDe, revisarActividad, type SalidaIa07 } from './actividades.js';
 
-export const VERSION_PROMPT = 'v2';
-export const VERSION_PROMPT_ACTIVIDAD = 'v2';
+/** v3 (ADR-017, fase 3): al rehacer con indicaciones reciben la composición o los datos anteriores de la pantalla. */
+export const VERSION_PROMPT = 'v3';
+export const VERSION_PROMPT_ACTIVIDAD = 'v3';
 /** Pantallas que se componen a la vez (cada una es una llamada corta a la IA). */
 export const EN_PARALELO = 4;
 const FONDOS_PRIMARIO: readonly Disposicion[] = ['portada', 'seccion', 'cierre'];
@@ -103,8 +105,10 @@ function tipoCurso(tipo: string, disposicion: Disposicion): 'portada' | 'conteni
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-export function textoPantallas(listas: number, total: number, terminado: boolean, actividades = 0, reutilizadas = 0): string {
-  const previas = reutilizadas ? ` · ${reutilizadas} ${reutilizadas === 1 ? 'reutilizada' : 'reutilizadas'} del intento anterior` : '';
+export function textoPantallas(listas: number, total: number, terminado: boolean, actividades = 0, reutilizadas = 0, rehecha = false): string {
+  const previas = !reutilizadas ? ''
+    : rehecha ? ` · ${reutilizadas} sin cambios, como en la propuesta anterior`
+    : ` · ${reutilizadas} ${reutilizadas === 1 ? 'reutilizada' : 'reutilizadas'} del intento anterior`;
   if (!terminado) return `${listas} de ${total} pantallas listas${previas}`;
   const conDatos = actividades ? ` · ${plural(actividades, 'actividad', 'actividades')} con sus datos` : '';
   return `${plural(total, 'pantalla armada', 'pantallas armadas')} con el kit${conDatos}${previas} · curso validado`;
@@ -180,6 +184,26 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
     const previa = previas.get(p.id);
     if (previa) listas[i] = previa;
   }
+  // ADR-017 · Fase 3: al rehacer con indicaciones se recomponen solo las pantallas que tocan (las citadas o todas si hay
+  // una indicación general); las demás quedan como en la propuesta anterior.
+  const previoRedo = ctx.indicaciones ? (ctx.anterior as Partial<PantallasCurso> | undefined) : undefined;
+  const idsPantallas = lista.map((x) => x.p.id);
+  const aRehacer = ctx.indicaciones ? pantallasARehacer(ctx.indicaciones, idsPantallas) : new Set<string>();
+  const anteriorDe = new Map((previoRedo?.pantallas ?? []).map((x) => [x.id, x]));
+  if (ctx.indicaciones) {
+    for (const [i, { p }] of lista.entries()) {
+      const previa = anteriorDe.get(p.id);
+      listas[i] = previa && !aRehacer.has(p.id) ? previa : undefined;
+    }
+  }
+  /** Variables de revisión de una pantalla para IA-15 e IA-07 (neutralizadas: pueden traer texto del cliente). */
+  const revisionDe = (id: string, anterior: unknown) => {
+    if (!ctx.indicaciones || !aRehacer.has(id)) return { indicaciones: '(ninguna)', propuestaAnterior: '(ninguna)' };
+    return {
+      indicaciones: neutralizar(indicacionesParaPrompt(indicacionesDePantalla(ctx.indicaciones, id, idsPantallas))),
+      propuestaAnterior: anterior === undefined ? '(ninguna)' : neutralizar(JSON.stringify(anterior)),
+    };
+  };
   const reutilizadas = listas.filter(Boolean).length;
   const datos = (): PantallasCurso => ({
     total: lista.length,
@@ -191,11 +215,11 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
   });
 
   // Los avances se guardan uno detrás de otro: así uno viejo nunca pisa a uno más nuevo.
-  let cola = ctx.avance(textoPantallas(reutilizadas, lista.length, false, 0, reutilizadas), datos());
+  let cola = ctx.avance(textoPantallas(reutilizadas, lista.length, false, 0, reutilizadas, Boolean(ctx.indicaciones)), datos());
   const avisar = () => {
     cola = cola.then(() => {
       const d = datos();
-      return ctx.avance(textoPantallas(d.pantallas.length, lista.length, false, 0, reutilizadas), d);
+      return ctx.avance(textoPantallas(d.pantallas.length, lista.length, false, 0, reutilizadas, Boolean(ctx.indicaciones)), d);
     });
     return cola;
   };
@@ -215,6 +239,7 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
       objetivos: estructura.objetivos.map((o) => `${o.id} · ${textoSeguro(o.texto.es ?? o.verbo)}`).join('\n'),
       guion: JSON.stringify({ id: p.id, titulo: textoSeguro(p.titulo), textoPantalla: textoSeguro(p.textoPantalla), narracion: textoSeguro(p.narracion), consigna: textoSeguro(p.actividad!.consigna) }, null, 2),
       fragmentos: usadas.map((x) => `${x.id} · documento ${x.materialId} · p. ${x.paginas.join(', ')} · ${textoSeguro(x.texto)}`).join('\n') || null,
+      ...revisionDe(p.id, anteriorDe.get(p.id)?.actividad?.interaccion),
     }, {
       version: VERSION_PROMPT_ACTIVIDAD,
       ...(ctx.proveedor !== 'simulado' ? { validarExtra: revisarActividad({ pantallaId: p.id, tipo, modo, objetivoIds: [...objetivos.keys()] }) } : {}),
@@ -238,6 +263,7 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
         id: p.id, tipo: p.tipo, titulo: textoSeguro(p.titulo), textoPantalla: textoSeguro(p.textoPantalla), narracion: textoSeguro(p.narracion),
         visual: textoSeguro(p.visual), ...(p.actividad ? { actividad: { tipo: p.actividad.tipo, consigna: textoSeguro(p.actividad.consigna) } } : {}),
       }, null, 2),
+      ...revisionDe(p.id, sinActividad(anteriorDe.get(p.id))),
     }, {
       version: VERSION_PROMPT,
       ...(ctx.proveedor !== 'simulado' ? { validarExtra: revisarPantalla({ pantalla: p, permitidas, vecinas }) } : {}),
@@ -354,8 +380,15 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
   });
 
   const final: PantallasCurso = { ...datos(), pantallas, advertencias, curso: { id: curso.id, version: curso.version } };
-  return { texto: textoPantallas(pantallas.length, lista.length, true, conDatos.length, reutilizadas), datos: final };
+  return { texto: textoPantallas(pantallas.length, lista.length, true, conDatos.length, reutilizadas, Boolean(ctx.indicaciones)), datos: final };
 };
+
+/** La composición anterior sin los datos de la actividad (esos van a IA-07). */
+function sinActividad(p: PantallaCompuesta | undefined) {
+  if (!p) return undefined;
+  const { actividad: _a, ...resto } = p;
+  return resto;
+}
 
 /** Huella estable de lo que pide una pantalla: si cambia el guion, el kit, los objetivos o el prompt, se compone de nuevo. */
 export function huellaPantalla(entrada: unknown): string {

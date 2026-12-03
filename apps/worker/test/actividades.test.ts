@@ -1,4 +1,4 @@
-// HU-0407 · Datos de las actividades (IA-07 v2) dentro de la etapa 4. CP-044: clasificar trae sus grupos y al menos 4
+// HU-0407 · Datos de las actividades (IA-07 v3) dentro de la etapa 4. CP-044: clasificar trae sus grupos y al menos 4
 // elementos con su grupo correcto y retroalimentación; el reto final es sumativo y define el completado. PostgreSQL real.
 import { type ProveedorTexto, proveedorSimulado } from '@aptio/ai';
 import { prisma } from '@aptio/db';

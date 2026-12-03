@@ -13,11 +13,13 @@ import {
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import { textosDe } from '@aptio/schema/traduccion';
 import type { Redis } from 'ioredis';
+import { type IndicacionesEtapa, indicacionesParaPrompt } from '@aptio/schema/generacion';
 import type { EjecutorEtapa } from './generar.js';
 import { tareaRegistrada } from './ia.js';
 import type { TrabajoEnCola } from './procesar.js';
 
-export const VERSION_PROMPT = 'v2';
+/** v3 (ADR-017, fase 3): al rehacer la etapa 10 recibe las observaciones anteriores del lote y las indicaciones. */
+export const VERSION_PROMPT = 'v3';
 
 export interface ObservacionIA {
   id: string;
@@ -38,6 +40,8 @@ export interface ResultadoCalidad {
   lotes: number;
   /** Se llegó al tope de observaciones de IA: las demás no se guardaron. */
   tope: boolean;
+  /** Etapa 10: las observaciones de IA abiertas al terminar (para la IA revisora al rehacer con indicaciones, ADR-017). */
+  observaciones?: { pantallaId: string | null; categoria: string | null; severidad: string; mensaje: string }[];
 }
 
 /** Lo que IA-12 lee de cada pantalla: sus textos (con su ruta, en español y en inglés) y sus objetivos. */
@@ -64,6 +68,7 @@ export async function revisarCurso(
   cursoId: string,
   llamar: (variables: Record<string, unknown>) => Promise<SalidaCalidad>,
   alLote: (hechos: number, total: number) => Promise<void> = async () => undefined,
+  indicaciones?: IndicacionesEtapa,
 ): Promise<ResultadoCalidad> {
   const curso = await bd.curso.findUniqueOrThrow({
     where: { id: cursoId },
@@ -86,6 +91,12 @@ export async function revisarCurso(
     objetivos: JSON.stringify(objetivos.map((o) => ({ id: o.id, texto: o.texto.es, nivelBloom: o.nivelBloom }))),
   };
 
+  // ADR-017 · Fase 3: al rehacer con indicaciones, cada lote recibe sus observaciones anteriores para corregirlas.
+  const previas = indicaciones
+    ? await bd.observacion.findMany({ where: { cursoId, origen: 'ia', resuelta: false }, orderBy: { creadoEn: 'asc' }, select: { pantallaId: true, categoria: true, severidad: true, mensaje: true, sugerencia: true, ruta: true } })
+    : [];
+  const textoIndicaciones = indicaciones ? neutralizar(indicacionesParaPrompt(indicaciones)) : '(ninguna)';
+
   const nuevas: (ObservacionIA & { sugerencia?: string })[] = [];
   const vistas = new Set<string>();
   let tope = false;
@@ -96,6 +107,12 @@ export async function revisarCurso(
       // Los textos salen del documento del cliente: van neutralizados dentro de <material_cliente>.
       pantallas: neutralizar(JSON.stringify(pantallasParaPrompt(doc, lote), null, 2)),
       observacionesReglas: JSON.stringify(reglas.filter((o) => o.pantallaId && enLote.has(o.pantallaId)).map((o) => ({ pantallaId: o.pantallaId, categoria: o.categoria, mensaje: o.mensaje }))),
+      indicaciones: textoIndicaciones,
+      propuestaAnterior: indicaciones
+        ? neutralizar(JSON.stringify(previas.filter((o) => o.pantallaId && enLote.has(o.pantallaId)).map((o) => ({
+          pantallaId: o.pantallaId, tipo: o.categoria, severidad: o.severidad, mensaje: o.mensaje, ...(o.sugerencia ? { sugerencia: o.sugerencia } : {}), ...(o.ruta ? { ruta: o.ruta } : {}),
+        }))))
+        : '(ninguna)',
     });
     for (const o of salida.observaciones) {
       const k = clave(o.pantallaId, o.mensaje);
@@ -139,8 +156,13 @@ export const controlCalidad: EjecutorEtapa = async (ctx) => {
     ctx.bd, curso.id,
     async (variables) => (await ctx.ia<SalidaCalidad>(TAREA_CALIDAD, variables, { version: VERSION_PROMPT })).datos,
     (hechos, total) => (hechos < total ? ctx.avance(`Lote ${hechos} de ${total} revisado`, { lotes: hechos }) : Promise.resolve()),
+    ctx.indicaciones,
   );
-  return { texto: textoCalidad(r), datos: r };
+  const observaciones = await ctx.bd.observacion.findMany({
+    where: { cursoId: curso.id, origen: 'ia', resuelta: false }, orderBy: [{ pantallaId: 'asc' }, { creadoEn: 'asc' }],
+    select: { pantallaId: true, categoria: true, severidad: true, mensaje: true },
+  });
+  return { texto: textoCalidad(r), datos: { ...r, observaciones } };
 };
 
 /** «✦ Revisar con IA» (trabajo IA-12 de la cola ia): el TrabajoIA lo creó la API; cada lote registra su consumo. */

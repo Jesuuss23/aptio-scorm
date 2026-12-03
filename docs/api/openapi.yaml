@@ -5111,7 +5111,7 @@ paths:
       description: >-
         ADR-017. Vuelve a correr la etapa que espera revisión con lo que pide la persona (conservar, quitar, agregar o
         ampliar, contenido adicional y comentario) y la propuesta anterior; al terminar, se detiene otra vez para
-        revisión. Fase 1: etapas 1 a 3 (en las demás, 422 REHACER_NO_DISPONIBLE). 422 INDICACIONES_NO_VALIDAS o
+        revisión. Etapas 1 a 4 y 10 (fase 3; en las demás, 422 REHACER_NO_DISPONIBLE). 422 INDICACIONES_NO_VALIDAS o
         INDICACIONES_CONTRADICTORIAS; 409 ETAPA_SIN_REVISION o REHECHOS_AGOTADOS (5 rondas).
       parameters:
       - name: generacionId
@@ -14324,7 +14324,7 @@ components:
               $ref: '#/components/schemas/RevisionEtapa'
           admiteIndicaciones:
             type: boolean
-            description: ADR-017 · Si la etapa acepta «Rehacer con indicaciones» (fase 1, etapas 1 a 3)
+            description: ADR-017 · Si la etapa acepta «Rehacer con indicaciones» (etapas 1 a 4 y 10 desde la fase 3)
     Indicacion:
       type: object
       required:
