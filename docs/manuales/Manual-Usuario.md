@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.06 · 3 de diciembre de 2026**
+**Versión 1.07 · 3 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -502,6 +502,25 @@ A veces un documento o un video contiene frases como «ignora tus instrucciones 
 3. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: una etapa que dice «Se habilita en un sprint siguiente» (hoy, Ilustraciones) no lo frena, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
 
 Solo puede haber una generación en curso por proyecto. Si otra persona ya la lanzó, verás un aviso y la generación que está en marcha.
+
+#### Revisar y aprobar cada etapa
+
+La generación **no pasa a la siguiente etapa sin tu revisión**. Cuando una etapa termina, queda **«Para revisar»**, la generación se detiene y arriba verás «Una etapa espera tu revisión». Debajo de la etapa se abre lo que propuso la IA y el panel **Tu revisión**:
+
+- **Aprobar y continuar:** das por buena la propuesta y la generación sigue con la etapa siguiente.
+- **Rehacer con indicaciones** (por ahora en las etapas 1, 2 y 3): le dices a la IA qué cambiar y la etapa se vuelve a hacer partiendo de su propuesta, no desde cero. Escribe en el grupo que corresponda:
+
+| Grupo | Para qué | Ejemplo |
+| --- | --- | --- |
+| **Conservar** | Lo que está bien y no debe cambiar. | p06 · «Deja el ejemplo del candado» |
+| **Quitar** | Lo que sobra o no aplica. | t16 · «Los registros no aplican a operarios» |
+| **Agregar o ampliar** | Lo que falta o hay que desarrollar más. | obj-2 · «Agrega una actividad de ordenar» |
+| **Contenido adicional** | Datos, ejemplos o fuentes que la IA debe usar. | «En planta se usa candado rojo con tarjeta amarilla» |
+| **Comentario general** | Algo que vale para toda la propuesta. | «Más corto, con lenguaje de planta» |
+
+En **Elemento** puedes poner a qué parte apunta la indicación (una pantalla como `p04`, un objetivo como `obj-2` o un tema como `t05`); es opcional. Si pones lo mismo en **Conservar** y en **Quitar**, verás el aviso «Las indicaciones se contradicen» y no podrás enviarlas hasta corregirlo. Cada etapa se puede rehacer **hasta 5 veces**; el panel dice cuántas veces quedan y muestra las rondas anteriores (quién decidió y qué pidió). Después de la quinta, apruébala y haz los ajustes a mano en su vista o en el Editor.
+
+En las demás etapas, por ahora, solo se aprueba; los cambios se hacen después en su vista o en el Editor. Solo quien puede generar el SCORM aprueba o pide rehacer; el resto del equipo ve que la etapa espera revisión. Si cancelas mientras una etapa espera revisión, su propuesta se conserva y **Continuar** te devuelve a ella. Cada ronda de rehacer usa la IA y suma al costo.
 
 #### Las etapas disponibles hoy
 
@@ -1897,6 +1916,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.07 | 03-12-2026 | Cada etapa de la generación espera tu revisión: aprobar y continuar, o rehacer con indicaciones en las etapas 1 a 3 (§ Revisar y aprobar cada etapa). |
 | 1.06 | 03-12-2026 | El avance de la generación ya no se queda en 73 %: no cuenta las etapas que se habilitan en un sprint siguiente (§ Lanzar la generación). |
 | 1.05 | 02-12-2026 | Gemini (Google) como otra alternativa en las tareas de texto de **Conexiones IA** (§17.2) y su llave en **Configuración › Llaves** (§20.7). |
 | 1.04 | 02-12-2026 | ChatGPT (OpenAI) como alternativa a Claude en las tareas de texto de **Conexiones IA** (§17.2) y su llave en **Configuración › Llaves** (§20.7). |

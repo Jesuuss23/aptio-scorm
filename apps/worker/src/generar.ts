@@ -1,10 +1,14 @@
 // HU-0401 y HU-0408 · Orquestador de la generación (cola ia, tarea GENERAR): corre las 11 etapas en orden, salta las
 // terminadas (continuar no repite trabajo), revisa la cancelación entre etapas y publica cada cambio por SSE.
 // Un error deja la etapa y la generación en ERROR sin relanzar: BullMQ no la reintenta sola, se continúa a mano.
+// ADR-017 · Cada etapa que termina queda EN_REVISION y la generación se detiene hasta que una persona la aprueba o pide
+// rehacerla con indicaciones (la API vuelve a encolar). Las regeneraciones de voz (`parametros.regenerarVoz`) no se detienen.
 import { type ProveedorTexto, type ResultadoTarea, SalidaNoValida } from '@aptio/ai';
 import { type EstadoTrabajo, publicarEvento } from '@aptio/colas';
 import type { Prisma, PrismaClient } from '@aptio/db';
-import { avanceGeneracion, DETALLE_PROXIMAMENTE, ETAPAS, type Etapa, TAREA_GENERAR } from '@aptio/schema/generacion';
+import {
+  avanceGeneracion, DETALLE_PROXIMAMENTE, ETAPAS, type Etapa, type IndicacionesEtapa, NOMBRE_ETAPA, TAREA_GENERAR,
+} from '@aptio/schema/generacion';
 import type { Redis } from 'ioredis';
 import { tareaRegistrada } from './ia.js';
 import type { TrabajoEnCola } from './procesar.js';
@@ -21,6 +25,12 @@ export interface ContextoEtapa {
    * etapa decide qué reutiliza (la 4 conserva las pantallas ya compuestas si su guion no cambió); `undefined` si no hay.
    */
   parcial?: unknown;
+  /**
+   * ADR-017 · Al rehacer: lo que pidió la persona (conservar, quitar, agregar, contenido adicional, comentario) y la
+   * propuesta anterior que hay que corregir. La etapa los pasa al prompt como datos, dentro de etiquetas.
+   */
+  indicaciones?: IndicacionesEtapa;
+  anterior?: unknown;
   bd: PrismaClient;
   /** Nombre del proveedor de texto (`simulado` responde siempre el caso LOTO). */
   proveedor: string;
@@ -63,11 +73,16 @@ export interface DependenciasGenerador {
   redis: Redis;
   proveedor: ProveedorTexto;
   ejecutores: Partial<Record<Etapa, EjecutorEtapa>>;
+  /**
+   * ADR-017 · Detenerse después de cada etapa para la revisión humana. Siempre es true en el worker; solo las pruebas
+   * del orquestador que no tratan de la revisión lo apagan (la API no permite apagarlo).
+   */
+  revisionHumana?: boolean;
 }
 
 const redondear = (usd: number) => Math.round(usd * 10_000) / 10_000;
 
-export function crearGenerador({ bd, redis, proveedor, ejecutores }: DependenciasGenerador) {
+export function crearGenerador({ bd, redis, proveedor, ejecutores, revisionHumana = true }: DependenciasGenerador) {
   return async function generar(trabajo: TrabajoEnCola): Promise<{ estado: EstadoTrabajo }> {
     const { trabajoId: generacionId, organizacionId } = trabajo.data;
     // La generación se busca con la organización del trabajo: nunca se procesa la de otra.
@@ -97,6 +112,8 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores }: Dependencia
       return { estado: 'CANCELADO' as const };
     };
 
+    // Las regeneraciones de voz (HU-0703, HU-0804) las pide una persona sobre un curso ya revisado: no se detienen.
+    const conRevision = revisionHumana && !(g.parametros as { regenerarVoz?: unknown } | null)?.regenerarVoz;
     const anteriores: Partial<Record<Etapa, unknown>> = {};
     for (const e of g.etapas) {
       if (e.estado === 'COMPLETADO') anteriores[e.etapa as Etapa] = (e.detalle as { datos?: unknown } | null)?.datos;
@@ -124,13 +141,17 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores }: Dependencia
       // Lo que esta etapa ya había avanzado en un intento anterior (continuar o reintento de BullMQ).
       const parcial = (e.detalle as { datos?: unknown } | null)?.datos;
       let ultimoAvance: unknown = parcial;
+      // ADR-017 · Si la última decisión de una persona sobre esta etapa fue «rehacer», se rehace con sus indicaciones y
+      // lo guardado es la propuesta anterior (no un avance a reutilizar).
+      const ultima = await bd.revisionEtapa.findFirst({ where: { etapaId: e.id }, orderBy: { ronda: 'desc' }, select: { decision: true, indicaciones: true } });
+      const indicaciones = ultima?.decision === 'REHACER' ? ((ultima.indicaciones ?? {}) as IndicacionesEtapa) : undefined;
       const comprobar = async () => {
         const actual = await bd.generacionEtapa.findUnique({ where: { id: e.id }, select: { estado: true } });
         if (actual?.estado !== 'EN_CURSO') throw new GeneracionCancelada();
       };
       const ctx: ContextoEtapa = {
         generacionId, organizacionId, proyectoId: g.proyectoId, parametros: g.parametros as Record<string, unknown>, anteriores, bd,
-        ...(parcial !== undefined ? { parcial } : {}),
+        ...(indicaciones ? { indicaciones, ...(parcial !== undefined ? { anterior: parcial } : {}) } : parcial !== undefined ? { parcial } : {}),
         proveedor: proveedor.nombre,
         comprobar,
         async gastar(usd: number) {
@@ -185,9 +206,18 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores }: Dependencia
       // CP-045: si la cancelaron mientras corría, la API ya marcó la etapa CANCELADO y su resultado no se guarda.
       const detalle = { texto: resultado!.texto, ...(resultado!.datos !== undefined ? { datos: resultado!.datos } : {}) } as Prisma.InputJsonValue;
       const guardada = await bd.generacionEtapa.updateMany({
-        where: { id: e.id, estado: 'EN_CURSO' }, data: { estado: 'COMPLETADO', fin: new Date(), costoUsd: costo, detalle },
+        where: { id: e.id, estado: 'EN_CURSO' }, data: { estado: conRevision ? 'EN_REVISION' : 'COMPLETADO', fin: new Date(), costoUsd: costo, detalle },
       });
       if (!guardada.count) return cancelada(e.id, costo);
+      if (conRevision) {
+        // ADR-017 · La generación se detiene hasta que una persona apruebe o pida rehacer (POST …/etapas/{etapa}/aprobar|rehacer).
+        const detenida = await bd.generacion.updateMany({ where: { id: generacionId, estado: 'EN_CURSO' }, data: { estado: 'EN_REVISION' } });
+        if (!detenida.count) return { estado: 'CANCELADO' };
+        await emitir(etapa, 'EN_REVISION', resultado!.texto);
+        await emitir(TAREA_GENERAR, 'EN_REVISION', `${NOMBRE_ETAPA[etapa]}: lista para tu revisión`);
+        await trabajo.updateProgress(await avance());
+        return { estado: 'EN_REVISION' };
+      }
       anteriores[etapa] = resultado!.datos;
       await emitir(etapa, 'COMPLETADO');
       await trabajo.updateProgress(await avance());

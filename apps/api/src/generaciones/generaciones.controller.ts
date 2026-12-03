@@ -9,7 +9,9 @@ import { EQUIPO, organizacionDe } from '../comun/organizacion.js';
 import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
 import { EventosService } from '../trabajos/eventos.service.js';
-import { EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto } from './generacion.dto.js';
+import {
+  EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto,
+} from './generacion.dto.js';
 import { GeneracionesService } from './generaciones.service.js';
 
 /** Lanzan, cancelan y continúan administración, diseño instruccional y producción (docs/14-modulos.md, M04). */
@@ -64,6 +66,32 @@ export class GeneracionesController {
     @Param('etapa') etapa: string,
   ): Promise<EtapaResultadoDto> {
     return this.generaciones.etapa(u, id, etapa);
+  }
+
+  @Post('generaciones/:generacionId/etapas/:etapa/aprobar')
+  @Roles(...CREAN)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiParam({ name: 'etapa', enum: ETAPAS })
+  @ApiAcceptedResponse({ type: GeneracionDto, description: 'ADR-017: la etapa que espera revisión queda terminada y la generación sigue. 409 ETAPA_SIN_REVISION' })
+  aprobar(@UsuarioActual() u: UsuarioSesion, @Param('generacionId', ParseUUIDPipe) id: string, @Param('etapa') etapa: string): Promise<GeneracionDto> {
+    return this.generaciones.aprobar(u, id, etapa);
+  }
+
+  @Post('generaciones/:generacionId/etapas/:etapa/rehacer')
+  @Roles(...CREAN)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiParam({ name: 'etapa', enum: ETAPAS })
+  @ApiAcceptedResponse({
+    type: GeneracionDto,
+    description: 'ADR-017: vuelve a correr la etapa con las indicaciones y se detiene otra vez para revisión. 409 ETAPA_SIN_REVISION o REHECHOS_AGOTADOS; 422 INDICACIONES_NO_VALIDAS, INDICACIONES_CONTRADICTORIAS o REHACER_NO_DISPONIBLE',
+  })
+  rehacer(
+    @UsuarioActual() u: UsuarioSesion,
+    @Param('generacionId', ParseUUIDPipe) id: string,
+    @Param('etapa') etapa: string,
+    @Body() dto: RehacerEtapaDto,
+  ): Promise<GeneracionDto> {
+    return this.generaciones.rehacer(u, id, etapa, dto);
   }
 
   @Post('generaciones/:generacionId/cancelar')

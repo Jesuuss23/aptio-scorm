@@ -183,7 +183,7 @@ export interface DatosTrabajo {
   kit?: { clienteId: string; recursoId: string };
 }
 
-export type EstadoTrabajo = 'EN_COLA' | 'EN_CURSO' | 'COMPLETADO' | 'ERROR' | 'CANCELADO';
+export type EstadoTrabajo = 'EN_COLA' | 'EN_CURSO' | 'EN_REVISION' | 'COMPLETADO' | 'ERROR' | 'CANCELADO';
 
 /** Evento que la web recibe por SSE. */
 export interface EventoTrabajo {

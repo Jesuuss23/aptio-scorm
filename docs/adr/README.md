@@ -14,6 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-017 | Revisión humana obligatoria al terminar cada etapa de la generación: aprobar, o rehacer con indicaciones estructuradas (desarrolla el principio «la IA propone y el diseñador decide» de `CLAUDE.md`) | Aceptada, fase 1 (2026-12-03) |
 | ADR-015 | Gemini (API de Google) como tercera alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md`, sigue el patrón de ADR-014) | Aceptada (2026-12-02) |
 | ADR-014 | ChatGPT (API de OpenAI) como alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md` y ADR-004) | Aceptada (2026-12-02) |
 | ADR-013 | Módulo Llaves del superadmin (IA, pasarelas, facturación, CRM, correo), IA en tres roles (planificar, ejecutar, revisar) y presupuesto de IA por plan (modifica RN-13-3 y la decisión 12 de `CLAUDE.md`) | Decisión 1 (Llaves) aprobada y entregada (HU-1801); 2 a 4 en propuesta (2026-12-01) |
@@ -232,6 +233,19 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-017 · Revisión humana en cada etapa de la generación
+
+- **Contexto:** el responsable del producto pidió el 2026-12-03 que ninguna etapa pase a la siguiente sin intervención humana, con retroalimentación estructurada (qué conservar, qué quitar, qué agregar o ampliar, contenido adicional y comentarios) y una IA que revise que se cumplió lo pedido. Hasta ahora el generador corría las 11 etapas seguidas y la revisión era al final.
+- **Decisión (fase 1, entregada):**
+  - Estado nuevo `EN_REVISION` (EstadoTrabajo): cada etapa con ejecutor termina en `EN_REVISION` y la generación se detiene en `EN_REVISION`, sin ocupar el worker. Cuenta como generación activa (no se lanza otra) y se puede cancelar; «Continuar» vuelve a la revisión pendiente.
+  - Modelo `RevisionEtapa` (una fila por ronda: `APROBADA` o `REHACER`, indicaciones, autor, fecha) con historial en `GET /generaciones/{id}/etapas/{etapa}`.
+  - `POST …/etapas/{etapa}/aprobar` marca la etapa `COMPLETADO` y reencola la generación, que sigue con la siguiente etapa. `POST …/etapas/{etapa}/rehacer` guarda las indicaciones y vuelve a correr solo esa etapa con la propuesta anterior; se rechazan las indicaciones vacías, las demasiado largas y las contradicciones exactas (el mismo elemento en Conservar y en Quitar), y hay hasta 5 rondas de rehacer por etapa (`MAX_RONDAS_REHACER`).
+  - En la fase 1 rehacer con indicaciones está en las etapas 1 a 3 (resumen, estructura y guion) con prompts nuevos: IA-02 v2, IA-04 v4 e IA-05 v3. Reciben `<propuesta_anterior>` e `<indicaciones_disenador>` como datos neutralizados y corrigen la propuesta en lugar de empezar de cero. Al rehacer la etapa 1 se mantiene el mapa de temas (los ids que cita el diseñador siguen valiendo) y solo se resumen los temas nuevos. En las demás etapas la persona aprueba y ajusta en su vista o en el editor.
+  - La regeneración de narraciones (HU-0703) no se detiene: es un pedido explícito de la persona sobre algo ya revisado.
+- **Fases siguientes (propuestas):** fase 2, una tarea IA-21 «verificar el cumplimiento» que, tras rehacer, informe por indicación si se cumplió, si se contradice con los objetivos o el material, y qué se puede mejorar, para que la persona decida aprobar o pedir otra ronda (los resultados irían en `RevisionEtapa.verificacion`, ya previsto). Fase 3, indicaciones en las etapas 4 a 11 y edición directa al aprobar.
+- **Alternativas:** revisar solo al final (lo que había; descartado por pedido del responsable); aprobar automáticamente si nadie responde en un plazo (descartado: la revisión humana es obligatoria); pasar las indicaciones como texto libre (descartado: los campos estructurados permiten detectar contradicciones y, en la fase 2, verificar cada indicación).
+- **Consecuencias:** una generación completa necesita una aprobación por etapa, así que tarda lo que tarde el equipo en revisar; el costo de IA crece con cada ronda de rehacer (por eso el límite de 5). Las pruebas del generador que no prueban la revisión usan `revisionHumana: false`.
 
 ## ADR-015 · Gemini como alternativa de IA de texto
 

@@ -217,4 +217,91 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
     expect((await como('ajeno').get(`/proyectos/${id}/generaciones`)).status).toBe(404);
     expect((await como('ajeno').get(`/generaciones/${g.id}/eventos`)).status).toBe(404);
   });
+
+  describe('ADR-017 · revisión humana en cada etapa', () => {
+    /** Lo que deja el worker al terminar una etapa: la etapa y la generación esperan la revisión. */
+    async function enRevision(orden = 2, datos: unknown = { objetivos: ['O1'] }) {
+      const id = await proyecto();
+      const g = (await como('productor').post(`/proyectos/${id}/generaciones`)).body;
+      await prisma.generacionEtapa.updateMany({ where: { generacionId: g.id, orden: { lt: orden } }, data: { estado: 'COMPLETADO', detalle: { texto: 'hecho' } } });
+      await prisma.generacionEtapa.updateMany({ where: { generacionId: g.id, orden }, data: { estado: 'EN_REVISION', detalle: { texto: 'Objetivos listos', datos } as object } });
+      await prisma.generacion.update({ where: { id: g.id }, data: { estado: 'EN_REVISION' } });
+      encolados.length = 0;
+      return { id, g };
+    }
+
+    it('la etapa en revisión muestra su propuesta; aprobar la termina, guarda la ronda y vuelve a encolar', async () => {
+      const { id, g } = await enRevision();
+      const etapa = (await como('revisor').get(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA`)).body;
+      expect(etapa).toMatchObject({ estado: 'EN_REVISION', datos: { objetivos: ['O1'] }, revisiones: [], admiteIndicaciones: true, rondas: 0 });
+      // Una generación detenida en revisión sigue activa: no se lanza otra en el proyecto.
+      expect((await como('productor').post(`/proyectos/${id}/generaciones`)).body.codigo).toBe('GENERACION_ACTIVA');
+      // El revisor del cliente y el gráfico ven, pero no deciden.
+      expect((await como('revisor').post(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA/aprobar`)).status).toBe(403);
+      expect((await como('grafico').post(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA/aprobar`)).status).toBe(403);
+      // Solo la etapa que espera revisión.
+      expect((await como('productor').post(`/generaciones/${g.id}/etapas/STORYBOARD_GUION/aprobar`)).body.codigo).toBe('ETAPA_SIN_REVISION');
+      expect((await como('productor').post(`/generaciones/${g.id}/etapas/NO_EXISTE/aprobar`)).status).toBe(404);
+
+      const res = await como('productor').post(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA/aprobar`);
+      expect(res.status).toBe(202);
+      expect(res.body.estado).toBe('EN_COLA');
+      expect(res.body.etapas[1]).toMatchObject({ estado: 'COMPLETADO', rondas: 1 });
+      expect(encolados).toEqual([{ cola: 'ia', datos: { trabajoId: g.id, organizacionId: orgId, tarea: 'GENERAR' }, jobId: `${g.id}-2` }]);
+      const despues = (await como('productor').get(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA`)).body;
+      expect(despues.revisiones).toEqual([expect.objectContaining({ ronda: 1, decision: 'APROBADA', indicaciones: null, autorId: productorId, autor: 'productor' })]);
+      expect(await prisma.auditoria.count({ where: { entidadId: g.id, accion: 'ETAPA_APROBADA' } })).toBe(1);
+      // Aprobar dos veces no vale.
+      expect((await como('productor').post(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA/aprobar`)).body.codigo).toBe('ETAPA_SIN_REVISION');
+    });
+
+    it('rehacer guarda las indicaciones normalizadas, deja la propuesta anterior y vuelve a encolar', async () => {
+      const { g } = await enRevision();
+      const res = await como('productor').post(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA/rehacer`, {
+        conservar: [{ ref: 'O1', texto: ' el objetivo de bloqueo ' }], quitar: [{ ref: 'p04', texto: 'la pantalla de historia' }, { texto: '   ' }],
+        agregar: [{ texto: 'un caso de bodega' }], comentario: ' Menos texto ',
+      });
+      expect(res.status).toBe(202);
+      expect(res.body.etapas[1]).toMatchObject({ estado: 'EN_COLA', rondas: 1 });
+      const fila = await prisma.revisionEtapa.findFirstOrThrow({ where: { etapa: { generacionId: g.id } } });
+      expect(fila).toMatchObject({
+        ronda: 1, decision: 'REHACER',
+        indicaciones: { conservar: [{ ref: 'O1', texto: 'el objetivo de bloqueo' }], quitar: [{ ref: 'p04', texto: 'la pantalla de historia' }], agregar: [{ texto: 'un caso de bodega' }], comentario: 'Menos texto' },
+      });
+      // La propuesta anterior queda guardada para que el worker la corrija.
+      expect((await prisma.generacionEtapa.findFirstOrThrow({ where: { generacionId: g.id, orden: 2 } })).detalle).toEqual({ texto: 'Objetivos listos', datos: { objetivos: ['O1'] } });
+      expect(encolados).toHaveLength(1);
+    });
+
+    it('rechaza indicaciones vacías, contradictorias, etapas sin indicaciones y más de 5 rondas', async () => {
+      const { g } = await enRevision();
+      const ruta = `/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA/rehacer`;
+      expect((await como('productor').post(ruta, { quitar: [{ texto: '  ' }] })).body).toMatchObject({ codigo: 'INDICACIONES_NO_VALIDAS', mensaje: 'Escribe al menos una indicación o un comentario' });
+      const contradictoria = await como('productor').post(ruta, { conservar: [{ ref: 'p04', texto: 'la historia' }], quitar: [{ ref: 'P04', texto: 'otra cosa' }] });
+      expect(contradictoria.status).toBe(422);
+      expect(contradictoria.body).toMatchObject({ codigo: 'INDICACIONES_CONTRADICTORIAS', mensaje: '«p04» está en Conservar y en Quitar' });
+      expect((await como('productor').post(ruta, { comentario: 'x'.repeat(2001) })).status).toBe(422);
+      expect(encolados).toHaveLength(0);
+
+      const voz = await enRevision(6, { pantallas: 30 });
+      expect((await como('productor').post(`/generaciones/${voz.g.id}/etapas/VOZ_ES/rehacer`, { comentario: 'más lento' })).body.codigo).toBe('REHACER_NO_DISPONIBLE');
+      expect((await como('productor').get(`/generaciones/${voz.g.id}/etapas/VOZ_ES`)).body.admiteIndicaciones).toBe(false);
+
+      const etapaId = (await prisma.generacionEtapa.findFirstOrThrow({ where: { generacionId: g.id, orden: 2 } })).id;
+      await prisma.revisionEtapa.createMany({ data: [1, 2, 3, 4, 5].map((ronda) => ({ etapaId, ronda, decision: 'REHACER' as const, autorId: productorId })) });
+      expect((await como('productor').post(ruta, { comentario: 'otra vez' })).body.codigo).toBe('REHECHOS_AGOTADOS');
+    });
+
+    it('cancelar mientras espera revisión conserva la propuesta; continuar vuelve a esperar sin encolar', async () => {
+      const { id, g } = await enRevision();
+      expect((await como('productor').post(`/generaciones/${g.id}/cancelar`)).body.estado).toBe('CANCELADO');
+      const cancelada = (await como('productor').get(`/generaciones/${g.id}`)).body;
+      expect(cancelada.etapas.slice(1, 3).map((e: { estado: string }) => e.estado)).toEqual(['EN_REVISION', 'CANCELADO']);
+      const res = await como('productor').post(`/generaciones/${g.id}/continuar`);
+      expect(res.body.estado).toBe('EN_REVISION');
+      expect(res.body.etapas.slice(1, 3).map((e: { estado: string }) => e.estado)).toEqual(['EN_REVISION', 'EN_COLA']);
+      expect(encolados).toHaveLength(0);
+      expect(await estadoProyecto(id)).toBe('GENERANDO');
+    });
+  });
 });

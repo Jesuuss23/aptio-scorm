@@ -1,6 +1,7 @@
 // HU-0403 · Etapa 2 «Objetivos y estructura» (IA-04 v3): objetivos con verbo y nivel de Bloom y la lista de pantallas
 // con su tipo, objetivo, fragmentos y actividad sugerida, con el número de pantallas y el % de actividades pedidos (CP-039).
 import { textoSeguro } from '@aptio/ai';
+import { variablesRevision } from './revision.js';
 import { conActividad, type EstructuraCurso, type PantallaEstructura, type ResumenMaterial } from '@aptio/schema/generacion';
 import type { ContextoEtapa, EjecutorEtapa } from '../generar.js';
 
@@ -11,7 +12,8 @@ type SalidaIa = Omit<EstructuraCurso, 'actividades' | 'supuestos' | 'modulos'> &
   })[];
 };
 
-export const VERSION_PROMPT = 'v3';
+/** v4 (ADR-017): recibe la propuesta anterior y las indicaciones del diseñador al rehacer. */
+export const VERSION_PROMPT = 'v4';
 const pantallasDe = (s: SalidaIa) => s.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
 
 /** Pantallas con actividad pedidas: el % del proyecto sobre el total, redondeado hacia arriba (30 × 40 % = 12). */
@@ -70,6 +72,7 @@ export const estructurarCurso: EjecutorEtapa = async (ctx: ContextoEtapa) => {
     // Las ideas vienen del documento del cliente: van neutralizadas, como el resto del material.
     fragmentos: resumen.ideas.map((i) => `${i.id} · ${i.tipo} · p. ${i.paginas.join(', ')} · ${textoSeguro(i.texto)}`).join('\n'),
     gamificacion: null,
+    ...variablesRevision(ctx),
   }, {
     version: VERSION_PROMPT,
     ...(ctx.proveedor !== 'simulado' ? { validarExtra: revisarEstructura({ pantallas, minimas, fragmentos: new Set(resumen.ideas.map((i) => i.id)) }) } : {}),

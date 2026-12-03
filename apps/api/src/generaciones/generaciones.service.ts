@@ -1,17 +1,23 @@
 // HU-0401 y HU-0408 · Lanzar, ver, cancelar y continuar la generación de un proyecto. Las etapas corren en el worker
 // (apps/worker/src/generar.ts); aquí solo se crean, se encolan y se marcan.
+// ADR-017 · Cada etapa termina EN_REVISION: una persona la aprueba (sigue la siguiente) o pide rehacerla con indicaciones.
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@aptio/db';
-import { ACTIVOS, avanceGeneracion, DETALLE_RETOMA, ETAPAS, TAREA_GENERAR } from '@aptio/schema/generacion';
+import {
+  ACTIVOS, avanceGeneracion, contradiccionesIndicaciones, DETALLE_RETOMA, erroresIndicaciones, type Etapa, ETAPAS, ETAPAS_CON_INDICACIONES,
+  type IndicacionesEtapa, MAX_RONDAS_REHACER, NOMBRE_ETAPA, normalizarIndicaciones, TAREA_GENERAR,
+} from '@aptio/schema/generacion';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { ColasService } from '../trabajos/colas.service.js';
 import { CuotasService } from '../ventas/cuotas.service.js';
-import type { EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto } from './generacion.dto.js';
+import type {
+  EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto, RevisionEtapaDto,
+} from './generacion.dto.js';
 
 const NINGUNO = '00000000-0000-0000-0000-000000000000';
-const conEtapas = { etapas: { orderBy: { orden: 'asc' } } } as const;
+const conEtapas = { etapas: { orderBy: { orden: 'asc' }, include: { _count: { select: { revisiones: true } } } } } as const;
 type GeneracionCompleta = Prisma.GeneracionGetPayload<{ include: typeof conEtapas }>;
 const rechazo = (codigo: string, mensaje: string) => new UnprocessableEntityException({ codigo, mensaje });
 
@@ -29,7 +35,7 @@ export function aDto(g: GeneracionCompleta): GeneracionDto {
     parametros: g.parametros as Record<string, unknown>,
     etapas: g.etapas.map((e) => ({
       etapa: e.etapa, orden: e.orden, estado: e.estado, detalle: (e.detalle as { texto?: string } | null)?.texto ?? null,
-      inicio: e.inicio?.toISOString() ?? null, fin: e.fin?.toISOString() ?? null, costoUsd: Number(e.costoUsd),
+      inicio: e.inicio?.toISOString() ?? null, fin: e.fin?.toISOString() ?? null, costoUsd: Number(e.costoUsd), rondas: e._count.revisiones,
     })),
     creadoEn: g.creadoEn.toISOString(), terminadoEn: g.terminadoEn?.toISOString() ?? null,
   };
@@ -70,7 +76,78 @@ export class GeneracionesService {
     const e = g.etapas.find((x) => x.etapa === etapa);
     if (!e) throw new NotFoundException('Etapa no encontrada');
     const dto = aDto({ ...g, etapas: [e] }).etapas[0]!;
-    return { ...dto, datos: e.estado === 'COMPLETADO' || e.estado === 'EN_CURSO' ? ((e.detalle as { datos?: unknown } | null)?.datos ?? null) : null };
+    const visibles = ['COMPLETADO', 'EN_CURSO', 'EN_REVISION'];
+    const filas = await this.bd.revisionEtapa.findMany({ where: { etapaId: e.id }, orderBy: { ronda: 'asc' } });
+    const nombres = new Map(
+      (await this.bd.usuario.findMany({ where: { id: { in: [...new Set(filas.map((r) => r.autorId))] } }, select: { id: true, nombre: true } })).map((x) => [x.id, x.nombre]),
+    );
+    const revisiones: RevisionEtapaDto[] = filas.map((r) => ({
+      ronda: r.ronda, decision: r.decision, indicaciones: (r.indicaciones as RehacerEtapaDto | null) ?? null, autorId: r.autorId,
+      autor: nombres.get(r.autorId) ?? null, creadoEn: r.creadoEn.toISOString(),
+    }));
+    return {
+      ...dto, datos: visibles.includes(e.estado) ? ((e.detalle as { datos?: unknown } | null)?.datos ?? null) : null, revisiones,
+      admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa),
+    };
+  }
+
+  /** ADR-017 · Aprobar el resultado de la etapa que espera revisión: queda terminada y la generación sigue con la siguiente. */
+  async aprobar(u: UsuarioSesion, id: string, etapa: string): Promise<GeneracionDto> {
+    const { g, e } = await this.enRevision(u, id, etapa);
+    await this.bd.$transaction(async (tx) => {
+      const marcada = await tx.generacionEtapa.updateMany({ where: { id: e.id, estado: 'EN_REVISION' }, data: { estado: 'COMPLETADO' } });
+      if (!marcada.count) throw new ConflictException({ codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
+      await tx.revisionEtapa.create({ data: { etapaId: e.id, ronda: e._count.revisiones + 1, decision: 'APROBADA', autorId: u.id } });
+      await tx.generacion.update({ where: { id }, data: { estado: 'EN_COLA' } });
+      await tx.auditoria.create({ data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'ETAPA_APROBADA', entidad: 'Generacion', entidadId: id, datos: { etapa } } });
+    });
+    return this.reencolar(u, id);
+  }
+
+  /**
+   * ADR-017 · Rehacer la etapa con indicaciones (conservar, quitar, agregar, contenido adicional y comentario). Las
+   * contradicciones exactas se rechazan antes de gastar en IA (422 INDICACIONES_CONTRADICTORIAS).
+   */
+  async rehacer(u: UsuarioSesion, id: string, etapa: string, dto: RehacerEtapaDto): Promise<GeneracionDto> {
+    const { g, e } = await this.enRevision(u, id, etapa);
+    if (!ETAPAS_CON_INDICACIONES.includes(etapa as Etapa)) {
+      throw rechazo('REHACER_NO_DISPONIBLE', `En «${NOMBRE_ETAPA[etapa as Etapa]}» todavía no se puede rehacer con indicaciones: apruébala o corrígela en su vista`);
+    }
+    const indicaciones: IndicacionesEtapa = normalizarIndicaciones(dto);
+    const errores = erroresIndicaciones(indicaciones);
+    if (errores.length) throw new UnprocessableEntityException({ codigo: 'INDICACIONES_NO_VALIDAS', mensaje: errores[0], detalles: errores.map((mensaje) => ({ mensaje })) });
+    const contradicciones = contradiccionesIndicaciones(indicaciones);
+    if (contradicciones.length) {
+      throw new UnprocessableEntityException({ codigo: 'INDICACIONES_CONTRADICTORIAS', mensaje: contradicciones[0], detalles: contradicciones.map((mensaje) => ({ mensaje })) });
+    }
+    const rehechas = await this.bd.revisionEtapa.count({ where: { etapaId: e.id, decision: 'REHACER' } });
+    if (rehechas >= MAX_RONDAS_REHACER) {
+      throw new ConflictException({ codigo: 'REHECHOS_AGOTADOS', mensaje: `Ya se rehízo ${MAX_RONDAS_REHACER} veces: aprueba la etapa o corrígela en su vista` });
+    }
+    await this.bd.$transaction(async (tx) => {
+      // El resultado actual queda en detalle.datos: el worker lo pasa como «propuesta anterior».
+      const marcada = await tx.generacionEtapa.updateMany({ where: { id: e.id, estado: 'EN_REVISION' }, data: { estado: 'EN_COLA', inicio: null, fin: null } });
+      if (!marcada.count) throw new ConflictException({ codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
+      await tx.revisionEtapa.create({ data: { etapaId: e.id, ronda: e._count.revisiones + 1, decision: 'REHACER', indicaciones: indicaciones as Prisma.InputJsonValue, autorId: u.id } });
+      await tx.generacion.update({ where: { id }, data: { estado: 'EN_COLA' } });
+      await tx.auditoria.create({ data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'ETAPA_REHECHA', entidad: 'Generacion', entidadId: id, datos: { etapa, ronda: e._count.revisiones + 1 } } });
+    });
+    return this.reencolar(u, id);
+  }
+
+  private async enRevision(u: UsuarioSesion, id: string, etapa: string) {
+    const g = await this.generacion(u, id);
+    const e = g.etapas.find((x) => x.etapa === etapa);
+    if (!e) throw new NotFoundException('Etapa no encontrada');
+    if (g.estado !== 'EN_REVISION' || e.estado !== 'EN_REVISION') throw new ConflictException({ codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa no espera revisión' });
+    return { g, e };
+  }
+
+  private async reencolar(u: UsuarioSesion, id: string): Promise<GeneracionDto> {
+    const intento = await this.intento(id);
+    const actual = await this.generacion(u, id);
+    await this.encolar(actual, intento);
+    return aDto(actual);
   }
 
   /** Comprueba el acceso; lo usa el flujo de eventos antes de suscribirse. */
@@ -117,7 +194,10 @@ export class GeneracionesService {
     return aDto(g);
   }
 
-  /** CP-045: se conserva lo terminado; lo que estaba en cola o en curso queda cancelado y se puede continuar. */
+  /**
+   * CP-045: se conserva lo terminado; lo que estaba en cola o en curso queda cancelado y se puede continuar. Una etapa
+   * que espera revisión conserva su resultado y sigue esperando al continuar (ADR-017).
+   */
   async cancelar(u: UsuarioSesion, id: string): Promise<GeneracionDto> {
     const g = await this.generacion(u, id);
     if (!ACTIVOS.includes(g.estado)) throw new ConflictException({ codigo: 'GENERACION_TERMINADA', mensaje: 'La generación ya terminó' });
@@ -134,6 +214,8 @@ export class GeneracionesService {
   async continuar(u: UsuarioSesion, id: string): Promise<GeneracionDto> {
     const g = await this.generacion(u, id);
     if (g.estado !== 'ERROR' && g.estado !== 'CANCELADO') throw new ConflictException({ codigo: 'GENERACION_NO_RETOMABLE', mensaje: 'Solo se continúa una generación cancelada o con error' });
+    // ADR-017 · Si la cancelaron mientras una etapa esperaba revisión, vuelve a esperarla (sin rehacer ni gastar).
+    const esperando = g.etapas.some((x) => x.estado === 'EN_REVISION');
     await this.bd.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${g.proyectoId}))`;
       const otra = await tx.generacion.findFirst({ where: { proyectoId: g.proyectoId, estado: { in: [...ACTIVOS] } }, select: { id: true } });
@@ -148,10 +230,11 @@ export class GeneracionesService {
           data: { estado: 'EN_COLA', inicio: null, fin: null, detalle: datos === undefined ? Prisma.DbNull : ({ texto: DETALLE_RETOMA, datos } as Prisma.InputJsonValue) },
         });
       }
-      await tx.generacion.update({ where: { id }, data: { estado: 'EN_COLA', terminadoEn: null } });
+      await tx.generacion.update({ where: { id }, data: { estado: esperando ? 'EN_REVISION' : 'EN_COLA', terminadoEn: null } });
       await tx.proyecto.update({ where: { id: g.proyectoId }, data: { estado: 'GENERANDO' } });
       await tx.auditoria.create({ data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'GENERACION_CONTINUADA', entidad: 'Generacion', entidadId: id } });
     });
+    if (esperando) return aDto(await this.generacion(u, id));
     const intento = await this.intento(id);
     const actual = await this.generacion(u, id);
     await this.encolar(actual, intento);
@@ -202,7 +285,7 @@ export class GeneracionesService {
 
   /** Número del próximo encolado de una generación (continuar o regenerar): el id del trabajo en la cola no se repite. */
   private async intento(generacionId: string): Promise<number> {
-    return (await this.bd.auditoria.count({ where: { entidadId: generacionId, accion: { in: ['GENERACION_CONTINUADA', 'NARRACIONES_REGENERADAS'] } } })) + 1;
+    return (await this.bd.auditoria.count({ where: { entidadId: generacionId, accion: { in: ['GENERACION_CONTINUADA', 'NARRACIONES_REGENERADAS', 'ETAPA_APROBADA', 'ETAPA_REHECHA'] } } })) + 1;
   }
 
   private async encolar(g: GeneracionCompleta, intento: number) {

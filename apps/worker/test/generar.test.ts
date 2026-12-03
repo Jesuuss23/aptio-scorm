@@ -74,7 +74,7 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
     const g = await nuevaGeneracion();
     const hecha: EjecutorEtapa = async () => ({ texto: 'hecho' });
     const ejecutores = Object.fromEntries(['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION', 'PANTALLAS', 'VOZ_ES'].map((e) => [e, hecha]));
-    const generar = crearGenerador({ bd: prisma, redis, proveedor: conCosto, ejecutores });
+    const generar = crearGenerador({ bd: prisma, redis, revisionHumana: false, proveedor: conCosto, ejecutores });
     expect(await generar(trabajo(g.id))).toEqual({ estado: 'COMPLETADO' });
     const lista = await etapas(g.id);
     const estado = Object.fromEntries(lista.map((e) => [e.etapa, e.estado]));
@@ -97,7 +97,7 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
       recibido = ctx.anteriores.RESUMEN_MATERIAL;
       return { texto: '30 pantallas', datos: { pantallas: ctx.parametros.pantallas } };
     };
-    const generar = crearGenerador({ bd: prisma, redis, proveedor: conCosto, ejecutores: { RESUMEN_MATERIAL: resumen, OBJETIVOS_ESTRUCTURA: estructura } });
+    const generar = crearGenerador({ bd: prisma, redis, revisionHumana: false, proveedor: conCosto, ejecutores: { RESUMEN_MATERIAL: resumen, OBJETIVOS_ESTRUCTURA: estructura } });
 
     expect(await generar(trabajo(g.id))).toEqual({ estado: 'COMPLETADO' });
     const lista = await etapas(g.id);
@@ -127,7 +127,7 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
     const progresos: number[] = [];
     const hecha: EjecutorEtapa = async () => ({ texto: 'hecho' });
     const ejecutores = Object.fromEntries(ETAPAS.filter((e) => e !== 'ILUSTRACIONES').map((e) => [e, hecha]));
-    const generar = crearGenerador({ bd: prisma, redis, proveedor: proveedorSimulado(), ejecutores });
+    const generar = crearGenerador({ bd: prisma, redis, revisionHumana: false, proveedor: proveedorSimulado(), ejecutores });
     expect(await generar({ ...trabajo(g.id), updateProgress: async (p: number) => void progresos.push(p) })).toEqual({ estado: 'COMPLETADO' });
     expect(progresos.at(-1)).toBe(100);
     // El avance nunca retrocede, aunque Ilustraciones deje de contar a mitad de camino.
@@ -142,7 +142,7 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
     const g = await nuevaGeneracion();
     const llamadas: string[] = [];
     const hecho = (etapa: string): EjecutorEtapa => async () => (llamadas.push(etapa), { texto: `${etapa} lista`, datos: etapa });
-    const generar = crearGenerador({
+    const generar = crearGenerador({ revisionHumana: false,
       bd: prisma, redis, proveedor: proveedorSimulado(),
       ejecutores: {
         RESUMEN_MATERIAL: hecho('1'), OBJETIVOS_ESTRUCTURA: hecho('2'),
@@ -167,7 +167,7 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
     const g = await nuevaGeneracion();
     const llamadas: string[] = [];
     let falla = true;
-    const generar = crearGenerador({
+    const generar = crearGenerador({ revisionHumana: false,
       bd: prisma, redis, proveedor: proveedorSimulado(),
       ejecutores: {
         RESUMEN_MATERIAL: async () => (llamadas.push('1'), { texto: 'resumen', datos: { ok: true } }),
@@ -200,7 +200,7 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
     const g = await nuevaGeneracion();
     await cancelarComoApi(g.id);
     let llamado = false;
-    const generar = crearGenerador({ bd: prisma, redis, proveedor: proveedorSimulado(), ejecutores: { RESUMEN_MATERIAL: async () => ((llamado = true), { texto: '' }) } });
+    const generar = crearGenerador({ bd: prisma, redis, revisionHumana: false, proveedor: proveedorSimulado(), ejecutores: { RESUMEN_MATERIAL: async () => ((llamado = true), { texto: '' }) } });
     expect(await generar(trabajo(g.id))).toEqual({ estado: 'CANCELADO' });
     expect(llamado).toBe(false);
     expect(eventos).toHaveLength(0);
@@ -208,8 +208,104 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
 
   it('nunca procesa la generación de otra organización', async () => {
     const g = await nuevaGeneracion();
-    const generar = crearGenerador({ bd: prisma, redis, proveedor: proveedorSimulado(), ejecutores: {} });
+    const generar = crearGenerador({ bd: prisma, redis, revisionHumana: false, proveedor: proveedorSimulado(), ejecutores: {} });
     await expect(generar(trabajo(g.id, otraOrgId))).rejects.toBeInstanceOf(Error);
     expect((await prisma.generacion.findUniqueOrThrow({ where: { id: g.id } })).estado).toBe('EN_COLA');
+  });
+
+  describe('ADR-017 · revisión humana en cada etapa', () => {
+    const ronda = async (etapaId: string, decision: 'APROBADA' | 'REHACER', indicaciones?: object) => {
+      const n = await prisma.revisionEtapa.count({ where: { etapaId } });
+      return prisma.revisionEtapa.create({ data: { etapaId, ronda: n + 1, decision, autorId: usuarioId, ...(indicaciones ? { indicaciones } : {}) } });
+    };
+    /** Lo mismo que hace la API al aprobar (GeneracionesService.aprobar). */
+    const aprobarComoApi = async (generacionId: string, orden: number, datos?: unknown) => {
+      const e = (await etapas(generacionId))[orden - 1]!;
+      await ronda(e.id, 'APROBADA');
+      await prisma.generacionEtapa.update({ where: { id: e.id }, data: { estado: 'COMPLETADO', ...(datos !== undefined ? { detalle: { texto: 'Aprobada con cambios', datos } as object } : {}) } });
+      await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+    };
+    /** Lo mismo que hace la API al pedir rehacer (GeneracionesService.rehacer). */
+    const rehacerComoApi = async (generacionId: string, orden: number, indicaciones: object) => {
+      const e = (await etapas(generacionId))[orden - 1]!;
+      await ronda(e.id, 'REHACER', indicaciones);
+      await prisma.generacionEtapa.update({ where: { id: e.id }, data: { estado: 'EN_COLA', inicio: null, fin: null } });
+      await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+    };
+
+    it('cada etapa termina en revisión y la generación se detiene hasta que una persona aprueba', async () => {
+      const g = await nuevaGeneracion();
+      const llamadas: string[] = [];
+      let recibido: unknown;
+      const generar = crearGenerador({
+        bd: prisma, redis, proveedor: proveedorSimulado(),
+        ejecutores: {
+          RESUMEN_MATERIAL: async () => (llamadas.push('1'), { texto: 'resumen', datos: { temas: 3 } }),
+          OBJETIVOS_ESTRUCTURA: async (ctx) => ((recibido = ctx.anteriores.RESUMEN_MATERIAL), llamadas.push('2'), { texto: 'estructura', datos: { pantallas: 30 } }),
+        },
+      });
+      expect(await generar(trabajo(g.id))).toEqual({ estado: 'EN_REVISION' });
+      expect(llamadas).toEqual(['1']);
+      let lista = await etapas(g.id);
+      expect(lista[0]).toMatchObject({ estado: 'EN_REVISION', detalle: { texto: 'resumen', datos: { temas: 3 } } });
+      expect(lista[1]!.estado).toBe('EN_COLA');
+      expect((await prisma.generacion.findUniqueOrThrow({ where: { id: g.id } })).estado).toBe('EN_REVISION');
+      expect(eventos.slice(-2).map((e) => `${e.tarea}:${e.estado}`)).toEqual(['RESUMEN_MATERIAL:EN_REVISION', 'GENERAR:EN_REVISION']);
+      expect(eventos.at(-1)!.mensaje).toBe('Leer y resumir el material: lista para tu revisión');
+
+      // Aprobada con un cambio: la etapa 2 recibe la versión de la persona.
+      await aprobarComoApi(g.id, 1, { temas: 2 });
+      expect(await generar(trabajo(g.id))).toEqual({ estado: 'EN_REVISION' });
+      expect(llamadas).toEqual(['1', '2']);
+      expect(recibido).toEqual({ temas: 2 });
+      lista = await etapas(g.id);
+      expect(lista.slice(0, 2).map((e) => e.estado)).toEqual(['COMPLETADO', 'EN_REVISION']);
+    });
+
+    it('rehacer pasa las indicaciones y la propuesta anterior a la etapa, sin reutilizarla como avance, y vuelve a revisión', async () => {
+      const g = await nuevaGeneracion();
+      const contextos: { indicaciones?: unknown; anterior?: unknown; parcial?: unknown }[] = [];
+      let version = 0;
+      const generar = crearGenerador({
+        bd: prisma, redis, proveedor: proveedorSimulado(),
+        ejecutores: {
+          RESUMEN_MATERIAL: async (ctx) => {
+            contextos.push({ indicaciones: ctx.indicaciones, anterior: ctx.anterior, parcial: ctx.parcial });
+            version += 1;
+            return { texto: `resumen v${version}`, datos: { version } };
+          },
+        },
+      });
+      expect(await generar(trabajo(g.id))).toEqual({ estado: 'EN_REVISION' });
+      const indicaciones = { quitar: [{ ref: 't04', texto: 'el tema de bodega' }], comentario: 'Más corto' };
+      await rehacerComoApi(g.id, 1, indicaciones);
+      expect(await generar(trabajo(g.id))).toEqual({ estado: 'EN_REVISION' });
+      expect(contextos).toEqual([
+        { indicaciones: undefined, anterior: undefined, parcial: undefined },
+        { indicaciones, anterior: { version: 1 }, parcial: undefined },
+      ]);
+      expect((await etapas(g.id))[0]).toMatchObject({ estado: 'EN_REVISION', detalle: { texto: 'resumen v2', datos: { version: 2 } } });
+      // Aprobar después de rehacer: ya no hay indicaciones pendientes.
+      await aprobarComoApi(g.id, 1);
+      expect(await generar(trabajo(g.id))).toEqual({ estado: 'COMPLETADO' });
+      expect(contextos).toHaveLength(2);
+    });
+
+    it('cancelar mientras espera revisión no deja que el worker siga', async () => {
+      const g = await nuevaGeneracion();
+      const generar = crearGenerador({ bd: prisma, redis, proveedor: proveedorSimulado(), ejecutores: { RESUMEN_MATERIAL: async () => ({ texto: 'r' }), OBJETIVOS_ESTRUCTURA: async () => ({ texto: 'e' }) } });
+      expect(await generar(trabajo(g.id))).toEqual({ estado: 'EN_REVISION' });
+      await prisma.generacion.update({ where: { id: g.id }, data: { estado: 'CANCELADO' } });
+      expect(await generar(trabajo(g.id))).toEqual({ estado: 'CANCELADO' });
+      expect((await etapas(g.id))[1]!.estado).toBe('EN_COLA');
+    });
+
+    it('la regeneración de voz (pedida por una persona sobre un curso revisado) no se detiene', async () => {
+      const g = await nuevaGeneracion();
+      await prisma.generacion.update({ where: { id: g.id }, data: { parametros: { pantallas: 30, regenerarVoz: { forzar: false } } } });
+      const generar = crearGenerador({ bd: prisma, redis, proveedor: proveedorSimulado(), ejecutores: { RESUMEN_MATERIAL: async () => ({ texto: 'r' }), OBJETIVOS_ESTRUCTURA: async () => ({ texto: 'e' }) } });
+      expect(await generar(trabajo(g.id))).toEqual({ estado: 'COMPLETADO' });
+      expect((await etapas(g.id)).slice(0, 2).map((e) => e.estado)).toEqual(['COMPLETADO', 'COMPLETADO']);
+    });
   });
 });

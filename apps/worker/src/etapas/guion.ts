@@ -1,4 +1,4 @@
-// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v2): por cada pantalla de la estructura, título, texto corto en pantalla,
+// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v3): por cada pantalla de la estructura, título, texto corto en pantalla,
 // narración del personaje, visual, actividad y origen con su página. Más de 30 palabras en pantalla (o 45 de narración)
 // no rechaza el guion: queda con advertencia para el diseñador (CP-040).
 import { textoSeguro } from '@aptio/ai';
@@ -6,8 +6,10 @@ import {
   advertenciasDeLongitud, contarPalabras, type EstructuraCurso, type GuionCurso, type PantallaGuion, type PantallaEstructura, type ResumenMaterial,
 } from '@aptio/schema/generacion';
 import type { ContextoEtapa, EjecutorEtapa } from '../generar.js';
+import { variablesRevision } from './revision.js';
 
-export const VERSION_PROMPT = 'v2';
+/** v3 (ADR-017): recibe la propuesta anterior de la cápsula y las indicaciones del diseñador al rehacer. */
+export const VERSION_PROMPT = 'v3';
 type SalidaIa = { capsulaId: string; pantallas: Omit<PantallaGuion, 'tipo' | 'palabras'>[] };
 type Documento = ResumenMaterial['documentos'][number];
 
@@ -93,6 +95,8 @@ export const escribirGuion: EjecutorEtapa = async (ctx: ContextoEtapa) => {
         capsula: { id: c.id },
         estructura: c.pantallas.map(({ paginas: _p, ...x }) => x),
         fragmentos: usadas.map((i) => `${i.id} · documento ${i.materialId} · p. ${i.paginas.join(', ')} · ${textoSeguro(i.texto)}`).join('\n'),
+        // Al rehacer, cada cápsula corrige su propio guion anterior.
+        ...variablesRevision(ctx, (ctx.anterior as GuionCurso | undefined)?.capsulas?.find((x) => x.id === c.id)),
       }, {
         version: VERSION_PROMPT,
         ...(ctx.proveedor !== 'simulado' ? { validarExtra: revisarGuion({ capsulaId: c.id, pantallas: c.pantallas, documentos: resumen.documentos }) } : {}),

@@ -13,12 +13,13 @@ import { PantallasVista } from './PantallasVista';
 import { VozVista } from './VozVista';
 import { sinCodigoLimite } from './conexiones-ia';
 import { ResumenMaterialVista } from './ResumenMaterialVista';
+import { RevisionEtapa } from './RevisionEtapa';
 
 const ACTIVAS = new Set<Generacion['estado']>(['EN_COLA', 'EN_CURSO']);
 const NOMBRE_ESTADO: Record<Generacion['estado'], string> = {
-  EN_COLA: 'En espera', EN_CURSO: 'Trabajando…', COMPLETADO: 'Lista', ERROR: 'Con error', CANCELADO: 'Cancelada',
+  EN_COLA: 'En espera', EN_CURSO: 'Trabajando…', EN_REVISION: 'Para revisar', COMPLETADO: 'Lista', ERROR: 'Con error', CANCELADO: 'Cancelada',
 };
-const CHIP: Partial<Record<Generacion['estado'], string>> = { EN_CURSO: 'ia', COMPLETADO: 'validado', ERROR: 'error', CANCELADO: 'aviso' };
+const CHIP: Partial<Record<Generacion['estado'], string>> = { EN_CURSO: 'ia', EN_REVISION: 'aviso', COMPLETADO: 'validado', ERROR: 'error', CANCELADO: 'aviso' };
 const CONSULTA_MS = 2000;
 /**
  * Etapas cuyo resultado se puede abrir desde la lista (cada historia agrega la suya). Las `enVivo` se muestran solas
@@ -37,6 +38,7 @@ const RESULTADOS: Partial<Record<EtapaGeneracion['etapa'], {
 function titulo(g: Generacion): string {
   if (g.estado === 'EN_COLA') return 'En cola: el generador empieza en unos segundos';
   if (g.estado === 'EN_CURSO') return 'Armando tu SCORM…';
+  if (g.estado === 'EN_REVISION') return 'Una etapa espera tu revisión: la generación sigue cuando la apruebes.';
   if (g.estado === 'CANCELADO') return 'Generación cancelada. Lo terminado se conserva.';
   if (g.estado === 'ERROR') return 'La generación se detuvo por un error. Puedes continuar desde esa etapa.';
   return g.avance === 100 ? 'Tu SCORM está listo para revisar.' : 'Se completaron las etapas disponibles.';
@@ -66,6 +68,8 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
   const [agotada, setAgotada] = useState<CuotaCapsulas | null>(null);
   const [abierta, setAbierta] = useState<EtapaGeneracion['etapa'] | null>(null);
   const activa = Boolean(g && ACTIVAS.has(g.estado));
+  /** ADR-017: detenida esperando una revisión; sigue abierta (se puede cancelar, no lanzar otra). */
+  const abiertaGen = activa || g?.estado === 'EN_REVISION';
 
   useEffect(() => {
     api.generaciones(proyectoId).then((l) => setG(l[0] ?? null), (e: unknown) => {
@@ -133,13 +137,13 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
         <h2>Generación del SCORM</h2>
         {puedeGenerar ? (
           <div className="fila-chips">
-            {activa ? (
+            {abiertaGen ? (
               <button className="boton" type="button" disabled={ocupado} onClick={() => void accion(() => api.cancelarGeneracion(g!.id), 'No se pudo cancelar')}>Cancelar</button>
             ) : null}
             {retomable ? (
               <button className="boton" type="button" disabled={ocupado} onClick={() => void accion(() => api.continuarGeneracion(g.id), 'No se pudo continuar')}>Continuar</button>
             ) : null}
-            {!activa ? (
+            {!abiertaGen ? (
               <button className="boton primario" type="button" disabled={ocupado || !materialListo} onClick={() => void accion(() => api.generar(proyectoId), 'No se pudo lanzar la generación')}>
                 {g ? 'Generar de nuevo' : 'Generar SCORM'}
               </button>
@@ -179,9 +183,12 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
           <ol className="etapas" aria-label="Etapas de la generación">
             {g.etapas.map((e) => {
               const resultado = e.estado === 'COMPLETADO' ? RESULTADOS[e.etapa] : undefined;
+              // ADR-017: la propuesta en revisión se muestra abierta, con el panel para aprobar o rehacer.
+              const enRevision = e.estado === 'EN_REVISION' && g.estado === 'EN_REVISION';
+              const propuesta = enRevision ? RESULTADOS[e.etapa] : undefined;
               const enVivo = e.estado === 'EN_CURSO' && RESULTADOS[e.etapa]?.enVivo ? RESULTADOS[e.etapa] : undefined;
               return (
-              <li key={e.etapa} className={`etapa ${e.estado === 'COMPLETADO' ? 'hecha' : e.estado === 'EN_CURSO' ? 'en-curso' : ''}`} aria-label={NOMBRE_ETAPA[e.etapa]}>
+              <li key={e.etapa} className={`etapa ${e.estado === 'COMPLETADO' ? 'hecha' : e.estado === 'EN_CURSO' ? 'en-curso' : enRevision ? 'en-revision' : ''}`} aria-label={NOMBRE_ETAPA[e.etapa]}>
                 <span className="etapa-numero" aria-hidden="true">{e.estado === 'COMPLETADO' ? '✓' : e.orden}</span>
                 <span className="etapa-texto">
                   <b>{NOMBRE_ETAPA[e.etapa]}</b>
@@ -198,6 +205,12 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
                 ) : null}
                 {resultado && abierta === e.etapa ? <div className="etapa-resultado"><resultado.Vista generacionId={g.id} puedeRegenerar={puedeRegenerar} alRegenerar={() => { setAbierta(null); refrescar(g.id); }} /></div> : null}
                 {enVivo ? <div className="etapa-resultado"><enVivo.Vista generacionId={g.id} clave={e.detalle ?? ''} /></div> : null}
+                {enRevision ? (
+                  <div className="etapa-resultado">
+                    {propuesta ? <propuesta.Vista key={`${e.etapa}-${e.rondas ?? 0}`} generacionId={g.id} clave={`revision-${e.rondas ?? 0}`} /> : null}
+                    <RevisionEtapa key={`r-${e.etapa}-${e.rondas ?? 0}`} generacionId={g.id} etapa={e.etapa} puedeDecidir={puedeGenerar} alDecidir={(nueva) => { setG(nueva); alCambiar(); }} />
+                  </div>
+                ) : null}
               </li>
               );
             })}

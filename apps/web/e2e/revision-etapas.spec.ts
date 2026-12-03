@@ -1,0 +1,98 @@
+// ADR-017 · Revisión humana en cada etapa: la generación se detiene al terminar cada etapa y sigue solo cuando una
+// persona aprueba. En las etapas 1 a 3 se puede pedir que se rehaga con indicaciones (conservar, quitar, agregar o
+// ampliar, contenido adicional y comentario); las contradicciones exactas se avisan antes de enviar.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { simularApi } from './api-simulada';
+
+const PROYECTO = '/proyectos/00000000-0000-4000-8000-000000000702';
+
+async function generar(page: Page) {
+  await simularApi(page, { conSesion: true, conProyectos: true, generacion: 'revision' });
+  await page.goto(PROYECTO);
+  const material = page.getByRole('region', { name: 'Material del cliente' });
+  await material.getByLabel('O escribe solo el tema', { exact: false }).fill('Trabajo seguro en altura');
+  await material.getByRole('button', { name: 'Agregar tema' }).click();
+  const gen = page.getByRole('region', { name: 'Generación del SCORM' });
+  await gen.getByRole('button', { name: 'Generar SCORM' }).click();
+  return gen;
+}
+const etapa = (gen: Locator, nombre: string) => gen.getByRole('listitem', { name: nombre });
+const panel = (gen: Locator, nombre: string) => gen.getByRole('region', { name: `Revisión de ${nombre}` });
+
+test('cada etapa espera la revisión y la generación sigue solo al aprobar', async ({ page }) => {
+  const gen = await generar(page);
+  const resumen = etapa(gen, 'Leer y resumir el material');
+  await expect(resumen).toContainText('Para revisar', { timeout: 15_000 });
+  await expect(gen.getByRole('status').filter({ hasText: 'Una etapa espera tu revisión' })).toBeVisible();
+  // La propuesta se ve abierta, con el panel de revisión; la etapa 2 no arranca.
+  await expect(resumen.getByRole('region', { name: 'Resumen del material' })).toBeVisible();
+  await expect(etapa(gen, 'Objetivos y estructura')).toContainText('En espera');
+  await expect(gen.getByRole('button', { name: 'Generar de nuevo' })).toHaveCount(0);
+  await expect(gen.getByRole('button', { name: 'Cancelar' })).toBeVisible();
+
+  await panel(gen, 'Leer y resumir el material').getByRole('button', { name: 'Aprobar y continuar' }).click();
+  await expect(resumen).toContainText('Lista');
+  const estructura = etapa(gen, 'Objetivos y estructura');
+  await expect(estructura).toContainText('Para revisar', { timeout: 15_000 });
+  await expect(estructura.getByRole('region', { name: 'Revisión de Objetivos y estructura' })).toBeVisible();
+});
+
+test('rehacer con indicaciones: avisa la contradicción, envía y la etapa vuelve a revisión con su ronda', async ({ page }) => {
+  const gen = await generar(page);
+  const resumen = etapa(gen, 'Leer y resumir el material');
+  await expect(resumen).toContainText('Para revisar', { timeout: 15_000 });
+  const p = panel(gen, 'Leer y resumir el material');
+  await expect(p).toContainText('Puedes rehacerla 5 veces más.');
+  await p.getByRole('button', { name: 'Rehacer con indicaciones' }).click();
+  const form = p.getByRole('form', { name: 'Indicaciones para rehacer' });
+
+  // Sin nada escrito no se envía.
+  await form.getByRole('button', { name: 'Rehacer con estas indicaciones' }).click();
+  await expect(p.getByRole('alert')).toHaveText('Escribe al menos una indicación o un comentario');
+
+  await form.getByRole('button', { name: 'Añadir indicación a Quitar' }).click();
+  await form.getByLabel('Quitar 1: elemento').fill('t16');
+  await form.getByLabel('Quitar 1: indicación').fill('Los registros no aplican a operarios');
+  await form.getByRole('button', { name: 'Añadir indicación a Conservar' }).click();
+  await form.getByLabel('Conservar 1: elemento').fill('T16');
+  await form.getByLabel('Conservar 1: indicación').fill('Mantener los registros');
+  await expect(form.getByRole('status')).toContainText('«T16» está en Conservar y en Quitar');
+  await expect(form.getByRole('button', { name: 'Rehacer con estas indicaciones' })).toBeDisabled();
+
+  await form.getByRole('button', { name: 'Quitar Conservar 1' }).click();
+  await form.getByLabel('Comentario general').fill('Más corto y con ejemplos de planta');
+  await form.getByRole('button', { name: 'Rehacer con estas indicaciones' }).click();
+
+  await expect(resumen).toContainText('Para revisar', { timeout: 15_000 });
+  const rondas = panel(gen, 'Leer y resumir el material').getByRole('list', { name: 'Rondas de revisión' });
+  await expect(rondas).toContainText('Ronda 1 · Rehacer · Quitar: 1 · con comentario · Ana Torres');
+  await expect(panel(gen, 'Leer y resumir el material')).toContainText('Puedes rehacerla 4 veces más.');
+});
+
+test('en las etapas sin indicaciones todavía (Pantallas) solo se aprueba', async ({ page }) => {
+  const gen = await generar(page);
+  for (const nombre of ['Leer y resumir el material', 'Objetivos y estructura', 'Storyboard y guion']) {
+    await expect(etapa(gen, nombre)).toContainText('Para revisar', { timeout: 15_000 });
+    await panel(gen, nombre).getByRole('button', { name: 'Aprobar y continuar' }).click();
+    await expect(etapa(gen, nombre)).toContainText('Lista');
+  }
+  const pantallas = panel(gen, 'Pantallas con el kit');
+  await expect(pantallas).toBeVisible({ timeout: 20_000 });
+  await expect(pantallas).toContainText('En esta etapa por ahora solo se aprueba');
+  await expect(pantallas.getByRole('button', { name: 'Rehacer con indicaciones' })).toHaveCount(0);
+});
+
+test('el panel de revisión con el formulario abierto pasa axe (WCAG 2.2 AA) y se usa con teclado', async ({ page }) => {
+  const gen = await generar(page);
+  await expect(etapa(gen, 'Leer y resumir el material')).toContainText('Para revisar', { timeout: 15_000 });
+  const p = panel(gen, 'Leer y resumir el material');
+  await p.getByRole('button', { name: 'Rehacer con indicaciones' }).focus();
+  await page.keyboard.press('Enter');
+  await p.getByRole('button', { name: 'Añadir indicación a Agregar o ampliar' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(p.getByLabel('Agregar o ampliar 1: elemento')).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include('[aria-label="Revisión de Leer y resumir el material"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+});

@@ -20,7 +20,7 @@ import type { Page } from '@playwright/test';
 import { type IngresosSitioSim, panelIngresosSim } from './ingresos-simulados';
 import { aVtt, subtitulosDeNarracion } from '../../../packages/ai/src/subtitulos.js';
 import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
-import { DETALLE_PROXIMAMENTE, ETAPAS } from '@aptio/schema/generacion';
+import { contradiccionesIndicaciones, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
@@ -249,7 +249,8 @@ export interface OpcionesSimulacion {
    * lanzar porque otra persona ya la lanzó (CP-037); `limite` (HU-1304) se detiene en la 2 con LIMITE_GASTO mientras la
    * conexión de texto siga al tope de su límite mensual (CP-100).
    */
-  generacion?: 'normal' | 'lenta' | 'falla' | 'ajena' | 'limite';
+  /** `revision` (ADR-017): cada etapa termina en «Para revisar» y espera aprobar o rehacer, como el worker real. */
+  generacion?: 'normal' | 'lenta' | 'falla' | 'ajena' | 'limite' | 'revision';
   /** HU-0703 · Narraciones «Por regenerar» (p. ej. las 4 con «pasos», SUP-36) hasta que se regeneran. */
   porRegenerar?: string[];
   /** HU-0503 · Cómo termina la cascada tras corregir una narración: avanza una etapa por consulta, o la voz falla. */
@@ -700,7 +701,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const propuestasSim: PropuestaSim[] = [];
   const historial = new Map<number, Record<string, unknown>>();
   let conflicto = Boolean(kitEnConflicto);
-  type EtapaSim = { etapa: string; orden: number; estado: string; detalle: string | null; inicio: null; fin: null; costoUsd: number };
+  type RevisionSim = { ronda: number; decision: 'APROBADA' | 'REHACER'; indicaciones: IndicacionesEtapa | null; autorId: string; autor: string; creadoEn: string };
+  type EtapaSim = { etapa: string; orden: number; estado: string; detalle: string | null; inicio: null; fin: null; costoUsd: number; rondas: number; revisiones?: RevisionSim[] };
   type GeneracionSim = { id: string; proyectoId: string; estado: string; avance: number; costoUsd: number; parametros: object; etapas: EtapaSim[]; creadoEn: string; terminadoEn: string | null };
   const generaciones: GeneracionSim[] = [];
   const pantallasListas = new Map<string, number>();
@@ -1939,7 +1941,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     };
     const conAvance = (g: GeneracionSim) => {
       const hechas = g.etapas.filter((e) => e.estado === 'COMPLETADO');
-      return { ...g, avance: Math.round((hechas.length / ETAPAS.length) * 100), costoUsd: Math.round(hechas.reduce((t, e) => t + e.costoUsd, 0) * 100) / 100 };
+      return { ...g, etapas: g.etapas.map(({ revisiones: _r, ...e }) => e), avance: Math.round((hechas.length / ETAPAS.length) * 100), costoUsd: Math.round(hechas.reduce((t, e) => t + e.costoUsd, 0) * 100) / 100 };
     };
     const avanzar = (g: GeneracionSim) => {
       if (g.estado === 'EN_COLA') {
@@ -1973,7 +1975,16 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
           return;
         }
       }
+      if (generacion === 'revision') {
+        // ADR-017: la etapa queda para revisar y la generación se detiene hasta que alguien decide.
+        Object.assign(e, { estado: 'EN_REVISION', ...ETAPAS_SIMULADAS[e.etapa] });
+        g.estado = 'EN_REVISION';
+        return;
+      }
       Object.assign(e, { estado: 'COMPLETADO', ...ETAPAS_SIMULADAS[e.etapa] });
+      seguir(g, e);
+    };
+    const seguir = (g: GeneracionSim, e: EtapaSim) => {
       // Las etapas sin ejecutor quedan en espera; la generación sigue con la siguiente que sí lo tiene (SUP-24).
       const siguiente = g.etapas.find((x) => x.estado === 'EN_COLA' && x.orden > e.orden && ETAPAS_SIMULADAS[x.etapa]);
       for (const x of g.etapas.filter((y) => y.estado === 'EN_COLA' && y.orden > e.orden && (!siguiente || y.orden < siguiente.orden))) x.detalle = DETALLE_PROXIMAMENTE;
@@ -1994,7 +2005,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const crear = () => {
         const g: GeneracionSim = {
           id: `00000000-0000-4000-8000-${String(950 + generaciones.length).padStart(12, '0')}`, proyectoId, estado: 'EN_COLA', avance: 0, costoUsd: 0,
-          parametros: {}, etapas: ETAPAS.map((etapa, i) => ({ etapa, orden: i + 1, estado: 'EN_COLA', detalle: null, inicio: null, fin: null, costoUsd: 0 })),
+          parametros: {}, etapas: ETAPAS.map((etapa, i) => ({ etapa, orden: i + 1, estado: 'EN_COLA', detalle: null, inicio: null, fin: null, costoUsd: 0, rondas: 0 })),
           creadoEn: new Date().toISOString(), terminadoEn: null,
         };
         generaciones.push(g);
@@ -2009,23 +2020,55 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         crear();
         return responder(409, { codigo: 'GENERACION_ACTIVA', mensaje: 'Ya hay una generación en curso para este proyecto' });
       }
-      if (generaciones.some((g) => g.proyectoId === proyectoId && ['EN_COLA', 'EN_CURSO'].includes(g.estado))) {
+      if (generaciones.some((g) => g.proyectoId === proyectoId && ['EN_COLA', 'EN_CURSO', 'EN_REVISION'].includes(g.estado))) {
         return responder(409, { codigo: 'GENERACION_ACTIVA', mensaje: 'Ya hay una generación en curso para este proyecto' });
       }
       const sinCuota = cuotasSim.consumir(proyectoId);
       if (sinCuota) return responder(sinCuota.status, sinCuota.body);
       return responder(202, conAvance(crear()));
     }
+    // ADR-017 · Aprobar o rehacer la etapa que espera revisión.
+    const decision = ruta.match(/^\/generaciones\/([0-9a-f-]+)\/etapas\/([A-Z_]+)\/(aprobar|rehacer)$/);
+    if (decision && req.method() === 'POST') {
+      const g = generaciones.find((x) => x.id === decision[1]);
+      const e = g?.etapas.find((x) => x.etapa === decision[2]);
+      if (!g || !e) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'Etapa no encontrada' });
+      if (e.estado !== 'EN_REVISION') return responder(409, { codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
+      const revisiones = (e.revisiones ??= []);
+      const ronda = (decision: RevisionSim['decision'], indicaciones: IndicacionesEtapa | null) =>
+        revisiones.push({ ronda: revisiones.length + 1, decision, indicaciones, autorId: '00000000-0000-4000-8000-000000000001', autor: 'Ana Torres', creadoEn: new Date().toISOString() });
+      if (decision[3] === 'aprobar') {
+        ronda('APROBADA', null);
+        e.estado = 'COMPLETADO';
+        e.rondas = revisiones.length;
+        g.estado = 'EN_CURSO';
+        seguir(g, e);
+        return responder(202, conAvance(g));
+      }
+      if (!ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa)) return responder(422, { codigo: 'REHACER_NO_DISPONIBLE', mensaje: 'En esta etapa todavía no se puede rehacer con indicaciones' });
+      const indicaciones = normalizarIndicaciones(req.postDataJSON() as IndicacionesEtapa);
+      const errores = erroresIndicaciones(indicaciones);
+      if (errores.length) return responder(422, { codigo: 'INDICACIONES_NO_VALIDAS', mensaje: errores[0], detalles: errores.map((m) => ({ mensaje: m })) });
+      const choques = contradiccionesIndicaciones(indicaciones);
+      if (choques.length) return responder(422, { codigo: 'INDICACIONES_CONTRADICTORIAS', mensaje: `Las indicaciones se contradicen: ${choques.join('; ')}`, detalles: choques.map((m) => ({ mensaje: m })) });
+      if (revisiones.filter((r) => r.decision === 'REHACER').length >= MAX_RONDAS_REHACER) return responder(409, { codigo: 'REHECHOS_AGOTADOS', mensaje: 'Ya se rehizo 5 veces' });
+      ronda('REHACER', indicaciones);
+      Object.assign(e, { estado: 'EN_CURSO', detalle: null, rondas: revisiones.length });
+      g.estado = 'EN_CURSO';
+      return responder(202, conAvance(g));
+    }
     const etapaDe = ruta.match(/^\/generaciones\/([0-9a-f-]+)\/etapas\/([A-Z_]+)$/);
     if (etapaDe) {
       const e = generaciones.find((x) => x.id === etapaDe[1])?.etapas.find((x) => x.etapa === etapaDe[2]);
       if (!e) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'Etapa no encontrada' });
       const g = generaciones.find((x) => x.id === etapaDe[1])!;
-      const listas = (etapa: string) => (e.estado === 'COMPLETADO' ? 30 : (pantallasListas.get(`${g.id}:${etapa}`) ?? 0));
-      const datos = e.etapa === 'PANTALLAS' && ['EN_CURSO', 'COMPLETADO'].includes(e.estado) ? pantallasLoto(listas('PANTALLAS'))
-        : e.etapa === 'VOZ_ES' && ['EN_CURSO', 'COMPLETADO'].includes(e.estado) ? vozLoto(listas('VOZ_ES'))
-        : e.estado !== 'COMPLETADO' ? null : e.etapa === 'RESUMEN_MATERIAL' ? resumenLoto() : e.etapa === 'OBJETIVOS_ESTRUCTURA' ? estructuraLoto() : e.etapa === 'STORYBOARD_GUION' ? guionLoto() : null;
-      return responder(200, { ...e, datos });
+      const lista = ['COMPLETADO', 'EN_REVISION'].includes(e.estado);
+      const listas = (etapa: string) => (lista ? 30 : (pantallasListas.get(`${g.id}:${etapa}`) ?? 0));
+      const datos = e.etapa === 'PANTALLAS' && (lista || e.estado === 'EN_CURSO') ? pantallasLoto(listas('PANTALLAS'))
+        : e.etapa === 'VOZ_ES' && (lista || e.estado === 'EN_CURSO') ? vozLoto(listas('VOZ_ES'))
+        : !lista ? null : e.etapa === 'RESUMEN_MATERIAL' ? resumenLoto() : e.etapa === 'OBJETIVOS_ESTRUCTURA' ? estructuraLoto() : e.etapa === 'STORYBOARD_GUION' ? guionLoto() : null;
+      const { revisiones = [], ...resto } = e;
+      return responder(200, { ...resto, datos, revisiones, admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa) });
     }
     const unaGeneracion = ruta.match(/^\/generaciones\/([0-9a-f-]+)(?:\/(cancelar|continuar))?$/);
     if (unaGeneracion) {
@@ -2039,7 +2082,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       }
       if (unaGeneracion[2] === 'continuar') {
         for (const e of g.etapas.filter((x) => ['ERROR', 'CANCELADO'].includes(x.estado))) Object.assign(e, { estado: 'EN_COLA', detalle: null });
-        g.estado = 'EN_COLA';
+        // ADR-017: si se canceló esperando una revisión, vuelve a esa revisión.
+        g.estado = g.etapas.some((x) => x.estado === 'EN_REVISION') ? 'EN_REVISION' : 'EN_COLA';
         estadoDe(g.proyectoId, 'GENERANDO');
         return responder(202, conAvance(g));
       }

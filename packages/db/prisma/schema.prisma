@@ -321,6 +321,8 @@ model CursoVersion {
 enum EstadoTrabajo {
   EN_COLA
   EN_CURSO
+  /// ADR-017 · La etapa terminó y espera la revisión de una persona (y la generación, detenida).
+  EN_REVISION
   COMPLETADO
   ERROR
   CANCELADO
@@ -368,9 +370,35 @@ model GeneracionEtapa {
   fin          DateTime?
   costoUsd     Decimal         @default(0) @db.Decimal(10, 4)
 
-  generacion Generacion @relation(fields: [generacionId], references: [id], onDelete: Cascade)
+  generacion Generacion      @relation(fields: [generacionId], references: [id], onDelete: Cascade)
+  revisiones RevisionEtapa[]
 
   @@unique([generacionId, etapa])
+}
+
+enum DecisionEtapa {
+  APROBADA
+  REHACER
+}
+
+/// ADR-017 · Cada decisión de una persona sobre el resultado de una etapa: aprobarla o pedir que se rehaga con
+/// indicaciones estructuradas. Guarda el historial de rondas (trazabilidad).
+model RevisionEtapa {
+  id           String        @id @default(uuid()) @db.Uuid
+  etapaId      String        @db.Uuid
+  ronda        Int
+  decision     DecisionEtapa
+  /// { conservar, quitar, agregar, contenidoAdicional: [{ ref?, texto }], comentario? } (solo con REHACER)
+  indicaciones Json?
+  /// Informe de la verificación de lo pedido (fase 2, IA-21); null hasta entonces
+  verificacion Json?
+  /// Quien decidió (como Generacion.iniciadoPorId, sin relación: la ronda se conserva aunque se borre el usuario)
+  autorId      String        @db.Uuid
+  creadoEn     DateTime      @default(now())
+
+  etapa GeneracionEtapa @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+
+  @@unique([etapaId, ronda])
 }
 
 enum TareaProveedor {
