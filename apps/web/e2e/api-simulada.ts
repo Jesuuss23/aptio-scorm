@@ -20,7 +20,7 @@ import type { Page } from '@playwright/test';
 import { type IngresosSitioSim, panelIngresosSim } from './ingresos-simulados';
 import { aVtt, subtitulosDeNarracion } from '../../../packages/ai/src/subtitulos.js';
 import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
-import { contradiccionesIndicaciones, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones } from '@aptio/schema/generacion';
+import { contradiccionesIndicaciones, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
@@ -402,6 +402,21 @@ export function wavSilencio(ms: number): Buffer {
 export const cursoLoto = () => JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/curso-esperado-es.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 
 /** Lo que hacen las etapas con ejecutor en la simulación (textos y costos del prototipo). */
+/** ADR-017 · Fase 2: informe de la IA revisora armado con la salida grabada de IA-21 sobre las indicaciones enviadas. */
+const SALIDA_IA21 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-21-verificacion-resumen.json', import.meta.url), 'utf8')) as
+  { resumen: string; recomendacion: 'aprobar' | 'revisar' | 'rehacer'; indicaciones: { numero: number; estado: 'cumplida' | 'parcial' | 'no_cumplida'; explicacion: string }[]; contradicciones: { tipo: 'objetivos' | 'material' | 'indicaciones' | 'reglas'; descripcion: string; numero?: number }[]; mejoras: { descripcion: string; ref?: string }[] };
+function verificacionSimulada(i: IndicacionesEtapa): VerificacionEtapa {
+  const lista = numerarIndicaciones(i);
+  return {
+    estado: 'lista', resumen: SALIDA_IA21.resumen, recomendacion: SALIDA_IA21.recomendacion, costoUsd: 0.04, mejoras: SALIDA_IA21.mejoras,
+    indicaciones: lista.map((x) => {
+      const v = SALIDA_IA21.indicaciones.find((y) => y.numero === x.numero);
+      return { ...x, estado: v?.estado ?? 'sin_dato', explicacion: v?.explicacion ?? 'La IA revisora no dio un veredicto para esta indicación.' };
+    }),
+    contradicciones: SALIDA_IA21.contradicciones.filter((c) => c.numero === undefined || lista.some((x) => x.numero === c.numero)),
+  };
+}
+
 const ETAPAS_SIMULADAS: Record<string, { detalle: string; costoUsd: number }> = {
   RESUMEN_MATERIAL: { detalle: '30 páginas → 29 ideas clave · 4 temas omitidos con motivo', costoUsd: 0.35 },
   OBJETIVOS_ESTRUCTURA: { detalle: '3 objetivos con nivel de Bloom · 1 módulo · 30 pantallas · 12 con actividad', costoUsd: 0.1 },
@@ -701,7 +716,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const propuestasSim: PropuestaSim[] = [];
   const historial = new Map<number, Record<string, unknown>>();
   let conflicto = Boolean(kitEnConflicto);
-  type RevisionSim = { ronda: number; decision: 'APROBADA' | 'REHACER'; indicaciones: IndicacionesEtapa | null; autorId: string; autor: string; creadoEn: string };
+  type RevisionSim = { ronda: number; decision: 'APROBADA' | 'REHACER'; indicaciones: IndicacionesEtapa | null; autorId: string; autor: string; creadoEn: string; verificacion: VerificacionEtapa | null };
   type EtapaSim = { etapa: string; orden: number; estado: string; detalle: string | null; inicio: null; fin: null; costoUsd: number; rondas: number; revisiones?: RevisionSim[] };
   type GeneracionSim = { id: string; proyectoId: string; estado: string; avance: number; costoUsd: number; parametros: object; etapas: EtapaSim[]; creadoEn: string; terminadoEn: string | null };
   const generaciones: GeneracionSim[] = [];
@@ -1978,6 +1993,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (generacion === 'revision') {
         // ADR-017: la etapa queda para revisar y la generación se detiene hasta que alguien decide.
         Object.assign(e, { estado: 'EN_REVISION', ...ETAPAS_SIMULADAS[e.etapa] });
+        // Fase 2: después de rehacer, el informe de la IA revisora con la salida grabada de IA-21.
+        const ultima = e.revisiones?.at(-1);
+        if (ultima?.decision === 'REHACER' && !ultima.verificacion) ultima.verificacion = verificacionSimulada(ultima.indicaciones!);
         g.estado = 'EN_REVISION';
         return;
       }
@@ -2036,7 +2054,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (e.estado !== 'EN_REVISION') return responder(409, { codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
       const revisiones = (e.revisiones ??= []);
       const ronda = (decision: RevisionSim['decision'], indicaciones: IndicacionesEtapa | null) =>
-        revisiones.push({ ronda: revisiones.length + 1, decision, indicaciones, autorId: '00000000-0000-4000-8000-000000000001', autor: 'Ana Torres', creadoEn: new Date().toISOString() });
+        revisiones.push({ ronda: revisiones.length + 1, decision, indicaciones, autorId: '00000000-0000-4000-8000-000000000001', autor: 'Ana Torres', creadoEn: new Date().toISOString(), verificacion: null });
       if (decision[3] === 'aprobar') {
         ronda('APROBADA', null);
         e.estado = 'COMPLETADO';

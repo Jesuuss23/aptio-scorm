@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { leerSalidaSimulada } from '@aptio/ai';
 import { prisma } from '@aptio/db';
-import type { ResumenMaterial } from '@aptio/schema/generacion';
+import type { ResumenMaterial, VerificacionEtapa } from '@aptio/schema/generacion';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EJECUTORES } from '../src/etapas/index.js';
 import { revisarActa, revisarClasificacion, revisarMapa, revisarResumen } from '../src/etapas/resumen.js';
@@ -109,6 +109,41 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 1 en el generador', () => 
     const despues = (await etapa1(generacionId)).detalle as unknown as { datos: ResumenMaterial };
     expect(despues.datos.temas.map((t) => t.id)).toEqual(previo.temas.map((t) => t.id));
     expect(despues.datos.ideas).toEqual(previo.ideas);
+
+    // Fase 2 · La IA revisora recibe las indicaciones numeradas y las dos propuestas; su informe queda en la ronda.
+    const ia21 = proveedor.llamadas.filter((l) => l.tarea === 'IA-21');
+    expect(ia21).toHaveLength(1);
+    const pedidoVerificacion = ia21[0]!.mensajes[0]!.texto;
+    expect(pedidoVerificacion).toContain('1. Quitar [t05]: No aplica a &lt;operarios&gt;\n2. Comentario: Más corto');
+    expect(pedidoVerificacion).toContain('<propuesta_anterior>');
+    expect(pedidoVerificacion).toContain('<propuesta_nueva>');
+    const ronda = await prisma.revisionEtapa.findFirstOrThrow({ where: { etapaId: antes.id, ronda: 1 } });
+    const v = ronda.verificacion as unknown as VerificacionEtapa & { estado: 'lista' };
+    expect(v).toMatchObject({ estado: 'lista', recomendacion: 'revisar' });
+    // El texto es el que escribió la persona, no el que repite la IA.
+    expect(v.indicaciones.map((x) => [x.numero, x.campo, x.ref, x.texto, x.estado])).toEqual([
+      [1, 'quitar', 't05', 'No aplica a <operarios>', 'cumplida'],
+      [2, 'comentario', undefined, 'Más corto', 'parcial'],
+    ]);
+    expect(v.contradicciones).toEqual([expect.objectContaining({ tipo: 'objetivos', numero: 1 })]);
+    expect(v.mejoras).toHaveLength(2);
+    expect(v.costoUsd).toBeGreaterThan(0);
+  });
+
+  it('ADR-017 · si la IA revisora falla, la ronda guarda el error y la etapa queda igual para revisar', async () => {
+    const { generacionId } = await preparar();
+    expect(await correr(generacionId, comoReal())).toEqual({ estado: 'COMPLETADO' });
+    const antes = await etapa1(generacionId);
+    await prisma.revisionEtapa.create({ data: { etapaId: antes.id, ronda: 1, decision: 'REHACER', autorId: randomUUID(), indicaciones: { comentario: 'Más corto' } } });
+    await prisma.generacionEtapa.update({ where: { id: antes.id }, data: { estado: 'EN_COLA', inicio: null, fin: null } });
+    await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+
+    // La salida grabada trae 2 veredictos y solo se envió 1 indicación: no valida en ningún intento.
+    expect(await correr(generacionId, comoReal())).toEqual({ estado: 'COMPLETADO' });
+    expect((await etapa1(generacionId)).estado).toBe('COMPLETADO');
+    const ronda = await prisma.revisionEtapa.findFirstOrThrow({ where: { etapaId: antes.id, ronda: 1 } });
+    expect(ronda.verificacion).toMatchObject({ estado: 'error', mensaje: expect.stringContaining('La IA revisora no pudo verificar tus indicaciones') });
+    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-21' } })).intentos).toBe(3);
   });
 
   it('CP-102 · el texto del cliente va delimitado y no puede cerrar el bloque', async () => {

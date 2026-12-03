@@ -292,6 +292,21 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
       expect((await como('productor').post(ruta, { comentario: 'otra vez' })).body.codigo).toBe('REHECHOS_AGOTADOS');
     });
 
+    it('fase 2 · el historial de rondas trae el informe de la IA revisora', async () => {
+      const { g } = await enRevision();
+      const etapaId = (await prisma.generacionEtapa.findFirstOrThrow({ where: { generacionId: g.id, orden: 2 } })).id;
+      const verificacion = {
+        estado: 'lista', resumen: 'Se cumplió lo pedido.', recomendacion: 'aprobar', costoUsd: 0.02, contradicciones: [], mejoras: [],
+        indicaciones: [{ numero: 1, campo: 'comentario', texto: 'Menos texto', estado: 'cumplida', explicacion: 'p05 bajó a 18 palabras.' }],
+      };
+      await prisma.revisionEtapa.create({ data: { etapaId, ronda: 1, decision: 'REHACER', autorId: productorId, indicaciones: { comentario: 'Menos texto' }, verificacion } });
+      const etapa = (await como('revisor').get(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA`)).body;
+      expect(etapa.revisiones).toEqual([expect.objectContaining({ ronda: 1, decision: 'REHACER', verificacion })]);
+      await como('productor').post(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA/aprobar`);
+      const despues = (await como('revisor').get(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA`)).body;
+      expect(despues.revisiones[1]).toMatchObject({ ronda: 2, decision: 'APROBADA', verificacion: null });
+    });
+
     it('cancelar mientras espera revisión conserva la propuesta; continuar vuelve a esperar sin encolar', async () => {
       const { id, g } = await enRevision();
       expect((await como('productor').post(`/generaciones/${g.id}/cancelar`)).body.estado).toBe('CANCELADO');

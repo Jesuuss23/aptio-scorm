@@ -14398,6 +14398,104 @@ components:
         creadoEn:
           type: string
           format: date-time
+        verificacion:
+          type: object
+          description: 'ADR-017 · Fase 2: informe de la IA revisora (IA-21) después de rehacer; null al aprobar o mientras no hay informe'
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/VerificacionEtapa'
+    VerificacionEtapa:
+      type: object
+      description: 'ADR-017 · Fase 2 (IA-21). Con estado lista, el veredicto por indicación, las contradicciones, las mejoras y la recomendación; con estado error, el mensaje. Informa: no cambia la propuesta ni bloquea la revisión.'
+      required:
+      - estado
+      - costoUsd
+      properties:
+        estado:
+          type: string
+          enum:
+          - lista
+          - error
+        resumen:
+          type: string
+        recomendacion:
+          type: string
+          enum:
+          - aprobar
+          - revisar
+          - rehacer
+        indicaciones:
+          type: array
+          items:
+            type: object
+            required:
+            - numero
+            - campo
+            - texto
+            - estado
+            - explicacion
+            properties:
+              numero:
+                type: integer
+                minimum: 1
+              campo:
+                type: string
+                enum:
+                - conservar
+                - quitar
+                - agregar
+                - contenidoAdicional
+                - comentario
+              ref:
+                type: string
+              texto:
+                type: string
+                description: Lo que escribió la persona
+              estado:
+                type: string
+                enum:
+                - cumplida
+                - parcial
+                - no_cumplida
+                - sin_dato
+              explicacion:
+                type: string
+        contradicciones:
+          type: array
+          items:
+            type: object
+            required:
+            - tipo
+            - descripcion
+            properties:
+              tipo:
+                type: string
+                enum:
+                - objetivos
+                - material
+                - indicaciones
+                - reglas
+              descripcion:
+                type: string
+              numero:
+                type: integer
+                description: La indicación de la que viene, si aplica
+        mejoras:
+          type: array
+          items:
+            type: object
+            required:
+            - descripcion
+            properties:
+              descripcion:
+                type: string
+              ref:
+                type: string
+        mensaje:
+          type: string
+          description: Solo con estado error
+        costoUsd:
+          type: number
     EstructuraCurso:
       type: object
       description: >-

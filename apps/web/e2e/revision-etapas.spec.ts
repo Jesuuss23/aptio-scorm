@@ -70,6 +70,45 @@ test('rehacer con indicaciones: avisa la contradicción, envía y la etapa vuelv
   await expect(panel(gen, 'Leer y resumir el material')).toContainText('Puedes rehacerla 4 veces más.');
 });
 
+test('fase 2 · tras rehacer, la IA revisora informa qué se cumplió y sus mejoras se piden en otra ronda', async ({ page }) => {
+  const gen = await generar(page);
+  const resumen = etapa(gen, 'Leer y resumir el material');
+  await expect(resumen).toContainText('Para revisar', { timeout: 15_000 });
+  let p = panel(gen, 'Leer y resumir el material');
+  // Antes de rehacer no hay informe.
+  await expect(p.getByRole('region', { name: 'Informe de la IA revisora' })).toHaveCount(0);
+  await p.getByRole('button', { name: 'Rehacer con indicaciones' }).click();
+  const form = p.getByRole('form', { name: 'Indicaciones para rehacer' });
+  await form.getByRole('button', { name: 'Añadir indicación a Quitar' }).click();
+  await form.getByLabel('Quitar 1: elemento').fill('t16');
+  await form.getByLabel('Quitar 1: indicación').fill('Los registros no aplican a operarios');
+  await form.getByLabel('Comentario general').fill('Más corto');
+  await form.getByRole('button', { name: 'Rehacer con estas indicaciones' }).click();
+  await expect(resumen).toContainText('Para revisar', { timeout: 15_000 });
+
+  p = panel(gen, 'Leer y resumir el material');
+  const informe = p.getByRole('region', { name: 'Informe de la IA revisora' });
+  await expect(informe).toContainText('Revisa los puntos marcados antes de aprobar');
+  const cumplimiento = informe.getByRole('list', { name: 'Cumplimiento de tus indicaciones' }).getByRole('listitem');
+  await expect(cumplimiento).toHaveCount(2);
+  await expect(cumplimiento.nth(0)).toContainText('Cumplida');
+  await expect(cumplimiento.nth(0)).toContainText('Quitar [t16]: Los registros no aplican a operarios');
+  await expect(cumplimiento.nth(1)).toContainText('Cumplida en parte');
+  await expect(cumplimiento.nth(1)).toContainText('Comentario: Más corto');
+  await expect(informe.getByRole('list', { name: 'Contradicciones' })).toContainText('Con los objetivos:');
+  await expect(informe.getByRole('list', { name: 'Mejoras sugeridas' }).getByRole('listitem')).toHaveCount(2);
+
+  await informe.getByRole('button', { name: 'Pedir estas mejoras en otra ronda' }).click();
+  const otra = p.getByRole('form', { name: 'Indicaciones para rehacer' });
+  await expect(otra.getByLabel('Agregar o ampliar 1: elemento')).toHaveValue('t05');
+  await expect(otra.getByLabel('Agregar o ampliar 2: elemento')).toHaveValue('t16');
+  await expect(otra.getByLabel('Agregar o ampliar 1: indicación')).toHaveValue(/t05 «Responsabilidades»/);
+
+  const { violations } = await new AxeBuilder({ page }).include('[aria-label="Revisión de Leer y resumir el material"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+});
+
 test('en las etapas sin indicaciones todavía (Pantallas) solo se aprueba', async ({ page }) => {
   const gen = await generar(page);
   for (const nombre of ['Leer y resumir el material', 'Objetivos y estructura', 'Storyboard y guion']) {

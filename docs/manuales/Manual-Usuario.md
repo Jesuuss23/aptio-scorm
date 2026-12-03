@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.07 · 3 de diciembre de 2026**
+**Versión 1.08 · 3 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -519,6 +519,15 @@ La generación **no pasa a la siguiente etapa sin tu revisión**. Cuando una eta
 | **Comentario general** | Algo que vale para toda la propuesta. | «Más corto, con lenguaje de planta» |
 
 En **Elemento** puedes poner a qué parte apunta la indicación (una pantalla como `p04`, un objetivo como `obj-2` o un tema como `t05`); es opcional. Si pones lo mismo en **Conservar** y en **Quitar**, verás el aviso «Las indicaciones se contradicen» y no podrás enviarlas hasta corregirlo. Cada etapa se puede rehacer **hasta 5 veces**; el panel dice cuántas veces quedan y muestra las rondas anteriores (quién decidió y qué pidió). Después de la quinta, apruébala y haz los ajustes a mano en su vista o en el Editor.
+
+Cuando la etapa vuelve a quedar «Para revisar» después de rehacerla, el panel muestra el **Informe de la IA revisora**:
+
+- Por cada indicación, si se **cumplió**, se **cumplió en parte** o **no se cumplió**, con lo que ve en la propuesta nueva.
+- Las **contradicciones** que encontró: con los objetivos, con el material, entre tus indicaciones o con las reglas de la etapa.
+- Lo que **se podría mejorar**. Con **Pedir estas mejoras en otra ronda**, esas sugerencias pasan al grupo «Agregar o ampliar» para que las revises y las envíes.
+- Una recomendación: «Se puede aprobar», «Revisa los puntos marcados antes de aprobar» o «Conviene otra ronda con indicaciones».
+
+La IA revisora solo informa: tú decides si apruebas o pides otra ronda. Si no pudo hacer el informe, el panel lo avisa y revisas la propuesta tú mismo. El informe suma un poco al costo de la etapa.
 
 En las demás etapas, por ahora, solo se aprueba; los cambios se hacen después en su vista o en el Editor. Solo quien puede generar el SCORM aprueba o pide rehacer; el resto del equipo ve que la etapa espera revisión. Si cancelas mientras una etapa espera revisión, su propuesta se conserva y **Continuar** te devuelve a ella. Cada ronda de rehacer usa la IA y suma al costo.
 
@@ -1916,6 +1925,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.08 | 03-12-2026 | Informe de la IA revisora después de rehacer una etapa: qué indicaciones se cumplieron, contradicciones y mejoras (§ Revisar y aprobar cada etapa). |
 | 1.07 | 03-12-2026 | Cada etapa de la generación espera tu revisión: aprobar y continuar, o rehacer con indicaciones en las etapas 1 a 3 (§ Revisar y aprobar cada etapa). |
 | 1.06 | 03-12-2026 | El avance de la generación ya no se queda en 73 %: no cuenta las etapas que se habilitan en un sprint siguiente (§ Lanzar la generación). |
 | 1.05 | 02-12-2026 | Gemini (Google) como otra alternativa en las tareas de texto de **Conexiones IA** (§17.2) y su llave en **Configuración › Llaves** (§20.7). |
