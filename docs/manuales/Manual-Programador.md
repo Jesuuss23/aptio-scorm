@@ -464,7 +464,7 @@ Para que un PR en rojo no se pueda fusionar, el administrador del repositorio de
 
 ### 12.1 Agregar una etapa del generador
 
-Las 11 etapas están en `ETAPAS` (`packages/schema/src/generacion.ts`). Una etapa sin ejecutor queda «En espera» con `DETALLE_PROXIMAMENTE`. Para habilitarla:
+Las 11 etapas están en `ETAPAS` (`packages/schema/src/generacion.ts`). Una etapa sin ejecutor queda «En espera» con `DETALLE_PROXIMAMENTE` y no cuenta en el avance: `avanceGeneracion(etapas)` divide entre las etapas sin esa marca y lo usan el worker (eventos SSE) y `aDto` de la API, para que den el mismo número (SUP-373). El proyecto pasa a `REVISION` solo con las 11 etapas `COMPLETADO`. Para habilitarla:
 
 1. Define en `@aptio/schema/generacion` el tipo de lo que guarda (por ejemplo, `GuionCurso`) y las funciones compartidas con la web.
 2. Escribe el ejecutor en `apps/worker/src/etapas/<nombre>.ts` con la firma `EjecutorEtapa`:
@@ -675,6 +675,7 @@ Ninguna clave real va al repositorio.
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
 | 1.09 | 03-12-2026 | Cifrado del almacén configurable (ADR-016, SUP-374): `ALMACEN_CIFRADO`, `parametrosCifrado` y `cifradoEsperado` en `@aptio/almacen`. |
+| 1.08 | 03-12-2026 | Avance de la generación (SUP-373): `avanceGeneracion` en `@aptio/schema/generacion`, usado por el worker y por la API. |
 | 1.07 | 02-12-2026 | IA-17 v3 (SUP-372): `esquemaCurso` en `@aptio/ai`, `idsParaPrompt` y `pantallaModelo` en el worker, y `erroresCurso` nombra el campo que sobra. |
 | 1.06 | 02-12-2026 | Gemini (Google) como proveedor de texto (ADR-015): variables `GEMINI_*`. |
 | 1.05 | 02-12-2026 | El esquema de salida va en el mensaje de sistema de cada tarea de IA (`esquemaSalida`) y los errores del reintento dicen qué campo falta o sobra (`describirError`). IA-04 pasa a v3. |
