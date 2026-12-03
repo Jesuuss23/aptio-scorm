@@ -63,15 +63,15 @@ export async function crearRespaldo(o: OpcionesRespaldo): Promise<Respaldo> {
     await asegurarBucket(s3, o.bucketRespaldos);
     const archivo = join(temporal, ARCHIVO_VOLCADO);
     await ejecutar(binarioPg('pg_dump', o.env), ['--format=custom', '--no-owner', '--no-privileges', `--file=${archivo}`], entornoPg(o.databaseUrl));
-    const bytesVolcado = await subirArchivo(s3, o.bucketRespaldos, `${carpeta}/${ARCHIVO_VOLCADO}`, archivo, config.claveKms);
+    const bytesVolcado = await subirArchivo(s3, o.bucketRespaldos, `${carpeta}/${ARCHIVO_VOLCADO}`, archivo, config);
     const objetos = await listar(s3, config.bucket);
-    await copiar(s3, config.bucket, o.bucketRespaldos, objetos, (k) => `${carpeta}/${CARPETA_OBJETOS}${k}`, config.claveKms);
+    await copiar(s3, config.bucket, o.bucketRespaldos, objetos, (k) => `${carpeta}/${CARPETA_OBJETOS}${k}`, config);
     const manifiesto: Manifiesto = {
       version: 1, respaldoId: respaldo.id, carpeta, fecha: inicio.toISOString(), bucketOrigen: config.bucket,
       volcado: ARCHIVO_VOLCADO, bytesVolcado, objetos,
     };
     // El manifiesto va al final: una carpeta sin manifiesto es una copia que no terminó y no se restaura.
-    await subirTexto(s3, o.bucketRespaldos, `${carpeta}/${ARCHIVO_MANIFIESTO}`, JSON.stringify(manifiesto), config.claveKms);
+    await subirTexto(s3, o.bucketRespaldos, `${carpeta}/${ARCHIVO_MANIFIESTO}`, JSON.stringify(manifiesto), config);
     const tamanoBytes = bytesVolcado + objetos.reduce((n, x) => n + x.bytes, 0);
     const listo = await o.prisma.respaldo.update({
       where: { id: respaldo.id },

@@ -8,13 +8,14 @@ import type { S3Client } from '@aws-sdk/client-s3';
 import { PrismaClient } from '@aptio/db';
 import { ARCHIVO_MANIFIESTO, binarioPg, CARPETA_OBJETOS, elegirCarpeta, entornoPg, mismaBase } from './carpetas.js';
 import { ejecutar, type Manifiesto } from './respaldo.js';
-import { asegurarBucket, carpetas, copiar, leer } from './s3.js';
+import { asegurarBucket, carpetas, type CifradoRespaldo, copiar, leer } from './s3.js';
 
 export class ErrorRestauracion extends Error {}
 
 export interface OpcionesRestaurar {
   s3: S3Client;
-  claveKms: string;
+  /** El cifrado del almacén (ADR-016): modo y clave KMS. */
+  cifrado: CifradoRespaldo;
   bucketRespaldos: string;
   /** Día de Lima (`AAAA-MM-DD`, la última copia completa de ese día) o el nombre de la carpeta. */
   cuando: string;
@@ -70,7 +71,7 @@ export async function restaurarRespaldo(o: OpcionesRestaurar): Promise<Restaurad
 
     await asegurarBucket(o.s3, destino.bucket);
     const prefijo = `${carpeta}/${CARPETA_OBJETOS}`;
-    await copiar(o.s3, o.bucketRespaldos, destino.bucket, manifiesto.objetos.map((x) => ({ ...x, clave: `${prefijo}${x.clave}` })), (k) => k.slice(prefijo.length), o.claveKms);
+    await copiar(o.s3, o.bucketRespaldos, destino.bucket, manifiesto.objetos.map((x) => ({ ...x, clave: `${prefijo}${x.clave}` })), (k) => k.slice(prefijo.length), o.cifrado);
 
     // El volcado se hizo con la copia aún en curso: en la base restaurada queda como la copia exitosa que es.
     const bytes = manifiesto.bytesVolcado + manifiesto.objetos.reduce((n, x) => n + x.bytes, 0);

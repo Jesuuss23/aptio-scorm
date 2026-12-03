@@ -10,6 +10,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configurarApp } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
+import type { AlmacenService } from '../src/recursos/almacen.service.js';
+import { RecursosService } from '../src/recursos/recursos.service.js';
 import { RetencionService } from '../src/recursos/retencion.service.js';
 
 process.env.AWS_ENDPOINT ??= 'http://localhost:9000';
@@ -249,5 +251,27 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('recursos y almacenamie
     expect((await como('revisor').get(`/recursos/${ilustracion.id}`)).body).toMatchObject({ proveedor: 'recraft', modelo: 'recraftv3' });
     expect((await como('revisor').get(`/recursos/${deOtroCliente.id}`)).status).toBe(404);
     expect((await como('ajeno').get(`/recursos/${ilustracion.id}`)).status).toBe(404);
+  });
+
+  it('ADR-016 · con ALMACEN_CIFRADO=sse acepta AES256; con kms rechaza un archivo que llegó con AES256', async () => {
+    // El almacén que usa RecursosService (otros módulos tienen su propia instancia de AlmacenService).
+    const servicio = (app.get(RecursosService) as unknown as { almacenes: AlmacenService }).almacenes;
+    const conModo = (cifrado: 'kms' | 'sse') => { servicio['instancia'] = new Almacen({ ...almacen.config, cifrado }); };
+    try {
+      conModo('sse');
+      const { pedido, confirmado } = await subir('Alcance B2.pdf', 'application/pdf', PDF);
+      expect(pedido.body.cabeceras).toEqual({ 'Content-Type': 'application/pdf', 'x-amz-server-side-encryption': 'AES256' });
+      expect(confirmado.status).toBe(201);
+
+      // Sube con la URL de sse y confirma con kms: el archivo no tiene el cifrado exigido y se descarta.
+      const otro = await como('productor').post('/recursos/subidas', { nombre: 'sin-kms.pdf', mime: 'application/pdf', bytes: PDF.length, clienteId, origen: 'CLIENTE' });
+      expect((await fetch(otro.body.url, { method: 'PUT', headers: otro.body.cabeceras, body: new Uint8Array(PDF) })).status).toBe(200);
+      conModo('kms');
+      const rechazo = await como('productor').post(`/recursos/subidas/${otro.body.subidaId}/confirmar`);
+      expect(rechazo.status).toBe(422);
+      expect(rechazo.body).toMatchObject({ codigo: 'SIN_CIFRADO', detalles: [{ cifrado: 'AES256', esperado: 'aws:kms' }] });
+    } finally {
+      delete servicio['instancia'];
+    }
   });
 });

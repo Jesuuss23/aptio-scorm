@@ -15,7 +15,7 @@ const almacen = new Almacen({
 describe.skipIf(!disponible)('almacenamiento cifrado (HU-1404)', () => {
   let claveKms: string;
   beforeAll(async () => {
-    ({ claveKms } = await prepararAlmacen(almacen, ['http://localhost:5173']));
+    claveKms = (await prepararAlmacen(almacen, ['http://localhost:5173'])).claveKms!;
   });
 
   it('CP-103: guarda cifrado con KMS y la URL de descarga dura 15 minutos', async () => {
@@ -54,5 +54,40 @@ describe.skipIf(!disponible)('almacenamiento cifrado (HU-1404)', () => {
     expect(bloqueo.PublicAccessBlockConfiguration).toMatchObject({ BlockPublicAcls: true, RestrictPublicBuckets: true });
     await almacen.borrar([clave]);
     expect(await almacen.info(clave)).toBeNull();
+  });
+});
+
+// ADR-016 · ALMACEN_CIFRADO=sse (AES256 del proveedor, p. ej. Backblaze B2) y ninguno, contra LocalStack.
+describe.skipIf(!disponible)('almacenamiento con ALMACEN_CIFRADO sse y ninguno (ADR-016)', () => {
+  const conModo = (cifrado: 'sse' | 'ninguno', bucket: string) =>
+    new Almacen({ ...configDesdeEnv({ AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test', ...process.env, AWS_ENDPOINT: endpoint }), bucket, cifrado });
+
+  it('sse: sube directo y por URL firmada con AES256, sin cabeceras de KMS', async () => {
+    const almacenSse = conModo('sse', 'aptio-pruebas-sse');
+    expect((await prepararAlmacen(almacenSse, ['http://localhost:5173'])).claveKms).toBeNull();
+    const directa = `pruebas/${randomUUID()}.txt`;
+    await almacenSse.subir(directa, 'hola', 'text/plain');
+    expect(await almacenSse.info(directa)).toMatchObject({ cifrado: 'AES256', claveKms: undefined });
+
+    const clave = `pruebas/${randomUUID()}.pdf`;
+    const { url, cabeceras } = await almacenSse.urlSubida(clave, 'application/pdf');
+    expect(Object.keys(cabeceras).some((c) => c.includes('kms'))).toBe(false);
+    expect(new URL(url).searchParams.get('X-Amz-SignedHeaders')).toContain('x-amz-server-side-encryption');
+    const r = await fetch(url, { method: 'PUT', headers: cabeceras, body: '%PDF-1.4\n' });
+    expect(r.status).toBe(200);
+    expect((await almacenSse.info(clave))?.cifrado).toBe('AES256');
+    await almacenSse.borrar([directa, clave]);
+  });
+
+  it('ninguno: la URL firmada solo pide el tipo y la subida funciona', async () => {
+    const almacenSin = conModo('ninguno', 'aptio-pruebas-sin-cifrado');
+    await prepararAlmacen(almacenSin, ['http://localhost:5173']);
+    const clave = `pruebas/${randomUUID()}.txt`;
+    const { url, cabeceras } = await almacenSin.urlSubida(clave, 'text/plain');
+    expect(cabeceras).toEqual({ 'Content-Type': 'text/plain' });
+    expect(new URL(url).searchParams.get('X-Amz-SignedHeaders')).not.toContain('x-amz-server-side-encryption');
+    expect((await fetch(url, { method: 'PUT', headers: cabeceras, body: 'hola' })).status).toBe(200);
+    expect((await almacenSin.info(clave))?.bytes).toBe(4);
+    await almacenSin.borrar([clave]);
   });
 });
