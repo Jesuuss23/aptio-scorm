@@ -118,7 +118,24 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
       'GENERAR:EN_CURSO', 'RESUMEN_MATERIAL:EN_CURSO', 'RESUMEN_MATERIAL:COMPLETADO', 'OBJETIVOS_ESTRUCTURA:EN_CURSO', 'OBJETIVOS_ESTRUCTURA:COMPLETADO', 'GENERAR:COMPLETADO',
     ]);
     expect(eventos.every((e) => e.trabajoId === g.id && e.organizacionId === orgId && e.cola === 'ia')).toBe(true);
-    expect(eventos.at(-1)!.progreso).toBe(18);
+    // SUP-373 · Las etapas sin ejecutor no cuentan en el avance: las 2 habilitadas están hechas.
+    expect(eventos.at(-1)!.progreso).toBe(100);
+  });
+
+  it('SUP-373 · con todo habilitado menos Ilustraciones el avance llega a 100 % y el proyecto no pasa a revisión', async () => {
+    const g = await nuevaGeneracion();
+    const progresos: number[] = [];
+    const hecha: EjecutorEtapa = async () => ({ texto: 'hecho' });
+    const ejecutores = Object.fromEntries(ETAPAS.filter((e) => e !== 'ILUSTRACIONES').map((e) => [e, hecha]));
+    const generar = crearGenerador({ bd: prisma, redis, proveedor: proveedorSimulado(), ejecutores });
+    expect(await generar({ ...trabajo(g.id), updateProgress: async (p: number) => void progresos.push(p) })).toEqual({ estado: 'COMPLETADO' });
+    expect(progresos.at(-1)).toBe(100);
+    // El avance nunca retrocede, aunque Ilustraciones deje de contar a mitad de camino.
+    expect(progresos).toEqual([...progresos].sort((a, b) => a - b));
+    expect(eventos.at(-1)).toMatchObject({ tarea: TAREA_GENERAR, estado: 'COMPLETADO', progreso: 100 });
+    expect((await etapas(g.id)).filter((e) => e.estado === 'COMPLETADO')).toHaveLength(10);
+    // La revisión sigue pidiendo las 11 etapas hechas.
+    expect((await prisma.proyecto.findUniqueOrThrow({ where: { id: proyectoId } })).estado).toBe('BORRADOR');
   });
 
   it('CP-045 · cancelar a mitad de la etapa 3 conserva las etapas 1 y 2 y no guarda la 3', async () => {

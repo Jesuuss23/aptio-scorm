@@ -2,7 +2,7 @@
 // (apps/worker/src/generar.ts); aquí solo se crean, se encolan y se marcan.
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@aptio/db';
-import { ACTIVOS, DETALLE_RETOMA, ETAPAS, TAREA_GENERAR } from '@aptio/schema/generacion';
+import { ACTIVOS, avanceGeneracion, DETALLE_RETOMA, ETAPAS, TAREA_GENERAR } from '@aptio/schema/generacion';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
@@ -24,9 +24,8 @@ function narracionesTraducidas(documento: unknown): string[] {
 }
 
 export function aDto(g: GeneracionCompleta): GeneracionDto {
-  const hechas = g.etapas.filter((e) => e.estado === 'COMPLETADO').length;
   return {
-    id: g.id, proyectoId: g.proyectoId, estado: g.estado, avance: Math.round((hechas / ETAPAS.length) * 100), costoUsd: Number(g.costoUsd),
+    id: g.id, proyectoId: g.proyectoId, estado: g.estado, avance: avanceGeneracion(g.etapas), costoUsd: Number(g.costoUsd),
     parametros: g.parametros as Record<string, unknown>,
     etapas: g.etapas.map((e) => ({
       etapa: e.etapa, orden: e.orden, estado: e.estado, detalle: (e.detalle as { texto?: string } | null)?.texto ?? null,

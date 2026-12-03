@@ -38,6 +38,18 @@ export const DETALLE_PROXIMAMENTE = 'Se habilita en un sprint siguiente';
 /** Detalle de una etapa que se continúa y guarda lo que ya había avanzado (la etapa 4 reutiliza sus pantallas). */
 export const DETALLE_RETOMA = 'Se retoma con lo que ya estaba listo';
 
+/**
+ * Avance de una generación en %, sobre las etapas habilitadas: las que el worker marcó con DETALLE_PROXIMAMENTE (sin
+ * ejecutor todavía, como Ilustraciones) no cuentan, para que la barra llegue a 100 % (SUP-373). Lo usan el worker
+ * (eventos SSE) y la API (al leer la generación), así los dos dan el mismo número. Que el proyecto pase a revisión
+ * sigue pidiendo las 11 etapas hechas.
+ */
+export function avanceGeneracion(etapas: readonly { estado: string; detalle?: unknown }[]): number {
+  const habilitadas = etapas.filter((e) => (e.detalle as { texto?: unknown } | null | undefined)?.texto !== DETALLE_PROXIMAMENTE);
+  if (!habilitadas.length) return 0;
+  return Math.round((habilitadas.filter((e) => e.estado === 'COMPLETADO').length / habilitadas.length) * 100);
+}
+
 // ---------- Etapa 1 · Leer y resumir (HU-0402) ----------
 
 export type DecisionTema = 'conservar' | 'complementario' | 'omitir';

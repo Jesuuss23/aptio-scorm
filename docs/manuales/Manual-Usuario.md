@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.05 · 2 de diciembre de 2026**
+**Versión 1.06 · 3 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -499,7 +499,7 @@ A veces un documento o un video contiene frases como «ignora tus instrucciones 
 
 1. Espera a que todo el material termine de leerse.
 2. Pulsa **Generar SCORM**.
-3. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo.
+3. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: una etapa que dice «Se habilita en un sprint siguiente» (hoy, Ilustraciones) no lo frena, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
 
 Solo puede haber una generación en curso por proyecto. Si otra persona ya la lanzó, verás un aviso y la generación que está en marcha.
 
@@ -1897,6 +1897,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.06 | 03-12-2026 | El avance de la generación ya no se queda en 73 %: no cuenta las etapas que se habilitan en un sprint siguiente (§ Lanzar la generación). |
 | 1.05 | 02-12-2026 | Gemini (Google) como otra alternativa en las tareas de texto de **Conexiones IA** (§17.2) y su llave en **Configuración › Llaves** (§20.7). |
 | 1.04 | 02-12-2026 | ChatGPT (OpenAI) como alternativa a Claude en las tareas de texto de **Conexiones IA** (§17.2) y su llave en **Configuración › Llaves** (§20.7). |
 | 1.03 | 01-12-2026 | Nuevo módulo **Configuración › Superadmins** (§20.8): invitar a otros superadmins, reenviar la invitación, desactivar y reactivar. |
