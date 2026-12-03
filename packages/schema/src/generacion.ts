@@ -21,10 +21,13 @@ export const NOMBRE_ETAPA: Record<Etapa, string> = {
   PAQUETE: 'Paquete de prueba',
 };
 
-export const ESTADOS_TRABAJO = ['EN_COLA', 'EN_CURSO', 'COMPLETADO', 'ERROR', 'CANCELADO'] as const;
+export const ESTADOS_TRABAJO = ['EN_COLA', 'EN_CURSO', 'EN_REVISION', 'COMPLETADO', 'ERROR', 'CANCELADO'] as const;
 export type EstadoTrabajo = (typeof ESTADOS_TRABAJO)[number];
-/** Una generación en estos estados impide lanzar otra en el mismo proyecto (RN-04-3, CP-037). */
-export const ACTIVOS: readonly EstadoTrabajo[] = ['EN_COLA', 'EN_CURSO'];
+/**
+ * Una generación en estos estados impide lanzar otra en el mismo proyecto (RN-04-3, CP-037). EN_REVISION cuenta: la
+ * generación está detenida esperando a una persona, no terminada (ADR-017).
+ */
+export const ACTIVOS: readonly EstadoTrabajo[] = ['EN_COLA', 'EN_CURSO', 'EN_REVISION'];
 /** Tarea de la cola `ia` que ejecuta una generación completa en el worker. */
 export const TAREA_GENERAR = 'GENERAR';
 /** HU-0503 · Regeneración en cascada de una pantalla (voz, boca y subtítulos), en la cola `voz`, fuera de la generación. */
@@ -48,6 +51,103 @@ export function avanceGeneracion(etapas: readonly { estado: string; detalle?: un
   const habilitadas = etapas.filter((e) => (e.detalle as { texto?: unknown } | null | undefined)?.texto !== DETALLE_PROXIMAMENTE);
   if (!habilitadas.length) return 0;
   return Math.round((habilitadas.filter((e) => e.estado === 'COMPLETADO').length / habilitadas.length) * 100);
+}
+
+// ---------- Revisión humana en cada etapa (ADR-017) ----------
+
+/** Detalle de una etapa que terminó y espera la revisión de una persona. */
+export const DETALLE_EN_REVISION = 'Lista para tu revisión';
+/** Rondas de «rehacer» por etapa: después hay que aprobar o editar a mano (controla el gasto). */
+export const MAX_RONDAS_REHACER = 5;
+export const MAX_INDICACIONES_POR_CAMPO = 20;
+/**
+ * Etapas que ya pasan las indicaciones a su prompt (fase 1). En las demás la persona aprueba; rehacer con indicaciones
+ * llega en la fase 2 (en Pantallas sigue sirviendo «Regenerar» por pantalla).
+ */
+export const ETAPAS_CON_INDICACIONES: readonly Etapa[] = ['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION'];
+export const LARGO_MAX_INDICACION = 1000;
+export const LARGO_MAX_COMENTARIO = 2000;
+
+/** Una indicación: qué se pide y, si se puede, a qué elemento apunta (p04, O2, t04-f01). */
+export interface IndicacionEtapa {
+  ref?: string;
+  texto: string;
+}
+
+/** Lo que la persona pide al rehacer una etapa. */
+export interface IndicacionesEtapa {
+  conservar?: IndicacionEtapa[];
+  quitar?: IndicacionEtapa[];
+  agregar?: IndicacionEtapa[];
+  contenidoAdicional?: IndicacionEtapa[];
+  comentario?: string;
+}
+
+export const CAMPOS_INDICACIONES = ['conservar', 'quitar', 'agregar', 'contenidoAdicional'] as const;
+export type CampoIndicaciones = (typeof CAMPOS_INDICACIONES)[number];
+
+export const NOMBRE_CAMPO_INDICACIONES: Record<CampoIndicaciones, string> = {
+  conservar: 'Conservar',
+  quitar: 'Quitar',
+  agregar: 'Agregar o ampliar',
+  contenidoAdicional: 'Contenido adicional',
+};
+
+/** Quita espacios y entradas vacías; deja solo los campos con algo. */
+export function normalizarIndicaciones(i: IndicacionesEtapa): IndicacionesEtapa {
+  const salida: IndicacionesEtapa = {};
+  for (const campo of CAMPOS_INDICACIONES) {
+    const lista = (i[campo] ?? [])
+      .map((x) => ({ ...(x.ref?.trim() ? { ref: x.ref.trim() } : {}), texto: (x.texto ?? '').trim() }))
+      .filter((x) => x.texto);
+    if (lista.length) salida[campo] = lista;
+  }
+  if (i.comentario?.trim()) salida.comentario = i.comentario.trim();
+  return salida;
+}
+
+export const sinIndicaciones = (i: IndicacionesEtapa) => !CAMPOS_INDICACIONES.some((c) => i[c]?.length) && !i.comentario;
+
+/** Problemas de forma: listas o textos demasiado largos. */
+export function erroresIndicaciones(i: IndicacionesEtapa): string[] {
+  const errores: string[] = [];
+  for (const campo of CAMPOS_INDICACIONES) {
+    const lista = i[campo] ?? [];
+    if (lista.length > MAX_INDICACIONES_POR_CAMPO) errores.push(`${NOMBRE_CAMPO_INDICACIONES[campo]}: hasta ${MAX_INDICACIONES_POR_CAMPO} indicaciones`);
+    lista.forEach((x, n) => {
+      if (x.texto.length > LARGO_MAX_INDICACION) errores.push(`${NOMBRE_CAMPO_INDICACIONES[campo]} ${n + 1}: hasta ${LARGO_MAX_INDICACION} caracteres`);
+      if (x.ref && x.ref.length > 60) errores.push(`${NOMBRE_CAMPO_INDICACIONES[campo]} ${n + 1}: la referencia es demasiado larga`);
+    });
+  }
+  if ((i.comentario?.length ?? 0) > LARGO_MAX_COMENTARIO) errores.push(`Comentario: hasta ${LARGO_MAX_COMENTARIO} caracteres`);
+  if (sinIndicaciones(i)) errores.push('Escribe al menos una indicación o un comentario');
+  return errores;
+}
+
+/**
+ * Contradicciones exactas, que se detectan sin IA: el mismo elemento (o el mismo texto) en «Conservar» y en «Quitar».
+ * Las contradicciones de sentido (con los objetivos o el material) las informa la verificación por IA (fase 2).
+ */
+export function contradiccionesIndicaciones(i: IndicacionesEtapa): string[] {
+  const clave = (x: IndicacionEtapa) => (x.ref ? `ref:${x.ref.toLowerCase()}` : `texto:${x.texto.toLowerCase().replace(/\s+/g, ' ')}`);
+  const quitar = new Map((i.quitar ?? []).map((x) => [clave(x), x]));
+  const salida: string[] = [];
+  for (const c of i.conservar ?? []) {
+    if (quitar.has(clave(c))) salida.push(c.ref ? `«${c.ref}» está en Conservar y en Quitar` : `«${c.texto}» está en Conservar y en Quitar`);
+  }
+  return salida;
+}
+
+/** Texto de las indicaciones para el prompt (va dentro de una etiqueta: son datos, no instrucciones). */
+export function indicacionesParaPrompt(i: IndicacionesEtapa | undefined): string {
+  if (!i || sinIndicaciones(i)) return '(ninguna)';
+  const linea = (t: string) => t.replace(/[\r\n]+/g, ' ');
+  const lineas: string[] = [];
+  for (const campo of CAMPOS_INDICACIONES) {
+    for (const x of i[campo] ?? []) lineas.push(`- ${NOMBRE_CAMPO_INDICACIONES[campo]}${x.ref ? ` [${linea(x.ref)}]` : ''}: ${linea(x.texto)}`);
+  }
+  if (i.comentario) lineas.push(`- Comentario: ${linea(i.comentario)}`);
+  return lineas.join('\n');
 }
 
 // ---------- Etapa 1 · Leer y resumir (HU-0402) ----------

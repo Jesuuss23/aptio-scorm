@@ -73,7 +73,7 @@ export function escenario(nombre: string) {
       return { proyectoId: p.id, generacionId: g.id, materialId };
     },
     correr(generacionId: string, proveedor: ProveedorTexto, ejecutores: Partial<Record<Etapa, EjecutorEtapa>>) {
-      return crearGenerador({ bd: prisma, redis, proveedor, ejecutores })({
+      return crearGenerador({ bd: prisma, redis, proveedor, ejecutores, revisionHumana: false })({
         data: { trabajoId: generacionId, organizacionId: e.orgId, tarea: TAREA_GENERAR }, queueName: 'ia', updateProgress: async () => undefined,
       });
     },

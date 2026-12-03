@@ -1,4 +1,4 @@
-// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v2): texto corto en pantalla y narración por pantalla, con la misma
+// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v3): texto corto en pantalla y narración por pantalla, con la misma
 // secuencia y actividades de la estructura; más de 30 palabras en pantalla queda con advertencia (CP-040). PostgreSQL real.
 import { proveedorSimulado } from '@aptio/ai';
 import { prisma } from '@aptio/db';
@@ -119,7 +119,7 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 3 en el generador', () => 
     expect(datos.capsulas[0]).toMatchObject({ id: 'cap-loto', moduloId: 'mod-1' });
 
     const trabajo = await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-05' } });
-    expect(trabajo).toMatchObject({ versionPrompt: 'IA-05.v2', intentos: 2 });
+    expect(trabajo).toMatchObject({ versionPrompt: 'IA-05.v3', intentos: 2 });
     expect(await conteo(generacionId)).toMatchObject({ 'IA-04': 1, 'IA-05': 1 });
   });
 

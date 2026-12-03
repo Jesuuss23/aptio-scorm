@@ -1,5 +1,6 @@
 // HU-0402 · Etapa 1 «Leer y resumir»: ideas clave con su página, acta de omitidos (CP-038), reglas propias con un
 // proveedor real, material del cliente delimitado (CP-102) y cancelación a mitad de la etapa. PostgreSQL real.
+import { randomUUID } from 'node:crypto';
 import { leerSalidaSimulada } from '@aptio/ai';
 import { prisma } from '@aptio/db';
 import type { ResumenMaterial } from '@aptio/schema/generacion';
@@ -78,6 +79,36 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 1 en el generador', () => 
     const t04 = proveedor.llamadas.find((l) => l.tarea === 'IA-03' && l.mensajes[0]!.texto.includes('temaId = "t04"'))!;
     expect(t04.mensajes[0]!.texto).toContain('paginas="7-8"');
     expect(t04.mensajes[0]!.texto).not.toContain('[p. 9]');
+  });
+
+  it('ADR-017 · rehacer con indicaciones mantiene el mapa, pasa la propuesta y las indicaciones a IA-02 v2 y reutiliza las ideas', async () => {
+    const { generacionId } = await preparar();
+    expect(await correr(generacionId, comoReal())).toEqual({ estado: 'COMPLETADO' });
+    const antes = await etapa1(generacionId);
+    const previo = (antes.detalle as unknown as { datos: ResumenMaterial }).datos;
+
+    // Lo que hace la API al pedir rehacer (GeneracionesService.rehacer).
+    await prisma.revisionEtapa.create({
+      data: { etapaId: antes.id, ronda: 1, decision: 'REHACER', autorId: randomUUID(), indicaciones: { quitar: [{ ref: 't05', texto: 'No aplica a <operarios>' }], comentario: 'Más corto' } },
+    });
+    await prisma.generacionEtapa.update({ where: { id: antes.id }, data: { estado: 'EN_COLA', inicio: null, fin: null } });
+    await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+
+    const proveedor = comoReal();
+    expect(await correr(generacionId, proveedor)).toEqual({ estado: 'COMPLETADO' });
+    const tareas = proveedor.llamadas.map((l) => l.tarea);
+    expect(tareas).not.toContain('IA-01');
+    expect(tareas).not.toContain('IA-03');
+    const pedido = proveedor.llamadas.find((l) => l.tarea === 'IA-02')!.mensajes[0]!.texto;
+    expect(pedido).toContain('- Quitar [t05]: No aplica a &lt;operarios&gt;');
+    expect(pedido).toContain('- Comentario: Más corto');
+    expect(pedido).toContain('"temaId":"t05","decision":"complementario"');
+    const ia02 = await prisma.trabajoIA.findMany({ where: { generacionId, tarea: 'IA-02' }, orderBy: { creadoEn: 'asc' } });
+    expect(ia02.map((t) => t.versionPrompt)).toEqual(['IA-02.v2', 'IA-02.v2']);
+
+    const despues = (await etapa1(generacionId)).detalle as unknown as { datos: ResumenMaterial };
+    expect(despues.datos.temas.map((t) => t.id)).toEqual(previo.temas.map((t) => t.id));
+    expect(despues.datos.ideas).toEqual(previo.ideas);
   });
 
   it('CP-102 · el texto del cliente va delimitado y no puede cerrar el bloque', async () => {

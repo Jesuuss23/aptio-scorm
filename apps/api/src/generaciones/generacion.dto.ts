@@ -1,6 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ETAPAS, ESTADOS_TRABAJO } from '@aptio/schema/generacion';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
+} from 'class-validator';
+import {
+  LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_INDICACIONES_POR_CAMPO,
+} from '@aptio/schema/generacion';
 
 /** Todo es opcional: lo que no se envía se toma del proyecto (HU-0401). */
 export class GeneracionEntradaDto {
@@ -20,6 +26,7 @@ export class EtapaDto {
   @ApiProperty({ nullable: true }) inicio: string | null;
   @ApiProperty({ nullable: true }) fin: string | null;
   @ApiProperty() costoUsd: number;
+  @ApiProperty({ description: 'ADR-017 · Rondas de revisión humana de la etapa (aprobar o rehacer)' }) rondas: number;
 }
 
 export class GeneracionDto {
@@ -34,9 +41,39 @@ export class GeneracionDto {
   @ApiProperty({ nullable: true }) terminadoEn: string | null;
 }
 
+/** ADR-017 · Una indicación al rehacer una etapa. */
+export class IndicacionDto {
+  @ApiPropertyOptional({ example: 'p04', description: 'Elemento al que apunta: pantalla, objetivo o idea' })
+  @IsOptional() @IsString() @MaxLength(60) ref?: string;
+  @ApiProperty({ maxLength: LARGO_MAX_INDICACION }) @IsString() @MaxLength(LARGO_MAX_INDICACION) texto: string;
+}
+
+/** ADR-017 · Lo que pide la persona al rehacer: qué conservar, qué quitar, qué agregar o ampliar y contenido adicional. */
+export class RehacerEtapaDto {
+  @ApiPropertyOptional({ type: [IndicacionDto] }) @IsOptional() @IsArray() @ArrayMaxSize(MAX_INDICACIONES_POR_CAMPO) @ValidateNested({ each: true }) @Type(() => IndicacionDto) conservar?: IndicacionDto[];
+  @ApiPropertyOptional({ type: [IndicacionDto] }) @IsOptional() @IsArray() @ArrayMaxSize(MAX_INDICACIONES_POR_CAMPO) @ValidateNested({ each: true }) @Type(() => IndicacionDto) quitar?: IndicacionDto[];
+  @ApiPropertyOptional({ type: [IndicacionDto] }) @IsOptional() @IsArray() @ArrayMaxSize(MAX_INDICACIONES_POR_CAMPO) @ValidateNested({ each: true }) @Type(() => IndicacionDto) agregar?: IndicacionDto[];
+  @ApiPropertyOptional({ type: [IndicacionDto] }) @IsOptional() @IsArray() @ArrayMaxSize(MAX_INDICACIONES_POR_CAMPO) @ValidateNested({ each: true }) @Type(() => IndicacionDto) contenidoAdicional?: IndicacionDto[];
+  @ApiPropertyOptional({ maxLength: LARGO_MAX_COMENTARIO }) @IsOptional() @IsString() @MaxLength(LARGO_MAX_COMENTARIO) comentario?: string;
+}
+
+/** ADR-017 · Una ronda de revisión humana de la etapa. */
+export class RevisionEtapaDto {
+  @ApiProperty() ronda: number;
+  @ApiProperty({ enum: ['APROBADA', 'REHACER'] }) decision: string;
+  @ApiProperty({ type: RehacerEtapaDto, nullable: true, description: 'Lo pedido, solo al rehacer' }) indicaciones: RehacerEtapaDto | null;
+  @ApiProperty({ format: 'uuid' }) autorId: string;
+  @ApiProperty({ nullable: true, description: 'Nombre de quien decidió' }) autor: string | null;
+  @ApiProperty() creadoEn: string;
+}
+
 export class EtapaResultadoDto extends EtapaDto {
-  @ApiProperty({ nullable: true, description: 'Lo que guardó la etapa (p. ej. ResumenMaterial en RESUMEN_MATERIAL); en curso, su avance si lo guarda (PANTALLAS); si no, null' })
+  @ApiProperty({ nullable: true, description: 'Lo que guardó la etapa (p. ej. ResumenMaterial en RESUMEN_MATERIAL); en curso, su avance si lo guarda (PANTALLAS); esperando revisión, la propuesta a revisar; si no, null' })
   datos: unknown;
+  @ApiProperty({ type: [RevisionEtapaDto], description: 'ADR-017 · Historial de rondas, de la primera a la última' })
+  revisiones: RevisionEtapaDto[];
+  @ApiProperty({ description: 'ADR-017 · Si esta etapa acepta «Rehacer con indicaciones» (fase 1: etapas 1 a 3)' })
+  admiteIndicaciones: boolean;
 }
 
 /** HU-0703 · Qué narraciones regenerar. Por defecto, solo las desactualizadas (RN-07-1). */

@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.09 · 3 de diciembre de 2026**
+**Versión 1.10 · 3 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -474,8 +474,12 @@ Las 11 etapas están en `ETAPAS` (`packages/schema/src/generacion.ts`). Una etap
 3. Si falta el resultado de la etapa anterior, lanza un error claro (la etapa queda en ERROR sin llamar a la IA).
 4. Regístralo en `EJECUTORES` (`apps/worker/src/etapas/index.ts`).
 5. En la web, crea la vista del resultado y agrégala a `RESULTADOS` en `GeneracionScorm.tsx`. Lee los datos con `api.etapaGeneracion<T>(id, etapa)`. Con `enVivo: true` la vista se muestra sola mientras la etapa corre y recibe `clave` (el detalle de la etapa), que cambia con cada avance para volver a pedir los datos.
-6. Pruebas:
-   - worker: con `apps/worker/test/apoyo-generacion.ts`, que trae `escenario()`, `comoReal()` (proveedor «real» sobre salidas grabadas, con consumo) y `etapaDe()`;
+6. Revisión humana (ADR-017): al terminar, `crearGenerador` deja la etapa en `EN_REVISION` y detiene la generación hasta que la API recibe `aprobar` o `rehacer`; no hay que hacer nada en el ejecutor. Para que la etapa acepte «Rehacer con indicaciones»:
+   - agrégala a `ETAPAS_CON_INDICACIONES` (`@aptio/schema/generacion`);
+   - crea una versión nueva de su prompt con las variables `propuestaAnterior` e `indicaciones` dentro de `<propuesta_anterior>` e `<indicaciones_disenador>`, y pásalas con `...variablesRevision(ctx, anterior)` (`apps/worker/src/etapas/revision.ts`, que las neutraliza);
+   - al rehacer, `ctx.indicaciones` trae lo pedido y `ctx.anterior` la propuesta guardada (no llega `ctx.parcial`). Conviene mantener los ids de la propuesta anterior, porque el diseñador los cita.
+7. Pruebas:
+   - worker: con `apps/worker/test/apoyo-generacion.ts`, que trae `escenario()`, `comoReal()` (proveedor «real» sobre salidas grabadas, con consumo) y `etapaDe()`; `escenario().correr` usa `revisionHumana: false` para probar la etapa sola (la revisión se prueba en `generar.test.ts`);
    - unitarias de las reglas propias;
    - Playwright del CP.
 7. Documenta: esquema en OpenAPI (`EtapaResultado`), entrada en ESTADO y supuesto si aplica.
@@ -674,6 +678,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.10 | 03-12-2026 | Revisión humana en cada etapa (ADR-017, SUP-375): estado `EN_REVISION`, modelo `RevisionEtapa`, opción `revisionHumana` de `crearGenerador`, `ETAPAS_CON_INDICACIONES` y `variablesRevision` para los prompts (§12.1). |
 | 1.09 | 03-12-2026 | Cifrado del almacén configurable (ADR-016, SUP-374): `ALMACEN_CIFRADO`, `parametrosCifrado` y `cifradoEsperado` en `@aptio/almacen`. |
 | 1.08 | 03-12-2026 | Avance de la generación (SUP-373): `avanceGeneracion` en `@aptio/schema/generacion`, usado por el worker y por la API. |
 | 1.07 | 02-12-2026 | IA-17 v3 (SUP-372): `esquemaCurso` en `@aptio/ai`, `idsParaPrompt` y `pantallaModelo` en el worker, y `erroresCurso` nombra el campo que sobra. |

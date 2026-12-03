@@ -5053,6 +5053,113 @@ paths:
           $ref: '#/components/responses/NoEncontrado'
         '409':
           $ref: '#/components/responses/Conflicto'
+  /generaciones/{generacionId}/etapas/{etapa}/aprobar:
+    post:
+      tags:
+      - Generación
+      summary: Aprobar una etapa
+      operationId: post_generaciones_generacionId_etapas_etapa_aprobar
+      description: >-
+        ADR-017. La etapa que espera revisión (EN_REVISION) queda terminada, se guarda la ronda APROBADA y la generación
+        vuelve a la cola para seguir con la siguiente. Administración, diseño instruccional y producción. 409
+        ETAPA_SIN_REVISION si la etapa no espera revisión.
+      parameters:
+      - name: generacionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: etapa
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - RESUMEN_MATERIAL
+          - OBJETIVOS_ESTRUCTURA
+          - STORYBOARD_GUION
+          - PANTALLAS
+          - ILUSTRACIONES
+          - VOZ_ES
+          - BOCA
+          - SUBTITULOS
+          - VERSION_EN
+          - CONTROL_CALIDAD
+          - PAQUETE
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Generacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+  /generaciones/{generacionId}/etapas/{etapa}/rehacer:
+    post:
+      tags:
+      - Generación
+      summary: Rehacer una etapa con indicaciones
+      operationId: post_generaciones_generacionId_etapas_etapa_rehacer
+      description: >-
+        ADR-017. Vuelve a correr la etapa que espera revisión con lo que pide la persona (conservar, quitar, agregar o
+        ampliar, contenido adicional y comentario) y la propuesta anterior; al terminar, se detiene otra vez para
+        revisión. Fase 1: etapas 1 a 3 (en las demás, 422 REHACER_NO_DISPONIBLE). 422 INDICACIONES_NO_VALIDAS o
+        INDICACIONES_CONTRADICTORIAS; 409 ETAPA_SIN_REVISION o REHECHOS_AGOTADOS (5 rondas).
+      parameters:
+      - name: generacionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: etapa
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - RESUMEN_MATERIAL
+          - OBJETIVOS_ESTRUCTURA
+          - STORYBOARD_GUION
+          - PANTALLAS
+          - ILUSTRACIONES
+          - VOZ_ES
+          - BOCA
+          - SUBTITULOS
+          - VERSION_EN
+          - CONTROL_CALIDAD
+          - PAQUETE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RehacerEtapa'
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Generacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /generaciones/{generacionId}/continuar:
     post:
       tags:
@@ -14142,9 +14249,11 @@ components:
           default: 40
     EstadoTrabajo:
       type: string
+      description: EN_REVISION (ADR-017) es una etapa terminada que espera la revisión de una persona, con la generación detenida.
       enum:
       - EN_COLA
       - EN_CURSO
+      - EN_REVISION
       - COMPLETADO
       - ERROR
       - CANCELADO
@@ -14187,6 +14296,9 @@ components:
           nullable: true
         costoUsd:
           type: number
+        rondas:
+          type: integer
+          description: ADR-017 · Rondas de revisión humana de la etapa (aprobar o rehacer)
     EtapaResultado:
       allOf:
       - $ref: '#/components/schemas/Etapa'
@@ -14205,6 +14317,87 @@ components:
             - $ref: '#/components/schemas/GuionCurso'
             - $ref: '#/components/schemas/PantallasCurso'
             - type: object
+          revisiones:
+            type: array
+            description: ADR-017 · Historial de rondas de revisión, de la primera a la última
+            items:
+              $ref: '#/components/schemas/RevisionEtapa'
+          admiteIndicaciones:
+            type: boolean
+            description: ADR-017 · Si la etapa acepta «Rehacer con indicaciones» (fase 1, etapas 1 a 3)
+    Indicacion:
+      type: object
+      required:
+      - texto
+      properties:
+        ref:
+          type: string
+          maxLength: 60
+          example: p04
+          description: Elemento al que apunta (pantalla, objetivo o idea)
+        texto:
+          type: string
+          maxLength: 1000
+    RehacerEtapa:
+      type: object
+      description: >-
+        ADR-017 · Lo que pide la persona al rehacer una etapa. Hasta 20 indicaciones por campo. Al menos una indicación
+        o un comentario (422 INDICACIONES_NO_VALIDAS); el mismo elemento o texto en conservar y quitar responde 422
+        INDICACIONES_CONTRADICTORIAS.
+      properties:
+        conservar:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Indicacion'
+        quitar:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Indicacion'
+        agregar:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Indicacion'
+        contenidoAdicional:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Indicacion'
+        comentario:
+          type: string
+          maxLength: 2000
+    RevisionEtapa:
+      type: object
+      required:
+      - ronda
+      - decision
+      - autorId
+      - creadoEn
+      properties:
+        ronda:
+          type: integer
+        decision:
+          type: string
+          enum:
+          - APROBADA
+          - REHACER
+        indicaciones:
+          type: object
+          nullable: true
+          description: Lo pedido (RehacerEtapa), solo al rehacer
+          allOf:
+          - $ref: '#/components/schemas/RehacerEtapa'
+        autorId:
+          type: string
+          format: uuid
+        autor:
+          type: string
+          nullable: true
+        creadoEn:
+          type: string
+          format: date-time
     EstructuraCurso:
       type: object
       description: >-

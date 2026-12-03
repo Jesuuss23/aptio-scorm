@@ -1,0 +1,150 @@
+// ADR-017 · Revisión humana al terminar cada etapa: la generación no sigue hasta que una persona aprueba. En las etapas
+// 1 a 3 también puede pedir que se rehaga con indicaciones (conservar, quitar, agregar o ampliar, contenido adicional y
+// un comentario). Las contradicciones exactas (lo mismo en Conservar y en Quitar) se avisan antes de enviar.
+import {
+  CAMPOS_INDICACIONES, type CampoIndicaciones, contradiccionesIndicaciones, type Etapa, erroresIndicaciones, type IndicacionEtapa,
+  type IndicacionesEtapa, LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_INDICACIONES_POR_CAMPO, MAX_RONDAS_REHACER, NOMBRE_CAMPO_INDICACIONES,
+  NOMBRE_ETAPA, normalizarIndicaciones,
+} from '@aptio/schema/generacion';
+import { useEffect, useState } from 'react';
+import { api, ErrorApi, type Generacion, type RevisionEtapa as Ronda } from '../api';
+
+/** Qué se escribe en cada grupo; la referencia apunta a un elemento de la propuesta (p04, obj-2, t05). */
+const AYUDA: Record<CampoIndicaciones, string> = {
+  conservar: 'Lo que está bien y no debe cambiar.',
+  quitar: 'Lo que sobra o no aplica.',
+  agregar: 'Lo que falta o hay que desarrollar más.',
+  contenidoAdicional: 'Datos, ejemplos o fuentes que la IA debe usar.',
+};
+
+type Filas = Record<CampoIndicaciones, IndicacionEtapa[]>;
+const vacias = (): Filas => ({ conservar: [], quitar: [], agregar: [], contenidoAdicional: [] });
+
+function resumenRonda(r: Ronda): string {
+  if (r.decision === 'APROBADA') return 'Aprobada';
+  const i = r.indicaciones ?? {};
+  const partes = CAMPOS_INDICACIONES.flatMap((c) => (i[c]?.length ? [`${NOMBRE_CAMPO_INDICACIONES[c]}: ${i[c]!.length}`] : []));
+  if (i.comentario) partes.push('con comentario');
+  return `Rehacer${partes.length ? ` · ${partes.join(' · ')}` : ''}`;
+}
+
+export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: {
+  generacionId: string;
+  etapa: Etapa;
+  /** Quien puede generar decide; los demás ven que la etapa espera revisión. */
+  puedeDecidir: boolean;
+  alDecidir: (g: Generacion) => void;
+}) {
+  const [revisiones, setRevisiones] = useState<Ronda[]>([]);
+  const [admite, setAdmite] = useState(false);
+  const [pidiendo, setPidiendo] = useState(false);
+  const [filas, setFilas] = useState<Filas>(vacias);
+  const [comentario, setComentario] = useState('');
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    api.etapaGeneracion(generacionId, etapa).then((e) => {
+      setRevisiones(e.revisiones ?? []);
+      setAdmite(Boolean(e.admiteIndicaciones));
+    }, () => undefined);
+  }, [generacionId, etapa]);
+
+  const rehechas = revisiones.filter((r) => r.decision === 'REHACER').length;
+  const quedan = MAX_RONDAS_REHACER - rehechas;
+  const indicaciones: IndicacionesEtapa = normalizarIndicaciones({ ...filas, comentario });
+  const choques = contradiccionesIndicaciones(indicaciones);
+
+  async function decidir(hacer: () => Promise<Generacion>, mensajeError: string) {
+    setOcupado(true);
+    setError('');
+    try {
+      alDecidir(await hacer());
+    } catch (e) {
+      setError(e instanceof ErrorApi ? e.message : mensajeError);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  function rehacer() {
+    const errores = erroresIndicaciones(indicaciones);
+    if (errores.length) return setError(errores[0]!);
+    if (choques.length) return setError(`Las indicaciones se contradicen: ${choques.join('; ')}`);
+    void decidir(() => api.rehacerEtapa(generacionId, etapa, indicaciones), 'No se pudo pedir que se rehaga');
+  }
+
+  const cambiar = (campo: CampoIndicaciones, n: number, cambio: Partial<IndicacionEtapa>) =>
+    setFilas({ ...filas, [campo]: filas[campo].map((x, i) => (i === n ? { ...x, ...cambio } : x)) });
+
+  return (
+    <section className="revision-etapa" aria-label={`Revisión de ${NOMBRE_ETAPA[etapa]}`}>
+      <h3>Tu revisión</h3>
+      <p className="sec">
+        La generación sigue cuando apruebes esta etapa.{admite ? ' Si algo no te convence, pide que se rehaga con tus indicaciones.' : ' En esta etapa por ahora solo se aprueba; los ajustes se hacen después en su vista o en el editor.'}
+      </p>
+      {revisiones.length ? (
+        <ol className="rondas-revision" aria-label="Rondas de revisión">
+          {revisiones.map((r) => (
+            <li key={r.ronda}><span className="num">Ronda {r.ronda}</span> · {resumenRonda(r)}{r.autor ? ` · ${r.autor}` : ''}</li>
+          ))}
+        </ol>
+      ) : null}
+      {error ? <div className="nota error" role="alert">{error}</div> : null}
+      {puedeDecidir ? (
+        <>
+          <div className="acciones-form">
+            <button className={pidiendo ? 'boton' : 'boton primario'} type="button" disabled={ocupado} onClick={() => void decidir(() => api.aprobarEtapa(generacionId, etapa), 'No se pudo aprobar')}>
+              Aprobar y continuar
+            </button>
+            {admite && !pidiendo ? (
+              <button className="boton" type="button" disabled={ocupado || quedan <= 0} onClick={() => setPidiendo(true)}>Rehacer con indicaciones</button>
+            ) : null}
+            {admite ? <span className="sec">{quedan > 0 ? `Puedes rehacerla ${quedan} ${quedan === 1 ? 'vez más' : 'veces más'}.` : 'Ya no quedan rondas: apruébala y ajústala a mano.'}</span> : null}
+          </div>
+          {admite && pidiendo ? (
+            <form className="indicaciones-etapa" aria-label="Indicaciones para rehacer" onSubmit={(ev) => { ev.preventDefault(); rehacer(); }}>
+              {CAMPOS_INDICACIONES.map((campo) => (
+                <fieldset key={campo} className="grupo-indicaciones">
+                  <legend>{NOMBRE_CAMPO_INDICACIONES[campo]}</legend>
+                  <p className="sec">{AYUDA[campo]}</p>
+                  {filas[campo].map((x, n) => (
+                    <div key={n} className="fila-indicacion">
+                      <label className="campo">
+                        Elemento (opcional)
+                        <input value={x.ref ?? ''} maxLength={60} placeholder="p04" onChange={(ev) => cambiar(campo, n, { ref: ev.target.value })}
+                          aria-label={`${NOMBRE_CAMPO_INDICACIONES[campo]} ${n + 1}: elemento`} />
+                      </label>
+                      <label className="campo">
+                        Indicación
+                        <textarea rows={2} value={x.texto} maxLength={LARGO_MAX_INDICACION} onChange={(ev) => cambiar(campo, n, { texto: ev.target.value })}
+                          aria-label={`${NOMBRE_CAMPO_INDICACIONES[campo]} ${n + 1}: indicación`} />
+                      </label>
+                      <button className="boton" type="button" aria-label={`Quitar ${NOMBRE_CAMPO_INDICACIONES[campo]} ${n + 1}`}
+                        onClick={() => setFilas({ ...filas, [campo]: filas[campo].filter((_, i) => i !== n) })}>Quitar</button>
+                    </div>
+                  ))}
+                  <button className="boton" type="button" disabled={filas[campo].length >= MAX_INDICACIONES_POR_CAMPO} aria-label={`Añadir indicación a ${NOMBRE_CAMPO_INDICACIONES[campo]}`}
+                    onClick={() => setFilas({ ...filas, [campo]: [...filas[campo], { texto: '' }] })}>
+                    Añadir indicación
+                  </button>
+                </fieldset>
+              ))}
+              <label className="campo">
+                Comentario general
+                <textarea rows={3} value={comentario} maxLength={LARGO_MAX_COMENTARIO} onChange={(ev) => setComentario(ev.target.value)} />
+              </label>
+              {choques.length ? (
+                <div className="nota aviso" role="status">Las indicaciones se contradicen: {choques.join('; ')}. Corrígelas antes de enviar.</div>
+              ) : null}
+              <div className="acciones-form">
+                <button className="boton primario" type="submit" disabled={ocupado || choques.length > 0}>Rehacer con estas indicaciones</button>
+                <button className="boton" type="button" disabled={ocupado} onClick={() => { setPidiendo(false); setFilas(vacias()); setComentario(''); setError(''); }}>Descartar</button>
+              </div>
+            </form>
+          ) : null}
+        </>
+      ) : <p className="sec">Espera a que el equipo de producción la apruebe.</p>}
+    </section>
+  );
+}

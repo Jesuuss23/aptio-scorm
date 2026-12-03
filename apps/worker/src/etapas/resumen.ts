@@ -5,6 +5,10 @@ import { type PaginaMaterial, paginasParaPrompt, textoSeguro } from '@aptio/ai';
 import type { Prisma } from '@aptio/db';
 import type { ActaOmitidos, DecisionTema, IdeaClave, ResumenMaterial, TemaMaterial } from '@aptio/schema/generacion';
 import type { ContextoEtapa, EjecutorEtapa } from '../generar.js';
+import { variablesRevision } from './revision.js';
+
+/** IA-02 v2 (ADR-017): recibe la clasificación anterior y las indicaciones del diseñador al rehacer. */
+export const VERSION_PROMPT_CLASIFICACION = 'v2';
 
 interface TemaIa {
   id: string;
@@ -149,10 +153,17 @@ export const resumirMaterial: EjecutorEtapa = async (ctx: ContextoEtapa) => {
     return { texto: `Sin documento: la estructura parte del tema «${temaEscrito ?? proyecto.nombre}»`, datos: vacio };
   }
 
+  // ADR-017 · Al rehacer con indicaciones se corrige la propuesta anterior: el mapa de temas se mantiene (los ids que
+  // cita el diseñador siguen valiendo) y solo se vuelve a clasificar y a resumir lo que cambió.
+  const previo = ctx.indicaciones ? (ctx.anterior as ResumenMaterial | undefined) : undefined;
+  const reutilizable = !!previo?.temas?.length && previo.temas.every((t) => documentos.some((d) => d.m.id === t.materialId));
+
   // 1 · IA-01: mapa de temas de cada documento. Con varios documentos, los ids llevan el prefijo del documento.
   const observaciones: string[] = [];
-  const temas: (TemaIa & { materialId: string })[] = [];
-  for (const [k, d] of documentos.entries()) {
+  const temas: (TemaIa & { materialId: string })[] = reutilizable
+    ? previo!.temas.map((t) => ({ id: t.id, materialId: t.materialId, titulo: t.titulo, resumen: t.resumen, paginas: t.paginas, peso: t.peso, tipoContenido: t.tipoContenido }))
+    : [];
+  for (const [k, d] of (reutilizable ? [] : documentos).entries()) {
     const { rango, texto } = paginasParaPrompt(d.paginas);
     const r = await ctx.ia<MapaIa>('IA-01', {
       ...comunes, proyecto: datosProyecto,
@@ -165,7 +176,12 @@ export const resumirMaterial: EjecutorEtapa = async (ctx: ContextoEtapa) => {
 
   // 2 · IA-02: qué entra en la cápsula, con motivo.
   const mapa = temas.map(({ materialId: _m, ...t }) => t);
-  const c = await ctx.ia<ClasificacionIa>('IA-02', { ...comunes, proyecto: datosProyecto, mapaTemas: mapa }, estricto ? { validarExtra: revisarClasificacion(mapa) } : {});
+  const clasificacionAnterior = previo?.temas?.map(({ id, decision, motivo }) => ({ temaId: id, decision, motivo }));
+  const c = await ctx.ia<ClasificacionIa>(
+    'IA-02',
+    { ...comunes, proyecto: datosProyecto, mapaTemas: mapa, ...variablesRevision(ctx, clasificacionAnterior) },
+    { version: VERSION_PROMPT_CLASIFICACION, ...(estricto ? { validarExtra: revisarClasificacion(mapa) } : {}) },
+  );
   observaciones.push(...(c.datos.observaciones ?? []));
   const clasificados: TemaMaterial[] = temas.map((t) => {
     const x = c.datos.clasificacion.find((y) => y.temaId === t.id);
@@ -177,7 +193,10 @@ export const resumirMaterial: EjecutorEtapa = async (ctx: ContextoEtapa) => {
 
   // 3 · IA-03: ideas clave de cada tema conservado, solo con las páginas del tema.
   const conservados = clasificados.filter((t) => t.decision === 'conservar');
+  const yaResumido = (t: TemaMaterial) =>
+    reutilizable && previo!.temas.some((x) => x.id === t.id && x.decision === 'conservar') && previo!.ideas.some((i) => i.temaId === t.id);
   const resumenes = await enParalelo(conservados, PARALELO, async (t) => {
+    if (yaResumido(t)) return previo!.ideas.filter((i) => i.temaId === t.id);
     const d = documentos.find((x) => x.m.id === t.materialId)!;
     const { rango, texto } = paginasParaPrompt(d.paginas.filter((p) => t.paginas.includes(p.n)));
     const r = await ctx.ia<ResumenIa>('IA-03', {
