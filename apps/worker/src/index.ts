@@ -1,5 +1,6 @@
 // Worker de Aptio SCORM: un consumidor por cola (ia, voz, media, export).
 // Variables del worker y, como respaldo, las de packages/db (DATABASE_URL), igual que la API.
+import './arranque-node.js';
 import { config } from 'dotenv';
 config({ path: ['.env', '../../packages/db/.env'], quiet: true });
 import {

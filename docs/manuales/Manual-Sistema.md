@@ -327,6 +327,8 @@ sudo corepack enable && corepack prepare pnpm@10.28.0 --activate
 sudo npm i -g pm2
 ```
 
+**Node 22 o superior es obligatorio.** Con un Node anterior el worker no arranca y deja en el registro «El worker necesita Node 22 o superior…» (antes arrancaba y fallaba al leer un PDF con «Promise.withResolvers is not a function»). Si actualizas Node en un servidor que ya tenía los procesos, vuelve a crearlos, porque PM2 guarda la ruta del Node con el que se iniciaron: `pm2 delete ecosystem.config.cjs && pm2 start ecosystem.config.cjs && pm2 save`, y comprueba con `pm2 describe aptio-worker` que diga la versión nueva.
+
 Rhubarb Lip Sync 1.13.0 (boca del personaje): instala el binario de Linux de su página de versiones en GitHub, verifica su SHA-256 contra el que usa `docker/worker.Dockerfile` y apunta `RHUBARB_PATH` a él.
 
 ### A.3 PostgreSQL
@@ -1127,7 +1129,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
-| 1.08 | 03-12-2026 | `ALMACEN_CIFRADO` (ADR-016): el VPS puede usar Backblaze B2 u otro almacén compatible con S3 sin KMS, con cifrado AES256 del proveedor (A.1 y A.5). |
+| 1.08 | 03-12-2026 | `ALMACEN_CIFRADO` (ADR-016): el VPS puede usar Backblaze B2 u otro almacén compatible con S3 sin KMS, con cifrado AES256 del proveedor (A.1 y A.5). El worker no arranca con Node anterior a 22 y dice cómo recrear los procesos de PM2 (A.2). |
 | 1.07 | 02-12-2026 | La corrección de alineación usa IA-17 v3: recibe los ids ocupados y los siguientes libres, una pantalla modelo y el esquema de la pantalla. |
 | 1.06 | 02-12-2026 | Gemini (Google) como alternativa de texto por tarea (ADR-015) y `GEMINI_API_KEY` entre las llaves comunes de la nube. |
 | 1.05 | 02-12-2026 | La etapa 2 «Objetivos y estructura» usa IA-04 v3 y cada tarea de IA envía su esquema de salida al modelo. |
