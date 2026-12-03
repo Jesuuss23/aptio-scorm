@@ -1,4 +1,4 @@
-// HU-1403 · Operaciones de S3 de las copias: listar, copiar entre buckets con el cifrado KMS, subir un archivo y
+// HU-1403 · Operaciones de S3 de las copias: listar, copiar entre buckets con el cifrado del almacén, subir un archivo y
 // borrar una carpeta. Sirven igual con LocalStack (local y CI) y con S3 real.
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -6,6 +6,7 @@ import {
   CopyObjectCommand, CreateBucketCommand, DeleteBucketCommand, DeleteObjectsCommand, GetObjectCommand, HeadBucketCommand, ListObjectsV2Command,
   PutObjectCommand, type S3Client,
 } from '@aws-sdk/client-s3';
+import { type ConfigAlmacen, parametrosCifrado } from '@aptio/almacen';
 
 export interface Objeto {
   clave: string;
@@ -43,34 +44,36 @@ export async function asegurarBucket(s3: S3Client, bucket: string): Promise<void
   }
 }
 
-const cifrado = (claveKms: string) => ({ ServerSideEncryption: 'aws:kms' as const, SSEKMSKeyId: claveKms });
+/** ADR-016 · Los respaldos se cifran igual que el almacén (KMS, AES256 del proveedor o nada, según ALMACEN_CIFRADO). */
+export type CifradoRespaldo = Pick<ConfigAlmacen, 'cifrado' | 'claveKms'>;
+const cifrado = (c: CifradoRespaldo) => parametrosCifrado(c).params;
 
-/** Copia objetos de un bucket a otro, de 8 en 8, con el cifrado KMS. `destino` da la clave nueva. */
+/** Copia objetos de un bucket a otro, de 8 en 8, con el cifrado del almacén. `destino` da la clave nueva. */
 export async function copiar(
-  s3: S3Client, origen: string, destino: string, objetos: Objeto[], claveDestino: (clave: string) => string, claveKms: string,
+  s3: S3Client, origen: string, destino: string, objetos: Objeto[], claveDestino: (clave: string) => string, cifradoDestino: CifradoRespaldo,
 ): Promise<void> {
   let i = 0;
   const hilo = async () => {
     while (i < objetos.length) {
       const o = objetos[i++]!;
       await s3.send(new CopyObjectCommand({
-        Bucket: destino, Key: claveDestino(o.clave), CopySource: `${origen}/${o.clave.split('/').map(encodeURIComponent).join('/')}`, ...cifrado(claveKms),
+        Bucket: destino, Key: claveDestino(o.clave), CopySource: `${origen}/${o.clave.split('/').map(encodeURIComponent).join('/')}`, ...cifrado(cifradoDestino),
       }));
     }
   };
   await Promise.all(Array.from({ length: Math.min(8, objetos.length) }, hilo));
 }
 
-export async function subirArchivo(s3: S3Client, bucket: string, clave: string, ruta: string, claveKms: string): Promise<number> {
+export async function subirArchivo(s3: S3Client, bucket: string, clave: string, ruta: string, c: CifradoRespaldo): Promise<number> {
   const { size } = await stat(ruta);
   await s3.send(new PutObjectCommand({
-    Bucket: bucket, Key: clave, Body: createReadStream(ruta), ContentLength: size, ContentType: 'application/octet-stream', ...cifrado(claveKms),
+    Bucket: bucket, Key: clave, Body: createReadStream(ruta), ContentLength: size, ContentType: 'application/octet-stream', ...cifrado(c),
   }));
   return size;
 }
 
-export async function subirTexto(s3: S3Client, bucket: string, clave: string, texto: string, claveKms: string): Promise<number> {
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: clave, Body: texto, ContentType: 'application/json', ...cifrado(claveKms) }));
+export async function subirTexto(s3: S3Client, bucket: string, clave: string, texto: string, c: CifradoRespaldo): Promise<number> {
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: clave, Body: texto, ContentType: 'application/json', ...cifrado(c) }));
   return Buffer.byteLength(texto);
 }
 

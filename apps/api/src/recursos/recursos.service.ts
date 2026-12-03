@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { PERMITIDOS, sanearSvg, SvgNoValido, VIGENCIA_URL_S, verificarContenido } from '@aptio/almacen';
+import { cifradoEsperado, PERMITIDOS, sanearSvg, SvgNoValido, VIGENCIA_URL_S, verificarContenido } from '@aptio/almacen';
 import type { Prisma, Recurso } from '@aptio/db';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
@@ -113,7 +113,11 @@ export class RecursosService {
       return rechazo(codigo, mensaje, detalles);
     };
 
-    if (info.cifrado !== 'aws:kms') throw await descartar('SIN_CIFRADO', 'El archivo no quedó cifrado con KMS', { cifrado: info.cifrado ?? null });
+    // ADR-016: se exige el cifrado del modo configurado (aws:kms con kms, AES256 con sse; nada con ninguno).
+    const esperado = cifradoEsperado(this.almacen.config.cifrado);
+    if (esperado && info.cifrado !== esperado) {
+      throw await descartar('SIN_CIFRADO', `El archivo no quedó cifrado (${esperado === 'aws:kms' ? 'KMS' : 'AES256'})`, { cifrado: info.cifrado ?? null, esperado });
+    }
     if (info.bytes > permitido.maxBytes) {
       throw await descartar('ARCHIVO_GRANDE', `El archivo supera ${permitido.maxBytes / MB} MB para este tipo`, { bytes: info.bytes });
     }

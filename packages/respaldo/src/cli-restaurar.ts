@@ -31,7 +31,7 @@ if (!args.cuando) {
 const almacen = new Almacen(configDesdeEnv());
 try {
   const r = await restaurarRespaldo({
-    s3: almacen.s3, claveKms: almacen.config.claveKms, bucketRespaldos: bucketRespaldosDesdeEnv(), cuando: args.cuando,
+    s3: almacen.s3, cifrado: almacen.config, bucketRespaldos: bucketRespaldosDesdeEnv(), cuando: args.cuando,
     destino: { ...(args.base ? { databaseUrl: args.base } : {}), ...(args.bucket ? { bucket: args.bucket } : {}) },
     enUso: { ...(process.env.DATABASE_URL ? { databaseUrl: process.env.DATABASE_URL } : {}), bucket: almacen.config.bucket },
   });
