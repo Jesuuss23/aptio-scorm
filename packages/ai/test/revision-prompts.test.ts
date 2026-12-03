@@ -19,3 +19,19 @@ describe('prompts de las etapas 1 a 3 con indicaciones del diseñador', () => {
     expect(p.usuario).toContain('<indicaciones_disenador>\n(ninguna)\n</indicaciones_disenador>');
   });
 });
+
+describe('IA-21 · verificación de las indicaciones (fase 2)', () => {
+  it('pone las indicaciones numeradas, las dos propuestas y el contexto en sus bloques', () => {
+    const p = armarPrompt('IA-21', {
+      cliente: { nombre: 'Minera Andina' }, etapa: 'Objetivos y estructura', indicaciones: '1. Quitar [p04]: la historia',
+      propuestaAnterior: '{"a":1}', propuestaNueva: '{"a":2}', contexto: '{"objetivos":[]}',
+    }, 'v1');
+    expect(p).toMatchObject({ tarea: 'IA-21', version: 'v1', variableModelo: 'ANTHROPIC_MODEL_TEXTO', maxTokens: 4000 });
+    expect(p.usuario).toContain('la etapa «Objetivos y estructura»');
+    expect(p.usuario).toContain('<indicaciones_disenador>\n1. Quitar [p04]: la historia\n</indicaciones_disenador>');
+    expect(p.usuario).toContain('<propuesta_anterior>\n{"a":1}\n</propuesta_anterior>');
+    expect(p.usuario).toContain('<propuesta_nueva>\n{"a":2}\n</propuesta_nueva>');
+    expect(p.usuario).toContain('{"objetivos":[]}');
+    expect(p.sistema).toContain('Minera Andina');
+  });
+});

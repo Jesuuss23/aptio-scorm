@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aulaseducativas.local/esquemas/ia/IA-21.json",
+  "title": "IA-21 · Verificación de las indicaciones del diseñador (salida)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "resumen": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "recomendacion": { "enum": ["aprobar", "revisar", "rehacer"] },
+    "indicaciones": {
+      "type": "array",
+      "maxItems": 81,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "numero": { "type": "integer", "minimum": 1 },
+          "estado": { "enum": ["cumplida", "parcial", "no_cumplida"] },
+          "explicacion": { "type": "string", "minLength": 1, "maxLength": 400 }
+        },
+        "required": ["numero", "estado", "explicacion"]
+      }
+    },
+    "contradicciones": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tipo": { "enum": ["objetivos", "material", "indicaciones", "reglas"] },
+          "descripcion": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "numero": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["tipo", "descripcion"]
+      }
+    },
+    "mejoras": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "descripcion": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "ref": { "type": "string", "minLength": 1, "maxLength": 60 }
+        },
+        "required": ["descripcion"]
+      }
+    }
+  },
+  "required": ["resumen", "recomendacion", "indicaciones", "contradicciones", "mejoras"]
+}

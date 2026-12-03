@@ -2,7 +2,7 @@
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
-import type { Etapa, EstadoTrabajo, IndicacionesEtapa } from '@aptio/schema/generacion';
+import type { Etapa, EstadoTrabajo, IndicacionesEtapa, VerificacionEtapa } from '@aptio/schema/generacion';
 import type { OperacionPatch } from '@aptio/schema/patch';
 import type { MarcadorVideo } from '@aptio/schema/marcadores';
 import type { EstadoTraduccion } from '@aptio/schema/traduccion';
@@ -267,6 +267,8 @@ export interface RevisionEtapa {
   autorId: string;
   autor: string | null;
   creadoEn: string;
+  /** ADR-017 · Fase 2: informe de la IA revisora después de rehacer. */
+  verificacion?: VerificacionEtapa | null;
 }
 /** Resultado de una etapa con su historial de revisión. */
 export type ResultadoEtapa<T> = EtapaGeneracion & { datos: T | null; revisiones?: RevisionEtapa[]; admiteIndicaciones?: boolean };

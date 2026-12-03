@@ -46,6 +46,7 @@ pnpm --filter @aptio/schema validar packages/ai/casos/loto/curso-esperado-es.jso
 | 10 · Calidad | `10-IA-12-calidad.json` | 5 observaciones (1 alta) |
 | Bajo pedido | `X-IA-16-…`, `X-IA-17-…`, `X-IA-18-…` | Sincronizar con la voz, propuestas de retoque de p05 (más visual, menos texto, actividad, 3 variantes y libre; HU-0504, IA-16 v2), corregir las 2 alertas de alineación con 2 preguntas nuevas en p28 (HU-1002, IA-17 v2), extraer kit |
 | Plataforma | `X-IA-19-seo-ia.json` | HU-1513 · No es del curso LOTO: propuestas de contenido para el sitio comercial (1 página y 2 preguntas frecuentes), para el modo simulado de «SEO para IA» |
+| Revisión por etapas | `X-IA-21-verificacion-resumen.json` | ADR-017, fase 2 · Informe de la IA revisora después de rehacer la etapa 1 con «Quitar [t16]» y el comentario «Más corto»: una indicación cumplida, otra en parte, una contradicción y dos mejoras |
 | Resultado | `curso-esperado-es.json` | Curso completo en español (30 pantallas, 68 recursos) que **valida** contra el esquema v0.2 |
 
 La versión en inglés completa no está escrita a mano: el caso cubre las pantallas 1 a 6 para probar el flujo de traducción. En modo simulado, el resto de los textos en inglés se completa con el prefijo `[EN] ` para que el validador bilingüe pueda correr.

@@ -1,0 +1,15 @@
+{
+  "resumen": "Quitaste el tema de registros y la propuesta lo dejó fuera; el acta ya lo explica. El comentario se cumplió en parte: la cápsula bajó a 13 minutos, todavía sobre la meta de 10.",
+  "recomendacion": "revisar",
+  "indicaciones": [
+    { "numero": 1, "estado": "cumplida", "explicacion": "El tema t16 «Registros y anexos» pasó de conservar a omitir y figura en el acta con su motivo." },
+    { "numero": 2, "estado": "parcial", "explicacion": "Los minutos estimados bajaron de 15 a 13, pero siguen por encima de la meta de 10 minutos." }
+  ],
+  "contradicciones": [
+    { "tipo": "objetivos", "descripcion": "Sin t16, ningún tema conservado explica dónde se anota el bloqueo, y el paso 6 del procedimiento (t09) lo menciona.", "numero": 1 }
+  ],
+  "mejoras": [
+    { "descripcion": "Pasar t05 «Responsabilidades» a complementario para acercarse a los 10 minutos.", "ref": "t05" },
+    { "descripcion": "Conservar de t16 solo la idea de la tarjeta de bloqueo, para que el paso 6 no quede sin explicar.", "ref": "t16" }
+  ]
+}

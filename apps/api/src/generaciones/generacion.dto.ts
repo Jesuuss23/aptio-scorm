@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ETAPAS, ESTADOS_TRABAJO } from '@aptio/schema/generacion';
+import { ETAPAS, ESTADOS_TRABAJO, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
@@ -65,6 +65,8 @@ export class RevisionEtapaDto {
   @ApiProperty({ format: 'uuid' }) autorId: string;
   @ApiProperty({ nullable: true, description: 'Nombre de quien decidió' }) autor: string | null;
   @ApiProperty() creadoEn: string;
+  @ApiProperty({ type: Object, nullable: true, description: 'ADR-017 · Fase 2: informe de la IA revisora (IA-21) después de rehacer; null al aprobar o si todavía no se rehízo. Ver VerificacionEtapa en el contrato' })
+  verificacion: VerificacionEtapa | null;
 }
 
 export class EtapaResultadoDto extends EtapaDto {

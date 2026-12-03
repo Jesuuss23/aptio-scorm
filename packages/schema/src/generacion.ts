@@ -150,6 +150,63 @@ export function indicacionesParaPrompt(i: IndicacionesEtapa | undefined): string
   return lineas.join('\n');
 }
 
+// ---------- Verificación por IA de las indicaciones (ADR-017, fase 2, IA-21) ----------
+
+export type CampoIndicacion = CampoIndicaciones | 'comentario';
+/** Una indicación numerada, tal como se envía a la IA revisora (el comentario cuenta como una más). */
+export interface IndicacionNumerada {
+  numero: number;
+  campo: CampoIndicacion;
+  ref?: string;
+  texto: string;
+}
+
+export const ESTADOS_CUMPLIMIENTO = ['cumplida', 'parcial', 'no_cumplida', 'sin_dato'] as const;
+export type EstadoCumplimiento = (typeof ESTADOS_CUMPLIMIENTO)[number];
+export const NOMBRE_CUMPLIMIENTO: Record<EstadoCumplimiento, string> = {
+  cumplida: 'Cumplida', parcial: 'Cumplida en parte', no_cumplida: 'No cumplida', sin_dato: 'Sin revisar',
+};
+export type RecomendacionVerificacion = 'aprobar' | 'revisar' | 'rehacer';
+export const NOMBRE_RECOMENDACION: Record<RecomendacionVerificacion, string> = {
+  aprobar: 'Se puede aprobar', revisar: 'Revisa los puntos marcados antes de aprobar', rehacer: 'Conviene otra ronda con indicaciones',
+};
+export const TIPOS_CONTRADICCION = ['objetivos', 'material', 'indicaciones', 'reglas'] as const;
+export type TipoContradiccion = (typeof TIPOS_CONTRADICCION)[number];
+export const NOMBRE_CONTRADICCION: Record<TipoContradiccion, string> = {
+  objetivos: 'Con los objetivos', material: 'Con el material', indicaciones: 'Entre tus indicaciones', reglas: 'Con las reglas de la etapa',
+};
+
+/** Lo que guarda la ronda de «rehacer» después de que la IA revisora compara la propuesta nueva con lo pedido. */
+export type VerificacionEtapa =
+  | {
+    estado: 'lista';
+    resumen: string;
+    recomendacion: RecomendacionVerificacion;
+    indicaciones: (IndicacionNumerada & { estado: EstadoCumplimiento; explicacion: string })[];
+    contradicciones: { tipo: TipoContradiccion; descripcion: string; numero?: number }[];
+    mejoras: { descripcion: string; ref?: string }[];
+    costoUsd: number;
+  }
+  | { estado: 'error'; mensaje: string; costoUsd: number };
+
+/** Numera las indicaciones en el orden en que se muestran (Conservar, Quitar, Agregar, Contenido adicional, Comentario). */
+export function numerarIndicaciones(i: IndicacionesEtapa | undefined): IndicacionNumerada[] {
+  if (!i) return [];
+  const lista: IndicacionNumerada[] = [];
+  for (const campo of CAMPOS_INDICACIONES) {
+    for (const x of i[campo] ?? []) lista.push({ numero: lista.length + 1, campo, ...(x.ref ? { ref: x.ref } : {}), texto: x.texto });
+  }
+  if (i.comentario) lista.push({ numero: lista.length + 1, campo: 'comentario', texto: i.comentario });
+  return lista;
+}
+
+/** Texto para el prompt de IA-21: una línea numerada por indicación, sin saltos dentro. */
+export function indicacionesNumeradasParaPrompt(lista: IndicacionNumerada[]): string {
+  const linea = (t: string) => t.replace(/[\r\n]+/g, ' ');
+  const nombre = (c: CampoIndicacion) => (c === 'comentario' ? 'Comentario' : NOMBRE_CAMPO_INDICACIONES[c]);
+  return lista.map((x) => `${x.numero}. ${nombre(x.campo)}${x.ref ? ` [${linea(x.ref)}]` : ''}: ${linea(x.texto)}`).join('\n') || '(ninguna)';
+}
+
 // ---------- Etapa 1 · Leer y resumir (HU-0402) ----------
 
 export type DecisionTema = 'conservar' | 'complementario' | 'omitir';

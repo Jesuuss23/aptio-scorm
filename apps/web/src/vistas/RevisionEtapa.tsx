@@ -1,10 +1,12 @@
 // ADR-017 · Revisión humana al terminar cada etapa: la generación no sigue hasta que una persona aprueba. En las etapas
 // 1 a 3 también puede pedir que se rehaga con indicaciones (conservar, quitar, agregar o ampliar, contenido adicional y
-// un comentario). Las contradicciones exactas (lo mismo en Conservar y en Quitar) se avisan antes de enviar.
+// un comentario). Las contradicciones exactas (lo mismo en Conservar y en Quitar) se avisan antes de enviar. Después de
+// rehacer, la IA revisora (IA-21, fase 2) informa si se cumplió cada indicación; sus mejoras se pueden pedir en otra ronda.
 import {
   CAMPOS_INDICACIONES, type CampoIndicaciones, contradiccionesIndicaciones, type Etapa, erroresIndicaciones, type IndicacionEtapa,
-  type IndicacionesEtapa, LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_INDICACIONES_POR_CAMPO, MAX_RONDAS_REHACER, NOMBRE_CAMPO_INDICACIONES,
-  NOMBRE_ETAPA, normalizarIndicaciones,
+  type EstadoCumplimiento, type IndicacionesEtapa, LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_INDICACIONES_POR_CAMPO, MAX_RONDAS_REHACER,
+  NOMBRE_CAMPO_INDICACIONES, NOMBRE_CONTRADICCION, NOMBRE_CUMPLIMIENTO, NOMBRE_ETAPA, NOMBRE_RECOMENDACION, normalizarIndicaciones,
+  type RecomendacionVerificacion, type VerificacionEtapa,
 } from '@aptio/schema/generacion';
 import { useEffect, useState } from 'react';
 import { api, ErrorApi, type Generacion, type RevisionEtapa as Ronda } from '../api';
@@ -26,6 +28,62 @@ function resumenRonda(r: Ronda): string {
   const partes = CAMPOS_INDICACIONES.flatMap((c) => (i[c]?.length ? [`${NOMBRE_CAMPO_INDICACIONES[c]}: ${i[c]!.length}`] : []));
   if (i.comentario) partes.push('con comentario');
   return `Rehacer${partes.length ? ` · ${partes.join(' · ')}` : ''}`;
+}
+
+const CHIP_CUMPLIMIENTO: Record<EstadoCumplimiento, string> = { cumplida: 'validado', parcial: 'aviso', no_cumplida: 'error', sin_dato: '' };
+const CHIP_RECOMENDACION: Record<RecomendacionVerificacion, string> = { aprobar: 'validado', revisar: 'aviso', rehacer: 'error' };
+
+/** Informe de la IA revisora sobre la última ronda de «rehacer». Informa: la persona decide. */
+function InformeVerificacion({ v, alPedirMejoras }: { v: VerificacionEtapa; alPedirMejoras?: () => void }) {
+  if (v.estado === 'error') {
+    return (
+      <section className="informe-revisora" aria-label="Informe de la IA revisora">
+        <h4>Informe de la IA revisora</h4>
+        <div className="nota aviso" role="status">{v.mensaje}. Revisa la propuesta tú mismo; puedes aprobarla o pedir otra ronda.</div>
+      </section>
+    );
+  }
+  const nombreCampo = (c: string) => (c === 'comentario' ? 'Comentario' : NOMBRE_CAMPO_INDICACIONES[c as CampoIndicaciones]);
+  return (
+    <section className="informe-revisora" aria-label="Informe de la IA revisora">
+      <div className="fila-chips">
+        <h4>Informe de la IA revisora</h4>
+        <span className={`chip ${CHIP_RECOMENDACION[v.recomendacion]}`}>{NOMBRE_RECOMENDACION[v.recomendacion]}</span>
+      </div>
+      <p>{v.resumen}</p>
+      <ol className="cumplimiento" aria-label="Cumplimiento de tus indicaciones">
+        {v.indicaciones.map((x) => (
+          <li key={x.numero}>
+            <div className="fila-chips">
+              <span className={`chip ${CHIP_CUMPLIMIENTO[x.estado]}`}>{NOMBRE_CUMPLIMIENTO[x.estado]}</span>
+              <b>{nombreCampo(x.campo)}{x.ref ? ` [${x.ref}]` : ''}:</b> <span>{x.texto}</span>
+            </div>
+            <span className="sec">{x.explicacion}</span>
+          </li>
+        ))}
+      </ol>
+      {v.contradicciones.length ? (
+        <div>
+          <h5>Contradicciones</h5>
+          <ul aria-label="Contradicciones">
+            {v.contradicciones.map((c, n) => (
+              <li key={n}><b>{NOMBRE_CONTRADICCION[c.tipo]}:</b> {c.descripcion}{c.numero ? <span className="sec"> (indicación {c.numero})</span> : null}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {v.mejoras.length ? (
+        <div>
+          <h5>Se podría mejorar</h5>
+          <ul aria-label="Mejoras sugeridas">
+            {v.mejoras.map((m, n) => <li key={n}>{m.ref ? <span className="chip">{m.ref}</span> : null} {m.descripcion}</li>)}
+          </ul>
+          {alPedirMejoras ? <button className="boton" type="button" onClick={alPedirMejoras}>Pedir estas mejoras en otra ronda</button> : null}
+        </div>
+      ) : null}
+      <p className="sec">La IA revisora informa; tú decides si apruebas o pides otra ronda.</p>
+    </section>
+  );
 }
 
 export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: {
@@ -52,6 +110,8 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
 
   const rehechas = revisiones.filter((r) => r.decision === 'REHACER').length;
   const quedan = MAX_RONDAS_REHACER - rehechas;
+  const ultima = revisiones.at(-1);
+  const informe = ultima?.decision === 'REHACER' ? ultima.verificacion ?? null : null;
   const indicaciones: IndicacionesEtapa = normalizarIndicaciones({ ...filas, comentario });
   const choques = contradiccionesIndicaciones(indicaciones);
 
@@ -89,6 +149,12 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
             <li key={r.ronda}><span className="num">Ronda {r.ronda}</span> · {resumenRonda(r)}{r.autor ? ` · ${r.autor}` : ''}</li>
           ))}
         </ol>
+      ) : null}
+      {informe ? (
+        <InformeVerificacion v={informe} alPedirMejoras={puedeDecidir && admite && quedan > 0 && informe.estado === 'lista' && informe.mejoras.length ? () => {
+          setPidiendo(true);
+          setFilas({ ...filas, agregar: [...filas.agregar, ...informe.mejoras.map((m) => ({ ...(m.ref ? { ref: m.ref } : {}), texto: m.descripcion }))].slice(0, MAX_INDICACIONES_POR_CAMPO) });
+        } : undefined} />
       ) : null}
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {puedeDecidir ? (

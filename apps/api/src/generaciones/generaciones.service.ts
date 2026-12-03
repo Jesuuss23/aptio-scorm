@@ -5,7 +5,7 @@ import { ConflictException, Injectable, NotFoundException, UnprocessableEntityEx
 import { Prisma } from '@aptio/db';
 import {
   ACTIVOS, avanceGeneracion, contradiccionesIndicaciones, DETALLE_RETOMA, erroresIndicaciones, type Etapa, ETAPAS, ETAPAS_CON_INDICACIONES,
-  type IndicacionesEtapa, MAX_RONDAS_REHACER, NOMBRE_ETAPA, normalizarIndicaciones, TAREA_GENERAR,
+  type IndicacionesEtapa, MAX_RONDAS_REHACER, NOMBRE_ETAPA, normalizarIndicaciones, TAREA_GENERAR, type VerificacionEtapa,
 } from '@aptio/schema/generacion';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
@@ -83,7 +83,7 @@ export class GeneracionesService {
     );
     const revisiones: RevisionEtapaDto[] = filas.map((r) => ({
       ronda: r.ronda, decision: r.decision, indicaciones: (r.indicaciones as RehacerEtapaDto | null) ?? null, autorId: r.autorId,
-      autor: nombres.get(r.autorId) ?? null, creadoEn: r.creadoEn.toISOString(),
+      autor: nombres.get(r.autorId) ?? null, creadoEn: r.creadoEn.toISOString(), verificacion: (r.verificacion as VerificacionEtapa | null) ?? null,
     }));
     return {
       ...dto, datos: visibles.includes(e.estado) ? ((e.detalle as { datos?: unknown } | null)?.datos ?? null) : null, revisiones,

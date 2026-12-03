@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.10 · 3 de diciembre de 2026**
+**Versión 1.11 · 3 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -478,6 +478,7 @@ Las 11 etapas están en `ETAPAS` (`packages/schema/src/generacion.ts`). Una etap
    - agrégala a `ETAPAS_CON_INDICACIONES` (`@aptio/schema/generacion`);
    - crea una versión nueva de su prompt con las variables `propuestaAnterior` e `indicaciones` dentro de `<propuesta_anterior>` e `<indicaciones_disenador>`, y pásalas con `...variablesRevision(ctx, anterior)` (`apps/worker/src/etapas/revision.ts`, que las neutraliza);
    - al rehacer, `ctx.indicaciones` trae lo pedido y `ctx.anterior` la propuesta guardada (no llega `ctx.parcial`). Conviene mantener los ids de la propuesta anterior, porque el diseñador los cita.
+   - después de rehacer, `crearGenerador` corre IA-21 con `verificarIndicaciones` (`apps/worker/src/etapas/verificacion.ts`) y guarda el informe en `RevisionEtapa.verificacion`; no hay que hacer nada en el ejecutor. Si la etapa necesita otro contexto para detectar contradicciones, amplía `contexto()` en ese archivo. Las pruebas que no tratan de la verificación pueden pasar `verificacionIA: false`.
 7. Pruebas:
    - worker: con `apps/worker/test/apoyo-generacion.ts`, que trae `escenario()`, `comoReal()` (proveedor «real» sobre salidas grabadas, con consumo) y `etapaDe()`; `escenario().correr` usa `revisionHumana: false` para probar la etapa sola (la revisión se prueba en `generar.test.ts`);
    - unitarias de las reglas propias;
@@ -678,6 +679,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.11 | 03-12-2026 | IA revisora de las indicaciones (ADR-017 fase 2, SUP-376): `verificarIndicaciones`, `VerificacionEtapa` y la opción `verificacionIA` de `crearGenerador` (§12.1). |
 | 1.10 | 03-12-2026 | Revisión humana en cada etapa (ADR-017, SUP-375): estado `EN_REVISION`, modelo `RevisionEtapa`, opción `revisionHumana` de `crearGenerador`, `ETAPAS_CON_INDICACIONES` y `variablesRevision` para los prompts (§12.1). |
 | 1.09 | 03-12-2026 | Cifrado del almacén configurable (ADR-016, SUP-374): `ALMACEN_CIFRADO`, `parametrosCifrado` y `cifradoEsperado` en `@aptio/almacen`. |
 | 1.08 | 03-12-2026 | Avance de la generación (SUP-373): `avanceGeneracion` en `@aptio/schema/generacion`, usado por el worker y por la API. |

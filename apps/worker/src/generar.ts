@@ -7,9 +7,11 @@ import { type ProveedorTexto, type ResultadoTarea, SalidaNoValida } from '@aptio
 import { type EstadoTrabajo, publicarEvento } from '@aptio/colas';
 import type { Prisma, PrismaClient } from '@aptio/db';
 import {
-  avanceGeneracion, DETALLE_PROXIMAMENTE, ETAPAS, type Etapa, type IndicacionesEtapa, NOMBRE_ETAPA, TAREA_GENERAR,
+  avanceGeneracion, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, type Etapa, type IndicacionesEtapa, NOMBRE_ETAPA, TAREA_GENERAR,
+  type VerificacionEtapa,
 } from '@aptio/schema/generacion';
 import type { Redis } from 'ioredis';
+import { verificarIndicaciones } from './etapas/verificacion.js';
 import { tareaRegistrada } from './ia.js';
 import type { TrabajoEnCola } from './procesar.js';
 
@@ -78,11 +80,13 @@ export interface DependenciasGenerador {
    * del orquestador que no tratan de la revisión lo apagan (la API no permite apagarlo).
    */
   revisionHumana?: boolean;
+  /** ADR-017 · Fase 2: verificar con IA-21 las indicaciones después de rehacer una etapa (por defecto, sí). */
+  verificacionIA?: boolean;
 }
 
 const redondear = (usd: number) => Math.round(usd * 10_000) / 10_000;
 
-export function crearGenerador({ bd, redis, proveedor, ejecutores, revisionHumana = true }: DependenciasGenerador) {
+export function crearGenerador({ bd, redis, proveedor, ejecutores, revisionHumana = true, verificacionIA = true }: DependenciasGenerador) {
   return async function generar(trabajo: TrabajoEnCola): Promise<{ estado: EstadoTrabajo }> {
     const { trabajoId: generacionId, organizacionId } = trabajo.data;
     // La generación se busca con la organización del trabajo: nunca se procesa la de otra.
@@ -143,7 +147,7 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores, revisionHuman
       let ultimoAvance: unknown = parcial;
       // ADR-017 · Si la última decisión de una persona sobre esta etapa fue «rehacer», se rehace con sus indicaciones y
       // lo guardado es la propuesta anterior (no un avance a reutilizar).
-      const ultima = await bd.revisionEtapa.findFirst({ where: { etapaId: e.id }, orderBy: { ronda: 'desc' }, select: { decision: true, indicaciones: true } });
+      const ultima = await bd.revisionEtapa.findFirst({ where: { etapaId: e.id }, orderBy: { ronda: 'desc' }, select: { id: true, decision: true, indicaciones: true } });
       const indicaciones = ultima?.decision === 'REHACER' ? ((ultima.indicaciones ?? {}) as IndicacionesEtapa) : undefined;
       const comprobar = async () => {
         const actual = await bd.generacionEtapa.findUnique({ where: { id: e.id }, select: { estado: true } });
@@ -182,8 +186,14 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores, revisionHuman
 
       let resultado: ResultadoEtapa | undefined;
       let fallo: string | undefined;
+      let verificacion: VerificacionEtapa | undefined;
       try {
         resultado = await ejecutor(ctx);
+        // ADR-017 · Fase 2: la IA revisora compara la propuesta rehecha con lo pedido. Su informe no bloquea.
+        if (indicaciones && verificacionIA && ETAPAS_CON_INDICACIONES.includes(etapa)) {
+          await emitir(etapa, 'EN_CURSO', 'Revisando que se cumplieron tus indicaciones');
+          verificacion = await verificarIndicaciones(ctx, etapa, indicaciones, parcial, resultado.datos, (x) => x instanceof GeneracionCancelada);
+        }
       } catch (err) {
         fallo = err instanceof Error ? err.message : String(err);
       }
@@ -209,6 +219,7 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores, revisionHuman
         where: { id: e.id, estado: 'EN_CURSO' }, data: { estado: conRevision ? 'EN_REVISION' : 'COMPLETADO', fin: new Date(), costoUsd: costo, detalle },
       });
       if (!guardada.count) return cancelada(e.id, costo);
+      if (verificacion && ultima) await bd.revisionEtapa.update({ where: { id: ultima.id }, data: { verificacion: verificacion as unknown as Prisma.InputJsonValue } });
       if (conRevision) {
         // ADR-017 · La generación se detiene hasta que una persona apruebe o pida rehacer (POST …/etapas/{etapa}/aprobar|rehacer).
         const detenida = await bd.generacion.updateMany({ where: { id: generacionId, estado: 'EN_CURSO' }, data: { estado: 'EN_REVISION' } });
