@@ -5,7 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { DatosTrabajo, NombreCola } from '@aptio/colas';
 import { hashearClave, prisma, Rol } from '@aptio/db';
-import { ETAPAS } from '@aptio/schema/generacion';
+import { DETALLE_PROXIMAMENTE, ETAPAS } from '@aptio/schema/generacion';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configurarApp } from '../src/app.js';
@@ -169,6 +169,15 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
     // Otro jobId: BullMQ descarta un trabajo repetido con el mismo id.
     expect(encolados).toEqual([{ cola: 'ia', datos: { trabajoId: g.id, organizacionId: orgId, tarea: 'GENERAR' }, jobId: `${g.id}-2` }]);
     expect(await estadoProyecto(id)).toBe('GENERANDO');
+  });
+
+  it('SUP-373 · el avance no cuenta las etapas en espera de un sprint siguiente (igual que el worker)', async () => {
+    const id = await proyecto();
+    const g = (await como('productor').post(`/proyectos/${id}/generaciones`)).body;
+    await prisma.generacionEtapa.updateMany({ where: { generacionId: g.id, orden: { lte: 4 } }, data: { estado: 'COMPLETADO', detalle: { texto: 'hecho' } } });
+    await prisma.generacionEtapa.updateMany({ where: { generacionId: g.id, etapa: 'ILUSTRACIONES' }, data: { detalle: { texto: DETALLE_PROXIMAMENTE } } });
+    // 4 de las 10 habilitadas (antes: 4 de 11 = 36 %).
+    expect((await como('grafico').get(`/generaciones/${g.id}`)).body.avance).toBe(40);
   });
 
   it('CP-038 · el resultado de una etapa terminada trae sus datos; una sin terminar, null', async () => {

@@ -4,7 +4,7 @@
 import { type ProveedorTexto, type ResultadoTarea, SalidaNoValida } from '@aptio/ai';
 import { type EstadoTrabajo, publicarEvento } from '@aptio/colas';
 import type { Prisma, PrismaClient } from '@aptio/db';
-import { DETALLE_PROXIMAMENTE, ETAPAS, type Etapa, TAREA_GENERAR } from '@aptio/schema/generacion';
+import { avanceGeneracion, DETALLE_PROXIMAMENTE, ETAPAS, type Etapa, TAREA_GENERAR } from '@aptio/schema/generacion';
 import type { Redis } from 'ioredis';
 import { tareaRegistrada } from './ia.js';
 import type { TrabajoEnCola } from './procesar.js';
@@ -74,10 +74,11 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores }: Dependencia
     const g = await bd.generacion.findFirst({ where: { id: generacionId, organizacionId }, include: { etapas: { orderBy: { orden: 'asc' } } } });
     if (!g) throw new Error(`Generación ${generacionId} no existe en la organización`);
 
-    const avance = async () => {
-      const hechas = await bd.generacionEtapa.count({ where: { generacionId, estado: 'COMPLETADO' } });
-      return Math.round((hechas / ETAPAS.length) * 100);
-    };
+    // El avance no cuenta las etapas sin ejecutor (SUP-373: con Ilustraciones en espera se quedaba en 73 %).
+    const avance = async () =>
+      avanceGeneracion(await bd.generacionEtapa.findMany({ where: { generacionId }, select: { estado: true, detalle: true } }));
+    /** El proyecto pasa a revisión solo con las 11 etapas hechas, no con el 100 % de las habilitadas. */
+    const todasHechas = async () => (await bd.generacionEtapa.count({ where: { generacionId, estado: 'COMPLETADO' } })) === ETAPAS.length;
     const emitir = async (tarea: string, estado: EstadoTrabajo, mensaje?: string) =>
       publicarEvento(redis, {
         tipo: 'estado', trabajoId: generacionId, organizacionId, cola: 'ia', tarea, estado, progreso: await avance(),
@@ -195,7 +196,7 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores }: Dependencia
     const fin = await bd.generacion.updateMany({ where: { id: generacionId, estado: 'EN_CURSO' }, data: { estado: 'COMPLETADO', terminadoEn: new Date() } });
     if (!fin.count) return { estado: 'CANCELADO' };
     // El proyecto pasa a revisión solo con las 11 etapas hechas; si faltan etapas por habilitar, vuelve a borrador.
-    const completas = (await avance()) === 100;
+    const completas = await todasHechas();
     await bd.proyecto.update({ where: { id: g.proyectoId }, data: { estado: completas ? 'REVISION' : 'BORRADOR' } });
     await emitir(TAREA_GENERAR, 'COMPLETADO');
     return { estado: 'COMPLETADO' };
