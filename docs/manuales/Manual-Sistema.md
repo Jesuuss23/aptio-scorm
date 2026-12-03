@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.07 · 2 de diciembre de 2026**
+**Versión 1.08 · 3 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es como corre hoy el entorno de pruebas (staging).
 
@@ -193,7 +193,7 @@ Redis debe correr con `maxmemory-policy noeviction`: si descarta claves, BullMQ 
 
 ### 4.3 Almacenamiento S3
 
-Todo objeto se guarda con `ServerSideEncryption: aws:kms` y la clave de `KMS_KEY_ID`, y se lee o se sube solo con URL firmadas de 15 minutos. El tipo real del archivo se verifica por contenido y el SVG se sanea con una lista cerrada. En local, LocalStack emula S3 y KMS (`pnpm almacen:preparar` crea el bucket y la clave).
+Todo objeto se guarda con `ServerSideEncryption: aws:kms` y la clave de `KMS_KEY_ID` (o con el cifrado que indique `ALMACEN_CIFRADO`, ver A.5 y ADR-016), y se lee o se sube solo con URL firmadas de 15 minutos. El tipo real del archivo se verifica por contenido y el SVG se sanea con una lista cerrada. En local, LocalStack emula S3 y KMS (`pnpm almacen:preparar` crea el bucket y la clave).
 
 ## 5. Seguridad
 
@@ -303,7 +303,7 @@ La lista completa de supuestos está en `docs/ESTADO.md` (SUP-###). Las que más
 
 El entorno de pruebas (staging) corre hoy en un VPS. Este anexo describe una instalación de referencia en **Ubuntu 24.04** con PM2, Nginx, PostgreSQL 16 y Redis 7. Los valores entre `<…>` son tuyos. Ajusta el anexo si el VPS real difiere y registra la diferencia en `docs/ESTADO.md`.
 
-> **Lo que cambia frente a AWS.** No hay CloudFront ni WAF: Nginx termina el HTTPS, sirve la web y limita por IP. No hay Secrets Manager: las llaves van en archivos `.env` con permisos `600`. El almacenamiento sigue siendo **S3 con KMS**, porque el sistema cifra todo objeto con `aws:kms`: usa un bucket y una clave KMS de AWS con un usuario IAM de permisos mínimos. LocalStack solo sirve para desarrollo.
+> **Lo que cambia frente a AWS.** No hay CloudFront ni WAF: Nginx termina el HTTPS, sirve la web y limita por IP. No hay Secrets Manager: las llaves van en archivos `.env` con permisos `600`. El almacenamiento puede ser **S3 con KMS** (por defecto: un bucket y una clave KMS de AWS con un usuario IAM de permisos mínimos) o un almacén compatible con S3 sin KMS, como Backblaze B2, con `ALMACEN_CIFRADO=sse` (cifrado AES256 del proveedor, ADR-016). Tiene que tener una dirección pública: el navegador sube directo con la URL firmada, así que una dirección como `http://localhost:9010` no le sirve. LocalStack solo sirve para desarrollo.
 
 ### A.1 Requisitos
 
@@ -312,7 +312,7 @@ El entorno de pruebas (staging) corre hoy en un VPS. Este anexo describe una ins
 | VPS | 2 vCPU, 4 GB de RAM (el worker usa ffmpeg, OCR y Rhubarb), 40 GB de disco |
 | Sistema | Ubuntu 24.04 LTS con usuario sin privilegios `aptio` |
 | Dominio | Un nombre (p. ej. `pruebas.<tu-dominio>`) apuntando a la IP del VPS |
-| AWS | Un bucket S3 privado para material, otro para respaldos, una clave KMS y un usuario IAM con permisos solo sobre ellos |
+| Almacenamiento | AWS: un bucket S3 privado para material, otro para respaldos, una clave KMS y un usuario IAM con permisos solo sobre ellos. O Backblaze B2 (u otro compatible con S3): dos buckets privados y una llave de aplicación limitada a ellos, con `ALMACEN_CIFRADO=sse` y CORS para el dominio de la web (`PUT` y `GET`) |
 
 ### A.2 Paquetes del sistema
 
@@ -326,6 +326,8 @@ sudo apt -y install nodejs
 sudo corepack enable && corepack prepare pnpm@10.28.0 --activate
 sudo npm i -g pm2
 ```
+
+**Node 22 o superior es obligatorio.** Con un Node anterior el worker no arranca y deja en el registro «El worker necesita Node 22 o superior…» (antes arrancaba y fallaba al leer un PDF con «Promise.withResolvers is not a function»). Si actualizas Node en un servidor que ya tenía los procesos, vuelve a crearlos, porque PM2 guarda la ruta del Node con el que se iniciaron: `pm2 delete ecosystem.config.cjs && pm2 start ecosystem.config.cjs && pm2 save`, y comprueba con `pm2 describe aptio-worker` que diga la versión nueva.
 
 Rhubarb Lip Sync 1.13.0 (boca del personaje): instala el binario de Linux de su página de versiones en GitHub, verifica su SHA-256 contra el que usa `docker/worker.Dockerfile` y apunta `RHUBARB_PATH` a él.
 
@@ -377,7 +379,8 @@ Valores clave de los `.env` (las llaves de proveedores están en `Manual-APIs.md
 | `NODE_ENV` | `production` |
 | `SESSION_SECRET`, `TOTP_CLAVE_CIFRADO` | `openssl rand -base64 48` cada una; no se cambian después |
 | `AWS_REGION`, `S3_BUCKET_NAME`, `S3_BUCKET_RESPALDOS`, `KMS_KEY_ID` | Región, buckets y clave de A.1 |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Del usuario IAM de permisos mínimos. **No** definas `AWS_ENDPOINT` (eso es para LocalStack). |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Del usuario IAM de permisos mínimos (o el keyID y la applicationKey de B2). Con AWS **no** definas `AWS_ENDPOINT`; con B2 es el endpoint S3 del bucket (p. ej. `https://s3.<región>.backblazeb2.com`) y `AWS_REGION` es esa región. |
+| `ALMACEN_CIFRADO` | `kms` con AWS (por defecto); `sse` con B2 u otro almacén sin KMS (ADR-016). `ninguno` no arranca con `NODE_ENV=production`. **Falta comprobar con una cuenta real de B2** que acepte la cabecera `AES256` en la URL firmada. |
 | `PROVEEDORES_MODO` | `simulado` o `real` |
 | `BOVEDA_CLAVE_MAESTRA` (API y worker) | `openssl rand -base64 48`, **la misma** en los dos `.env`. Sin ella, el panel de Llaves no deja guardar. Si se pierde o se cambia, las llaves guardadas no se leen: se eliminan y se pegan de nuevo. Guárdala fuera del servidor. |
 | `SMTP_URL`, `CORREO_REMITENTE` | Del proveedor de correo |
@@ -1126,6 +1129,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.08 | 03-12-2026 | `ALMACEN_CIFRADO` (ADR-016): el VPS puede usar Backblaze B2 u otro almacén compatible con S3 sin KMS, con cifrado AES256 del proveedor (A.1 y A.5). El worker no arranca con Node anterior a 22 y dice cómo recrear los procesos de PM2 (A.2). |
 | 1.07 | 02-12-2026 | La corrección de alineación usa IA-17 v3: recibe los ids ocupados y los siguientes libres, una pantalla modelo y el esquema de la pantalla. |
 | 1.06 | 02-12-2026 | Gemini (Google) como alternativa de texto por tarea (ADR-015) y `GEMINI_API_KEY` entre las llaves comunes de la nube. |
 | 1.05 | 02-12-2026 | La etapa 2 «Objetivos y estructura» usa IA-04 v3 y cada tarea de IA envía su esquema de salida al modelo. |

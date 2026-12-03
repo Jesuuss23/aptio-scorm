@@ -15,6 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-017 | Revisión humana obligatoria al terminar cada etapa de la generación: aprobar, o rehacer con indicaciones estructuradas (desarrolla el principio «la IA propone y el diseñador decide» de `CLAUDE.md`) | Aceptada, fase 1 (2026-12-03) |
+| ADR-016 | Cifrado del almacén configurable (`ALMACEN_CIFRADO=kms\|sse\|ninguno`) para usar almacenes compatibles con S3 sin KMS, como Backblaze B2 (precisa ADR-009 y la decisión 14 de `CLAUDE.md`) | Aceptada (2026-12-03) |
 | ADR-015 | Gemini (API de Google) como tercera alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md`, sigue el patrón de ADR-014) | Aceptada (2026-12-02) |
 | ADR-014 | ChatGPT (API de OpenAI) como alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md` y ADR-004) | Aceptada (2026-12-02) |
 | ADR-013 | Módulo Llaves del superadmin (IA, pasarelas, facturación, CRM, correo), IA en tres roles (planificar, ejecutar, revisar) y presupuesto de IA por plan (modifica RN-13-3 y la decisión 12 de `CLAUDE.md`) | Decisión 1 (Llaves) aprobada y entregada (HU-1801); 2 a 4 en propuesta (2026-12-01) |
@@ -259,3 +260,14 @@
   - El razonamiento se cobra como salida y la lectura de caché implícita se registra aparte.
 - **Alternativas:** Gemini por Vertex AI (descartado por ahora: pide un proyecto de Google Cloud y credenciales de servicio; la API de Gemini con llave es igual a como se conectan Claude y ChatGPT); enviar el esquema como `responseJsonSchema` (descartado por los límites anteriores).
 - **Consecuencias:** las salidas de Gemini pasan por los mismos esquemas y casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente. ADR-010 aplica: solo el nivel de pago, donde la página de precios de Google dice que el contenido no se usa para mejorar sus productos (en el nivel gratuito sí se usa).
+
+## ADR-016 · Cifrado del almacén configurable
+
+- **Contexto:** el sistema guardaba todo objeto con `ServerSideEncryption: aws:kms` y la clave de `KMS_KEY_ID` (ADR-009), lo que obliga a usar S3 de AWS con KMS. El equipo que despliega en un VPS (Contabo) quiere usar Backblaze B2, y la auditoría técnica del 2026-12-03 indica que su API compatible con S3 no acepta `aws:kms`. Además, en el VPS se estaba usando LocalStack, que es solo para desarrollo.
+- **Decisión:**
+  - La variable `ALMACEN_CIFRADO` elige el cifrado de cada objeto: `kms` (por defecto, sin cambios frente a ADR-009), `sse` (cifrado AES256 del proveedor, cabecera `x-amz-server-side-encryption: AES256`, sin nada de KMS) o `ninguno` (sin cabeceras de cifrado).
+  - `ninguno` no se permite con `NODE_ENV=production`: la API y el worker no arrancan. Un valor desconocido también detiene el arranque.
+  - El mismo modo se aplica a la subida directa, a la URL firmada (se firman solo las cabeceras del modo), a la revisión de la subida (`SIN_CIFRADO` compara con `aws:kms` o `AES256`), a los respaldos y a `pnpm almacen:preparar`.
+  - La bóveda de llaves (HU-1801) no cambia: en un VPS sin KMS ya usa `BOVEDA_CLAVE_MAESTRA`.
+- **Alternativas:** cifrar en la aplicación antes de subir (descartado por ahora: rompe la subida directa del navegador con URL firmada y la verificación del tipo por contenido); SSE-C con una clave propia (descartado: el navegador tendría que conocer la clave para subir).
+- **Consecuencias:** con `sse` los documentos del cliente siguen cifrados en reposo, pero con la clave del proveedor y sin el registro de uso de KMS. No está verificado contra una cuenta real de B2 que acepte `AES256` en la URL firmada; hay que comprobarlo con una subida de prueba antes de usarlo con un cliente. En la nube de AWS (HU-1405) se mantiene `kms`.

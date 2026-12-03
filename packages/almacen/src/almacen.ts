@@ -4,7 +4,34 @@ import {
   DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { type ConfigAlmacen, configDesdeEnv, VIGENCIA_URL_S } from './config.js';
+import { type ConfigAlmacen, configDesdeEnv, type ModoCifrado, VIGENCIA_URL_S } from './config.js';
+
+export interface ParametrosCifrado {
+  /** Lo que se suma a PutObject o CopyObject. */
+  params: { ServerSideEncryption?: 'aws:kms' | 'AES256'; SSEKMSKeyId?: string };
+  /** Las cabeceras que el navegador envía con la URL firmada (se firman: si faltan, el almacén rechaza la subida). */
+  cabeceras: Record<string, string>;
+}
+
+/** ADR-016 · Parámetros y cabeceras de cifrado según ALMACEN_CIFRADO; `sse` y `ninguno` no envían nada de KMS. */
+export function parametrosCifrado(c: Pick<ConfigAlmacen, 'cifrado' | 'claveKms'>): ParametrosCifrado {
+  switch (c.cifrado ?? 'kms') {
+    case 'kms':
+      return {
+        params: { ServerSideEncryption: 'aws:kms', SSEKMSKeyId: c.claveKms },
+        cabeceras: { 'x-amz-server-side-encryption': 'aws:kms', 'x-amz-server-side-encryption-aws-kms-key-id': c.claveKms },
+      };
+    case 'sse':
+      return { params: { ServerSideEncryption: 'AES256' }, cabeceras: { 'x-amz-server-side-encryption': 'AES256' } };
+    case 'ninguno':
+      return { params: {}, cabeceras: {} };
+  }
+}
+
+/** El cifrado que debe informar el almacén al revisar un objeto subido (`null`: no se exige ninguno). */
+export function cifradoEsperado(modo: ModoCifrado = 'kms'): 'aws:kms' | 'AES256' | null {
+  return modo === 'kms' ? 'aws:kms' : modo === 'sse' ? 'AES256' : null;
+}
 
 export interface InfoObjeto {
   bytes: number;
@@ -14,8 +41,8 @@ export interface InfoObjeto {
 }
 
 /**
- * Acceso al almacenamiento. Todo objeto se guarda cifrado con KMS y se lee solo con URLs firmadas
- * de 15 minutos (ADR-009). El bucket no es público.
+ * Acceso al almacenamiento. Todo objeto se guarda cifrado (KMS por defecto, o AES256 del proveedor con
+ * ALMACEN_CIFRADO=sse; ADR-009 y ADR-016) y se lee solo con URLs firmadas de 15 minutos. El bucket no es público.
  */
 export class Almacen {
   readonly s3: S3Client;
@@ -33,29 +60,23 @@ export class Almacen {
     });
   }
 
-  private get cifrado() {
-    return { ServerSideEncryption: 'aws:kms' as const, SSEKMSKeyId: this.config.claveKms };
+  private get cifrado(): ParametrosCifrado {
+    return parametrosCifrado(this.config);
   }
 
   async subir(clave: string, cuerpo: Uint8Array | string, mime: string): Promise<void> {
-    await this.s3.send(new PutObjectCommand({ Bucket: this.config.bucket, Key: clave, Body: cuerpo, ContentType: mime, ...this.cifrado }));
+    await this.s3.send(new PutObjectCommand({ Bucket: this.config.bucket, Key: clave, Body: cuerpo, ContentType: mime, ...this.cifrado.params }));
   }
 
   /** URL para que el navegador suba directo a S3. Firma el tipo y el cifrado: si no los envía, S3 rechaza. */
   async urlSubida(clave: string, mime: string): Promise<{ url: string; cabeceras: Record<string, string> }> {
+    const { params, cabeceras } = this.cifrado;
     const url = await getSignedUrl(
       this.s3,
-      new PutObjectCommand({ Bucket: this.config.bucket, Key: clave, ContentType: mime, ...this.cifrado }),
-      { expiresIn: VIGENCIA_URL_S, signableHeaders: new Set(['content-type', 'x-amz-server-side-encryption', 'x-amz-server-side-encryption-aws-kms-key-id']) },
+      new PutObjectCommand({ Bucket: this.config.bucket, Key: clave, ContentType: mime, ...params }),
+      { expiresIn: VIGENCIA_URL_S, signableHeaders: new Set(['content-type', ...Object.keys(cabeceras)]) },
     );
-    return {
-      url,
-      cabeceras: {
-        'Content-Type': mime,
-        'x-amz-server-side-encryption': 'aws:kms',
-        'x-amz-server-side-encryption-aws-kms-key-id': this.config.claveKms,
-      },
-    };
+    return { url, cabeceras: { 'Content-Type': mime, ...cabeceras } };
   }
 
   /** URL de descarga de 15 minutos (CP-103). `nombre` fija el nombre del archivo al descargar. */

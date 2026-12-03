@@ -88,7 +88,7 @@ Los paquetes se consumen como fuente TypeScript (`workspace:*`), sin compilar: l
 | API | NestJS | 12 | `apps/api` |
 | Colas | BullMQ sobre Redis 7 (ioredis 6) | 6 | `apps/worker`, `@aptio/colas` |
 | Base de datos | PostgreSQL 16 con Prisma | Prisma 6.19 | `@aptio/db` |
-| Almacenamiento | AWS SDK v3 contra S3 con KMS (LocalStack en local) | — | `@aptio/almacen` |
+| Almacenamiento | AWS SDK v3 contra S3 con KMS (LocalStack en local), o un almacén compatible con S3 sin KMS con `ALMACEN_CIFRADO=sse` (ADR-016) | — | `@aptio/almacen` |
 | Web | React 19 + Vite | Vite 8 | `apps/web`, `@aptio/ui` |
 | Reproductor | TypeScript sin dependencias | — | `@aptio/player` |
 | Sitio público | `react-dom/server` sin JSX | — | `@aptio/sitio` |
@@ -650,6 +650,8 @@ En el reproductor, `packages/player/src/boca.ts` reúne `bocaEn`, `mostrarBoca`,
 | `RETENCION_LEADS_DIAS` | worker | Días sin actividad tras los que se borra un lead (730 por defecto; entre 30 y 3.650) |
 | `HUBSPOT_TOKEN`, `PIPEDRIVE_TOKEN`, `ZOHO_*` | api, worker | CRM de los leads (ver `Manual-APIs.md`) |
 
+**Cifrado del almacén (ADR-016).** `ALMACEN_CIFRADO` (`kms` por defecto, `sse` o `ninguno`) se lee en `configDesdeEnv` con `modoCifradoDesdeEnv`, que detiene el arranque con un valor desconocido o con `ninguno` en producción. Todo lo que escribe en el almacén toma sus parámetros de `parametrosCifrado(config)` (`params` para PutObject y CopyObject, `cabeceras` para el navegador, que son las únicas que se firman en `urlSubida`): `Almacen`, los respaldos (`packages/respaldo/src/s3.ts`, que reciben la configuración en vez de la clave KMS) y `prepararAlmacen`. La API exige `cifradoEsperado(modo)` al confirmar una subida. Si agregas otra escritura, usa `parametrosCifrado`; nunca escribas `aws:kms` a mano.
+
 Las variables de proveedores del catálogo `@aptio/schema/llaves` (IA, pasarelas, Mifact, CRM, `SMTP_URL` y Google OAuth) también se pueden guardar en **Configuración › Llaves** (HU-1801). Si están en la bóveda, mandan sobre el `.env`: `CapaLlaves` (`@aptio/almacen`) las escribe en `process.env` de la API al arrancar y al guardar, y la API y el worker las vuelven a leer cada minuto (`apps/worker/src/llaves.ts`). Por eso todo código que use una llave la lee de `process.env` **en cada uso**, nunca una sola vez al arrancar: ver `proveedorDesdeEntorno`, `transcriptorDesdeEntorno`, `correoDesdeEntorno`, `CorreoService` y `GoogleService`. Para sumar una llave nueva, agrégala al catálogo con su sección, su enlace y, si se puede, su prueba en `LlavesService.llamar`.
 
 Ninguna clave real va al repositorio.
@@ -677,6 +679,7 @@ Ninguna clave real va al repositorio.
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
 | 1.10 | 03-12-2026 | Revisión humana en cada etapa (ADR-017, SUP-375): estado `EN_REVISION`, modelo `RevisionEtapa`, opción `revisionHumana` de `crearGenerador`, `ETAPAS_CON_INDICACIONES` y `variablesRevision` para los prompts (§12.1). |
+| 1.09 | 03-12-2026 | Cifrado del almacén configurable (ADR-016, SUP-374): `ALMACEN_CIFRADO`, `parametrosCifrado` y `cifradoEsperado` en `@aptio/almacen`. |
 | 1.08 | 03-12-2026 | Avance de la generación (SUP-373): `avanceGeneracion` en `@aptio/schema/generacion`, usado por el worker y por la API. |
 | 1.07 | 02-12-2026 | IA-17 v3 (SUP-372): `esquemaCurso` en `@aptio/ai`, `idsParaPrompt` y `pantallaModelo` en el worker, y `erroresCurso` nombra el campo que sobra. |
 | 1.06 | 02-12-2026 | Gemini (Google) como proveedor de texto (ADR-015): variables `GEMINI_*`. |
