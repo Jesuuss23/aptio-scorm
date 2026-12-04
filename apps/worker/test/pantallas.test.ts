@@ -1,4 +1,4 @@
-// HU-0406 · Etapa 4 «Pantallas con el kit» (IA-15 v2): disposición del kit y campos por pantalla, convertidos a bloques
+// HU-0406 · Etapa 4 «Pantallas con el kit» (IA-15 v3): disposición del kit y campos por pantalla, convertidos a bloques
 // del curso sin HTML; las pantallas listas se ven mientras la etapa corre (CP-043) y el curso armado valida (CP-042).
 import { type CursoDoc, observacionesRegla } from '@aptio/schema/revision';
 import { type ProveedorTexto, proveedorSimulado } from '@aptio/ai';
@@ -207,7 +207,7 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 4 en el generador', () => 
 
     const trabajos = await prisma.trabajoIA.findMany({ where: { generacionId, tarea: 'IA-15' } });
     expect(trabajos).toHaveLength(30);
-    expect(trabajos.every((t) => t.versionPrompt === 'IA-15.v2' && t.estado === 'COMPLETADO')).toBe(true);
+    expect(trabajos.every((t) => t.versionPrompt === 'IA-15.v3' && t.estado === 'COMPLETADO')).toBe(true);
     expect(await conteo(generacionId)).toMatchObject({ 'IA-15': 30, 'IA-07': 9 });
     await prisma.kitMarca.delete({ where: { clienteId: e.ids.clienteId } });
   });
@@ -264,6 +264,48 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 4 en el generador', () => 
     for (const id of reutilizadas) expect(datos.pantallas.find((p) => p.id === id)).toEqual(parcial.pantallas.find((p) => p.id === id));
     const curso = await prisma.curso.findUniqueOrThrow({ where: { proyectoId } });
     expect(esCursoValido(curso.documento)).toBe(true);
+  });
+
+  it('ADR-017 · fase 3 · rehacer con indicaciones recompone solo las pantallas citadas, con su composición anterior', async () => {
+    const { generacionId, proyectoId } = await conGuion();
+    const video = await prisma.recurso.create({ data: { organizacionId: e.ids.orgId, proyectoId, tipo: 'VIDEO', origen: 'CLIENTE', claveS3: `v2/${generacionId}`, mime: 'video/mp4', bytes: 1, hash: 'x', nombre: 'procedimiento.mp4' } });
+    await prisma.materialFuente.create({ data: { proyectoId, tipo: 'VIDEO', recursoId: video.id, estado: 'listo' } });
+    expect(await e.correr(generacionId, comoReal(), hasta4)).toEqual({ estado: 'COMPLETADO' });
+    const antes = await etapaDe(generacionId, 'PANTALLAS');
+    const previo = (antes.detalle as unknown as { datos: PantallasCurso }).datos;
+
+    // Lo que hace la API al pedir rehacer: una indicación para p10 y otra para p06.
+    await prisma.revisionEtapa.create({
+      data: {
+        etapaId: antes.id, ronda: 1, decision: 'REHACER', autorId: e.ids.usuarioId,
+        indicaciones: { quitar: [{ ref: 'p10', texto: 'el grupo «Otros»' }], agregar: [{ ref: 'p06', texto: 'un ícono por fuente' }], conservar: [{ ref: 'p01', texto: 'la portada' }] },
+      },
+    });
+    await prisma.generacionEtapa.update({ where: { id: antes.id }, data: { estado: 'EN_COLA', inicio: null, fin: null } });
+    await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+
+    const proveedor = comoReal();
+    expect(await e.correr(generacionId, proveedor, hasta4)).toEqual({ estado: 'COMPLETADO' });
+    const pedidas = proveedor.llamadas.filter((l) => l.tarea === 'IA-15');
+    expect(pedidas.map((l) => /pantallaId = "(p\d+)"/.exec(l.mensajes[0]!.texto)?.[1]).sort()).toEqual(['p06', 'p10']);
+    const p10 = pedidas.find((l) => l.mensajes[0]!.texto.includes('pantallaId = "p10"'))!.mensajes[0]!.texto;
+    expect(p10).toContain('<indicaciones_disenador>\n- Quitar [p10]: el grupo «Otros»\n</indicaciones_disenador>');
+    expect(p10).toContain(`"disposicion":"${previo.pantallas.find((x) => x.id === 'p10')!.disposicion}"`);
+    expect(p10).not.toContain('un ícono por fuente');
+    // La actividad de p10 (clasificar) vuelve a pedir sus datos con los anteriores; p06 no tiene actividad.
+    const ia07 = proveedor.llamadas.filter((l) => l.tarea === 'IA-07');
+    expect(ia07).toHaveLength(1);
+    expect(ia07[0]!.mensajes[0]!.texto).toContain('- Quitar [p10]: el grupo «Otros»');
+    expect(ia07[0]!.mensajes[0]!.texto).toContain('"grupos"');
+
+    const { texto, datos } = (await etapaDe(generacionId, 'PANTALLAS')).detalle as unknown as { texto: string; datos: PantallasCurso };
+    expect(texto).toContain('28 sin cambios, como en la propuesta anterior');
+    for (const x of datos.pantallas.filter((y) => !['p06', 'p10'].includes(y.id))) expect(x).toEqual(previo.pantallas.find((y) => y.id === x.id));
+    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-15' } })).versionPrompt).toBe('IA-15.v3');
+    // Fase 2 · La IA revisora recibe las pantallas, sin los modelos del kit.
+    const ia21 = proveedor.llamadas.find((l) => l.tarea === 'IA-21')!.mensajes[0]!.texto;
+    expect(ia21).toContain('1. Conservar [p01]: la portada\n2. Quitar [p10]: el grupo «Otros»\n3. Agregar o ampliar [p06]: un ícono por fuente');
+    expect(ia21).not.toContain('"modelos"');
   });
 
   it('sin el guion de la etapa 3 la etapa 4 queda en error y no llama a la IA', async () => {

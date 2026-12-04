@@ -61,10 +61,11 @@ export const DETALLE_EN_REVISION = 'Lista para tu revisión';
 export const MAX_RONDAS_REHACER = 5;
 export const MAX_INDICACIONES_POR_CAMPO = 20;
 /**
- * Etapas que ya pasan las indicaciones a su prompt (fase 1). En las demás la persona aprueba; rehacer con indicaciones
- * llega en la fase 2 (en Pantallas sigue sirviendo «Regenerar» por pantalla).
+ * Etapas que pasan las indicaciones a su prompt: las 1 a 3 (fase 1), y Pantallas y Control de calidad (fase 3). Voz,
+ * boca y subtítulos no usan IA de texto (se ajustan con «Regenerar narraciones» y el glosario); Ilustraciones, Versión
+ * en inglés y Paquete no tienen ejecutor en el generador. En esas la persona aprueba.
  */
-export const ETAPAS_CON_INDICACIONES: readonly Etapa[] = ['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION'];
+export const ETAPAS_CON_INDICACIONES: readonly Etapa[] = ['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION', 'PANTALLAS', 'CONTROL_CALIDAD'];
 export const LARGO_MAX_INDICACION = 1000;
 export const LARGO_MAX_COMENTARIO = 2000;
 
@@ -148,6 +149,37 @@ export function indicacionesParaPrompt(i: IndicacionesEtapa | undefined): string
   }
   if (i.comentario) lineas.push(`- Comentario: ${linea(i.comentario)}`);
   return lineas.join('\n');
+}
+
+// ---------- Indicaciones por pantalla (ADR-017, fase 3) ----------
+
+const mismaRef = (a: string | undefined, id: string) => a !== undefined && a.trim().toLowerCase() === id.toLowerCase();
+
+/**
+ * Qué pantallas se vuelven a componer al rehacer la etapa 4: las que cita una indicación de Quitar, Agregar o Contenido
+ * adicional y, si hay alguna indicación general (sin referencia o con una que no es una pantalla) o un comentario,
+ * todas menos las que solo están en Conservar. Las demás se reutilizan tal cual.
+ */
+export function pantallasARehacer(i: IndicacionesEtapa, ids: readonly string[]): Set<string> {
+  const cambios = [...(i.quitar ?? []), ...(i.agregar ?? []), ...(i.contenidoAdicional ?? [])];
+  const esPantalla = (ref: string | undefined) => ids.some((id) => mismaRef(ref, id));
+  const general = Boolean(i.comentario) || cambios.some((x) => !esPantalla(x.ref)) || (i.conservar ?? []).some((x) => !esPantalla(x.ref));
+  const citadas = new Set(ids.filter((id) => cambios.some((x) => mismaRef(x.ref, id))));
+  if (!general) return citadas;
+  const soloConservar = new Set(ids.filter((id) => (i.conservar ?? []).some((x) => mismaRef(x.ref, id)) && !citadas.has(id)));
+  return new Set(ids.filter((id) => !soloConservar.has(id)));
+}
+
+/** Las indicaciones que le tocan a una pantalla: las que citan su id, las generales y el comentario. */
+export function indicacionesDePantalla(i: IndicacionesEtapa, id: string, ids: readonly string[]): IndicacionesEtapa {
+  const toca = (x: IndicacionEtapa) => mismaRef(x.ref, id) || !ids.some((otra) => mismaRef(x.ref, otra));
+  const salida: IndicacionesEtapa = {};
+  for (const campo of CAMPOS_INDICACIONES) {
+    const lista = (i[campo] ?? []).filter(toca);
+    if (lista.length) salida[campo] = lista;
+  }
+  if (i.comentario) salida.comentario = i.comentario;
+  return salida;
 }
 
 // ---------- Verificación por IA de las indicaciones (ADR-017, fase 2, IA-21) ----------

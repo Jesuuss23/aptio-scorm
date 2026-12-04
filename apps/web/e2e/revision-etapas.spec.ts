@@ -1,6 +1,7 @@
 // ADR-017 · Revisión humana en cada etapa: la generación se detiene al terminar cada etapa y sigue solo cuando una
 // persona aprueba. En las etapas 1 a 3 se puede pedir que se rehaga con indicaciones (conservar, quitar, agregar o
-// ampliar, contenido adicional y comentario); las contradicciones exactas se avisan antes de enviar.
+// ampliar, contenido adicional y comentario); las contradicciones exactas se avisan antes de enviar. Desde la fase 3
+// también en Pantallas y Control de calidad.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { simularApi } from './api-simulada';
@@ -109,7 +110,7 @@ test('fase 2 · tras rehacer, la IA revisora informa qué se cumplió y sus mejo
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 });
 
-test('en las etapas sin indicaciones todavía (Pantallas) solo se aprueba', async ({ page }) => {
+test('fase 3 · Pantallas admite indicaciones y explica cómo se aplican; en Voz solo se aprueba', async ({ page }) => {
   const gen = await generar(page);
   for (const nombre of ['Leer y resumir el material', 'Objetivos y estructura', 'Storyboard y guion']) {
     await expect(etapa(gen, nombre)).toContainText('Para revisar', { timeout: 15_000 });
@@ -118,8 +119,13 @@ test('en las etapas sin indicaciones todavía (Pantallas) solo se aprueba', asyn
   }
   const pantallas = panel(gen, 'Pantallas con el kit');
   await expect(pantallas).toBeVisible({ timeout: 20_000 });
-  await expect(pantallas).toContainText('En esta etapa por ahora solo se aprueba');
-  await expect(pantallas.getByRole('button', { name: 'Rehacer con indicaciones' })).toHaveCount(0);
+  await expect(pantallas).toContainText('Si en Elemento citas pantallas (p04), solo se rehacen esas.');
+  await expect(pantallas.getByRole('button', { name: 'Rehacer con indicaciones' })).toBeVisible();
+  await pantallas.getByRole('button', { name: 'Aprobar y continuar' }).click();
+  const voz = panel(gen, 'Voz en español');
+  await expect(voz).toBeVisible({ timeout: 20_000 });
+  await expect(voz).toContainText('En esta etapa por ahora solo se aprueba');
+  await expect(voz.getByRole('button', { name: 'Rehacer con indicaciones' })).toHaveCount(0);
 });
 
 test('el panel de revisión con el formulario abierto pasa axe (WCAG 2.2 AA) y se usa con teclado', async ({ page }) => {

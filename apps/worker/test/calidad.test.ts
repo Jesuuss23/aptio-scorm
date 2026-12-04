@@ -1,4 +1,4 @@
-// HU-0505 · Control de calidad en el worker (IA-12 v2, CP-054): reglas y luego IA-12 por lotes de 10 pantallas, con los
+// HU-0505 · Control de calidad en el worker (IA-12 v3, CP-054): reglas y luego IA-12 por lotes de 10 pantallas, con los
 // textos dentro de <material_cliente>; las de IA no repiten lo de las reglas, una corrida nueva reemplaza las abiertas sin
 // volver a crear las descartadas, y se guardan como mucho 120. También corre en la etapa 10 del generador.
 // PostgreSQL real; IA con el modo simulado (la salida grabada de LOTO, 10-IA-12-calidad.json).
@@ -61,7 +61,7 @@ describe.skipIf(!baseLista && !process.env.CI)('control de calidad (HU-0505)', (
     expect(eventos.map((x) => x.estado)).toEqual(['EN_CURSO', 'EN_CURSO', 'EN_CURSO', 'COMPLETADO']);
     expect(eventos.at(-1)?.mensaje).toBe('5 observaciones de la IA · 1 de reglas');
     expect((await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).estado).toBe('COMPLETADO');
-    expect(await prisma.trabajoIA.count({ where: { proyectoId, tarea: 'IA-12', versionPrompt: 'IA-12.v2' } })).toBe(3);
+    expect(await prisma.trabajoIA.count({ where: { proyectoId, tarea: 'IA-12', versionPrompt: 'IA-12.v3' } })).toBe(3);
 
     const obs = await observaciones(curso.id);
     expect(obs.find((o) => o.origen === 'regla')).toMatchObject({
@@ -139,5 +139,36 @@ describe.skipIf(!baseLista && !process.env.CI)('control de calidad (HU-0505)', (
     expect(etapa).toMatchObject({ estado: 'COMPLETADO', detalle: { texto: '5 observaciones de la IA · 0 de reglas', datos: { ia: 5, reglas: 0, lotes: 3, tope: false } } });
     expect(await prisma.observacion.count({ where: { cursoId: curso.id, origen: 'ia' } })).toBe(5);
     expect(await prisma.trabajoIA.count({ where: { generacionId, tarea: 'IA-12' } })).toBe(3);
+  });
+
+  it('ADR-017 · fase 3 · rehacer la etapa 10 con indicaciones pasa a cada lote sus observaciones anteriores', async () => {
+    const curso = await nuevoCurso();
+    const gId = generacionId;
+    const reencolar = async (etapaId: string) => {
+      await prisma.generacionEtapa.update({ where: { id: etapaId }, data: { estado: 'EN_COLA', inicio: null, fin: null } });
+      await prisma.generacion.update({ where: { id: gId }, data: { estado: 'EN_COLA' } });
+    };
+    await reencolar((await etapaDe(gId, 'CONTROL_CALIDAD')).id);
+    await e.correr(gId, proveedorSimulado(), { CONTROL_CALIDAD: controlCalidad });
+    const antes = await etapaDe(gId, 'CONTROL_CALIDAD');
+    expect((antes.detalle as { datos: { observaciones: { pantallaId: string }[] } }).datos.observaciones.map((o) => o.pantallaId)).toEqual(['p04', 'p07', 'p09', 'p18', 'p20']);
+    await prisma.revisionEtapa.create({
+      data: { etapaId: antes.id, ronda: 1, decision: 'REHACER', autorId: e.ids.usuarioId, indicaciones: { quitar: [{ ref: 'p04', texto: 'el aviso del alternativo' }], comentario: 'Revisa más la ortografía' } },
+    });
+    await reencolar(antes.id);
+
+    const proveedor = proveedorSimulado();
+    await e.correr(gId, proveedor, { CONTROL_CALIDAD: controlCalidad });
+    const lotes = proveedor.llamadas.filter((l) => l.tarea === 'IA-12').map((l) => l.mensajes[0]!.texto);
+    expect(lotes).toHaveLength(3);
+    for (const t of lotes) expect(t).toContain('<indicaciones_disenador>\n- Quitar [p04]: el aviso del alternativo\n- Comentario: Revisa más la ortografía\n</indicaciones_disenador>');
+    // Cada lote ve solo sus observaciones anteriores.
+    expect(lotes[0]).toContain('"pantallaId":"p04"');
+    expect(lotes[0]).not.toContain('"pantallaId":"p18"');
+    expect(lotes[1]).toContain('"pantallaId":"p18"');
+    expect(await prisma.trabajoIA.count({ where: { generacionId: gId, tarea: 'IA-12', versionPrompt: 'IA-12.v3' } })).toBe(9);
+    // La IA revisora recibe las observaciones de antes y de después.
+    expect(proveedor.llamadas.find((l) => l.tarea === 'IA-21')!.mensajes[0]!.texto).toContain('"observaciones":[{"pantallaId":"p04"');
+    expect(await prisma.observacion.count({ where: { cursoId: curso.id, origen: 'ia', resuelta: false } })).toBe(5);
   });
 });

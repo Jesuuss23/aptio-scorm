@@ -74,7 +74,7 @@ export class EtapaResultadoDto extends EtapaDto {
   datos: unknown;
   @ApiProperty({ type: [RevisionEtapaDto], description: 'ADR-017 · Historial de rondas, de la primera a la última' })
   revisiones: RevisionEtapaDto[];
-  @ApiProperty({ description: 'ADR-017 · Si esta etapa acepta «Rehacer con indicaciones» (fase 1: etapas 1 a 3)' })
+  @ApiProperty({ description: 'ADR-017 · Si esta etapa acepta «Rehacer con indicaciones» (etapas 1 a 4 y 10 desde la fase 3)' })
   admiteIndicaciones: boolean;
 }
 

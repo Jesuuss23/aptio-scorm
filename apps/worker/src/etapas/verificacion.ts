@@ -48,6 +48,13 @@ function contexto(ctx: Pick<ContextoEtapa, 'anteriores'>, etapa: Etapa, nueva: u
   };
 }
 
+/** Lo que la IA revisora necesita ver de cada etapa: sin los modelos del kit ni las huellas de Pantallas (pesan y no se revisan). */
+export function paraVerificar(etapa: Etapa, datos: unknown): unknown {
+  if (etapa !== 'PANTALLAS' || !datos || typeof datos !== 'object') return datos;
+  const d = datos as { pantallas?: unknown[]; advertencias?: unknown };
+  return { pantallas: d.pantallas ?? [], advertencias: d.advertencias ?? [] };
+}
+
 /**
  * Corre IA-21 sobre la propuesta rehecha. Si la IA falla tras sus reintentos devuelve el error (la ronda lo guarda y la
  * persona revisa igual); una cancelación de la generación sí se propaga.
@@ -65,8 +72,8 @@ export async function verificarIndicaciones(
     const r = await ctx.ia<SalidaIa>(TAREA_VERIFICACION, {
       etapa: NOMBRE_ETAPA[etapa],
       indicaciones: neutralizar(indicacionesNumeradasParaPrompt(lista)),
-      propuestaAnterior: anterior === undefined ? '(ninguna)' : neutralizar(JSON.stringify(anterior)),
-      propuestaNueva: neutralizar(JSON.stringify(nueva ?? null)),
+      propuestaAnterior: anterior === undefined ? '(ninguna)' : neutralizar(JSON.stringify(paraVerificar(etapa, anterior))),
+      propuestaNueva: neutralizar(JSON.stringify(paraVerificar(etapa, nueva) ?? null)),
       contexto: neutralizar(JSON.stringify(contexto(ctx, etapa, nueva))),
     }, { version: VERSION_PROMPT_VERIFICACION, ...(ctx.proveedor !== 'simulado' ? { validarExtra: revisarVerificacion(lista) } : {}) });
     const s = r.datos;

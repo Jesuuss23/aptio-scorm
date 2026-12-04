@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.08 · 3 de diciembre de 2026**
+**Versión 1.09 · 3 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -508,7 +508,7 @@ Solo puede haber una generación en curso por proyecto. Si otra persona ya la la
 La generación **no pasa a la siguiente etapa sin tu revisión**. Cuando una etapa termina, queda **«Para revisar»**, la generación se detiene y arriba verás «Una etapa espera tu revisión». Debajo de la etapa se abre lo que propuso la IA y el panel **Tu revisión**:
 
 - **Aprobar y continuar:** das por buena la propuesta y la generación sigue con la etapa siguiente.
-- **Rehacer con indicaciones** (por ahora en las etapas 1, 2 y 3): le dices a la IA qué cambiar y la etapa se vuelve a hacer partiendo de su propuesta, no desde cero. Escribe en el grupo que corresponda:
+- **Rehacer con indicaciones** (en las etapas 1 a 4 y en Control de calidad): le dices a la IA qué cambiar y la etapa se vuelve a hacer partiendo de su propuesta, no desde cero. Escribe en el grupo que corresponda:
 
 | Grupo | Para qué | Ejemplo |
 | --- | --- | --- |
@@ -520,6 +520,8 @@ La generación **no pasa a la siguiente etapa sin tu revisión**. Cuando una eta
 
 En **Elemento** puedes poner a qué parte apunta la indicación (una pantalla como `p04`, un objetivo como `obj-2` o un tema como `t05`); es opcional. Si pones lo mismo en **Conservar** y en **Quitar**, verás el aviso «Las indicaciones se contradicen» y no podrás enviarlas hasta corregirlo. Cada etapa se puede rehacer **hasta 5 veces**; el panel dice cuántas veces quedan y muestra las rondas anteriores (quién decidió y qué pidió). Después de la quinta, apruébala y haz los ajustes a mano en su vista o en el Editor.
 
+En **Pantallas con el kit** no se rehacen todas si no hace falta: si en **Elemento** citas pantallas (`p04`), solo se rehacen esas y las demás quedan como estaban. Una indicación sin pantalla o el **Comentario general** rehacen todas, menos las que pongas en **Conservar**. En **Control de calidad** puedes pedir, por ejemplo, «no marques el tuteo, es el estilo del cliente» o que revise con más cuidado las cifras de una pantalla.
+
 Cuando la etapa vuelve a quedar «Para revisar» después de rehacerla, el panel muestra el **Informe de la IA revisora**:
 
 - Por cada indicación, si se **cumplió**, se **cumplió en parte** o **no se cumplió**, con lo que ve en la propuesta nueva.
@@ -529,7 +531,7 @@ Cuando la etapa vuelve a quedar «Para revisar» después de rehacerla, el panel
 
 La IA revisora solo informa: tú decides si apruebas o pides otra ronda. Si no pudo hacer el informe, el panel lo avisa y revisas la propuesta tú mismo. El informe suma un poco al costo de la etapa.
 
-En las demás etapas, por ahora, solo se aprueba; los cambios se hacen después en su vista o en el Editor. Solo quien puede generar el SCORM aprueba o pide rehacer; el resto del equipo ve que la etapa espera revisión. Si cancelas mientras una etapa espera revisión, su propuesta se conserva y **Continuar** te devuelve a ella. Cada ronda de rehacer usa la IA y suma al costo.
+En las demás etapas (voz, boca y subtítulos salen del texto que ya aprobaste), por ahora, solo se aprueba; los cambios se hacen después en su vista o en el Editor. Solo quien puede generar el SCORM aprueba o pide rehacer; el resto del equipo ve que la etapa espera revisión. Si cancelas mientras una etapa espera revisión, su propuesta se conserva y **Continuar** te devuelve a ella. Cada ronda de rehacer usa la IA y suma al costo.
 
 #### Las etapas disponibles hoy
 
@@ -1925,6 +1927,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.09 | 03-12-2026 | Rehacer con indicaciones también en Pantallas con el kit (solo las pantallas que cites) y en Control de calidad (§ Revisar y aprobar cada etapa). |
 | 1.08 | 03-12-2026 | Informe de la IA revisora después de rehacer una etapa: qué indicaciones se cumplieron, contradicciones y mejoras (§ Revisar y aprobar cada etapa). |
 | 1.07 | 03-12-2026 | Cada etapa de la generación espera tu revisión: aprobar y continuar, o rehacer con indicaciones en las etapas 1 a 3 (§ Revisar y aprobar cada etapa). |
 | 1.06 | 03-12-2026 | El avance de la generación ya no se queda en 73 %: no cuenta las etapas que se habilitan en un sprint siguiente (§ Lanzar la generación). |
