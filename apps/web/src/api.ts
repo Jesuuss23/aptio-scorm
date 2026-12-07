@@ -2,7 +2,7 @@
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
-import type { Etapa, EstadoTrabajo, IndicacionesEtapa, VerificacionEtapa } from '@aptio/schema/generacion';
+import type { EdicionEtapa, Etapa, EstadoTrabajo, IndicacionesEtapa, VerificacionEtapa } from '@aptio/schema/generacion';
 import type { OperacionPatch } from '@aptio/schema/patch';
 import type { MarcadorVideo } from '@aptio/schema/marcadores';
 import type { EstadoTraduccion } from '@aptio/schema/traduccion';
@@ -269,9 +269,11 @@ export interface RevisionEtapa {
   creadoEn: string;
   /** ADR-017 · Fase 2: informe de la IA revisora después de rehacer. */
   verificacion?: VerificacionEtapa | null;
+  /** ADR-017 · Fase 3: los textos corregidos a mano al aprobar. */
+  ediciones?: EdicionEtapa[] | null;
 }
 /** Resultado de una etapa con su historial de revisión. */
-export type ResultadoEtapa<T> = EtapaGeneracion & { datos: T | null; revisiones?: RevisionEtapa[]; admiteIndicaciones?: boolean };
+export type ResultadoEtapa<T> = EtapaGeneracion & { datos: T | null; revisiones?: RevisionEtapa[]; admiteIndicaciones?: boolean; admiteEdicion?: boolean };
 export interface Generacion {
   id: string;
   proyectoId: string;
@@ -1357,7 +1359,8 @@ export const api = {
   generar: (proyectoId: string) => pedir<Generacion>(`/proyectos/${proyectoId}/generaciones`, json({})),
   etapaGeneracion: <T = unknown>(id: string, etapa: Etapa) => pedir<ResultadoEtapa<T>>(`/generaciones/${id}/etapas/${etapa}`),
   /** ADR-017 · Aprueba la etapa en revisión y la generación sigue con la siguiente. */
-  aprobarEtapa: (id: string, etapa: Etapa) => pedir<Generacion>(`/generaciones/${id}/etapas/${etapa}/aprobar`, { method: 'POST' }),
+  aprobarEtapa: (id: string, etapa: Etapa, ediciones: EdicionEtapa[] = []) =>
+    pedir<Generacion>(`/generaciones/${id}/etapas/${etapa}/aprobar`, ediciones.length ? json({ ediciones }) : { method: 'POST' }),
   /** ADR-017 · Rehace la etapa con las indicaciones del diseñador (etapas 1 a 3). */
   rehacerEtapa: (id: string, etapa: Etapa, indicaciones: IndicacionesEtapa) => pedir<Generacion>(`/generaciones/${id}/etapas/${etapa}/rehacer`, json(indicaciones)),
   cancelarGeneracion: (id: string) => pedir<Generacion>(`/generaciones/${id}/cancelar`, { method: 'POST' }),

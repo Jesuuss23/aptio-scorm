@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.09 · 3 de diciembre de 2026**
+**Versión 1.10 · 7 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -508,6 +508,7 @@ Solo puede haber una generación en curso por proyecto. Si otra persona ya la la
 La generación **no pasa a la siguiente etapa sin tu revisión**. Cuando una etapa termina, queda **«Para revisar»**, la generación se detiene y arriba verás «Una etapa espera tu revisión». Debajo de la etapa se abre lo que propuso la IA y el panel **Tu revisión**:
 
 - **Aprobar y continuar:** das por buena la propuesta y la generación sigue con la etapa siguiente.
+- **Corregir textos y aprobar** (en las etapas 1, 2 y 3): corriges tú mismo los textos de la propuesta, sin otra ronda de IA, y apruebas. Los textos están agrupados (por tema, por cápsula o por pantalla): abre un grupo, cambia lo que haga falta y pulsa **Aprobar con N cambios**. Se corrigen las ideas clave y el acta de omitidos del resumen; los objetivos, su verbo y los títulos y propósitos de la estructura; y el título, el texto en pantalla, la narración, el visual, la consigna y las notas del guion. Ningún texto puede quedar vacío, salvo las notas. Las etapas siguientes usan tu versión corregida, y la ronda dice cuántos textos corregiste. Para quitar, agregar o reordenar elementos, rehaz la etapa con indicaciones.
 - **Rehacer con indicaciones** (en las etapas 1 a 4 y en Control de calidad): le dices a la IA qué cambiar y la etapa se vuelve a hacer partiendo de su propuesta, no desde cero. Escribe en el grupo que corresponda:
 
 | Grupo | Para qué | Ejemplo |
@@ -1927,6 +1928,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.10 | 07-12-2026 | Corregir los textos de las etapas 1 a 3 al aprobarlas (§ Revisar y aprobar cada etapa). |
 | 1.09 | 03-12-2026 | Rehacer con indicaciones también en Pantallas con el kit (solo las pantallas que cites) y en Control de calidad (§ Revisar y aprobar cada etapa). |
 | 1.08 | 03-12-2026 | Informe de la IA revisora después de rehacer una etapa: qué indicaciones se cumplieron, contradicciones y mejoras (§ Revisar y aprobar cada etapa). |
 | 1.07 | 03-12-2026 | Cada etapa de la generación espera tu revisión: aprobar y continuar, o rehacer con indicaciones en las etapas 1 a 3 (§ Revisar y aprobar cada etapa). |

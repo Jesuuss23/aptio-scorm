@@ -5,7 +5,7 @@ import {
   ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import {
-  LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_INDICACIONES_POR_CAMPO,
+  LARGO_MAX_ACTA, LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_EDICIONES, MAX_INDICACIONES_POR_CAMPO,
 } from '@aptio/schema/generacion';
 
 /** Todo es opcional: lo que no se envía se toma del proyecto (HU-0401). */
@@ -57,6 +57,21 @@ export class RehacerEtapaDto {
   @ApiPropertyOptional({ maxLength: LARGO_MAX_COMENTARIO }) @IsOptional() @IsString() @MaxLength(LARGO_MAX_COMENTARIO) comentario?: string;
 }
 
+/** ADR-017 · fase 3, parte 2: un texto de la propuesta corregido a mano al aprobar. */
+export class EdicionEtapaDto {
+  @ApiProperty({ maxLength: 60, description: 'Id del elemento: idea (t01-f01), objetivo (O1), módulo, cápsula o pantalla (p04); «acta» para el acta de omitidos' })
+  @IsString() @MaxLength(60) id: string;
+  @ApiProperty({ maxLength: 40, description: 'Campo: texto, textoActa, verbo, tituloModulo, tituloCapsula, proposito, titulo, textoPantalla, narracion, visual, consigna o notas, según la etapa' })
+  @IsString() @MaxLength(40) campo: string;
+  @ApiProperty({ maxLength: LARGO_MAX_ACTA }) @IsString() @MaxLength(LARGO_MAX_ACTA) valor: string;
+}
+
+/** ADR-017 · Aprobar, con correcciones a mano opcionales (solo etapas 1 a 3). */
+export class AprobarEtapaDto {
+  @ApiPropertyOptional({ type: [EdicionEtapaDto], description: 'Textos corregidos antes de aprobar; la forma y los ids no cambian' })
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_EDICIONES) @ValidateNested({ each: true }) @Type(() => EdicionEtapaDto) ediciones?: EdicionEtapaDto[];
+}
+
 /** ADR-017 · Una ronda de revisión humana de la etapa. */
 export class RevisionEtapaDto {
   @ApiProperty() ronda: number;
@@ -67,6 +82,8 @@ export class RevisionEtapaDto {
   @ApiProperty() creadoEn: string;
   @ApiProperty({ type: Object, nullable: true, description: 'ADR-017 · Fase 2: informe de la IA revisora (IA-21) después de rehacer; null al aprobar o si todavía no se rehízo. Ver VerificacionEtapa en el contrato' })
   verificacion: VerificacionEtapa | null;
+  @ApiProperty({ type: [EdicionEtapaDto], nullable: true, description: 'ADR-017 · Fase 3: los textos corregidos a mano al aprobar; null si se aprobó sin cambios o al rehacer' })
+  ediciones: EdicionEtapaDto[] | null;
 }
 
 export class EtapaResultadoDto extends EtapaDto {
@@ -76,6 +93,8 @@ export class EtapaResultadoDto extends EtapaDto {
   revisiones: RevisionEtapaDto[];
   @ApiProperty({ description: 'ADR-017 · Si esta etapa acepta «Rehacer con indicaciones» (etapas 1 a 4 y 10 desde la fase 3)' })
   admiteIndicaciones: boolean;
+  @ApiProperty({ description: 'ADR-017 · Fase 3: si al aprobar se pueden corregir a mano los textos de la propuesta (etapas 1 a 3)' })
+  admiteEdicion: boolean;
 }
 
 /** HU-0703 · Qué narraciones regenerar. Por defecto, solo las desactualizadas (RN-07-1). */

@@ -128,6 +128,40 @@ test('fase 3 · Pantallas admite indicaciones y explica cómo se aplican; en Voz
   await expect(voz.getByRole('button', { name: 'Rehacer con indicaciones' })).toHaveCount(0);
 });
 
+test('fase 3 · corregir textos al aprobar: la etapa siguiente recibe la versión corregida y la ronda lo cuenta', async ({ page }) => {
+  const gen = await generar(page);
+  await expect(etapa(gen, 'Leer y resumir el material')).toContainText('Para revisar', { timeout: 15_000 });
+  await panel(gen, 'Leer y resumir el material').getByRole('button', { name: 'Aprobar y continuar' }).click();
+  const estructura = etapa(gen, 'Objetivos y estructura');
+  await expect(estructura).toContainText('Para revisar', { timeout: 15_000 });
+  const p = panel(gen, 'Objetivos y estructura');
+  await p.getByRole('button', { name: 'Corregir textos y aprobar' }).click();
+  const form = p.getByRole('form', { name: 'Correcciones antes de aprobar' });
+  await expect(form.getByRole('button', { name: 'Aprobar sin cambios' })).toBeVisible();
+  await form.getByText('Objetivos', { exact: true }).click();
+  const objetivo = form.getByLabel('obj-1 · objetivo');
+  await expect(objetivo).toHaveValue('Identificar las fuentes de energía peligrosa de un equipo.');
+  await objetivo.fill('Reconocer las seis fuentes de energía peligrosa de un equipo.');
+  await expect(form.getByText('Objetivos · 1 cambio')).toBeVisible();
+
+  const { violations } = await new AxeBuilder({ page }).include('[aria-label="Revisión de Objetivos y estructura"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+
+  // Vaciar un texto obligatorio no deja aprobar.
+  await form.getByLabel('obj-1 · verbo (recordar)').fill('');
+  await form.getByRole('button', { name: 'Aprobar con 2 cambios' }).click();
+  await expect(estructura).toContainText('Para revisar');
+  await form.getByLabel('obj-1 · verbo (recordar)').fill('identificar');
+  await form.getByRole('button', { name: 'Aprobar con 1 cambio' }).click();
+  await expect(estructura).toContainText('Lista');
+  await estructura.getByRole('button', { name: 'Ver estructura' }).click();
+  await expect(estructura).toContainText('Reconocer las seis fuentes de energía peligrosa de un equipo.');
+  // El guion también ofrece corregir textos al aprobar.
+  await expect(etapa(gen, 'Storyboard y guion')).toContainText('Para revisar', { timeout: 15_000 });
+  await expect(panel(gen, 'Storyboard y guion').getByRole('button', { name: 'Corregir textos y aprobar' })).toBeVisible();
+});
+
 test('el panel de revisión con el formulario abierto pasa axe (WCAG 2.2 AA) y se usa con teclado', async ({ page }) => {
   const gen = await generar(page);
   await expect(etapa(gen, 'Leer y resumir el material')).toContainText('Para revisar', { timeout: 15_000 });

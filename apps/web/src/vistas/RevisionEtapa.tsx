@@ -2,8 +2,9 @@
 // 1 a 3 también puede pedir que se rehaga con indicaciones (conservar, quitar, agregar o ampliar, contenido adicional y
 // un comentario). Las contradicciones exactas (lo mismo en Conservar y en Quitar) se avisan antes de enviar. Después de
 // rehacer, la IA revisora (IA-21, fase 2) informa si se cumplió cada indicación; sus mejoras se pueden pedir en otra ronda.
+// Fase 3: en las etapas 1 a 3 los textos de la propuesta se corrigen a mano al aprobar, sin otra ronda de IA.
 import {
-  CAMPOS_INDICACIONES, type CampoIndicaciones, contradiccionesIndicaciones, type Etapa, erroresIndicaciones, type IndicacionEtapa,
+  type CampoEditable, camposEditables, CAMPOS_INDICACIONES, type EdicionEtapa, type CampoIndicaciones, contradiccionesIndicaciones, type Etapa, erroresIndicaciones, type IndicacionEtapa,
   type EstadoCumplimiento, type IndicacionesEtapa, LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_INDICACIONES_POR_CAMPO, MAX_RONDAS_REHACER,
   NOMBRE_CAMPO_INDICACIONES, NOMBRE_CONTRADICCION, NOMBRE_CUMPLIMIENTO, NOMBRE_ETAPA, NOMBRE_RECOMENDACION, normalizarIndicaciones,
   type RecomendacionVerificacion, type VerificacionEtapa,
@@ -23,7 +24,10 @@ type Filas = Record<CampoIndicaciones, IndicacionEtapa[]>;
 const vacias = (): Filas => ({ conservar: [], quitar: [], agregar: [], contenidoAdicional: [] });
 
 function resumenRonda(r: Ronda): string {
-  if (r.decision === 'APROBADA') return 'Aprobada';
+  if (r.decision === 'APROBADA') {
+    const n = r.ediciones?.length ?? 0;
+    return n ? `Aprobada · ${n} ${n === 1 ? 'texto corregido' : 'textos corregidos'}` : 'Aprobada';
+  }
   const i = r.indicaciones ?? {};
   const partes = CAMPOS_INDICACIONES.flatMap((c) => (i[c]?.length ? [`${NOMBRE_CAMPO_INDICACIONES[c]}: ${i[c]!.length}`] : []));
   if (i.comentario) partes.push('con comentario');
@@ -106,11 +110,17 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
   const [comentario, setComentario] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [admiteEdicion, setAdmiteEdicion] = useState(false);
+  const [datos, setDatos] = useState<unknown>(null);
+  const [corrigiendo, setCorrigiendo] = useState(false);
+  const [textos, setTextos] = useState<Record<string, string>>({});
 
   useEffect(() => {
     api.etapaGeneracion(generacionId, etapa).then((e) => {
       setRevisiones(e.revisiones ?? []);
       setAdmite(Boolean(e.admiteIndicaciones));
+      setAdmiteEdicion(Boolean(e.admiteEdicion));
+      setDatos(e.datos);
     }, () => undefined);
   }, [generacionId, etapa]);
 
@@ -120,6 +130,13 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
   const informe = ultima?.decision === 'REHACER' ? ultima.verificacion ?? null : null;
   const indicaciones: IndicacionesEtapa = normalizarIndicaciones({ ...filas, comentario });
   const choques = contradiccionesIndicaciones(indicaciones);
+  const campos: CampoEditable[] = admiteEdicion ? camposEditables(etapa, datos) : [];
+  const clave = (c: { id: string; campo: string }) => `${c.id}|${c.campo}`;
+  const ediciones: EdicionEtapa[] = campos.flatMap((c) => {
+    const v = textos[clave(c)];
+    return v !== undefined && v.trim() !== c.valor.trim() ? [{ id: c.id, campo: c.campo, valor: v.trim() }] : [];
+  });
+  const grupos = [...new Set(campos.map((c) => c.grupo))];
 
   async function decidir(hacer: () => Promise<Generacion>, mensajeError: string) {
     setOcupado(true);
@@ -166,15 +183,51 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {puedeDecidir ? (
         <>
-          <div className="acciones-form">
+          {corrigiendo ? null : <div className="acciones-form">
             <button className={pidiendo ? 'boton' : 'boton primario'} type="button" disabled={ocupado} onClick={() => void decidir(() => api.aprobarEtapa(generacionId, etapa), 'No se pudo aprobar')}>
               Aprobar y continuar
             </button>
             {admite && !pidiendo ? (
               <button className="boton" type="button" disabled={ocupado || quedan <= 0} onClick={() => setPidiendo(true)}>Rehacer con indicaciones</button>
             ) : null}
+            {campos.length && !pidiendo ? (
+              <button className="boton" type="button" disabled={ocupado} onClick={() => setCorrigiendo(true)}>Corregir textos y aprobar</button>
+            ) : null}
             {admite ? <span className="sec">{quedan > 0 ? `Puedes rehacerla ${quedan} ${quedan === 1 ? 'vez más' : 'veces más'}.` : 'Ya no quedan rondas: apruébala y ajústala a mano.'}</span> : null}
-          </div>
+          </div>}
+          {corrigiendo ? (
+            <form className="correcciones-etapa" aria-label="Correcciones antes de aprobar"
+              onSubmit={(ev) => { ev.preventDefault(); void decidir(() => api.aprobarEtapa(generacionId, etapa, ediciones), 'No se pudo aprobar'); }}>
+              <p className="sec">Corrige los textos y aprueba: las etapas siguientes usan la versión corregida. Para quitar, agregar o reordenar elementos, mejor rehaz la etapa con indicaciones.</p>
+              {grupos.map((grupo) => {
+                const delGrupo = campos.filter((c) => c.grupo === grupo);
+                const cambiados = delGrupo.filter((c) => ediciones.some((e) => clave(e) === clave(c))).length;
+                return (
+                  <details key={grupo} className="grupo-correcciones">
+                    <summary>{grupo}{cambiados ? ` · ${cambiados} ${cambiados === 1 ? 'cambio' : 'cambios'}` : ''}</summary>
+                    {delGrupo.map((c) => {
+                      const valor = textos[clave(c)] ?? c.valor;
+                      const cambiar = (v: string) => setTextos({ ...textos, [clave(c)]: v });
+                      return (
+                        <label key={clave(c)} className="campo">
+                          {c.etiqueta}
+                          {c.multilinea
+                            ? <textarea rows={c.largoMax > 2000 ? 8 : 3} value={valor} maxLength={c.largoMax} required={!c.opcional} onChange={(ev) => cambiar(ev.target.value)} />
+                            : <input value={valor} maxLength={c.largoMax} required={!c.opcional} onChange={(ev) => cambiar(ev.target.value)} />}
+                        </label>
+                      );
+                    })}
+                  </details>
+                );
+              })}
+              <div className="acciones-form">
+                <button className="boton primario" type="submit" disabled={ocupado}>
+                  {ediciones.length ? `Aprobar con ${ediciones.length} ${ediciones.length === 1 ? 'cambio' : 'cambios'}` : 'Aprobar sin cambios'}
+                </button>
+                <button className="boton" type="button" disabled={ocupado} onClick={() => { setCorrigiendo(false); setTextos({}); setError(''); }}>Descartar cambios</button>
+              </div>
+            </form>
+          ) : null}
           {admite && pidiendo ? (
             <form className="indicaciones-etapa" aria-label="Indicaciones para rehacer" onSubmit={(ev) => { ev.preventDefault(); rehacer(); }}>
               {CAMPOS_INDICACIONES.map((campo) => (

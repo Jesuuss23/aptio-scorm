@@ -10,7 +10,7 @@ import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
 import { EventosService } from '../trabajos/eventos.service.js';
 import {
-  EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto,
+  AprobarEtapaDto, EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto,
 } from './generacion.dto.js';
 import { GeneracionesService } from './generaciones.service.js';
 
@@ -72,9 +72,17 @@ export class GeneracionesController {
   @Roles(...CREAN)
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiParam({ name: 'etapa', enum: ETAPAS })
-  @ApiAcceptedResponse({ type: GeneracionDto, description: 'ADR-017: la etapa que espera revisión queda terminada y la generación sigue. 409 ETAPA_SIN_REVISION' })
-  aprobar(@UsuarioActual() u: UsuarioSesion, @Param('generacionId', ParseUUIDPipe) id: string, @Param('etapa') etapa: string): Promise<GeneracionDto> {
-    return this.generaciones.aprobar(u, id, etapa);
+  @ApiAcceptedResponse({
+    type: GeneracionDto,
+    description: 'ADR-017: la etapa que espera revisión queda terminada, con los textos corregidos si los hay, y la generación sigue. 409 ETAPA_SIN_REVISION; 422 EDICION_NO_DISPONIBLE o EDICIONES_NO_VALIDAS',
+  })
+  aprobar(
+    @UsuarioActual() u: UsuarioSesion,
+    @Param('generacionId', ParseUUIDPipe) id: string,
+    @Param('etapa') etapa: string,
+    @Body() dto: AprobarEtapaDto,
+  ): Promise<GeneracionDto> {
+    return this.generaciones.aprobar(u, id, etapa, dto);
   }
 
   @Post('generaciones/:generacionId/etapas/:etapa/rehacer')
