@@ -523,3 +523,145 @@ export function duracionLegible(ms: number): string {
   const m = Math.floor(s / 60);
   return m ? `${m} min ${s % 60} s` : `${s} s`;
 }
+
+// ---------- Edición directa al aprobar (ADR-017, fase 3 parte 2) ----------
+
+/**
+ * Etapas cuya propuesta se puede corregir a mano al aprobarla, sin gastar otra ronda de IA: los textos del resumen, de
+ * los objetivos y la estructura, y del guion. Los ids y la forma no cambian (las etapas siguientes y las indicaciones
+ * los citan); para quitar, agregar o reordenar se usa «Rehacer con indicaciones».
+ */
+export const ETAPAS_CON_EDICION: readonly Etapa[] = ['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION'];
+export const MAX_EDICIONES = 300;
+export const LARGO_MAX_EDICION = 2000;
+export const LARGO_MAX_ACTA = 20000;
+
+/** Un cambio a mano: el elemento (por su id), el campo y el texto nuevo. */
+export interface EdicionEtapa {
+  id: string;
+  campo: string;
+  valor: string;
+}
+
+/** Un texto que se puede corregir, con su valor actual, para armar el formulario. */
+export interface CampoEditable {
+  id: string;
+  campo: string;
+  /** Agrupa los campos en el formulario (un tema, una cápsula, una pantalla). */
+  grupo: string;
+  etiqueta: string;
+  valor: string;
+  largoMax: number;
+  multilinea: boolean;
+  /** Si puede quedar vacío (las notas del guion). */
+  opcional: boolean;
+}
+
+type Editable = CampoEditable & { poner: (v: string) => void };
+
+const NOMBRE_CAMPO_GUION: Record<string, string> = {
+  titulo: 'Título', textoPantalla: 'Texto en pantalla', narracion: 'Narración', visual: 'Visual', consigna: 'Consigna de la actividad', notas: 'Notas',
+};
+
+function editables(etapa: Etapa, datos: unknown): Editable[] {
+  if (!datos || typeof datos !== 'object') return [];
+  const salida: Editable[] = [];
+  const agregar = (c: Omit<Editable, 'largoMax' | 'multilinea' | 'opcional'> & Partial<Pick<Editable, 'largoMax' | 'multilinea' | 'opcional'>>) =>
+    salida.push({ largoMax: LARGO_MAX_EDICION, multilinea: true, opcional: false, ...c });
+  if (etapa === 'RESUMEN_MATERIAL') {
+    const d = datos as ResumenMaterial;
+    const titulos = new Map((d.temas ?? []).map((t) => [t.id, t.titulo]));
+    for (const i of d.ideas ?? []) {
+      agregar({
+        id: i.id, campo: 'texto', grupo: `Ideas clave · ${titulos.get(i.temaId) ?? i.temaId}`,
+        etiqueta: `${i.id}${i.paginas?.length ? ` (pág. ${i.paginas.join(', ')})` : ''}`, valor: i.texto, poner: (v) => { i.texto = v; },
+      });
+    }
+    if (d.acta) {
+      const acta = d.acta;
+      agregar({ id: 'acta', campo: 'textoActa', grupo: 'Acta de omitidos', etiqueta: 'Texto del acta para el cliente', valor: acta.textoActa, largoMax: LARGO_MAX_ACTA, poner: (v) => { acta.textoActa = v; } });
+    }
+  } else if (etapa === 'OBJETIVOS_ESTRUCTURA') {
+    const d = datos as EstructuraCurso;
+    for (const o of d.objetivos ?? []) {
+      agregar({ id: o.id, campo: 'texto', grupo: 'Objetivos', etiqueta: `${o.id} · objetivo`, valor: o.texto?.es ?? '', poner: (v) => { o.texto = { ...o.texto, es: v }; } });
+      agregar({ id: o.id, campo: 'verbo', grupo: 'Objetivos', etiqueta: `${o.id} · verbo (${o.nivelBloom})`, valor: o.verbo, largoMax: 60, multilinea: false, poner: (v) => { o.verbo = v; } });
+    }
+    for (const m of d.modulos ?? []) {
+      agregar({ id: m.id, campo: 'tituloModulo', grupo: 'Módulos y cápsulas', etiqueta: `${m.id} · título del módulo`, valor: m.titulo?.es ?? '', largoMax: 200, multilinea: false, poner: (v) => { m.titulo = { ...m.titulo, es: v }; } });
+      for (const c of m.capsulas ?? []) {
+        agregar({ id: c.id, campo: 'tituloCapsula', grupo: 'Módulos y cápsulas', etiqueta: `${c.id} · título de la cápsula`, valor: c.titulo?.es ?? '', largoMax: 200, multilinea: false, poner: (v) => { c.titulo = { ...c.titulo, es: v }; } });
+        for (const p of c.pantallas ?? []) {
+          agregar({ id: p.id, campo: 'proposito', grupo: `Pantallas · ${c.titulo?.es ?? c.id}`, etiqueta: `${p.id} · ${p.tipo}`, valor: p.proposito, poner: (v) => { p.proposito = v; } });
+        }
+      }
+    }
+  } else if (etapa === 'STORYBOARD_GUION') {
+    const d = datos as GuionCurso;
+    for (const c of d.capsulas ?? []) {
+      for (const p of c.pantallas ?? []) {
+        const grupo = `${p.id} · ${p.titulo}`;
+        const campo = (campo: 'titulo' | 'textoPantalla' | 'narracion' | 'visual' | 'notas', extra: Partial<Editable> = {}) =>
+          agregar({ id: p.id, campo, grupo, etiqueta: `${p.id} · ${NOMBRE_CAMPO_GUION[campo]}`, valor: p[campo] ?? '', poner: (v) => { p[campo] = v; }, ...extra });
+        campo('titulo', { largoMax: 200, multilinea: false });
+        campo('textoPantalla');
+        campo('narracion');
+        campo('visual');
+        if (p.actividad) {
+          const act = p.actividad;
+          agregar({ id: p.id, campo: 'consigna', grupo, etiqueta: `${p.id} · ${NOMBRE_CAMPO_GUION.consigna}`, valor: act.consigna, poner: (v) => { act.consigna = v; } });
+        }
+        campo('notas', { opcional: true });
+      }
+    }
+  }
+  return salida;
+}
+
+/** Los textos de la propuesta que se pueden corregir a mano al aprobar, con su valor actual. */
+export function camposEditables(etapa: Etapa, datos: unknown): CampoEditable[] {
+  return editables(etapa, datos).map(({ poner: _poner, ...c }) => c);
+}
+
+/**
+ * Aplica los cambios a mano sobre una copia de la propuesta. Solo toca los textos de `camposEditables`; un id o campo
+ * que no existe, un texto vacío (salvo las notas) o demasiado largo es error y no se aplica nada. Los cambios que dejan
+ * el mismo texto no cuentan. En el guion recalcula las palabras y las advertencias de longitud, y marca como revisado
+ * el origen de cada pantalla corregida.
+ */
+export function aplicarEdiciones(etapa: Etapa, datos: unknown, ediciones: readonly EdicionEtapa[]): { datos: unknown; aplicadas: EdicionEtapa[]; errores: string[] } {
+  const errores: string[] = [];
+  if (!ETAPAS_CON_EDICION.includes(etapa)) return { datos, aplicadas: [], errores: [`«${NOMBRE_ETAPA[etapa]}» no se corrige a mano al aprobar`] };
+  if (ediciones.length > MAX_EDICIONES) return { datos, aplicadas: [], errores: [`Hasta ${MAX_EDICIONES} cambios por aprobación`] };
+  const copia = structuredClone(datos);
+  const campos = new Map(editables(etapa, copia).map((c) => [`${c.id}|${c.campo}`, c]));
+  const vistos = new Set<string>();
+  const aplicadas: EdicionEtapa[] = [];
+  for (const e of ediciones) {
+    const clave = `${e.id}|${e.campo}`;
+    const c = campos.get(clave);
+    if (!c) { errores.push(`No hay un campo «${e.campo}» en «${e.id}» que se pueda corregir`); continue; }
+    if (vistos.has(clave)) { errores.push(`«${c.etiqueta}» viene dos veces`); continue; }
+    vistos.add(clave);
+    const valor = typeof e.valor === 'string' ? e.valor.trim() : '';
+    if (!valor && !c.opcional) { errores.push(`«${c.etiqueta}» no puede quedar vacío`); continue; }
+    if (valor.length > c.largoMax) { errores.push(`«${c.etiqueta}»: hasta ${c.largoMax} caracteres`); continue; }
+    if (valor === c.valor.trim()) continue;
+    aplicadas.push({ id: e.id, campo: e.campo, valor });
+  }
+  if (errores.length) return { datos, aplicadas: [], errores };
+  for (const a of aplicadas) campos.get(`${a.id}|${a.campo}`)!.poner(a.valor);
+  if (etapa === 'STORYBOARD_GUION' && aplicadas.length) {
+    const g = copia as GuionCurso;
+    const tocadas = new Set(aplicadas.map((a) => a.id));
+    const pantallas = g.capsulas.flatMap((c) => c.pantallas);
+    for (const p of pantallas) {
+      if (!tocadas.has(p.id)) continue;
+      p.palabras = { textoPantalla: contarPalabras(p.textoPantalla), narracion: contarPalabras(p.narracion) };
+      p.origen = { ...p.origen, revisado: true };
+      if (!p.notas) delete p.notas;
+    }
+    g.advertencias = advertenciasDeLongitud(pantallas);
+  }
+  return { datos: copia, aplicadas, errores };
+}

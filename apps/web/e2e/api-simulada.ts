@@ -20,7 +20,7 @@ import type { Page } from '@playwright/test';
 import { type IngresosSitioSim, panelIngresosSim } from './ingresos-simulados';
 import { aVtt, subtitulosDeNarracion } from '../../../packages/ai/src/subtitulos.js';
 import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
-import { contradiccionesIndicaciones, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
+import { aplicarEdiciones, contradiccionesIndicaciones, type EdicionEtapa, ETAPAS_CON_EDICION, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
@@ -716,8 +716,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const propuestasSim: PropuestaSim[] = [];
   const historial = new Map<number, Record<string, unknown>>();
   let conflicto = Boolean(kitEnConflicto);
-  type RevisionSim = { ronda: number; decision: 'APROBADA' | 'REHACER'; indicaciones: IndicacionesEtapa | null; autorId: string; autor: string; creadoEn: string; verificacion: VerificacionEtapa | null };
-  type EtapaSim = { etapa: string; orden: number; estado: string; detalle: string | null; inicio: null; fin: null; costoUsd: number; rondas: number; revisiones?: RevisionSim[] };
+  type RevisionSim = { ronda: number; decision: 'APROBADA' | 'REHACER'; indicaciones: IndicacionesEtapa | null; autorId: string; autor: string; creadoEn: string; verificacion: VerificacionEtapa | null; ediciones?: EdicionEtapa[] | null };
+  // `corregidos`: la propuesta con los textos corregidos al aprobar (fase 3), que reemplaza a la grabada.
+  type EtapaSim = { etapa: string; orden: number; estado: string; detalle: string | null; inicio: null; fin: null; costoUsd: number; rondas: number; revisiones?: RevisionSim[]; corregidos?: unknown };
   type GeneracionSim = { id: string; proyectoId: string; estado: string; avance: number; costoUsd: number; parametros: object; etapas: EtapaSim[]; creadoEn: string; terminadoEn: string | null };
   const generaciones: GeneracionSim[] = [];
   const pantallasListas = new Map<string, number>();
@@ -2045,6 +2046,15 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (sinCuota) return responder(sinCuota.status, sinCuota.body);
       return responder(202, conAvance(crear()));
     }
+    /** Lo que guardó la etapa: la propuesta grabada de LOTO, o la corregida al aprobar. */
+    const datosEtapa = (g: { id: string }, e: EtapaSim): unknown => {
+      if (e.corregidos !== undefined) return e.corregidos;
+      const lista = ['COMPLETADO', 'EN_REVISION'].includes(e.estado);
+      const listas = (etapa: string) => (lista ? 30 : (pantallasListas.get(`${g.id}:${etapa}`) ?? 0));
+      return e.etapa === 'PANTALLAS' && (lista || e.estado === 'EN_CURSO') ? pantallasLoto(listas('PANTALLAS'))
+        : e.etapa === 'VOZ_ES' && (lista || e.estado === 'EN_CURSO') ? vozLoto(listas('VOZ_ES'))
+        : !lista ? null : e.etapa === 'RESUMEN_MATERIAL' ? resumenLoto() : e.etapa === 'OBJETIVOS_ESTRUCTURA' ? estructuraLoto() : e.etapa === 'STORYBOARD_GUION' ? guionLoto() : null;
+    };
     // ADR-017 · Aprobar o rehacer la etapa que espera revisión.
     const decision = ruta.match(/^\/generaciones\/([0-9a-f-]+)\/etapas\/([A-Z_]+)\/(aprobar|rehacer)$/);
     if (decision && req.method() === 'POST') {
@@ -2053,10 +2063,19 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (!g || !e) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'Etapa no encontrada' });
       if (e.estado !== 'EN_REVISION') return responder(409, { codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
       const revisiones = (e.revisiones ??= []);
-      const ronda = (decision: RevisionSim['decision'], indicaciones: IndicacionesEtapa | null) =>
-        revisiones.push({ ronda: revisiones.length + 1, decision, indicaciones, autorId: '00000000-0000-4000-8000-000000000001', autor: 'Ana Torres', creadoEn: new Date().toISOString(), verificacion: null });
+      const ronda = (decision: RevisionSim['decision'], indicaciones: IndicacionesEtapa | null, ediciones: EdicionEtapa[] | null = null) =>
+        revisiones.push({ ronda: revisiones.length + 1, decision, indicaciones, autorId: '00000000-0000-4000-8000-000000000001', autor: 'Ana Torres', creadoEn: new Date().toISOString(), verificacion: null, ediciones });
       if (decision[3] === 'aprobar') {
-        ronda('APROBADA', null);
+        const pedidas = ((req.postDataJSON() as { ediciones?: EdicionEtapa[] } | null)?.ediciones) ?? [];
+        let aplicadas: EdicionEtapa[] = [];
+        if (pedidas.length) {
+          if (!ETAPAS_CON_EDICION.includes(e.etapa as Etapa)) return responder(422, { codigo: 'EDICION_NO_DISPONIBLE', mensaje: 'En esta etapa no se corrigen textos al aprobar' });
+          const r = aplicarEdiciones(e.etapa as Etapa, datosEtapa(g, e), pedidas);
+          if (r.errores.length) return responder(422, { codigo: 'EDICIONES_NO_VALIDAS', mensaje: r.errores[0], detalles: r.errores.map((m) => ({ mensaje: m })) });
+          aplicadas = r.aplicadas;
+          if (aplicadas.length) e.corregidos = r.datos;
+        }
+        ronda('APROBADA', null, aplicadas.length ? aplicadas : null);
         e.estado = 'COMPLETADO';
         e.rondas = revisiones.length;
         g.estado = 'EN_CURSO';
@@ -2080,13 +2099,11 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const e = generaciones.find((x) => x.id === etapaDe[1])?.etapas.find((x) => x.etapa === etapaDe[2]);
       if (!e) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'Etapa no encontrada' });
       const g = generaciones.find((x) => x.id === etapaDe[1])!;
-      const lista = ['COMPLETADO', 'EN_REVISION'].includes(e.estado);
-      const listas = (etapa: string) => (lista ? 30 : (pantallasListas.get(`${g.id}:${etapa}`) ?? 0));
-      const datos = e.etapa === 'PANTALLAS' && (lista || e.estado === 'EN_CURSO') ? pantallasLoto(listas('PANTALLAS'))
-        : e.etapa === 'VOZ_ES' && (lista || e.estado === 'EN_CURSO') ? vozLoto(listas('VOZ_ES'))
-        : !lista ? null : e.etapa === 'RESUMEN_MATERIAL' ? resumenLoto() : e.etapa === 'OBJETIVOS_ESTRUCTURA' ? estructuraLoto() : e.etapa === 'STORYBOARD_GUION' ? guionLoto() : null;
-      const { revisiones = [], ...resto } = e;
-      return responder(200, { ...resto, datos, revisiones, admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa) });
+      const { revisiones = [], corregidos: _c, ...resto } = e;
+      return responder(200, {
+        ...resto, datos: datosEtapa(g, e), revisiones,
+        admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa), admiteEdicion: ETAPAS_CON_EDICION.includes(e.etapa as Etapa),
+      });
     }
     const unaGeneracion = ruta.match(/^\/generaciones\/([0-9a-f-]+)(?:\/(cancelar|continuar))?$/);
     if (unaGeneracion) {

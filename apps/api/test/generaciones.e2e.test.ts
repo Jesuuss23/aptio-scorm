@@ -307,6 +307,41 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
       expect(despues.revisiones[1]).toMatchObject({ ronda: 2, decision: 'APROBADA', verificacion: null });
     });
 
+    it('fase 3 · aprobar con textos corregidos guarda la propuesta corregida, la ronda y la auditoría', async () => {
+      const estructura = {
+        objetivos: [{ id: 'O1', texto: { es: 'Identificar las energías' }, nivelBloom: 'recordar', verbo: 'identificar' }],
+        modulos: [{ id: 'M1', titulo: { es: 'Módulo' }, capsulas: [{ id: 'C1', titulo: { es: 'Cápsula' }, objetivoIds: ['O1'], duracionEstimadaMin: 5, pantallas: [] }] }],
+        supuestos: [], actividades: { minimas: null, total: 0 },
+      };
+      const { g } = await enRevision(2, estructura);
+      expect((await como('productor').get(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA`)).body.admiteEdicion).toBe(true);
+      const ruta = `/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA/aprobar`;
+      // Un campo que no existe o vacío no se guarda y la etapa sigue esperando.
+      const mala = await como('productor').post(ruta, { ediciones: [{ id: 'O9', campo: 'texto', valor: 'x' }, { id: 'O1', campo: 'verbo', valor: ' ' }] });
+      expect(mala.status).toBe(422);
+      expect(mala.body).toMatchObject({ codigo: 'EDICIONES_NO_VALIDAS', mensaje: 'No hay un campo «texto» en «O9» que se pueda corregir', detalles: [{}, { mensaje: '«O1 · verbo (recordar)» no puede quedar vacío' }] });
+      expect(encolados).toHaveLength(0);
+
+      const res = await como('productor').post(ruta, { ediciones: [{ id: 'O1', campo: 'texto', valor: 'Reconocer las seis energías' }, { id: 'C1', campo: 'tituloCapsula', valor: 'Cápsula' }] });
+      expect(res.status).toBe(202);
+      const fila = await prisma.generacionEtapa.findFirstOrThrow({ where: { generacionId: g.id, orden: 2 } });
+      expect(fila.estado).toBe('COMPLETADO');
+      expect((fila.detalle as { texto: string; datos: typeof estructura }).texto).toBe('Objetivos listos');
+      expect((fila.detalle as { datos: typeof estructura }).datos.objetivos[0]!.texto.es).toBe('Reconocer las seis energías');
+      const despues = (await como('productor').get(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA`)).body;
+      // Solo cuenta lo que cambió (el título de la cápsula quedó igual).
+      expect(despues.revisiones).toEqual([expect.objectContaining({ decision: 'APROBADA', ediciones: [{ id: 'O1', campo: 'texto', valor: 'Reconocer las seis energías' }] })]);
+      expect((await prisma.auditoria.findFirstOrThrow({ where: { entidadId: g.id, accion: 'ETAPA_APROBADA' } })).datos).toEqual({ etapa: 'OBJETIVOS_ESTRUCTURA', ediciones: 1 });
+      expect(encolados).toHaveLength(1);
+
+      // En Voz no se corrigen textos al aprobar; aprobar sin cambios guarda ediciones null.
+      const voz = await enRevision(6, { pantallas: 30 });
+      expect((await como('productor').get(`/generaciones/${voz.g.id}/etapas/VOZ_ES`)).body.admiteEdicion).toBe(false);
+      expect((await como('productor').post(`/generaciones/${voz.g.id}/etapas/VOZ_ES/aprobar`, { ediciones: [{ id: 'p01', campo: 'titulo', valor: 'x' }] })).body.codigo).toBe('EDICION_NO_DISPONIBLE');
+      await como('productor').post(`/generaciones/${voz.g.id}/etapas/VOZ_ES/aprobar`, {});
+      expect((await como('productor').get(`/generaciones/${voz.g.id}/etapas/VOZ_ES`)).body.revisiones[0].ediciones).toBeNull();
+    });
+
     it('cancelar mientras espera revisión conserva la propuesta; continuar vuelve a esperar sin encolar', async () => {
       const { id, g } = await enRevision();
       expect((await como('productor').post(`/generaciones/${g.id}/cancelar`)).body.estado).toBe('CANCELADO');

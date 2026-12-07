@@ -392,6 +392,8 @@ model RevisionEtapa {
   indicaciones Json?
   /// Informe de la verificación de lo pedido (fase 2, IA-21); null hasta entonces
   verificacion Json?
+  /// Cambios a mano en los textos de la propuesta al aprobar (fase 3, parte 2): [{ id, campo, valor }]; null si se aprobó sin cambios
+  ediciones    Json?
   /// Quien decidió (como Generacion.iniciadoPorId, sin relación: la ronda se conserva aunque se borre el usuario)
   autorId      String        @db.Uuid
   creadoEn     DateTime      @default(now())

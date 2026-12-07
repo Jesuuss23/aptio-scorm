@@ -5062,7 +5062,10 @@ paths:
       description: >-
         ADR-017. La etapa que espera revisión (EN_REVISION) queda terminada, se guarda la ronda APROBADA y la generación
         vuelve a la cola para seguir con la siguiente. Administración, diseño instruccional y producción. 409
-        ETAPA_SIN_REVISION si la etapa no espera revisión.
+        ETAPA_SIN_REVISION si la etapa no espera revisión. Fase 3: en las etapas 1 a 3 se pueden enviar textos
+        corregidos (`ediciones`); se guardan en la propuesta, que es la que reciben las etapas siguientes, y en la ronda.
+        Un campo que no existe, vacío o demasiado largo responde 422 EDICIONES_NO_VALIDAS y no se aplica nada; en las
+        demás etapas, 422 EDICION_NO_DISPONIBLE.
       parameters:
       - name: generacionId
         in: path
@@ -5087,6 +5090,12 @@ paths:
           - VERSION_EN
           - CONTROL_CALIDAD
           - PAQUETE
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AprobarEtapa'
       responses:
         '202':
           description: OK
@@ -5102,6 +5111,8 @@ paths:
           $ref: '#/components/responses/NoEncontrado'
         '409':
           $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /generaciones/{generacionId}/etapas/{etapa}/rehacer:
     post:
       tags:
@@ -14325,6 +14336,9 @@ components:
           admiteIndicaciones:
             type: boolean
             description: ADR-017 · Si la etapa acepta «Rehacer con indicaciones» (etapas 1 a 4 y 10 desde la fase 3)
+          admiteEdicion:
+            type: boolean
+            description: 'ADR-017 · Fase 3: si al aprobar se pueden corregir a mano los textos de la propuesta (etapas 1 a 3)'
     Indicacion:
       type: object
       required:
@@ -14338,6 +14352,40 @@ components:
         texto:
           type: string
           maxLength: 1000
+    EdicionEtapa:
+      type: object
+      description: 'ADR-017 · Fase 3: un texto de la propuesta corregido a mano al aprobar. La forma y los ids no cambian.'
+      required:
+      - id
+      - campo
+      - valor
+      properties:
+        id:
+          type: string
+          maxLength: 60
+          example: obj-1
+          description: Id del elemento (idea, objetivo, módulo, cápsula o pantalla); «acta» para el acta de omitidos
+        campo:
+          type: string
+          maxLength: 40
+          example: texto
+          description: >-
+            RESUMEN_MATERIAL: texto (idea) o textoActa. OBJETIVOS_ESTRUCTURA: texto o verbo (objetivo), tituloModulo,
+            tituloCapsula o proposito (pantalla). STORYBOARD_GUION: titulo, textoPantalla, narracion, visual, consigna o
+            notas (pantalla).
+        valor:
+          type: string
+          maxLength: 20000
+          description: Hasta 2000 caracteres (20 000 el acta; 200 los títulos; 60 el verbo). Solo las notas pueden quedar vacías.
+    AprobarEtapa:
+      type: object
+      description: 'ADR-017 · Aprobar una etapa; en las etapas 1 a 3, con textos corregidos opcionales (hasta 300).'
+      properties:
+        ediciones:
+          type: array
+          maxItems: 300
+          items:
+            $ref: '#/components/schemas/EdicionEtapa'
     RehacerEtapa:
       type: object
       description: >-
@@ -14404,6 +14452,12 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/VerificacionEtapa'
+        ediciones:
+          type: array
+          nullable: true
+          description: 'ADR-017 · Fase 3: los textos corregidos al aprobar (solo los que cambiaron); null si se aprobó sin cambios o al rehacer'
+          items:
+            $ref: '#/components/schemas/EdicionEtapa'
     VerificacionEtapa:
       type: object
       description: 'ADR-017 · Fase 2 (IA-21). Con estado lista, el veredicto por indicación, las contradicciones, las mejoras y la recomendación; con estado error, el mensaje. Informa: no cambia la propuesta ni bloquea la revisión.'

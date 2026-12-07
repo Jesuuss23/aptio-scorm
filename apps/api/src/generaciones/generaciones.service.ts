@@ -4,7 +4,7 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@aptio/db';
 import {
-  ACTIVOS, avanceGeneracion, contradiccionesIndicaciones, DETALLE_RETOMA, erroresIndicaciones, type Etapa, ETAPAS, ETAPAS_CON_INDICACIONES,
+  ACTIVOS, aplicarEdiciones, avanceGeneracion, contradiccionesIndicaciones, DETALLE_RETOMA, erroresIndicaciones, type Etapa, ETAPAS, ETAPAS_CON_EDICION, ETAPAS_CON_INDICACIONES,
   type IndicacionesEtapa, MAX_RONDAS_REHACER, NOMBRE_ETAPA, normalizarIndicaciones, TAREA_GENERAR, type VerificacionEtapa,
 } from '@aptio/schema/generacion';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
@@ -13,7 +13,7 @@ import type { UsuarioSesion } from '../comun/roles.js';
 import { ColasService } from '../trabajos/colas.service.js';
 import { CuotasService } from '../ventas/cuotas.service.js';
 import type {
-  EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto, RevisionEtapaDto,
+  AprobarEtapaDto, EdicionEtapaDto, EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto, RevisionEtapaDto,
 } from './generacion.dto.js';
 
 const NINGUNO = '00000000-0000-0000-0000-000000000000';
@@ -84,22 +84,44 @@ export class GeneracionesService {
     const revisiones: RevisionEtapaDto[] = filas.map((r) => ({
       ronda: r.ronda, decision: r.decision, indicaciones: (r.indicaciones as RehacerEtapaDto | null) ?? null, autorId: r.autorId,
       autor: nombres.get(r.autorId) ?? null, creadoEn: r.creadoEn.toISOString(), verificacion: (r.verificacion as VerificacionEtapa | null) ?? null,
+      ediciones: (r.ediciones as EdicionEtapaDto[] | null) ?? null,
     }));
     return {
       ...dto, datos: visibles.includes(e.estado) ? ((e.detalle as { datos?: unknown } | null)?.datos ?? null) : null, revisiones,
       admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa),
+      admiteEdicion: ETAPAS_CON_EDICION.includes(e.etapa as Etapa),
     };
   }
 
-  /** ADR-017 · Aprobar el resultado de la etapa que espera revisión: queda terminada y la generación sigue con la siguiente. */
-  async aprobar(u: UsuarioSesion, id: string, etapa: string): Promise<GeneracionDto> {
+  /**
+   * ADR-017 · Aprobar el resultado de la etapa que espera revisión: queda terminada y la generación sigue con la siguiente.
+   * Fase 3: en las etapas 1 a 3 se pueden corregir a mano sus textos; la propuesta corregida es la que reciben las
+   * siguientes etapas.
+   */
+  async aprobar(u: UsuarioSesion, id: string, etapa: string, dto: AprobarEtapaDto = {}): Promise<GeneracionDto> {
     const { g, e } = await this.enRevision(u, id, etapa);
+    let detalle: Prisma.InputJsonValue | undefined;
+    let ediciones: EdicionEtapaDto[] = [];
+    if (dto.ediciones?.length) {
+      if (!ETAPAS_CON_EDICION.includes(etapa as Etapa)) {
+        throw rechazo('EDICION_NO_DISPONIBLE', `En «${NOMBRE_ETAPA[etapa as Etapa]}» no se corrigen textos al aprobar: hazlo en su vista o en el editor`);
+      }
+      const actual = (e.detalle as { datos?: unknown } | null) ?? {};
+      const r = aplicarEdiciones(etapa as Etapa, actual.datos, dto.ediciones);
+      if (r.errores.length) throw new UnprocessableEntityException({ codigo: 'EDICIONES_NO_VALIDAS', mensaje: r.errores[0], detalles: r.errores.map((mensaje) => ({ mensaje })) });
+      ediciones = r.aplicadas;
+      if (ediciones.length) detalle = { ...actual, datos: r.datos } as Prisma.InputJsonValue;
+    }
     await this.bd.$transaction(async (tx) => {
-      const marcada = await tx.generacionEtapa.updateMany({ where: { id: e.id, estado: 'EN_REVISION' }, data: { estado: 'COMPLETADO' } });
+      const marcada = await tx.generacionEtapa.updateMany({ where: { id: e.id, estado: 'EN_REVISION' }, data: { estado: 'COMPLETADO', ...(detalle ? { detalle } : {}) } });
       if (!marcada.count) throw new ConflictException({ codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
-      await tx.revisionEtapa.create({ data: { etapaId: e.id, ronda: e._count.revisiones + 1, decision: 'APROBADA', autorId: u.id } });
+      await tx.revisionEtapa.create({
+        data: { etapaId: e.id, ronda: e._count.revisiones + 1, decision: 'APROBADA', autorId: u.id, ...(ediciones.length ? { ediciones: ediciones as unknown as Prisma.InputJsonValue } : {}) },
+      });
       await tx.generacion.update({ where: { id }, data: { estado: 'EN_COLA' } });
-      await tx.auditoria.create({ data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'ETAPA_APROBADA', entidad: 'Generacion', entidadId: id, datos: { etapa } } });
+      await tx.auditoria.create({
+        data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'ETAPA_APROBADA', entidad: 'Generacion', entidadId: id, datos: { etapa, ...(ediciones.length ? { ediciones: ediciones.length } : {}) } },
+      });
     });
     return this.reencolar(u, id);
   }
