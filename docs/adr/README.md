@@ -302,6 +302,7 @@
 - **Formato:** se prefiere un proveedor que devuelva SVG nativo, porque respeta el color exacto del kit, escala sin peso y mantiene liviano el paquete SCORM. El proveedor queda decidido el 2026-12-11 con el plan de evolución: Recraft, y Adobe Firefly solo para el cliente que exija indemnización (DA-03 resuelta; los términos se confirman al contratar, `docs/19-proveedores-y-licencias.md`).
 - **Alternativas:** generar cada imagen con su propia descripción, sin estilo común (descartado: es lo que produce el resultado inconsistente); dibujar las ilustraciones a mano por el equipo gráfico (descartado: es justo el costo que el producto quiere bajar); usar solo la biblioteca de piezas del kit (lo que hay hoy, insuficiente para un curso completo).
 - **Consecuencias:** cambiar la dirección de arte a mitad de un curso obliga a rehacer las imágenes ya generadas, porque dejarían de pertenecer a la misma serie. La vista debe advertirlo.
+- **Implementación (2026-12-11, HU-1805 y HU-1808):** la etapa 5 dibuja una muestra de 4 imágenes y, aprobada, el resto; rehacer la muestra con indicaciones no cobra el lote. El estilo común lo agrega el código a cada prompt (IA-11 v2 solo describe sujeto y escena). La dirección se guarda en `KitMarca.direccionArte` y se edita en el kit; al aprobar una muestra con la dirección propuesta se guarda si el kit no tenía una (SUP-393, SUP-394). Recraft queda conectado en código y sin probar con una clave real (SUP-392).
 
 ## ADR-017 · Revisión humana en cada etapa de la generación
 

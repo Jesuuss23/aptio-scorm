@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.05 · 11 de diciembre de 2026**
+**Versión 1.06 · 11 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -16,6 +16,7 @@ Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM
 4. [Google Cloud Text-to-Speech](#4-google-cloud-text-to-speech)
 5. [Google Cloud Speech-to-Text](#5-google-cloud-speech-to-text)
 6. [ElevenLabs](#6-elevenlabs)
+    - [Recraft (ilustraciones)](#61-recraft-ilustraciones)
 7. [Mifact (facturación electrónica SUNAT)](#7-mifact-facturación-electrónica-sunat)
 8. [Culqi (cobros en soles)](#8-culqi-cobros-en-soles)
 9. [Stripe (cobros en dólares)](#9-stripe-cobros-en-dólares)
@@ -32,7 +33,7 @@ Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM
 
 ## 1. Dónde van las variables
 
-**Lo más simple: el panel.** El superadmin pega cada llave en **Configuración › Llaves** (HU-1801), en su sección: IA (Anthropic, Google Text-to-Speech y Speech-to-Text, ElevenLabs), Pasarelas (Stripe y Culqi, de pruebas y de producción), Facturación (Mifact), CRM (HubSpot, Pipedrive y Zoho), Correo (`SMTP_URL`) e Ingreso con Google. La llave queda cifrada, no se vuelve a mostrar y vale al instante, sin desplegar; para cambiarla se elimina y se guarda la nueva. «Probar» confirma que funciona en Anthropic, Google Text-to-Speech, ElevenLabs, Stripe, los tres CRM y el SMTP. Una llave del panel manda sobre la del entorno; si no hay en el panel, vale la variable de entorno de siempre:
+**Lo más simple: el panel.** El superadmin pega cada llave en **Configuración › Llaves** (HU-1801), en su sección: IA (Anthropic, Google Text-to-Speech y Speech-to-Text, ElevenLabs, Recraft), Pasarelas (Stripe y Culqi, de pruebas y de producción), Facturación (Mifact), CRM (HubSpot, Pipedrive y Zoho), Correo (`SMTP_URL`) e Ingreso con Google. La llave queda cifrada, no se vuelve a mostrar y vale al instante, sin desplegar; para cambiarla se elimina y se guarda la nueva. «Probar» confirma que funciona en Anthropic, Google Text-to-Speech, ElevenLabs, Stripe, los tres CRM y el SMTP. Una llave del panel manda sobre la del entorno; si no hay en el panel, vale la variable de entorno de siempre:
 
 | Entorno | Dónde | Notas |
 | --- | --- | --- |
@@ -54,6 +55,7 @@ Las pasarelas de pago tienen dos juegos de llaves, `*_PRUEBAS` y `*_PRODUCCION`.
 | Google Text-to-Speech | Voz por defecto | `GOOGLE_TTS_API_KEY` | Sí | Neural2 $16 por millón de caracteres (1 millón gratis al mes) |
 | Google Speech-to-Text | Transcribir audio y video del cliente | `GOOGLE_STT_API_KEY` | Recomendada | V2 estándar $0,016 por minuto |
 | ElevenLabs | Voz alternativa | `ELEVENLABS_API_KEY` | Opcional | Planes desde $6 al mes |
+| Recraft | Ilustraciones con la dirección de arte (HU-1805) | `RECRAFT_API_KEY` | Sí, para dibujar ilustraciones | $0,08 por imagen vectorial y $0,04 por raster |
 | Mifact | Comprobantes electrónicos SUNAT | `MIFACT_TOKEN` (+ `MIFACT_URL`) | Sí, en producción | Desde S/ 45 al mes; la API se cotiza |
 | Culqi | Cobros en soles | `CULQI_*` | Al menos una pasarela | 3,44 % + US$0,20 por cobro nacional |
 | Stripe | Cobros en dólares | `STRIPE_*` | Al menos una pasarela | 2,9 % + 30¢ (EE. UU.) |
@@ -208,6 +210,20 @@ El excedente de Multilingual v2 cuesta $0,08 por cada 1.000 caracteres ($80 por 
 **Dónde va.** `ELEVENLABS_API_KEY` en `aptio-<entorno>-aplicacion`.
 
 **Cómo verificar.** En **Conexiones IA**, elige ElevenLabs para la voz y pulsa **Probar**.
+
+## 6.1 Recraft (ilustraciones)
+
+**Para qué sirve.** Dibuja las ilustraciones de la etapa 5 con la dirección de arte del curso (HU-1805, ADR-018): primero una muestra de 4 imágenes y, aprobada, el resto. Pide SVG nativo con los colores exactos del kit (estilo `vector_illustration`, modelo `recraftv3`). Elegido el 2026-12-11 como proveedor de imágenes (DA-03); Adobe Firefly queda para el cliente que exija indemnización y todavía no está conectado.
+
+**Cómo obtener la credencial.** En [recraft.ai](https://www.recraft.ai), contrata un plan de pago con uso comercial y crea la llave en el perfil, sección API. Confirma los términos de uso comercial antes de usarla con clientes (ADR-010).
+
+**Costo referencial** ([precios](https://www.recraft.ai/docs/api-reference/pricing), consultado el 19-11-2026, referencial): $0,04 por imagen raster y $0,08 por imagen vectorial. El sistema registra cada imagen como un trabajo de tipo IMAGEN con ese costo (SUP-392, sin verificar contra una factura). Rehacer la muestra cobra solo la muestra.
+
+**Límites de uso:** el worker pide hasta 3 imágenes a la vez y reintenta 3 veces cada una; si Recraft responde un error (por ejemplo 429), la etapa queda en error con su motivo y lo ya dibujado se conserva al continuar. El límite de gasto mensual de **Ilustraciones** en Conexiones IA se revisa antes de cada imagen.
+
+**Dónde va.** `RECRAFT_API_KEY` en **Configuración › Llaves** (sección IA) o en el entorno del worker. Sin ella, en modo real, la etapa 5 falla con «Las ilustraciones de Recraft no están configuradas en este entorno».
+
+**Cómo verificar.** Con `PROVEEDORES_MODO=real`, genera un curso corto y revisa que la muestra llegue con 4 imágenes. **Pendiente:** la llamada se escribió según la documentación pública de Recraft y solo se probó con respuestas simuladas; la primera prueba con una llave real confirma el formato (SUP-392).
 
 ## 7. Mifact (facturación electrónica SUNAT)
 
@@ -368,11 +384,6 @@ El excedente de Multilingual v2 cuesta $0,08 por cada 1.000 caracteres ($80 por 
 
 Estos servicios están evaluados en los documentos, pero **no hay código que los llame**. No hace falta contratarlos para producción.
 
-### Recraft (imágenes con IA)
-- **Para qué serviría:** generar ilustraciones vectoriales con el estilo del kit. **Elegido el 2026-12-11 como proveedor de imágenes (DA-03)**; Adobe Firefly queda solo para el cliente que exija indemnización. Se conecta con la HU-1805 (ilustraciones con dirección de arte, ADR-018): hasta entonces las ilustraciones salen de la biblioteca y del kit. Antes de conectarlo, contratar el plan de pago y confirmar sus términos de uso comercial (ADR-010).
-- **Costo referencial** ([precios](https://www.recraft.ai/docs/api-reference/pricing), consultado el 19-11-2026, referencial): $0,04 por imagen raster (V3 o V4) y $0,08 por imagen vectorial. Pedir 4 variantes por ilustración multiplica el costo por 4.
-- **Variable prevista:** `RECRAFT_API_KEY` (no existe en el código).
-
 ### Azure Speech (voz con visemas)
 - **Para qué serviría:** voz neuronal con visemas propios para la boca (decisión 7 de `CLAUDE.md`). Hoy la boca se calcula desde cualquier audio, así que no hace falta.
 - **Costo referencial** ([precios](https://azure.microsoft.com/pricing/details/cognitive-services/speech-services), consultado el 19-11-2026, referencial): el nivel gratuito F0 incluye 0,5 millones de caracteres neuronales al mes. El precio de pago no se mostró en la página al consultar.
@@ -398,6 +409,7 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.06 | 11-12-2026 | Recraft conectado en código para la etapa de ilustraciones (HU-1805, §6.1), con `RECRAFT_API_KEY`; sin probar todavía con una llave real (SUP-392). |
 | 1.05 | 11-12-2026 | Recraft elegido como proveedor de imágenes (DA-03), todavía sin conectar (HU-1805). |
 | 1.04 | 02-12-2026 | Google Gemini como alternativa de IA de texto (ADR-015), con sus modelos y costos referenciales. |
 | 1.03 | 02-12-2026 | OpenAI (ChatGPT) como alternativa de IA de texto (ADR-014), con sus modelos y costos referenciales. |

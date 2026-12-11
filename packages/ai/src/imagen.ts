@@ -1,0 +1,128 @@
+// HU-1805 (ADR-018, DA-03) · Proveedor de imágenes: Recraft, con SVG nativo para respetar el color exacto del kit.
+// El modo simulado dibuja un SVG pequeño con la paleta del pedido; el modo real llama a la API de Recraft con
+// `RECRAFT_API_KEY`. La forma de esa API está tomada de su documentación pública y se probó solo con `fetch`
+// simulado: falta probarla con una clave real (SUP-392). Adobe Firefly queda para el cliente que exija indemnización
+// y todavía no está conectado.
+import { createHash } from 'node:crypto';
+
+export type RelacionAspecto = '1:1' | '4:3' | '16:9' | '3:4' | '9:16';
+
+export interface PedidoImagenProveedor {
+  /** Prompt completo en inglés: sujeto y escena de IA-11 más el estilo común de la dirección de arte. */
+  prompt: string;
+  evitar?: string;
+  formato: 'svg' | 'png';
+  relacionAspecto: RelacionAspecto;
+  /** Colores hex que la imagen debe usar (la paleta del kit); el primero de fondo. */
+  colores: string[];
+  fondo: string;
+  proveedor: string;
+}
+
+export interface ImagenGenerada {
+  datos: Uint8Array;
+  mime: string;
+  proveedor: string;
+  modelo: string;
+  simulada: boolean;
+}
+
+export type GeneradorImagen = (pedido: PedidoImagenProveedor) => Promise<ImagenGenerada>;
+
+export class ImagenNoDisponible extends Error {}
+
+/** Modelo de Recraft que se usa (V3 tiene los estilos vectoriales). */
+export const MODELO_RECRAFT = 'recraftv3';
+
+/**
+ * USD por imagen de Recraft según el formato. Supuesto SUP-392: tarifas de lista sin verificar contra una factura;
+ * se confirman al contratar el plan de pago (ADR-010).
+ */
+export const TARIFA_RECRAFT_USD = { svg: 0.08, png: 0.04 } as const;
+
+export function costoImagen(formato: 'svg' | 'png', proveedor: string): number {
+  if (proveedor === 'simulado') return 0;
+  return TARIFA_RECRAFT_USD[formato];
+}
+
+/** Licencia que guarda cada imagen generada (ADR-010). */
+export function licenciaImagen(proveedor: string): string {
+  if (proveedor === 'simulado') return 'Imagen simulada de prueba';
+  if (proveedor === 'firefly') return 'Adobe Firefly · uso comercial con indemnización (plan de pago)';
+  return 'Recraft · uso comercial (plan de pago)';
+}
+
+const TAMANOS: Record<RelacionAspecto, [number, number]> = { '1:1': [1024, 1024], '4:3': [1365, 1024], '3:4': [1024, 1365], '16:9': [1820, 1024], '9:16': [1024, 1820] };
+
+const rgb = (hex: string) => [Number.parseInt(hex.slice(1, 3), 16), Number.parseInt(hex.slice(3, 5), 16), Number.parseInt(hex.slice(5, 7), 16)];
+
+/**
+ * Recraft, API REST v1 `images/generations` con la clave en `Authorization: Bearer`. Pide el estilo vectorial para SVG
+ * y el de ilustración digital para PNG, con los colores del kit en `controls`. Devuelve la imagen descargada.
+ */
+export async function generarRecraft(pedido: PedidoImagenProveedor, opciones: { apiKey: string; fetch?: typeof fetch }): Promise<ImagenGenerada> {
+  const f = opciones.fetch ?? fetch;
+  const [ancho, alto] = TAMANOS[pedido.relacionAspecto];
+  const r = await f('https://external.api.recraft.ai/v1/images/generations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opciones.apiKey}` },
+    body: JSON.stringify({
+      prompt: pedido.prompt.slice(0, 1000),
+      model: MODELO_RECRAFT,
+      style: pedido.formato === 'svg' ? 'vector_illustration' : 'digital_illustration',
+      size: `${ancho}x${alto}`,
+      n: 1,
+      controls: { colors: pedido.colores.map((c) => ({ rgb: rgb(c) })), background_color: { rgb: rgb(pedido.fondo) } },
+    }),
+  });
+  if (!r.ok) throw new ImagenNoDisponible(`Recraft respondió ${r.status}`);
+  const cuerpo = (await r.json()) as { data?: { url?: string; b64_json?: string }[] };
+  const item = cuerpo.data?.[0];
+  let datos: Uint8Array | undefined;
+  if (item?.b64_json) datos = Uint8Array.from(Buffer.from(item.b64_json, 'base64'));
+  else if (item?.url) {
+    const d = await f(item.url);
+    if (!d.ok) throw new ImagenNoDisponible(`No se pudo descargar la imagen de Recraft (${d.status})`);
+    datos = new Uint8Array(await d.arrayBuffer());
+  }
+  if (!datos?.byteLength) throw new ImagenNoDisponible('Recraft no devolvió una imagen');
+  return { datos, mime: pedido.formato === 'svg' ? 'image/svg+xml' : 'image/png', proveedor: 'recraft', modelo: MODELO_RECRAFT, simulada: false };
+}
+
+/**
+ * Imagen simulada: un SVG liviano con los colores del pedido. Cambia con el prompt (dos pedidos distintos no dan la
+ * misma figura) y es la misma para el mismo prompt, para que las pruebas sean estables. No lleva texto.
+ */
+export function imagenSimulada(pedido: PedidoImagenProveedor): ImagenGenerada {
+  const h = createHash('sha256').update(pedido.prompt).digest();
+  const [ancho, alto] = TAMANOS[pedido.relacionAspecto].map((x) => Math.round(x / 4)) as [number, number];
+  const colores = pedido.colores.length ? pedido.colores : ['#12355B', '#2E7D6B', '#F2A900'];
+  const color = (i: number) => colores[h[i]! % colores.length]!;
+  const formas = [0, 1, 2].map((i) => {
+    const x = Math.round((h[3 + i]! / 255) * ancho * 0.7 + ancho * 0.15);
+    const y = Math.round((h[6 + i]! / 255) * alto * 0.5 + alto * 0.3);
+    const r = Math.round(Math.min(ancho, alto) * (0.12 + (h[9 + i]! / 255) * 0.15));
+    return i === 1
+      ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="${Math.round(r / 4)}" fill="${color(12 + i)}"/>`
+      : `<circle cx="${x}" cy="${y}" r="${r}" fill="${color(12 + i)}"/>`;
+  });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ancho} ${alto}" width="${ancho}" height="${alto}">`
+    + `<rect width="${ancho}" height="${alto}" fill="${pedido.fondo}"/>`
+    + `<rect y="${Math.round(alto * 0.78)}" width="${ancho}" height="${Math.round(alto * 0.22)}" fill="${color(15)}" opacity="0.35"/>`
+    + formas.join('') + '</svg>';
+  return { datos: new TextEncoder().encode(svg), mime: 'image/svg+xml', proveedor: 'simulado', modelo: 'simulado', simulada: true };
+}
+
+/**
+ * El generador del entorno: simulado por defecto; en modo real, Recraft con `RECRAFT_API_KEY` (leída en cada pedido,
+ * nunca guardada). Adobe Firefly todavía no está conectado.
+ */
+export function generadorImagenDesdeEntorno(env: NodeJS.ProcessEnv, opciones: { fetch?: typeof fetch } = {}): GeneradorImagen {
+  if ((env.PROVEEDORES_MODO ?? 'simulado') === 'simulado') return async (p) => imagenSimulada(p);
+  return async (p) => {
+    if (p.proveedor === 'firefly') throw new ImagenNoDisponible('Adobe Firefly todavía no está conectado: usa Recraft en la dirección de arte');
+    const apiKey = env.RECRAFT_API_KEY;
+    if (!apiKey) throw new ImagenNoDisponible('Las ilustraciones de Recraft no están configuradas en este entorno (RECRAFT_API_KEY)');
+    return generarRecraft(p, { apiKey, ...opciones });
+  };
+}

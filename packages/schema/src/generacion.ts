@@ -61,11 +61,17 @@ export const DETALLE_EN_REVISION = 'Lista para tu revisión';
 export const MAX_RONDAS_REHACER = 5;
 export const MAX_INDICACIONES_POR_CAMPO = 20;
 /**
- * Etapas que pasan las indicaciones a su prompt: las 1 a 3 (fase 1), y Pantallas y Control de calidad (fase 3). Voz,
- * boca y subtítulos no usan IA de texto (se ajustan con «Regenerar narraciones» y el glosario); Ilustraciones, Versión
- * en inglés y Paquete no tienen ejecutor en el generador. En esas la persona aprueba.
+ * Etapas que pasan las indicaciones a su prompt: las 1 a 3 (fase 1), Pantallas y Control de calidad (fase 3) e
+ * Ilustraciones (HU-1805: rehacen la muestra con las indicaciones como notas del director de arte). Voz, boca y
+ * subtítulos no usan IA de texto (se ajustan con «Regenerar narraciones» y el glosario); Versión en inglés y Paquete no
+ * tienen ejecutor en el generador. En esas la persona aprueba.
  */
-export const ETAPAS_CON_INDICACIONES: readonly Etapa[] = ['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION', 'PANTALLAS', 'CONTROL_CALIDAD'];
+export const ETAPAS_CON_INDICACIONES: readonly Etapa[] = ['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION', 'PANTALLAS', 'ILUSTRACIONES', 'CONTROL_CALIDAD'];
+/**
+ * Etapas cuyas indicaciones verifica IA-21 después de rehacer (fase 2). Ilustraciones no: sus indicaciones son notas del
+ * director de arte sobre una muestra de imágenes, que juzga la persona al verlas (HU-1805).
+ */
+export const ETAPAS_VERIFICADAS: readonly Etapa[] = ETAPAS_CON_INDICACIONES.filter((e) => e !== 'ILUSTRACIONES');
 export const LARGO_MAX_INDICACION = 1000;
 export const LARGO_MAX_COMENTARIO = 2000;
 

@@ -4009,6 +4009,60 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/direccion-arte:
+    put:
+      tags:
+      - Clientes y kits
+      summary: Guardar la dirección de arte del kit
+      operationId: put_clientes_clienteId_kit_direccion_arte
+      description: >-
+        HU-1808 (ADR-018, SUP-379). Guarda la dirección de arte de las ilustraciones del cliente (técnica, luz,
+        escenario recurrente, reglas y proveedor); la heredan sus cursos siguientes. `direccion: null` la borra y los
+        cursos vuelven a la propuesta del estilo (`direccionSugerida`). No rehace las imágenes de los cursos ya
+        generados. Administración, diseño instruccional y diseño gráfico. Usa la versión del kit (409 si cambió); un
+        campo vacío o un proveedor desconocido responde 422 DIRECCION_NO_VALIDA.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - direccion
+              - version
+              properties:
+                direccion:
+                  type: object
+                  allOf:
+                  - $ref: '#/components/schemas/DireccionArte'
+                  nullable: true
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KitMarca'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/extraer:
     post:
       tags:
@@ -5069,6 +5123,10 @@ paths:
         y se guarda una versión nueva (motivo «corrección al aprobar Pantallas»).
         Un campo que no existe, vacío o demasiado largo responde 422 EDICIONES_NO_VALIDAS y no se aplica nada; en las
         demás etapas, 422 EDICION_NO_DISPONIBLE.
+        HU-1805: en ILUSTRACIONES, mientras la propuesta es la muestra (`datos.fase: muestra`), aprobar no termina la
+        etapa: la deja EN_COLA con `muestraAprobada` y vuelve a encolar la generación para dibujar el lote con la misma
+        dirección. HU-1808: si la dirección se había propuesto desde el estilo y el kit no tiene una guardada, la
+        aprobada queda en el kit (versión nueva).
       parameters:
       - name: generacionId
         in: path
@@ -13387,6 +13445,44 @@ components:
           type: number
           minimum: 0.5
           maximum: 2
+    DireccionArte:
+      type: object
+      description: >-
+        HU-1805 y HU-1808 (ADR-018, SUP-379). Dirección de arte común a todas las ilustraciones de un curso. Se deriva
+        del estilo del kit, se guarda en él y un curso puede sobrescribirla sin cambiar el kit.
+      required:
+      - tecnica
+      - luz
+      - escenario
+      - reglas
+      - proveedor
+      properties:
+        tecnica:
+          type: string
+          maxLength: 300
+          example: Ilustración vectorial plana, formas geométricas limpias, trazos gruesos y sin degradados
+        luz:
+          type: string
+          maxLength: 300
+          example: Luz cenital suave con sombras planas cortas
+        escenario:
+          type: string
+          maxLength: 300
+          example: Planta industrial con tableros, tuberías y equipos de seguridad
+        reglas:
+          type: array
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 160
+          example:
+          - Sin personas reconocibles
+          - Sin texto, letras ni números dentro de la imagen
+        proveedor:
+          type: string
+          enum:
+          - recraft
+          - firefly
     KitMarca:
       type: object
       required:
@@ -13462,6 +13558,14 @@ components:
               $ref: '#/components/schemas/Voz'
             en:
               $ref: '#/components/schemas/Voz'
+        direccionArte:
+          type: object
+          allOf:
+          - $ref: '#/components/schemas/DireccionArte'
+          nullable: true
+          description: HU-1808 · Dirección de arte guardada; null si todavía se deriva del estilo.
+        direccionSugerida:
+          $ref: '#/components/schemas/DireccionArte'
         version:
           type: integer
         actualizadoEn:

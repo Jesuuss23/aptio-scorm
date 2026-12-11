@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { LIMITES_DIRECCION, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 
 export const PROVEEDORES_VOZ = ['google', 'azure', 'elevenlabs'] as const;
@@ -70,6 +71,24 @@ export class AdvertenciaKitDto {
   @ApiProperty() relacion: number;
 }
 
+/** HU-1808 (ADR-018, SUP-379) · Dirección de arte de las ilustraciones del cliente. */
+export class DireccionArteDto {
+  @ApiProperty({ example: 'Ilustración vectorial plana, formas geométricas limpias, trazos gruesos y sin degradados', maxLength: LIMITES_DIRECCION.campo })
+  @IsString() @MaxLength(LIMITES_DIRECCION.campo) tecnica: string;
+  @ApiProperty({ example: 'Luz cenital suave con sombras planas cortas', maxLength: LIMITES_DIRECCION.campo }) @IsString() @MaxLength(LIMITES_DIRECCION.campo) luz: string;
+  @ApiProperty({ example: 'Planta industrial con tableros, tuberías y equipos de seguridad', maxLength: LIMITES_DIRECCION.campo })
+  @IsString() @MaxLength(LIMITES_DIRECCION.campo) escenario: string;
+  @ApiProperty({ type: [String], maxItems: LIMITES_DIRECCION.reglas, example: ['Sin personas reconocibles', 'Sin texto dentro de la imagen'] })
+  @IsArray() @ArrayMaxSize(LIMITES_DIRECCION.reglas) @IsString({ each: true }) @MaxLength(LIMITES_DIRECCION.regla, { each: true }) reglas: string[];
+  @ApiProperty({ enum: PROVEEDORES_IMAGEN, example: 'recraft' }) @IsIn(PROVEEDORES_IMAGEN) proveedor: string;
+}
+
+export class DireccionArteEntradaDto {
+  @ApiProperty({ type: DireccionArteDto, nullable: true, description: 'null vuelve a la dirección derivada del estilo del kit' })
+  @ValidateIf((_o, v) => v !== null) @ValidateNested() @Type(() => DireccionArteDto) direccion: DireccionArteDto | null;
+  @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
+}
+
 export class KitDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) clienteId: string;
@@ -80,6 +99,10 @@ export class KitDto {
   @ApiPropertyOptional({ format: 'uri', description: 'URL firmada de 15 minutos del logo' }) logoUrl?: string;
   @ApiProperty({ type: PersonajeDto, nullable: true }) personaje: PersonajeDto | null;
   @ApiProperty({ type: VocesDto }) voces: VocesDto;
+  @ApiProperty({ type: DireccionArteDto, nullable: true, description: 'HU-1808 · Dirección de arte guardada; null si todavía se deriva del estilo' })
+  direccionArte: DireccionArteDto | null;
+  @ApiProperty({ type: DireccionArteDto, description: 'La que se propone desde el estilo del kit (la usa un curso cuando el kit no tiene una guardada)' })
+  direccionSugerida: DireccionArteDto;
   @ApiProperty() version: number;
   @ApiProperty() actualizadoEn: string;
   @ApiProperty({ type: ContrasteDto }) contraste: ContrasteDto;

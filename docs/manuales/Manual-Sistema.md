@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.09 · 11 de diciembre de 2026**
+**Versión 1.10 · 11 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -809,7 +809,7 @@ Cada organización elige proveedor, modelo y límite mensual por tarea (`ConfigP
 - **En caliente (CP-099, RN-13-2):** el worker lee la conexión al empezar cada trabajo; no hace falta reiniciarlo. En texto, `tareaRegistrada` registra el tipo real (texto, pantallas con IA-15/IA-16, traducción con IA-10, calidad con IA-12) y usa el modelo de la conexión, que debe tener tarifa en `TARIFAS`. En voz, la etapa 6 usa el proveedor activo: la voz del kit si es de ese proveedor o la voz por idioma de la conexión; una narración ya lista se conserva.
 - **Límite (CP-100, RN-04-7):** antes de llamar al proveedor (texto, voz y transcripción) se suma `TrabajoIA.costoUsd` de la organización y el tipo desde el día 1 del mes de Lima. Si llega al límite, el trabajo queda en error con «LIMITE_GASTO: …», se audita LIMITE_GASTO_ALCANZADO y no se llama al proveedor; la generación se continúa con `POST /generaciones/{id}/continuar` después de subirlo. Desde HU-1403, el primer tope del mes con ese límite avisa por correo a cada administración activa (el worker usa `SMTP_URL`; un fallo queda en el registro y no cambia nada).
 - **API (solo administración):** `GET /conexiones-ia` (las 8 tareas con opciones, `claveConfigurada`, costo estimado, gasto del mes, límite y `limiteAlcanzado`, más el total del mes y la suma de límites para el medidor), `PUT /conexiones-ia/{tarea}` (auditoría CONEXION_IA_GUARDADA; 422 PROVEEDOR_NO_VALIDO, MODELO_NO_VALIDO o un campo de clave) y `POST /conexiones-ia/{tarea}/probar` (llamada mínima en modo real, «simulado, OK» en simulado; no se registra en TrabajoIA).
-- **Claves (RN-13-3):** en variables de entorno o en Configuración › Llaves (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_TTS_API_KEY`, `ELEVENLABS_API_KEY`); nunca se devuelven (SUP-146 a SUP-150).
+- **Claves (RN-13-3):** en variables de entorno o en Configuración › Llaves (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_TTS_API_KEY`, `ELEVENLABS_API_KEY`, `RECRAFT_API_KEY` para las ilustraciones, HU-1805); nunca se devuelven (SUP-146 a SUP-150). La etapa de ilustraciones guarda cada imagen en el almacenamiento como cualquier recurso generado; un SVG de muestra pesa pocos KB y uno real de Recraft, decenas de KB.
 - **ChatGPT (ADR-014):** las tareas de texto ofrecen Claude (`anthropic`) u OpenAI (`openai`), cada uno con sus modelos con tarifa (`modelos` de cada opción). El worker usa el proveedor de la conexión de la organización (`proveedorDe`); sin conexión, el de `IA_TEXTO_PROVEEDOR` (`anthropic` por defecto), que también usa la API para el chatbot y el SEO para IA. OpenAI se llama por la API de Responses con `store: false` y salida `json_object`; `TrabajoIA.proveedor` queda en `openai`. Con un proveedor elegido pero sin llave, el trabajo falla con el motivo.
 - **Gemini (ADR-015):** tercera opción de las tareas de texto (`gemini`), con sus modelos con tarifa. Se llama por `generateContent` de la API de Gemini con la llave `GEMINI_API_KEY` y salida JSON (`responseMimeType`); el razonamiento se cobra como salida y la caché implícita se registra aparte. Solo el nivel de pago (ADR-010).
 
@@ -1148,6 +1148,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.10 | 11-12-2026 | `RECRAFT_API_KEY` para la etapa de ilustraciones (HU-1805) y la migración `20261211120000_direccion_arte` (`KitMarca.direccionArte`). |
 | 1.09 | 11-12-2026 | Piloto interno en VPS (ADR-022, SUP-387): anexo A.0 con el compose sin claves escritas (`.env.vps` fuera de git), Redis con clave, Backblaze B2 con `sse` en lugar de LocalStack, Mailpit solo con perfil, SMTP con SPF, DKIM y DMARC, y PM2 con `TRUST_PROXY=1` y `WORKER_CONCURRENCIA=2`. |
 | 1.08 | 03-12-2026 | `ALMACEN_CIFRADO` (ADR-016): el VPS puede usar Backblaze B2 u otro almacén compatible con S3 sin KMS, con cifrado AES256 del proveedor (A.1 y A.5). El worker no arranca con Node anterior a 22 y dice cómo recrear los procesos de PM2 (A.2). |
 | 1.07 | 02-12-2026 | La corrección de alineación usa IA-17 v3: recibe los ids ocupados y los siguientes libres, una pantalla modelo y el esquema de la pantalla. |

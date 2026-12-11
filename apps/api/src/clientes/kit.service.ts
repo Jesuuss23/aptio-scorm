@@ -1,11 +1,12 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import type { KitMarca, Prisma } from '@aptio/db';
+import { type KitMarca, Prisma } from '@aptio/db';
+import { type DireccionArte, direccionDesdeKit, erroresDireccion, normalizarDireccion } from '@aptio/schema/ilustraciones';
 import { type Paleta, revisarPaleta, revisarPersonaje } from '@aptio/schema/marca';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
-import type { KitDto, KitEntradaDto, PersonajeDto, PersonajeEntradaDto } from './kit.dto.js';
+import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, PersonajeDto, PersonajeEntradaDto } from './kit.dto.js';
 
 /** Kit de marca del cliente (HU-0202). Cambiar la paleta no regenera contenido: el reproductor la aplica al mostrar (RN-02-1). */
 @Injectable()
@@ -113,6 +114,33 @@ export class KitService {
     return this.aDto(kit);
   }
 
+  /**
+   * HU-1808 (ADR-018, SUP-379) · Guarda la dirección de arte del cliente; la heredan sus cursos siguientes. null la
+   * borra y los cursos vuelven a la derivada del estilo. No cambia las imágenes ya hechas: un curso que quiera la nueva
+   * dirección rehace sus ilustraciones (ADR-018).
+   */
+  async guardarDireccion(u: UsuarioSesion, clienteId: string, dto: DireccionArteEntradaDto): Promise<KitDto> {
+    const organizacionId = await this.cliente(u, clienteId);
+    const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true } });
+    if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de guardar la dirección de arte' });
+    let direccion: DireccionArte | null = null;
+    if (dto.direccion) {
+      const errores = erroresDireccion(dto.direccion);
+      if (errores.length) throw new UnprocessableEntityException({ codigo: 'DIRECCION_NO_VALIDA', mensaje: errores[0], detalles: errores.map((mensaje) => ({ mensaje })) });
+      direccion = normalizarDireccion(dto.direccion as DireccionArte);
+    }
+    const { count } = await this.bd.kitMarca.updateMany({
+      where: { clienteId, version: dto.version },
+      data: { direccionArte: direccion ? (direccion as unknown as Prisma.InputJsonValue) : Prisma.DbNull, version: { increment: 1 } },
+    });
+    if (count === 0) throw this.conflicto(actual.version);
+    const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+    await this.bd.auditoria.create({
+      data: { organizacionId, usuarioId: u.id, accion: 'DIRECCION_ARTE_GUARDADA', entidad: 'KitMarca', entidadId: kit.id, datos: { clienteId, version: kit.version, borrada: !direccion } },
+    });
+    return this.aDto(kit);
+  }
+
   private conflicto(versionActual: number) {
     return new ConflictException({
       codigo: 'KIT_DESACTUALIZADO',
@@ -160,6 +188,8 @@ export class KitService {
       ...(logoUrl ? { logoUrl } : {}),
       personaje: await this.personajeDto(k.personaje as Omit<PersonajeDto, 'url'> | null),
       voces: k.voces as unknown as KitDto['voces'],
+      direccionArte: (k.direccionArte as unknown as KitDto['direccionArte']) ?? null,
+      direccionSugerida: direccionDesdeKit(k),
       version: k.version,
       actualizadoEn: k.actualizadoEn.toISOString(),
       contraste: { textoFondo, cumpleAA },

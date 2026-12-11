@@ -1,0 +1,164 @@
+// HU-1805 y HU-1808 (ADR-018) · Etapa 5 «Ilustraciones»: muestra con la dirección de arte, lote después de aprobarla,
+// rehacer la muestra con indicaciones sin cobrar el lote, imágenes en el curso y pantallas editadas a mano sin tocar.
+// PostgreSQL real; la IA de texto y las imágenes son las simuladas y el almacenamiento, un mapa.
+import { type GeneradorImagen, imagenSimulada, type PedidoImagenProveedor, proveedorSimulado } from '@aptio/ai';
+import { prisma } from '@aptio/db';
+import { esCursoValido } from '@aptio/schema';
+import { DIRECCION_BASE, type IlustracionesCurso, TAMANO_MUESTRA } from '@aptio/schema/ilustraciones';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EJECUTORES } from '../src/etapas/index.js';
+import { crearEtapaIlustraciones, notasDeIndicaciones } from '../src/etapas/ilustraciones.js';
+import { baseLista, escenario, etapaDe } from './apoyo-generacion.js';
+
+type Bloque = { id: string; tipo: string; recursoId?: string; interaccion?: { tipo?: string; datos?: { imagenId?: string } } };
+type Doc = { modulos: { capsulas: { pantallas: { id: string; estado: string; bloques: Bloque[] }[] }[] }[]; recursos: { id: string; tipo: string; origen: string }[] };
+const pantallas = (d: Doc) => d.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
+
+describe('notas del director de arte', () => {
+  it('las indicaciones al rehacer la muestra pasan como notas de una línea', () => {
+    expect(notasDeIndicaciones({ indicaciones: { quitar: [{ ref: 'p05', texto: 'el rayo\namarillo' }], comentario: 'Más contraste' } })).toEqual([
+      'Remove [p05]: el rayo amarillo', 'Note: Más contraste',
+    ]);
+  });
+});
+
+describe.skipIf(!baseLista && !process.env.CI)('etapa 5 en el generador', () => {
+  const e = escenario('ilustraciones');
+  beforeAll(e.crear);
+  afterAll(e.borrar);
+
+  const subidos = new Map<string, number>();
+  const subir = async (clave: string, cuerpo: Uint8Array) => void subidos.set(clave, cuerpo.byteLength);
+  const contar = () => {
+    const pedidos: PedidoImagenProveedor[] = [];
+    const g: GeneradorImagen = async (p) => (pedidos.push(p), imagenSimulada(p));
+    return { g, pedidos };
+  };
+  const hasta4 = { RESUMEN_MATERIAL: EJECUTORES.RESUMEN_MATERIAL!, OBJETIVOS_ESTRUCTURA: EJECUTORES.OBJETIVOS_ESTRUCTURA!, STORYBOARD_GUION: EJECUTORES.STORYBOARD_GUION!, PANTALLAS: EJECUTORES.PANTALLAS! };
+  const datosDe = async (generacionId: string) => ((await etapaDe(generacionId, 'ILUSTRACIONES')).detalle as unknown as { datos: IlustracionesCurso }).datos;
+  /** Lo que hace la API al aprobar la muestra (`aprobarMuestra`): la etapa vuelve a la cola con la marca. */
+  const aprobarMuestra = async (generacionId: string) => {
+    const etapa = await etapaDe(generacionId, 'ILUSTRACIONES');
+    const datos = (etapa.detalle as unknown as { datos: IlustracionesCurso }).datos;
+    await prisma.generacionEtapa.update({ where: { id: etapa.id }, data: { estado: 'EN_COLA', detalle: { texto: 'Muestra aprobada', datos: { ...datos, muestraAprobada: true } } as object } });
+    await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+  };
+
+  it('HU-1805 · primero dibuja una muestra con un estilo común, sin tocar el curso', async () => {
+    const { generacionId, proyectoId } = await e.preparar();
+    const { g, pedidos } = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: g, subir, esperaMs: 0 }) });
+    const etapa = await etapaDe(generacionId, 'ILUSTRACIONES');
+    expect(etapa.estado).toBe('COMPLETADO');
+    const d = (etapa.detalle as unknown as { texto: string; datos: IlustracionesCurso }).datos;
+    expect(d.fase).toBe('muestra');
+    expect(d.total).toBeGreaterThan(TAMANO_MUESTRA);
+    expect(d.muestraIds).toHaveLength(TAMANO_MUESTRA);
+    // Pantallas distintas: la muestra se reparte por el curso.
+    expect(new Set(d.imagenes.map((x) => x.pantallaId)).size).toBe(TAMANO_MUESTRA);
+    expect(pedidos).toHaveLength(TAMANO_MUESTRA);
+    // Sin kit: el estilo base, avisado.
+    expect(d.origenDireccion).toBe('base');
+    expect(d.advertencias[0]).toMatch(/no tiene kit/);
+    // ADR-018: todas comparten la técnica, la luz, el escenario, la paleta exacta y las reglas.
+    for (const p of pedidos) {
+      expect(p.prompt).toContain(`Technique: ${DIRECCION_BASE.tecnica}`);
+      expect(p.prompt).toContain(`Recurring setting: ${DIRECCION_BASE.escenario}`);
+      expect(p.prompt).toContain(d.paleta.primario);
+      expect(p.prompt).toContain('Sin texto, letras ni números dentro de la imagen');
+      expect(p.fondo).toBe(d.paleta.fondo);
+      expect(p.proveedor).toBe('recraft');
+    }
+    // ADR-010: cada imagen es un recurso con proveedor, modelo y licencia; y un TrabajoIA de tipo IMAGEN.
+    const recursos = await prisma.recurso.findMany({ where: { id: { in: d.imagenes.map((x) => x.recursoId) } } });
+    expect(recursos).toHaveLength(TAMANO_MUESTRA);
+    expect(recursos.every((r) => r.origen === 'GENERADO' && r.tipo === 'SVG' && r.proveedor === 'simulado' && r.modelo && r.licencia && subidos.has(r.claveS3))).toBe(true);
+    expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN', tarea: 'IMAGEN', imagenes: 1 } })).toBe(TAMANO_MUESTRA);
+    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-11' } })).versionPrompt).toBe('IA-11.v2');
+    // El curso no cambia con la muestra.
+    const doc = (await prisma.curso.findUniqueOrThrow({ where: { proyectoId } })).documento as unknown as Doc;
+    expect(pantallas(doc).flatMap((p) => p.bloques).some((b) => b.tipo === 'imagen')).toBe(false);
+  });
+
+  it('HU-1805 · rehacer la muestra con indicaciones dibuja otra muestra con las notas y no toca el lote', async () => {
+    const { generacionId } = await e.preparar();
+    const primero = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: primero.g, subir, esperaMs: 0 }) });
+    const antes = await datosDe(generacionId);
+    // Lo que hace la API al rehacer: ronda REHACER y la etapa a la cola con su propuesta anterior.
+    const etapa = await etapaDe(generacionId, 'ILUSTRACIONES');
+    await prisma.revisionEtapa.create({ data: { etapaId: etapa.id, ronda: 1, decision: 'REHACER', indicaciones: { comentario: 'Menos saturado, más luz' }, autorId: e.ids.usuarioId } });
+    await prisma.generacionEtapa.update({ where: { id: etapa.id }, data: { estado: 'EN_COLA' } });
+    await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+
+    const segundo = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: segundo.g, subir, esperaMs: 0 }) });
+    const d = await datosDe(generacionId);
+    expect(d.fase).toBe('muestra');
+    expect(d.notas).toEqual(['Note: Menos saturado, más luz']);
+    // Solo la muestra se vuelve a dibujar (SUP-380: no se cobra el lote).
+    expect(segundo.pedidos).toHaveLength(TAMANO_MUESTRA);
+    expect(segundo.pedidos.every((p) => p.prompt.includes('Art director notes: Note: Menos saturado, más luz'))).toBe(true);
+    expect(d.imagenes.map((x) => x.recursoId)).not.toEqual(antes.imagenes.map((x) => x.recursoId));
+    expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN' } })).toBe(2 * TAMANO_MUESTRA);
+  });
+
+  it('HU-1805 · aprobada la muestra, dibuja solo el resto y pone las imágenes en el curso', async () => {
+    const { generacionId, proyectoId } = await e.preparar();
+    const muestra = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: muestra.g, subir, esperaMs: 0 }) });
+    const deMuestra = await datosDe(generacionId);
+
+    // HU-1822 · Una pantalla editada a mano que pide imagen no se toca.
+    const curso = await prisma.curso.findUniqueOrThrow({ where: { proyectoId } });
+    const doc = structuredClone(curso.documento) as unknown as Doc;
+    const editada = pantallas(doc).find((p) => p.id === deMuestra.imagenes[0]!.pantallaId)!;
+    editada.estado = 'borrador';
+    await prisma.curso.update({ where: { id: curso.id }, data: { documento: doc as object, version: { increment: 1 } } });
+
+    await aprobarMuestra(generacionId);
+    const lote = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: lote.g, subir, esperaMs: 0 }) });
+    const d = await datosDe(generacionId);
+    expect(d.fase).toBe('lote');
+    expect(d.imagenes).toHaveLength(d.total);
+    // Las de la muestra se conservan: solo se pagan las que faltaban.
+    expect(lote.pedidos).toHaveLength(d.total - TAMANO_MUESTRA);
+    for (const x of deMuestra.imagenes) expect(d.imagenes.find((y) => y.pedidoId === x.pedidoId)?.recursoId).toBe(x.recursoId);
+    expect(d.sinTocar).toEqual([editada.id]);
+
+    const final = await prisma.curso.findUniqueOrThrow({ where: { proyectoId } });
+    expect(esCursoValido(final.documento)).toBe(true);
+    const fd = final.documento as unknown as Doc;
+    const ids = new Set(fd.recursos.map((r) => r.id));
+    for (const x of d.imagenes.filter((y) => y.pantallaId !== editada.id)) {
+      const p = pantallas(fd).find((y) => y.id === x.pantallaId)!;
+      const bloque = p.bloques.find((b) => b.id === x.pedidoId && b.tipo === 'imagen');
+      const exploracion = p.bloques.find((b) => b.interaccion?.datos?.imagenId === x.recursoId);
+      expect(bloque?.recursoId ?? exploracion?.interaccion?.datos?.imagenId).toBe(x.recursoId);
+      expect(ids.has(x.recursoId)).toBe(true);
+    }
+    expect(pantallas(fd).find((p) => p.id === editada.id)!.bloques.some((b) => b.tipo === 'imagen')).toBe(false);
+    // Ningún marcador provisional de escena queda en los recursos (no se podría exportar).
+    expect(fd.recursos.some((r) => r.id.endsWith('-escena'))).toBe(false);
+    expect(await prisma.cursoVersion.count({ where: { cursoId: final.id, motivo: 'ilustraciones' } })).toBe(1);
+  });
+
+  it('HU-1808 · con una dirección guardada en el kit, el curso la usa', async () => {
+    const direccionArte = { tecnica: 'Acuarela digital suave', luz: 'Luz de atardecer', escenario: 'Mina a tajo abierto', reglas: ['Sin personas reconocibles'], proveedor: 'recraft' };
+    await prisma.kitMarca.create({
+      data: {
+        clienteId: e.ids.clienteId, estilo: 'Industrial', paleta: { primario: '#12355B', secundario: '#2E7D6B', acento: '#F2A900', fondo: '#F5F7FA', texto: '#102033' },
+        tipografias: { titulos: 'Montserrat', textos: 'Inter' }, voces: { es: { proveedor: 'google', voz: 'es-US-Neural2-A' } }, direccionArte,
+      },
+    });
+    const { generacionId } = await e.preparar();
+    const { g, pedidos } = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: g, subir, esperaMs: 0 }) });
+    const d = await datosDe(generacionId);
+    expect(d.origenDireccion).toBe('kit');
+    expect(d.direccion).toEqual(direccionArte);
+    expect(pedidos.every((p) => p.prompt.includes('Technique: Acuarela digital suave') && p.prompt.includes('#F2A900'))).toBe(true);
+    await prisma.kitMarca.delete({ where: { clienteId: e.ids.clienteId } });
+  });
+});

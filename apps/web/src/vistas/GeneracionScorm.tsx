@@ -9,6 +9,7 @@ import { AvisoCuotaAgotada } from './CuotaCapsulas';
 import { usd } from '../formato';
 import { EstructuraVista } from './EstructuraVista';
 import { GuionVista } from './GuionVista';
+import { IlustracionesVista } from './IlustracionesVista';
 import { PantallasVista } from './PantallasVista';
 import { VozVista } from './VozVista';
 import { sinCodigoLimite } from './conexiones-ia';
@@ -32,6 +33,7 @@ const RESULTADOS: Partial<Record<EtapaGeneracion['etapa'], {
   OBJETIVOS_ESTRUCTURA: { ver: 'Ver estructura', ocultar: 'Ocultar estructura', Vista: EstructuraVista },
   STORYBOARD_GUION: { ver: 'Ver guion', ocultar: 'Ocultar guion', Vista: GuionVista },
   PANTALLAS: { ver: 'Ver pantallas', ocultar: 'Ocultar pantallas', enVivo: true, Vista: PantallasVista },
+  ILUSTRACIONES: { ver: 'Ver ilustraciones', ocultar: 'Ocultar ilustraciones', enVivo: true, Vista: IlustracionesVista },
   VOZ_ES: { ver: 'Escuchar narraciones', ocultar: 'Ocultar narraciones', enVivo: true, Vista: VozVista },
 };
 

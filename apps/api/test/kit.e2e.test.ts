@@ -116,4 +116,25 @@ describe.skipIf(!hayBase && !process.env.CI)('kit de marca (HU-0202)', () => {
     const auditoria = await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'KIT_GUARDADO' } });
     expect(auditoria).toBe(3);
   });
+
+  it('HU-1808 · la dirección de arte se propone desde el estilo, se guarda con la versión del kit y se puede borrar', async () => {
+    const leido = (await como('grafico').get(ruta())).body;
+    expect(leido.direccionArte).toBeNull();
+    expect(leido.direccionSugerida).toMatchObject({ proveedor: 'recraft', reglas: expect.arrayContaining(['Sin personas reconocibles']) });
+    const direccion = { tecnica: '  Vector plano  ', luz: 'Luz suave', escenario: 'Planta', reglas: ['Sin texto', ' '], proveedor: 'recraft' };
+    const guardado = await como('grafico').put(`${ruta()}/direccion-arte`, { direccion, version: leido.version });
+    expect(guardado.status).toBe(200);
+    expect(guardado.body).toMatchObject({ version: leido.version + 1, direccionArte: { tecnica: 'Vector plano', reglas: ['Sin texto'] } });
+    // Versión vieja: 409 sin pisar. Vacíos o proveedor desconocido: 422. El productor no edita.
+    expect((await como('grafico').put(`${ruta()}/direccion-arte`, { direccion, version: leido.version })).status).toBe(409);
+    expect((await como('grafico').put(`${ruta()}/direccion-arte`, { direccion: { ...direccion, luz: ' ' }, version: leido.version + 1 })).body.codigo).toBe('DIRECCION_NO_VALIDA');
+    expect((await como('grafico').put(`${ruta()}/direccion-arte`, { direccion: { ...direccion, proveedor: 'midjourney' }, version: leido.version + 1 })).status).toBe(422);
+    expect((await como('productor').put(`${ruta()}/direccion-arte`, { direccion, version: leido.version + 1 })).status).toBe(403);
+    // Guardar el resto del kit no la borra; null vuelve a la propuesta del estilo.
+    const kitGuardado = await como('grafico').put(ruta(), kit({ version: leido.version + 1 }));
+    expect(kitGuardado.body.direccionArte).toMatchObject({ tecnica: 'Vector plano' });
+    const borrada = await como('grafico').put(`${ruta()}/direccion-arte`, { direccion: null, version: kitGuardado.body.version });
+    expect(borrada.body.direccionArte).toBeNull();
+    expect(await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'DIRECCION_ARTE_GUARDADA' } })).toBe(2);
+  });
 });

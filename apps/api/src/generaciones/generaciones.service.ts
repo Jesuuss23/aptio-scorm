@@ -8,6 +8,7 @@ import {
   ACTIVOS, aplicarEdiciones, avanceGeneracion, bloqueDeCampoPantalla, contradiccionesIndicaciones, DETALLE_RETOMA, erroresIndicaciones, type Etapa, ETAPAS, ETAPAS_CON_EDICION, ETAPAS_CON_INDICACIONES,
   type IndicacionesEtapa, MAX_RONDAS_REHACER, type PantallasCurso, NOMBRE_ETAPA, normalizarIndicaciones, TAREA_GENERAR, type VerificacionEtapa,
 } from '@aptio/schema/generacion';
+import type { IlustracionesCurso } from '@aptio/schema/ilustraciones';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
@@ -101,6 +102,12 @@ export class GeneracionesService {
    */
   async aprobar(u: UsuarioSesion, id: string, etapa: string, dto: AprobarEtapaDto = {}): Promise<GeneracionDto> {
     const { g, e } = await this.enRevision(u, id, etapa);
+    // HU-1805 · Aprobar la muestra de ilustraciones no termina la etapa: la vuelve a encolar para dibujar el lote.
+    const ilustraciones = etapa === 'ILUSTRACIONES' ? ((e.detalle as { datos?: IlustracionesCurso } | null)?.datos ?? null) : null;
+    if (ilustraciones?.fase === 'muestra') {
+      if (dto.ediciones?.length) throw rechazo('EDICION_NO_DISPONIBLE', 'En «Ilustraciones» no se corrigen textos al aprobar: hazlo en su vista o en el editor');
+      return this.aprobarMuestra(u, g, e, ilustraciones);
+    }
     let detalle: Prisma.InputJsonValue | undefined;
     let ediciones: EdicionEtapaDto[] = [];
     if (dto.ediciones?.length) {
@@ -130,6 +137,37 @@ export class GeneracionesService {
       });
     });
     return this.reencolar(u, id);
+  }
+
+  /**
+   * HU-1805 · La muestra aprobada: la etapa vuelve a la cola con `muestraAprobada` y el worker dibuja el resto con la
+   * misma dirección, conservando las de la muestra. HU-1808: si el kit del cliente todavía no tiene dirección de arte,
+   * guarda la aprobada (la heredan los cursos siguientes); una dirección propia del curso no cambia el kit (SUP-379).
+   */
+  private async aprobarMuestra(u: UsuarioSesion, g: GeneracionCompleta, e: GeneracionCompleta['etapas'][number], datos: IlustracionesCurso): Promise<GeneracionDto> {
+    const total = datos.total;
+    await this.bd.$transaction(async (tx) => {
+      const detalle = { texto: `Muestra aprobada: se dibujan las ${total} ilustraciones`, datos: { ...datos, muestraAprobada: true } };
+      const marcada = await tx.generacionEtapa.updateMany({
+        where: { id: e.id, estado: 'EN_REVISION' }, data: { estado: 'EN_COLA', inicio: null, fin: null, detalle: detalle as unknown as Prisma.InputJsonValue },
+      });
+      if (!marcada.count) throw new ConflictException({ codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
+      await tx.revisionEtapa.create({ data: { etapaId: e.id, ronda: e._count.revisiones + 1, decision: 'APROBADA', autorId: u.id } });
+      await tx.generacion.update({ where: { id: g.id }, data: { estado: 'EN_COLA' } });
+      let guardadaEnKit = false;
+      if (datos.origenDireccion === 'derivada') {
+        const proyecto = await tx.proyecto.findUniqueOrThrow({ where: { id: g.proyectoId }, select: { clienteId: true } });
+        const r = await tx.kitMarca.updateMany({
+          where: { clienteId: proyecto.clienteId, direccionArte: { equals: Prisma.AnyNull } },
+          data: { direccionArte: datos.direccion as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
+        });
+        guardadaEnKit = r.count > 0;
+      }
+      await tx.auditoria.create({
+        data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'MUESTRA_APROBADA', entidad: 'Generacion', entidadId: g.id, datos: { etapa: 'ILUSTRACIONES', imagenes: datos.imagenes.length, guardadaEnKit } },
+      });
+    });
+    return this.reencolar(u, g.id);
   }
 
   /**

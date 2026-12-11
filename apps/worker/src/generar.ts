@@ -7,7 +7,7 @@ import { type ProveedorTexto, type ResultadoTarea, SalidaNoValida } from '@aptio
 import { type EstadoTrabajo, publicarEvento } from '@aptio/colas';
 import type { Prisma, PrismaClient } from '@aptio/db';
 import {
-  avanceGeneracion, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, type Etapa, type IndicacionesEtapa, NOMBRE_ETAPA, TAREA_GENERAR,
+  avanceGeneracion, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_VERIFICADAS, type Etapa, type IndicacionesEtapa, NOMBRE_ETAPA, TAREA_GENERAR,
   type VerificacionEtapa,
 } from '@aptio/schema/generacion';
 import type { Redis } from 'ioredis';
@@ -190,7 +190,7 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores, revisionHuman
       try {
         resultado = await ejecutor(ctx);
         // ADR-017 · Fase 2: la IA revisora compara la propuesta rehecha con lo pedido. Su informe no bloquea.
-        if (indicaciones && verificacionIA && ETAPAS_CON_INDICACIONES.includes(etapa)) {
+        if (indicaciones && verificacionIA && ETAPAS_VERIFICADAS.includes(etapa)) {
           await emitir(etapa, 'EN_CURSO', 'Revisando que se cumplieron tus indicaciones');
           verificacion = await verificarIndicaciones(ctx, etapa, indicaciones, parcial, resultado.datos, (x) => x instanceof GeneracionCancelada);
         }

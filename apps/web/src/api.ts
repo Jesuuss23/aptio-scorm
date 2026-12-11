@@ -2,6 +2,7 @@
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
+import type { DireccionArte } from '@aptio/schema/ilustraciones';
 import type { EdicionEtapa, Etapa, EstadoTrabajo, IndicacionesEtapa, VerificacionEtapa } from '@aptio/schema/generacion';
 import type { OperacionPatch } from '@aptio/schema/patch';
 import type { MarcadorVideo } from '@aptio/schema/marcadores';
@@ -112,6 +113,9 @@ export interface Kit extends KitEntrada {
   clienteId: string;
   logoUrl?: string;
   personaje: Personaje | null;
+  /** HU-1808 · Dirección de arte guardada (null: se deriva del estilo) y la que se propone desde el estilo. */
+  direccionArte: DireccionArte | null;
+  direccionSugerida: DireccionArte;
   actualizadoEn: string;
   contraste: { textoFondo: number; cumpleAA: boolean };
   advertencias: { codigo: string; mensaje: string; colores: string[]; relacion: number }[];
@@ -1331,6 +1335,8 @@ export const api = {
   exportacion: (id: string) => pedir<Exportacion>(`/exportaciones/${id}`),
   kit: (clienteId: string) => pedir<Kit>(`/clientes/${clienteId}/kit`),
   guardarKit: (clienteId: string, datos: KitEntrada) => pedir<Kit>(`/clientes/${clienteId}/kit`, json(datos, 'PUT')),
+  guardarDireccionArte: (clienteId: string, direccion: DireccionArte | null, version: number) =>
+    pedir<Kit>(`/clientes/${clienteId}/kit/direccion-arte`, json({ direccion, version }, 'PUT')),
   // HU-0206 · Kit propuesto desde un curso anterior (ZIP) o un manual de marca (PDF).
   extraerKit: (clienteId: string, recursoId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/clientes/${clienteId}/kit/extraer`, json({ recursoId })),
   propuestaKit: (clienteId: string) => pedir<PropuestaKit>(`/clientes/${clienteId}/kit/propuesta`),
