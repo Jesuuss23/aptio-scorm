@@ -308,6 +308,47 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 4 en el generador', () => 
     expect(ia21).not.toContain('"modelos"');
   });
 
+  it('HU-1822 · rehacer conserva lo editado a mano en el editor salvo que una indicación cite la pantalla', async () => {
+    const { generacionId, proyectoId } = await conGuion();
+    const video = await prisma.recurso.create({ data: { organizacionId: e.ids.orgId, proyectoId, tipo: 'VIDEO', origen: 'CLIENTE', claveS3: `v3/${generacionId}`, mime: 'video/mp4', bytes: 1, hash: 'x', nombre: 'procedimiento.mp4' } });
+    await prisma.materialFuente.create({ data: { proyectoId, tipo: 'VIDEO', recursoId: video.id, estado: 'listo' } });
+    expect(await e.correr(generacionId, comoReal(), hasta4)).toEqual({ estado: 'COMPLETADO' });
+    const antes = await etapaDe(generacionId, 'PANTALLAS');
+    // En el editor se reescribió p06 y p08 (el editor las deja en borrador).
+    type Pd = { id: string; estado: string; bloques: { id: string; contenido?: { es?: string } }[] };
+    const pantallasDe = (d: unknown) => (d as { modulos: { capsulas: { pantallas: Pd[] }[] }[] }).modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
+    const curso = await prisma.curso.findUniqueOrThrow({ where: { proyectoId } });
+    const doc = structuredClone(curso.documento) as object;
+    for (const id of ['p06', 'p08']) {
+      const p = pantallasDe(doc).find((x) => x.id === id)!;
+      p.estado = 'borrador';
+      p.bloques.find((b) => b.id === `${id}-titulo`)!.contenido = { es: `Título a mano de ${id}` };
+    }
+    await prisma.curso.update({ where: { id: curso.id }, data: { documento: doc } });
+
+    // Un comentario general (rehace todas) y una indicación que cita p08.
+    await prisma.revisionEtapa.create({
+      data: { etapaId: antes.id, ronda: 1, decision: 'REHACER', autorId: e.ids.usuarioId, indicaciones: { comentario: 'Más cercano', agregar: [{ ref: 'p08', texto: 'un ejemplo' }] } },
+    });
+    await prisma.generacionEtapa.update({ where: { id: antes.id }, data: { estado: 'EN_COLA', inicio: null, fin: null } });
+    await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+    const proveedor = comoReal();
+    expect(await e.correr(generacionId, proveedor, hasta4)).toEqual({ estado: 'COMPLETADO' });
+
+    const pedidas = proveedor.llamadas.filter((l) => l.tarea === 'IA-15').map((l) => /pantallaId = "(p\d+)"/.exec(l.mensajes[0]!.texto)?.[1]);
+    expect(pedidas).not.toContain('p06');
+    expect(pedidas).toContain('p08');
+    expect(pedidas).toHaveLength(29);
+    const { texto, datos } = (await etapaDe(generacionId, 'PANTALLAS')).detalle as unknown as { texto: string; datos: PantallasCurso };
+    expect(texto).toContain('1 sin cambios, como en la propuesta anterior (1 editada a mano y conservada)');
+    expect(datos.editadasAMano).toEqual(['p06']);
+    const nuevo = pantallasDe((await prisma.curso.findUniqueOrThrow({ where: { proyectoId } })).documento);
+    // p06 queda tal como se editó; p08 se citó y se recompuso.
+    expect(nuevo.find((x) => x.id === 'p06')).toEqual(pantallasDe(doc).find((x) => x.id === 'p06'));
+    expect(nuevo.find((x) => x.id === 'p08')!.estado).toBe('propuesta-ia');
+    expect(nuevo.find((x) => x.id === 'p08')!.bloques.find((b) => b.id === 'p08-titulo')!.contenido!.es).not.toBe('Título a mano de p08');
+  });
+
   it('sin el guion de la etapa 3 la etapa 4 queda en error y no llama a la IA', async () => {
     const { generacionId } = await e.preparar();
     const sinGuion = { ...hasta3, STORYBOARD_GUION: async () => ({ texto: 'sin datos' }), PANTALLAS: EJECUTORES.PANTALLAS! };

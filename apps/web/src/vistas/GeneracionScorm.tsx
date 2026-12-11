@@ -26,7 +26,7 @@ const CONSULTA_MS = 2000;
  * mientras corren (CP-043) y se vuelven a pedir con cada avance (`clave`).
  */
 const RESULTADOS: Partial<Record<EtapaGeneracion['etapa'], {
-  ver: string; ocultar: string; enVivo?: boolean; Vista: (p: { generacionId: string; clave?: string; puedeRegenerar?: boolean; alRegenerar?: () => void }) => ReactNode;
+  ver: string; ocultar: string; enVivo?: boolean; Vista: (p: { generacionId: string; clave?: string; proyectoId?: string; puedeRegenerar?: boolean; alRegenerar?: () => void }) => ReactNode;
 }>> = {
   RESUMEN_MATERIAL: { ver: 'Ver resumen', ocultar: 'Ocultar resumen', Vista: ResumenMaterialVista },
   OBJETIVOS_ESTRUCTURA: { ver: 'Ver estructura', ocultar: 'Ocultar estructura', Vista: EstructuraVista },
@@ -203,11 +203,11 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
                     {abierta === e.etapa ? resultado.ocultar : resultado.ver}
                   </button>
                 ) : null}
-                {resultado && abierta === e.etapa ? <div className="etapa-resultado"><resultado.Vista generacionId={g.id} puedeRegenerar={puedeRegenerar} alRegenerar={() => { setAbierta(null); refrescar(g.id); }} /></div> : null}
+                {resultado && abierta === e.etapa ? <div className="etapa-resultado"><resultado.Vista generacionId={g.id} proyectoId={proyectoId} puedeRegenerar={puedeRegenerar} alRegenerar={() => { setAbierta(null); refrescar(g.id); }} /></div> : null}
                 {enVivo ? <div className="etapa-resultado"><enVivo.Vista generacionId={g.id} clave={e.detalle ?? ''} /></div> : null}
                 {enRevision ? (
                   <div className="etapa-resultado">
-                    {propuesta ? <propuesta.Vista key={`${e.etapa}-${e.rondas ?? 0}`} generacionId={g.id} clave={`revision-${e.rondas ?? 0}`} /> : null}
+                    {propuesta ? <propuesta.Vista key={`${e.etapa}-${e.rondas ?? 0}`} generacionId={g.id} proyectoId={proyectoId} clave={`revision-${e.rondas ?? 0}`} /> : null}
                     <RevisionEtapa key={`r-${e.etapa}-${e.rondas ?? 0}`} generacionId={g.id} etapa={e.etapa} puedeDecidir={puedeGenerar} alDecidir={(nueva) => { setG(nueva); alCambiar(); }} />
                   </div>
                 ) : null}

@@ -14725,6 +14725,13 @@ components:
               format: uuid
             version:
               type: integer
+        editadasAMano:
+          type: array
+          description: >-
+            HU-1822 · Al rehacer con indicaciones, las pantallas editadas a mano en el editor que se conservaron tal
+            como estaban en el curso (no se citaron por su id).
+          items:
+            type: string
     GuionCurso:
       type: object
       description: >-

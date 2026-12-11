@@ -170,6 +170,12 @@ export function pantallasARehacer(i: IndicacionesEtapa, ids: readonly string[]):
   return new Set(ids.filter((id) => !soloConservar.has(id)));
 }
 
+/** HU-1822 · Pantallas citadas por su id en Quitar, Agregar o ampliar o Contenido adicional (no en Conservar). */
+export function pantallasCitadas(i: IndicacionesEtapa, ids: readonly string[]): Set<string> {
+  const cambios = [...(i.quitar ?? []), ...(i.agregar ?? []), ...(i.contenidoAdicional ?? [])];
+  return new Set(ids.filter((id) => cambios.some((x) => mismaRef(x.ref, id))));
+}
+
 /** Las indicaciones que le tocan a una pantalla: las que citan su id, las generales y el comentario. */
 export function indicacionesDePantalla(i: IndicacionesEtapa, id: string, ids: readonly string[]): IndicacionesEtapa {
   const toca = (x: IndicacionEtapa) => mismaRef(x.ref, id) || !ids.some((otra) => mismaRef(x.ref, otra));
@@ -458,6 +464,11 @@ export interface PantallasCurso {
    * cancelada o interrumpida, la pantalla cuya huella sigue igual se reutiliza sin volver a pedirla a la IA.
    */
   huellas?: Record<string, string>;
+  /**
+   * HU-1822 · Pantallas que se editaron a mano en el editor antes de rehacer la etapa: se conservan tal como quedaron en
+   * el curso, salvo que una indicación las cite por su id.
+   */
+  editadasAMano?: string[];
 }
 
 /** Tramos de 3 o más pantallas seguidas con la misma disposición (la regla de IA-15 es no repetir 3 veces). */

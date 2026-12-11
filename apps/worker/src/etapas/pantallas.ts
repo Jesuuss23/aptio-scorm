@@ -11,7 +11,7 @@ import { type Prisma, recalcularReglas } from '@aptio/db';
 import { validarCurso, VERSION_ESQUEMA } from '@aptio/schema';
 import {
   type CamposPantalla, DISPOSICION_DE_ACTIVIDAD, DISPOSICIONES_DE_JUEGO, type EstructuraCurso, type GuionCurso, type PantallaCompuesta,
-  indicacionesDePantalla, indicacionesParaPrompt, type PantallaGuion, type PantallasCurso, lineaItemPantalla, pantallasARehacer, repeticionesSeguidas,
+  indicacionesDePantalla, indicacionesParaPrompt, type PantallaGuion, type PantallasCurso, lineaItemPantalla, pantallasARehacer, pantallasCitadas, repeticionesSeguidas,
   type ResumenMaterial,
 } from '@aptio/schema/generacion';
 import { type Disposicion, KIT_INICIAL, modelosParaGenerar, type Paleta, type RolColor } from '@aptio/schema/marca';
@@ -104,9 +104,10 @@ function tipoCurso(tipo: string, disposicion: Disposicion): 'portada' | 'conteni
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-export function textoPantallas(listas: number, total: number, terminado: boolean, actividades = 0, reutilizadas = 0, rehecha = false): string {
+export function textoPantallas(listas: number, total: number, terminado: boolean, actividades = 0, reutilizadas = 0, rehecha = false, editadas = 0): string {
+  const aMano = editadas ? ` (${plural(editadas, 'editada a mano y conservada', 'editadas a mano y conservadas')})` : '';
   const previas = !reutilizadas ? ''
-    : rehecha ? ` · ${reutilizadas} sin cambios, como en la propuesta anterior`
+    : rehecha ? ` · ${reutilizadas} sin cambios, como en la propuesta anterior${aMano}`
     : ` · ${reutilizadas} ${reutilizadas === 1 ? 'reutilizada' : 'reutilizadas'} del intento anterior`;
   if (!terminado) return `${listas} de ${total} pantallas listas${previas}`;
   const conDatos = actividades ? ` · ${plural(actividades, 'actividad', 'actividades')} con sus datos` : '';
@@ -188,6 +189,13 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
   const previoRedo = ctx.indicaciones ? (ctx.anterior as Partial<PantallasCurso> | undefined) : undefined;
   const idsPantallas = lista.map((x) => x.p.id);
   const aRehacer = ctx.indicaciones ? pantallasARehacer(ctx.indicaciones, idsPantallas) : new Set<string>();
+  // HU-1822 · Lo editado a mano en el editor (la pantalla dejó de ser «propuesta-ia») no se recompone por una indicación
+  // general: solo si una indicación la cita por su id. Al armar el curso se conserva tal como quedó.
+  const cursoPrevio = ctx.indicaciones ? await ctx.bd.curso.findUnique({ where: { proyectoId: proyecto.id }, select: { documento: true } }) : null;
+  const editadas = new Set(cursoPrevio ? pantallasDe(cursoPrevio.documento as unknown as CursoDoc).filter((p) => p.estado !== 'propuesta-ia' && idsPantallas.includes(p.id)).map((p) => p.id) : []);
+  const citadas = ctx.indicaciones ? pantallasCitadas(ctx.indicaciones, idsPantallas) : new Set<string>();
+  for (const id of editadas) if (!citadas.has(id)) aRehacer.delete(id);
+  const conservadas = [...editadas].filter((id) => !aRehacer.has(id));
   const anteriorDe = new Map((previoRedo?.pantallas ?? []).map((x) => [x.id, x]));
   if (ctx.indicaciones) {
     for (const [i, { p }] of lista.entries()) {
@@ -211,14 +219,15 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
     pantallas: listas.filter((x): x is PantallaCompuesta => Boolean(x)),
     advertencias: [],
     huellas: Object.fromEntries(listas.filter((x): x is PantallaCompuesta => Boolean(x)).map((x) => [x.id, huellas[x.id]!])),
+    ...(conservadas.length ? { editadasAMano: conservadas } : {}),
   });
 
   // Los avances se guardan uno detrás de otro: así uno viejo nunca pisa a uno más nuevo.
-  let cola = ctx.avance(textoPantallas(reutilizadas, lista.length, false, 0, reutilizadas, Boolean(ctx.indicaciones)), datos());
+  let cola = ctx.avance(textoPantallas(reutilizadas, lista.length, false, 0, reutilizadas, Boolean(ctx.indicaciones), conservadas.length), datos());
   const avisar = () => {
     cola = cola.then(() => {
       const d = datos();
-      return ctx.avance(textoPantallas(d.pantallas.length, lista.length, false, 0, reutilizadas, Boolean(ctx.indicaciones)), d);
+      return ctx.avance(textoPantallas(d.pantallas.length, lista.length, false, 0, reutilizadas, Boolean(ctx.indicaciones), conservadas.length), d);
     });
     return cola;
   };
@@ -362,6 +371,12 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
       const vieja = viejas.get(p.id);
       if (vieja) conservarRetoques(vieja, p);
     }
+    // HU-1822 · Al rehacer con indicaciones, la pantalla editada a mano que no se citó queda tal como estaba en el curso.
+    if (conservadas.length) {
+      for (const m of (documento as unknown as CursoDoc).modulos) {
+        for (const c of m.capsulas) c.pantallas = c.pantallas.map((p) => (conservadas.includes(p.id) && viejas.has(p.id) ? structuredClone(viejas.get(p.id)!) : p));
+      }
+    }
   }
   const v = validarCurso(documento);
   if (!v.valido) throw new Error(`El curso armado no valida: ${v.errores.slice(0, 3).join('; ')}`);
@@ -379,7 +394,7 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
   });
 
   const final: PantallasCurso = { ...datos(), pantallas, advertencias, curso: { id: curso.id, version: curso.version } };
-  return { texto: textoPantallas(pantallas.length, lista.length, true, conDatos.length, reutilizadas, Boolean(ctx.indicaciones)), datos: final };
+  return { texto: textoPantallas(pantallas.length, lista.length, true, conDatos.length, reutilizadas, Boolean(ctx.indicaciones), conservadas.length), datos: final };
 };
 
 /** La composición anterior sin los datos de la actividad (esos van a IA-07). */
