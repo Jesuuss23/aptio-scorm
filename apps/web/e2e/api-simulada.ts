@@ -2142,7 +2142,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     const deCurso = ruta.match(/^\/proyectos\/([0-9a-f-]+)\/curso$/);
     if (deCurso) {
       const p = proyectos.find((x) => x.id === deCurso[1]);
-      if (!p || !(p.avance as { total: number }).total) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'El proyecto aún no tiene curso: genera las pantallas en Producción' });
+      // HU-1821 · El curso existe desde que la etapa Pantallas de una generación del proyecto terminó (o espera revisión).
+      const conPantallas = generaciones.some((g) => g.proyectoId === deCurso[1] && g.etapas.some((e) => e.etapa === 'PANTALLAS' && ['EN_REVISION', 'COMPLETADO'].includes(e.estado)));
+      if (!p || (!(p.avance as { total: number }).total && !conPantallas)) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'El proyecto aún no tiene curso: genera las pantallas en Producción' });
       const origen = new URL(req.url()).origin;
       const urlsRecursos = Object.fromEntries((revision.documento.recursos as { id: string; tipo: string; nombre: string }[])
         .filter((r) => r.tipo === 'audio' || (conVideo && r.tipo === 'video') || biblioteca.some((b) => b.id === r.id))

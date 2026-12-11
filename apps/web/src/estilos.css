@@ -4044,3 +4044,33 @@ ul.fila-chips {
 .informe-revisora ul, .informe-revisora ol { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .informe-revisora > div > .boton { margin-top: 8px; }
 .cumplimiento li { display: flex; flex-direction: column; gap: 2px; }
+
+/* HU-1821 · Desplegar una pantalla en la revisión. */
+.pantalla-desplegar {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  border-radius: var(--radio-tarjeta);
+}
+.pantalla-desplegar:focus-visible {
+  outline: 2px solid var(--color-cobalto);
+  outline-offset: 2px;
+}
+.dialogo-pantalla {
+  width: min(1100px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.dialogo-pantalla-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dialogo-pantalla .vista-previa-marco {
+  margin: 16px 0;
+}
