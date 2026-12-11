@@ -25,6 +25,8 @@ const aviso = (page: Page) => page.getByRole('region', { name: 'Aviso de cookies
 const dialogo = (page: Page) => page.getByRole('dialog', { name: 'Preferencias de cookies' });
 const decision = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('aptio.cookies') ?? 'null') as Record<string, unknown> | null);
 const sinViolaciones = async (page: Page, incluir: string) => {
+  // El aviso entra con `ck-in` (0,2 s de opacidad): a mitad de la animación axe mide el color mezclado con el fondo.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   const axe = await new AxeBuilder({ page }).withTags(REGLAS).include(incluir).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 };

@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.04 · 2 de diciembre de 2026**
+**Versión 1.05 · 11 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -369,7 +369,7 @@ El excedente de Multilingual v2 cuesta $0,08 por cada 1.000 caracteres ($80 por 
 Estos servicios están evaluados en los documentos, pero **no hay código que los llame**. No hace falta contratarlos para producción.
 
 ### Recraft (imágenes con IA)
-- **Para qué serviría:** generar ilustraciones vectoriales con el estilo del kit (DA-03). Hoy las ilustraciones salen de la biblioteca y del kit.
+- **Para qué serviría:** generar ilustraciones vectoriales con el estilo del kit. **Elegido el 2026-12-11 como proveedor de imágenes (DA-03)**; Adobe Firefly queda solo para el cliente que exija indemnización. Se conecta con la HU-1805 (ilustraciones con dirección de arte, ADR-018): hasta entonces las ilustraciones salen de la biblioteca y del kit. Antes de conectarlo, contratar el plan de pago y confirmar sus términos de uso comercial (ADR-010).
 - **Costo referencial** ([precios](https://www.recraft.ai/docs/api-reference/pricing), consultado el 19-11-2026, referencial): $0,04 por imagen raster (V3 o V4) y $0,08 por imagen vectorial. Pedir 4 variantes por ilustración multiplica el costo por 4.
 - **Variable prevista:** `RECRAFT_API_KEY` (no existe en el código).
 
@@ -398,6 +398,7 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.05 | 11-12-2026 | Recraft elegido como proveedor de imágenes (DA-03), todavía sin conectar (HU-1805). |
 | 1.04 | 02-12-2026 | Google Gemini como alternativa de IA de texto (ADR-015), con sus modelos y costos referenciales. |
 | 1.03 | 02-12-2026 | OpenAI (ChatGPT) como alternativa de IA de texto (ADR-014), con sus modelos y costos referenciales. |
 | 1.02 | 01-12-2026 | El panel de Culqi está en `culqipanel.culqi.com`. |

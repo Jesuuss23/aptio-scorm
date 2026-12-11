@@ -14,6 +14,13 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
+| ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
+| ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
+| ADR-021 | SCORM dinámico como salida opcional | Aceptada (2026-12-11), sin implementar |
+| ADR-020 | La evaluación la edita el cliente desde el editor | Aceptada (2026-12-11), sin implementar |
+| ADR-019 | Aprobación y cobro por elemento en las etapas que producen una pieza por pantalla | Aceptada (2026-12-11), sin implementar |
+| ADR-018 | Dirección de arte por curso, derivada del kit, con muestra antes del lote | Aceptada (2026-12-11), sin implementar |
 | ADR-017 | Revisión humana obligatoria al terminar cada etapa de la generación: aprobar, o rehacer con indicaciones estructuradas (desarrolla el principio «la IA propone y el diseñador decide» de `CLAUDE.md`) | Aceptada, fases 1, 2 y 3 (2026-12-07) |
 | ADR-016 | Cifrado del almacén configurable (`ALMACEN_CIFRADO=kms\|sse\|ninguno`) para usar almacenes compatibles con S3 sin KMS, como Backblaze B2 (precisa ADR-009 y la decisión 14 de `CLAUDE.md`) | Aceptada (2026-12-03) |
 | ADR-015 | Gemini (API de Google) como tercera alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md`, sigue el patrón de ADR-014) | Aceptada (2026-12-02) |
@@ -234,6 +241,67 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-024 · Personaje articulado en SVG con Web Animations
+
+- **Contexto:** el equipo interno pidió el 2026-12-11 un personaje que mueva manos, cuerpo, cabeza y boca según el contenido, y poder elegirlo, subirlo o generarlo. Hoy el personaje es un SVG con bocas A a X sincronizadas (decisión 7 de `CLAUDE.md`), parpadeo y 5 poses fijas (explicando, celebrando, pensando, advirtiendo y neutral) que cambian de golpe, una por pantalla.
+- **Decisión:** el personaje sigue siendo un SVG, pero pasa de poses fijas a un esqueleto: grupos con nombre y punto de giro para cabeza, cejas, ojos, torso, brazos, antebrazos y manos. Los gestos (unos 12 base: saludar, señalar a cada lado, enumerar, pensar, advertir, celebrar, asentir, negar, encogerse, mirar a la pantalla y reposo con respiración) se animan con Web Animations en el reproductor, como pide DA-02, con transición entre uno y otro y la boca sincronizada encima (HU-1824). La línea de gestos de cada pantalla la propone la IA a partir de la narración y sus marcas de palabra (IA-23, HU-1825) y el diseñador la ajusta en la línea de tiempo. Las 5 poses actuales se vuelven gestos del catálogo, así que los cursos existentes siguen funcionando.
+- **Personajes:** un catálogo de 4 personajes base hechos por el equipo gráfico (dos estilos, ilustrado y plano, con dos personajes cada uno), una plantilla y un validador de capas para subir uno del cliente (HU-1826) y, después, la generación con IA a partir del kit (HU-1827), siempre revisada por el diseñador gráfico.
+- **Alternativas:** una herramienta externa de animación de personajes o Lottie por gesto (descartado: suma código y peso al paquete, no reutiliza las capas del kit y rompe el reproductor único); video del personaje (descartado por la decisión 7 de `CLAUDE.md`); seguir con poses fijas (lo que hay; es lo que el equipo ve como rígido).
+- **Consecuencias:** cada personaje necesita sus capas articuladas con nombre, lo que exige más trabajo al equipo gráfico la primera vez. Los gestos se validan con PT-01 (equipo y un cliente) antes de pasar a cursos reales. Se respeta «reducir movimiento»: con esa preferencia el personaje solo mueve la boca y parpadea.
+
+## ADR-023 · Video del curso antes del video para redes
+
+- **Contexto:** varias empresas piden video corto educativo antes que un paquete SCORM, porque el SCORM lleva evaluación y cualquier cambio vuelve al proveedor. Existe una especificación de Aptio Video (motor de render propio, música, mezcla y formatos verticales) que es un producto distinto del generador.
+- **Decisión:** el curso se puede exportar como video narrado reutilizando lo que ya produce el generador: pantallas compuestas, narración por pantalla, subtítulos y tiempos. El worker toma una captura por pantalla y ffmpeg arma el video con movimiento suave de cámara, transiciones y el audio ya generado. No hay sistema de escenas nuevo ni motor de render propio (HU-1816).
+- **Un solo sistema visual:** el video y el SCORM del mismo curso salen del mismo reproductor y del mismo kit. Cualquier salida futura en otro formato comparte kit, ilustraciones y animaciones; lo único que cambia por formato es la maquetación.
+- **Aptio Video:** queda pospuesto, no descartado. Antes de retomarlo hay que renumerar su backlog, porque su propuesta choca con lo ya entregado: HU-1801 a HU-1804 son el módulo de Llaves (ADR-013), IA-21 es la IA revisora (ADR-017) y ADR-012 es organizaciones. Renumerar a HU-1900 en adelante, IA-22 en adelante y ADR nuevo.
+- **Alternativas:** construir el motor propio ahora (descartado: meses de trabajo para llegar a lo que ya se obtiene a mano); apoyarse en la API de una herramienta de diseño externa (descartado: el cliente final usa Aptio dentro de la plataforma y no puede necesitar una cuenta de otra herramienta).
+- **Consecuencias:** el video del curso no iguala a una pieza con movimiento continuo y transformación de elementos; es un video narrado con buena imagen. Se acepta esa diferencia a cambio de entregarlo sin costo extra de IA. Si más adelante hace falta movimiento real, el escalón siguiente es capturar la animación de cada pantalla, no escribir otro sistema.
+- **Numeración aplicada (2026-12-11):** el plan de evolución aprobado usa HU-1901 y HU-1902 para el módulo de videos cortos y reserva IA-22 (animación con intención), IA-23 (gestos del personaje) e IA-24 (guion de video corto). El escalón de «capturar la animación de cada pantalla» es HU-1828.
+
+## ADR-022 · Entorno del piloto interno en VPS
+
+- **Contexto:** la infraestructura en AWS CDK (`infra/`) y el despliegue continuo con OIDC están escritos (HU-1405), pero el piloto interno no va a AWS: va a un VPS de Contabo ya adquirido, para probar con el equipo antes de llevarlo a una arquitectura mayor.
+- **Decisión:** el piloto corre en el VPS con `docker-compose.vps.yml` y PM2 (`ecosystem.config.cjs`). `infra/` y el workflow `deploy-pruebas.yml` quedan en el repositorio sin uso; no se borran.
+- **Almacenamiento:** el material del cliente va a Backblaze B2 con `ALMACEN_CIFRADO=sse` (ADR-016), nunca al disco del VPS. Sale LocalStack del despliegue: es un emulador de desarrollo y no es un almacén durable.
+- **Credenciales:** `docker-compose.vps.yml` traía `POSTGRES_PASSWORD: password123` y Redis sin clave, en un repositorio público. Antes de usarlo en el piloto, las credenciales pasan a variables de entorno fuera del repositorio y se cambian.
+- **Lo que AWS iba a resolver y pasa al VPS:** `trust proxy` detrás de Nginx, correo saliente por SMTP con SPF, DKIM y DMARC, `ffmpeg` y Rhubarb instalados, concurrencia del worker limitada a dos o tres trabajos, y copias de seguridad con `pg_dump` de PostgreSQL 16 contra un bucket de respaldos.
+- **Alternativas:** desplegar en AWS como estaba previsto (descartado por costo y por querer probar internamente primero); usar el Object Storage del propio VPS (descartado: no acepta el cifrado administrado y mezcla los archivos del cliente con el servidor de la aplicación).
+- **Consecuencias:** el entorno del piloto no es el de producción, así que lo probado allí no garantiza el comportamiento detrás de una CDN. Las historias que dependen de CDN quedan pendientes de verificación hasta la arquitectura siguiente.
+- **Aplicado en el repositorio (2026-12-11, SUP-387):** el compose del VPS lee las claves de `.env.vps` (fuera de git, con `.env.vps.example` como plantilla) y no arranca sin ellas; Redis exige clave; LocalStack sale del despliegue y Mailpit solo arranca con el perfil `correo-local`. Los pasos del servidor (Nginx, SMTP, ffmpeg, Rhubarb y respaldos) están en `docs/manuales/Manual-Sistema.md`.
+
+## ADR-021 · SCORM dinámico como salida opcional
+
+- **Contexto:** el cliente puede corregir en Aptio, pero el paquete ya está cargado en su LMS: la corrección no llega sin exportar y volver a subir, y ahí vuelve a necesitar al proveedor. Es la segunda mitad del problema que ADR-020 resuelve a medias.
+- **Decisión:** se agrega una salida SCORM dinámica: un envoltorio pequeño que se sube una vez al LMS y trae el contenido desde el servidor en cada lanzamiento (HU-1815). El paquete autocontenido sigue siendo el predeterminado. En la vista de Entrega se elige, con una línea que explica la diferencia.
+- **Alternativas:** solo paquete autocontenido (lo que hay; descartado porque obliga a volver a subir por cada corrección); publicar el curso como enlace externo fuera del LMS (descartado: pierde el seguimiento SCORM, que es lo que la empresa necesita para la constancia).
+- **Consecuencias:** quien elija dinámico hace depender su capacitación de la disponibilidad del servidor, y eso hay que decirlo al contratar. Obliga a tratar la disponibilidad del VPS como un compromiso con el cliente y no solo como un entorno interno.
+
+## ADR-020 · La evaluación la edita el cliente
+
+- **Contexto:** el editor permite cambiar composición, capas, imágenes y disparadores, pero no la actividad: las preguntas, opciones y respuestas las genera la IA y desde la interfaz no se vuelven a tocar. Es justo lo que el cliente quiere corregir, y la razón por la que muchas empresas prefieren pedir un video en lugar de un SCORM.
+- **Decisión:** la actividad de una pantalla se edita desde el editor (HU-1814), con validación contra el esquema del curso antes de guardar. Editarla devuelve la pantalla a borrador, como cualquier otro cambio, y queda en auditoría. Editan los roles que editan pantallas y, cuando la organización lo habilita, el revisor del cliente.
+- **Alternativas:** dejar la corrección en manos del equipo productor (lo que hay; descartado porque es la dependencia que el cliente quiere romper); regenerar la actividad con IA en lugar de editarla a mano (descartado: una corrección menor no debe costar créditos ni cambiar el resto).
+- **Consecuencias:** el cliente puede dejar una evaluación peor que la generada. Se asume: la alternativa es que no pueda tocarla. El control de calidad sigue avisando sobre lo que esté mal formado.
+
+## ADR-019 · Aprobación y cobro por elemento
+
+- **Contexto:** ADR-017 detiene cada etapa para que una persona apruebe, pero la unidad es la etapa entera. En las etapas que producen muchas piezas (ilustraciones, narraciones) rechazar una obligaría a rehacer todas, y lo que más molesta del generador es gastar créditos en algo que después se rehace por un detalle.
+- **Decisión:** en las etapas que producen una pieza por pantalla, la aprobación y el cobro son por elemento (HU-1807). Cada pieza se aprueba, se rehace con su propia indicación o se reemplaza por una de la biblioteca. Solo se llama al proveedor por las que se rehacen, y solo esas suman al límite de gasto del mes.
+- **Variantes:** un pedido puede resolverse con varias variantes generadas en una sola llamada, de las que se elige una (HU-1806). Descartar las demás no vuelve a llamar al proveedor.
+- **Antes de gastar:** la vista muestra el gasto previsto de la etapa contra lo que queda del límite mensual antes de encolar (HU-1812).
+- **Alternativas:** aprobar la etapa completa como en ADR-017 (descartado: una imagen mala tiraría veinte); cobrar también las descartadas de un lote de variantes (descartado: ya se pagaron al generarse, cobrarlas dos veces sería un error de registro).
+- **Consecuencias:** `TrabajoIA` deja de corresponder uno a uno con la etapa y pasa a registrar llamadas por pieza, lo que cambia cómo se agrupa el costo en Rentabilidad. Hay que revisar esa vista al implementarlo.
+
+## ADR-018 · Dirección de arte por curso
+
+- **Contexto:** la etapa Pantallas ya produce un `PedidoImagen` por pantalla con su descripción, pero no hay ejecutor que los dibuje. Si se conecta un proveedor y se resuelve cada pedido por separado, salen veinte imágenes correctas que no conversan entre sí, y el resultado se ve peor que sin imágenes. Lo que hace que un curso se vea profesional no es la calidad de una ilustración suelta sino la consistencia de la serie.
+- **Decisión:** antes de generar nada, el curso tiene una dirección de arte derivada del kit: paleta exacta del kit, técnica, luz, un escenario o elemento recurrente y reglas que valen para todas (sin personas reconocibles, sin texto dentro de la imagen, fondo del kit). Las veinte se generan con ese estilo y una referencia común (HU-1805). La dirección se guarda en el kit del cliente y la heredan sus cursos siguientes (HU-1808).
+- **Muestra antes del lote:** se generan unas pocas imágenes de muestra y se aprueban antes de lanzar las veinte, para que una dirección equivocada cueste centavos y no el lote entero.
+- **Formato:** se prefiere un proveedor que devuelva SVG nativo, porque respeta el color exacto del kit, escala sin peso y mantiene liviano el paquete SCORM. El proveedor queda decidido el 2026-12-11 con el plan de evolución: Recraft, y Adobe Firefly solo para el cliente que exija indemnización (DA-03 resuelta; los términos se confirman al contratar, `docs/19-proveedores-y-licencias.md`).
+- **Alternativas:** generar cada imagen con su propia descripción, sin estilo común (descartado: es lo que produce el resultado inconsistente); dibujar las ilustraciones a mano por el equipo gráfico (descartado: es justo el costo que el producto quiere bajar); usar solo la biblioteca de piezas del kit (lo que hay hoy, insuficiente para un curso completo).
+- **Consecuencias:** cambiar la dirección de arte a mitad de un curso obliga a rehacer las imágenes ya generadas, porque dejarían de pertenecer a la misma serie. La vista debe advertirlo.
 
 ## ADR-017 · Revisión humana en cada etapa de la generación
 

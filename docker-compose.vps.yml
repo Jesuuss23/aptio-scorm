@@ -1,12 +1,17 @@
+# Piloto interno en el VPS (ADR-022). Las claves NO van aquí: se leen de `.env.vps`, que vive solo en el servidor
+# (fuera de git; plantilla en `.env.vps.example`). Sin ellas, `docker compose` no arranca.
+#   docker compose --env-file .env.vps -f docker-compose.vps.yml up -d
+# El material del cliente va a Backblaze B2 con ALMACEN_CIFRADO=sse (ADR-016): este compose no trae LocalStack.
+# Mailpit solo arranca con `--profile correo-local`, para probar correos sin enviarlos; el piloto usa un SMTP real.
 services:
   postgres:
     image: postgres:16-alpine
     container_name: aptio-postgres
     restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password123
-      POSTGRES_DB: aptio_scorm
+      POSTGRES_USER: ${POSTGRES_USER:-aptio}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env.vps}
+      POSTGRES_DB: ${POSTGRES_DB:-aptio_scorm}
     ports:
       - '127.0.0.1:5434:5432'
     volumes:
@@ -16,27 +21,19 @@ services:
     image: redis:7-alpine
     container_name: aptio-redis
     restart: always
+    # BullMQ necesita noeviction (SUP-335). La clave se pasa por variable para que no quede en el archivo.
+    command: ['sh', '-c', 'exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Define REDIS_PASSWORD en .env.vps}
     ports:
       - '127.0.0.1:6381:6379'
     volumes:
       - redis_data:/data
 
-  s3:
-    image: localstack/localstack:3.8.0
-    container_name: aptio-s3
-    restart: always
-    mem_limit: 768m
-    ports:
-      - '127.0.0.1:9010:4566'
-    environment:
-      - SERVICES=s3,kms
-      - AWS_DEFAULT_REGION=us-east-1
-    volumes:
-      - s3_data:/var/lib/localstack
-
   mailpit:
     image: axllent/mailpit:v1.33
     container_name: aptio-mailpit
+    profiles: ['correo-local']
     restart: always
     ports:
       - '127.0.0.1:1026:1025'
@@ -45,4 +42,3 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  s3_data:
