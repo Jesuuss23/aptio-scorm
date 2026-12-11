@@ -4141,3 +4141,18 @@ ul.fila-chips {
 }
 .decision-variantes label { display: grid; gap: 4px; }
 .gasto-previsto { margin: 8px 0; }
+
+/* HU-1814 · Formulario de la actividad (quiz, verdadero o falso y decisión) en el editor y en Revisión. */
+.editor-actividad { display: grid; gap: 16px; margin-top: 16px; }
+.grupo-actividad {
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px 16px;
+}
+.opciones-actividad { display: grid; gap: 8px; }
+.fila-opcion { align-items: center; display: grid; gap: 8px; grid-template-columns: auto 1fr auto; }
+.fila-opcion input[type='radio'],
+.fila-opcion input[type='checkbox'] { height: 24px; width: 24px; }

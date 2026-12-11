@@ -129,6 +129,8 @@ model Cliente {
   idiomas                 String[] @default(["es"])
   notas                   String?
   activo                  Boolean  @default(true)
+  /// HU-1814 (ADR-020) · El revisor del cliente puede editar la actividad de las pantallas.
+  revisorEditaActividad   Boolean  @default(false)
   creadoEn                DateTime @default(now())
 
   kit           KitMarca?

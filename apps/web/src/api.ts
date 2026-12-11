@@ -45,9 +45,11 @@ export interface Cliente {
   notas: string | null;
   retencionDocumentosDias: number;
   tieneKit: boolean;
+  /** HU-1814 · El revisor del cliente puede editar la actividad de las pantallas. */
+  revisorEditaActividad?: boolean;
   creadoEn: string;
 }
-export type ClienteEntrada = Partial<Pick<Cliente, 'lmsHabitual' | 'idiomas' | 'notas' | 'retencionDocumentosDias'>> & { nombre: string };
+export type ClienteEntrada = Partial<Pick<Cliente, 'lmsHabitual' | 'idiomas' | 'notas' | 'retencionDocumentosDias' | 'revisorEditaActividad'>> & { nombre: string };
 
 /** LMS conocidos; el cliente puede usar otro (decisión 11: cualquier LMS). */
 export const OPCIONES_LMS = ['Moodle 4.5 o superior', 'Blackboard', 'Chamilo', 'Canvas'];
@@ -1348,6 +1350,9 @@ export const api = {
   propuestaKit: (clienteId: string) => pedir<PropuestaKit>(`/clientes/${clienteId}/kit/propuesta`),
   descartarPropuestaKit: (clienteId: string) => pedir<void>(`/clientes/${clienteId}/kit/propuesta`, { method: 'DELETE' }),
   pantallasModelo: (clienteId: string) => pedir<PantallaModelo[]>(`/clientes/${clienteId}/kit/pantallas-modelo`),
+  /** HU-1814 · La actividad de una pantalla editada a mano (quiz, verdadero o falso y decisión). */
+  editarActividad: (cursoId: string, pantallaId: string, datos: { version: number; bloqueId: string; instruccion?: TextoI18n; datos: unknown }) =>
+    pedir<{ version: number; estado?: string }>(`/cursos/${cursoId}/pantallas/${pantallaId}/actividad`, json(datos, 'PUT')),
   guardarPantallaModelo: (clienteId: string, datos: PantallaModeloEntrada, id?: string) =>
     id
       ? pedir<PantallaModelo>(`/clientes/${clienteId}/kit/pantallas-modelo/${id}`, json(datos, 'PUT'))

@@ -5617,6 +5617,54 @@ paths:
           $ref: '#/components/responses/NoEncontrado'
         '409':
           $ref: '#/components/responses/Conflicto'
+  /cursos/{cursoId}/pantallas/{pantallaId}/actividad:
+    put:
+      tags:
+      - Revisión
+      summary: Editar la actividad de una pantalla
+      operationId: put_cursos_cursoId_pantallas_pantallaId_actividad
+      description: >-
+        HU-1814 (ADR-020, SUP-398). Enunciado, opciones, respuesta correcta y retroalimentación del quiz (INT-05),
+        verdadero o falso (INT-07) y la decisión (INT-08). Valida con las reglas de la actividad y el esquema del curso;
+        la pantalla vuelve a borrador, las preguntas tocadas quedan revisadas por una persona y el cambio queda en la
+        auditoría (`ACTIVIDAD_EDITADA`). El revisor del cliente edita solo si su cliente lo permite
+        (`revisorEditaActividad`). 403 EDICION_NO_HABILITADA; 409 VERSION_CAMBIO; 422 BLOQUE_NO_EXISTE,
+        ACTIVIDAD_NO_EDITABLE (otras actividades), ACTIVIDAD_NO_VALIDA o CURSO_NO_VALIDO.
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pantallaId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActividadCambio'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CambioResultado'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /cursos/{cursoId}/pantallas/aprobar:
     post:
       tags:
@@ -13199,6 +13247,9 @@ components:
           description: Días tras la entrega para borrar los documentos fuente (ADR-009)
         tieneKit:
           type: boolean
+        revisorEditaActividad:
+          type: boolean
+          description: HU-1814 (ADR-020) · El revisor del cliente puede editar la actividad de las pantallas
         creadoEn:
           type: string
           format: date-time
@@ -13248,6 +13299,34 @@ components:
           type: integer
           minimum: 1
           maximum: 3650
+        revisorEditaActividad:
+          type: boolean
+          description: HU-1814 · Permite que el revisor del cliente edite la actividad de las pantallas
+    ActividadCambio:
+      type: object
+      description: HU-1814 (ADR-020) · La actividad de una pantalla editada a mano
+      required:
+      - version
+      - bloqueId
+      - datos
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Versión del curso leída (bloqueo optimista)
+        bloqueId:
+          type: string
+          maxLength: 64
+          example: p28-actividad
+        instruccion:
+          $ref: '#/components/schemas/TextoI18n'
+        datos:
+          type: object
+          additionalProperties: true
+          description: >-
+            Los datos completos de la actividad con la forma del esquema del curso según su tipo: INT-05 (preguntas con
+            enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones) o INT-08 (situaciones y opciones).
+            El tipo y el modo no cambian.
     ExtraerKitSolicitud:
       type: object
       required:

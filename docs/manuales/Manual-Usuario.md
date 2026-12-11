@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.14 · 11 de diciembre de 2026**
+**Versión 1.15 · 11 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -672,7 +672,7 @@ Si la pantalla ya estaba aprobada, al guardar vuelve a «Borrador» para que alg
 - **Convertir en actividad:** cambia la explicación por una actividad, por ejemplo «¿Mito o realidad?».
 - **Ver 3 variantes:** la misma idea en tres composiciones distintas.
 - **Pedido libre:** escribe lo que quieres (por ejemplo, «que lo diga con un ejemplo de la planta») y pulsa **Enviar**.
-- **Otra ilustración** aparece desactivada: rehacer una sola imagen llegará con la aprobación por imagen. Mientras tanto, cambia la imagen en el Editor (15.3) con la biblioteca del kit o una imagen propia.
+- **Otra ilustración** aparece desactivada: una imagen sola se rehace en la revisión de la etapa **Ilustraciones** (14.1), con **Revisión por imagen**. Después de generar, cambia la imagen en el Editor (15.3) con la biblioteca del kit o una imagen propia.
 
 En unos segundos aparece una franja naranja sobre la pantalla con lo que propone la IA. La pantalla no cambia hasta que decidas:
 - **Aplicar:** la pantalla cambia y vuelve a «Borrador». Junto al aviso aparece **Deshacer**, que la deja como estaba.
@@ -761,7 +761,14 @@ El disparador nuevo propone «a los 3 s → mostrar» el primer elemento oculto.
 
 En el editor quieto ves todos los elementos; con **▶ Reproducir** los disparadores actúan como en la cápsula, y un «ir a» no te saca del editor: aparece el aviso «◆ Aquí la cápsula iría a la pantalla N». En la vista previa y en el paquete funcionan igual. «Ir a» respeta la regla de avance de Navegación: si la regla no deja ir a esa pantalla, no salta y muestra el motivo. Al volver a la pantalla, todo empieza de nuevo. Si quitas un elemento agregado, se borran los disparadores que lo usaban. La IA no cambia los disparadores al regenerar la pantalla.
 
-Las actividades y la narración se cambian desde Revisión. El revisor del cliente no entra al editor.
+**Editar la actividad.** En una pantalla con quiz, verdadero o falso o decisión con consecuencias, pulsa **Editar la actividad** en la barra de arriba. Debajo de la pantalla se abre el formulario **Actividad** (también aparece en Revisión, debajo de **Textos**):
+- **Quiz** (también la evaluación con nota): por cada pregunta, el **Enunciado**, las opciones (marca la correcta con el círculo; con **Varias respuestas correctas** puedes marcar más de una), la **Retroalimentación al acertar** y **al fallar**. Puedes agregar o quitar opciones (de 2 a 6) y preguntas (de 3 a 15).
+- **Verdadero o falso:** cada **Afirmación**, si es **Verdadera** o **Falsa**, y su **Retroalimentación**; de 4 a 12 afirmaciones.
+- **Decisión:** cada **Situación**, lo que elige el participante, su **Consecuencia** y el **Puntaje** (0 a 100).
+
+Pulsa **Guardar la actividad**. Si falta un texto o una pregunta no tiene respuesta correcta, verás qué falta y no se guarda. Al guardar, la pantalla vuelve a **Borrador** para que alguien la revise y apruebe, y el cambio queda registrado. **Descartar cambios** vuelve a lo guardado. Las demás actividades (memoria, clasificar, ordenar, tarjetas y exploración) se cambian todavía en Revisión con **Ajustar con IA**. La narración se cambia en Revisión.
+
+**El revisor del cliente** no entra al editor, pero puede corregir la evaluación en Revisión si su cliente lo permite: en el detalle del cliente, marca **Su revisor puede editar la evaluación y las actividades** y pulsa **Guardar**.
 
 ### 15.4 Control de calidad con IA
 
@@ -1943,6 +1950,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.15 | 11-12-2026 | Editar la actividad de una pantalla (quiz, verdadero o falso y decisión) desde el Editor o Revisión, y permitir que el revisor del cliente lo haga (HU-1814). |
 | 1.14 | 11-12-2026 | Revisión imagen por imagen de las ilustraciones: dejarla, rehacerla con su indicación y variantes, cambiarla por una de la biblioteca o elegir otra variante (HU-1807, HU-1806), con el gasto previsto antes de confirmar (HU-1812). |
 | 1.13 | 11-12-2026 | Ilustraciones con dirección de arte: muestra de 4 imágenes que se aprueba o se rehace con indicaciones, y luego el resto (HU-1805); la dirección de arte en el kit del cliente (HU-1808). |
 | 1.12 | 11-12-2026 | Abrir cada pantalla en grande durante la revisión y editarla (HU-1821, HU-1822); «Rehacer con indicaciones» conserva lo editado a mano. |

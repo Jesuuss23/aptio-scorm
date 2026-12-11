@@ -207,6 +207,8 @@ for (const ancho of [390, 1280]) {
     await abrirSitio(page, '/s/#chat');
     await expect(dialogo(page)).toBeVisible();
     await expect(dialogo(page).getByRole('group', { name: 'Respuestas rápidas' }).getByRole('button')).toHaveCount(3);
+    // axe mide el contraste: espera a que termine la entrada animada (opacidad) de la caja.
+    await page.locator('.ch-caja').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     await sinViolaciones(page, '.ch-caja');
     await sinViolaciones(page, '.ch-abrir');
   });

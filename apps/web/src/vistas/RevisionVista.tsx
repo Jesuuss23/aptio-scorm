@@ -19,6 +19,8 @@ import { AjustarConIA, FranjaPropuesta, type TipoPedido } from './propuestas';
 import { ControlCalidad } from './ControlCalidad';
 import { abiertosPorPantalla, type FiltroRevision, filtrarPantallas, textoContador } from './comentarios';
 import { PanelComentarios } from './PanelComentarios';
+import { actividadDe } from './actividad';
+import { EditorActividad } from './EditorActividad';
 
 type Filtro = FiltroRevision;
 const NOMBRE_ESTADO: Record<string, string> = { borrador: 'Borrador', 'propuesta-ia': 'Propuesta de la IA', aprobado: 'Aprobada' };
@@ -50,6 +52,8 @@ export function RevisionVista({ proyectoId, rol, alCargar, pantallaId = null }: 
   const [proyecto, setProyecto] = useState<Proyecto | null>(null);
   const [curso, setCurso] = useState<Curso | null>(null);
   const [kit, setKit] = useState<Kit | null>(null);
+  // HU-1814 · El revisor del cliente edita la actividad solo si su cliente lo permite.
+  const [revisorEdita, setRevisorEdita] = useState(false);
   const [observaciones, setObservaciones] = useState<Observacion[]>([]);
   const [comentarios, setComentarios] = useState<Comentario[]>([]);
   const [sinCurso, setSinCurso] = useState(false);
@@ -89,6 +93,7 @@ export function RevisionVista({ proyectoId, rol, alCargar, pantallaId = null }: 
         setProyecto(p);
         alCargar(p.nombre);
         api.kit(p.clienteId).then(setKit, () => setKit(null));
+        if (rol === 'REVISOR_CLIENTE') api.cliente(p.clienteId).then((c) => setRevisorEdita(Boolean(c.revisorEditaActividad)), () => setRevisorEdita(false));
         recargar().catch((e: unknown) => {
           if (e instanceof ErrorApi && e.estado === 404) setSinCurso(true);
           else setError(mensajeDe(e, 'No se pudo cargar el curso'));
@@ -96,7 +101,7 @@ export function RevisionVista({ proyectoId, rol, alCargar, pantallaId = null }: 
       },
       (e: unknown) => setError(mensajeDe(e, 'No se pudo cargar el proyecto')),
     );
-  }, [proyectoId, alCargar, recargar]);
+  }, [proyectoId, alCargar, recargar, rol]);
 
   // HU-0503 · Sondeo de la cascada: se detiene al terminar, con error o a los 2 minutos.
   const cursoId = curso?.id;
@@ -366,6 +371,10 @@ export function RevisionVista({ proyectoId, rol, alCargar, pantallaId = null }: 
           {/* La clave rehace los campos al cambiar de pantalla o al llegar una versión nueva del curso. */}
           <TextosPantalla key={`${actual.id}-${curso.version}`} pantalla={actual} editan={editan} ocupado={ocupado} alGuardar={guardar} />
           {cascada && cascada.pantallaId === actual.id ? <ChipsCascada cascada={cascada} /> : null}
+          {(editan || revisorEdita) && actividadDe(actual) ? (
+            <EditorActividad key={`a-${actual.id}-${curso.version}`} cursoId={curso.id} version={curso.version} pantalla={actual}
+              alGuardar={async (texto) => { await recargar(); setAviso(texto); }} />
+          ) : null}
         </section>
 
         <aside className="revision-lateral">

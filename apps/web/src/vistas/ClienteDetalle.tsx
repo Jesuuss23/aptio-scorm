@@ -35,6 +35,7 @@ export function ClienteDetalle({ id, rol, alCargar }: { id: string; rol: Rol; al
         idiomas: datos.get('ingles') ? ['es', 'en'] : ['es'],
         notas: String(datos.get('notas') ?? ''),
         retencionDocumentosDias: Number(datos.get('retencion')),
+        revisorEditaActividad: Boolean(datos.get('revisorEditaActividad')),
       });
       setCliente(c);
       alCargar(c.nombre);
@@ -77,6 +78,10 @@ export function ClienteDetalle({ id, rol, alCargar }: { id: string; rol: Rol; al
             <label className="campo">
               Días para borrar los documentos tras la entrega
               <input name="retencion" type="number" min={1} max={3650} required defaultValue={cliente.retencionDocumentosDias} />
+            </label>
+            {/* HU-1814 (ADR-020) · La organización decide si el revisor del cliente corrige la evaluación. */}
+            <label className="casilla">
+              <input type="checkbox" name="revisorEditaActividad" defaultChecked={Boolean(cliente.revisorEditaActividad)} /> Su revisor puede editar la evaluación y las actividades
             </label>
             <label className="campo">
               Notas

@@ -29,6 +29,7 @@
     "./proyecto": "./src/proyecto.ts",
     "./generacion": "./src/generacion.ts",
     "./ilustraciones": "./src/ilustraciones.ts",
+    "./actividad": "./src/actividad.ts",
     "./revision": "./src/revision.ts",
     "./calidad": "./src/calidad.ts",
     "./patch": "./src/patch.ts",

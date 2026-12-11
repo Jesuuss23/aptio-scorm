@@ -17,6 +17,7 @@ function aDto(c: ClienteConKit): ClienteDto {
     notas: c.notas,
     retencionDocumentosDias: c.retencionDocumentosDias,
     tieneKit: Boolean(c.kit),
+    revisorEditaActividad: c.revisorEditaActividad,
     creadoEn: c.creadoEn.toISOString(),
   };
 }
@@ -85,6 +86,7 @@ export class ClientesService {
         ...(dto.idiomas !== undefined ? { idiomas: dto.idiomas.length ? dto.idiomas : ['es'] } : {}),
         ...(dto.notas !== undefined ? { notas: dto.notas || null } : {}),
         ...(dto.retencionDocumentosDias !== undefined ? { retencionDocumentosDias: dto.retencionDocumentosDias } : {}),
+        ...(dto.revisorEditaActividad !== undefined ? { revisorEditaActividad: dto.revisorEditaActividad } : {}),
       },
       include: conKit,
     });

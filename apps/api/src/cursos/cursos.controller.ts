@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiConflictResponse, ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { EQUIPO } from '../comun/organizacion.js';
 import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
-import { AprobacionDto, CambioResultadoDto, FiltroNarracionesDto, FiltroObservacionesDto, NarracionDto, ObservacionDto, PantallaCambioDto } from './curso.dto.js';
+import { ActividadCambioDto, AprobacionDto, CambioResultadoDto, FiltroNarracionesDto, FiltroObservacionesDto, NarracionDto, ObservacionDto, PantallaCambioDto } from './curso.dto.js';
 import { CursosService } from './cursos.service.js';
 
 /** docs/14-modulos.md: editan pantallas todos los del equipo; aprueban administración y diseño instruccional. */
@@ -35,6 +35,16 @@ export class CursosController {
   @ApiOkResponse({ type: CambioResultadoDto, description: 'La pantalla vuelve a borrador (RN-05-2). 409 si la versión cambió.' })
   editar(@UsuarioActual() u: UsuarioSesion, @Param('cursoId', ParseUUIDPipe) id: string, @Param('pantallaId') pantallaId: string, @Body() dto: PantallaCambioDto): Promise<CambioResultadoDto> {
     return this.cursos.editar(u, id, pantallaId, dto);
+  }
+
+  @Put('pantallas/:pantallaId/actividad')
+  @Roles(...EQUIPO, 'REVISOR_CLIENTE')
+  @ApiOkResponse({
+    type: CambioResultadoDto,
+    description: 'HU-1814 (ADR-020): la actividad editada a mano (quiz, verdadero o falso y decisión); la pantalla vuelve a borrador y queda en la auditoría. 403 EDICION_NO_HABILITADA si el revisor del cliente no tiene permiso; 409 VERSION_CAMBIO; 422 BLOQUE_NO_EXISTE, ACTIVIDAD_NO_EDITABLE, ACTIVIDAD_NO_VALIDA o CURSO_NO_VALIDO',
+  })
+  editarActividad(@UsuarioActual() u: UsuarioSesion, @Param('cursoId', ParseUUIDPipe) id: string, @Param('pantallaId') pantallaId: string, @Body() dto: ActividadCambioDto): Promise<CambioResultadoDto> {
+    return this.cursos.editarActividad(u, id, pantallaId, dto);
   }
 
   @Post('pantallas/aprobar')
