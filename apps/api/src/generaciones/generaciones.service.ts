@@ -2,10 +2,11 @@
 // (apps/worker/src/generar.ts); aquí solo se crean, se encolan y se marcan.
 // ADR-017 · Cada etapa termina EN_REVISION: una persona la aprueba (sigue la siguiente) o pide rehacerla con indicaciones.
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { Prisma } from '@aptio/db';
+import { Prisma, recalcularReglas } from '@aptio/db';
+import { erroresCurso } from '@aptio/schema';
 import {
-  ACTIVOS, aplicarEdiciones, avanceGeneracion, contradiccionesIndicaciones, DETALLE_RETOMA, erroresIndicaciones, type Etapa, ETAPAS, ETAPAS_CON_EDICION, ETAPAS_CON_INDICACIONES,
-  type IndicacionesEtapa, MAX_RONDAS_REHACER, NOMBRE_ETAPA, normalizarIndicaciones, TAREA_GENERAR, type VerificacionEtapa,
+  ACTIVOS, aplicarEdiciones, avanceGeneracion, bloqueDeCampoPantalla, contradiccionesIndicaciones, DETALLE_RETOMA, erroresIndicaciones, type Etapa, ETAPAS, ETAPAS_CON_EDICION, ETAPAS_CON_INDICACIONES,
+  type IndicacionesEtapa, MAX_RONDAS_REHACER, type PantallasCurso, NOMBRE_ETAPA, normalizarIndicaciones, TAREA_GENERAR, type VerificacionEtapa,
 } from '@aptio/schema/generacion';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
@@ -96,7 +97,7 @@ export class GeneracionesService {
   /**
    * ADR-017 · Aprobar el resultado de la etapa que espera revisión: queda terminada y la generación sigue con la siguiente.
    * Fase 3: en las etapas 1 a 3 se pueden corregir a mano sus textos; la propuesta corregida es la que reciben las
-   * siguientes etapas.
+   * siguientes etapas. HU-1823: en Pantallas también, y como el curso ya existe, sus bloques de texto cambian con ella.
    */
   async aprobar(u: UsuarioSesion, id: string, etapa: string, dto: AprobarEtapaDto = {}): Promise<GeneracionDto> {
     const { g, e } = await this.enRevision(u, id, etapa);
@@ -113,6 +114,11 @@ export class GeneracionesService {
       if (ediciones.length) detalle = { ...actual, datos: r.datos } as Prisma.InputJsonValue;
     }
     await this.bd.$transaction(async (tx) => {
+      if (etapa === 'PANTALLAS' && ediciones.length && detalle) {
+        const datos = (detalle as unknown as { datos: PantallasCurso }).datos;
+        const version = await this.corregirCurso(tx, u, g.proyectoId, datos, ediciones);
+        if (version !== null && datos.curso) datos.curso = { ...datos.curso, version };
+      }
       const marcada = await tx.generacionEtapa.updateMany({ where: { id: e.id, estado: 'EN_REVISION' }, data: { estado: 'COMPLETADO', ...(detalle ? { detalle } : {}) } });
       if (!marcada.count) throw new ConflictException({ codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
       await tx.revisionEtapa.create({
@@ -155,6 +161,41 @@ export class GeneracionesService {
       await tx.auditoria.create({ data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'ETAPA_REHECHA', entidad: 'Generacion', entidadId: id, datos: { etapa, ronda: e._count.revisiones + 1 } } });
     });
     return this.reencolar(u, id);
+  }
+
+  /**
+   * HU-1823 · Lleva al curso los textos corregidos de la etapa Pantallas: cambia el `contenido.es` de cada bloque de texto
+   * citado (ids `<pantalla>-<sufijo>`), lo marca como revisado y guarda una versión nueva con las observaciones por reglas
+   * recalculadas. Un bloque que ya no está (la pantalla se quitó en el editor) se salta. Devuelve la versión nueva, o
+   * null si el proyecto todavía no tiene curso.
+   */
+  private async corregirCurso(tx: Prisma.TransactionClient, u: UsuarioSesion, proyectoId: string, datos: PantallasCurso, ediciones: EdicionEtapaDto[]): Promise<number | null> {
+    const curso = await tx.curso.findUnique({ where: { proyectoId } });
+    if (!curso) return null;
+    type Bloque = { id: string; tipo: string; contenido?: { es?: string; en?: string }; origen?: { revisado?: boolean } };
+    type Doc = { modulos: { capsulas: { pantallas: { id: string; bloques: Bloque[] }[] }[] }[] };
+    const doc = structuredClone(curso.documento) as unknown as Doc;
+    const bloques = new Map(doc.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas.flatMap((p) => p.bloques))).map((b) => [b.id, b]));
+    const pantallas = new Map(datos.pantallas.map((p) => [p.id, p]));
+    let cambios = 0;
+    for (const ed of ediciones) {
+      const p = pantallas.get(ed.id);
+      const destino = p ? bloqueDeCampoPantalla(p, ed.campo) : null;
+      const b = destino ? bloques.get(destino.bloqueId) : undefined;
+      if (!destino || !b || b.tipo !== 'texto') continue;
+      b.contenido = { ...b.contenido, es: destino.texto };
+      if (b.origen) b.origen = { ...b.origen, revisado: true };
+      cambios++;
+    }
+    if (!cambios) return curso.version;
+    const errores = erroresCurso(doc);
+    if (errores.length) throw new UnprocessableEntityException({ codigo: 'EDICIONES_NO_VALIDAS', mensaje: 'La corrección deja el curso inválido', detalles: errores.slice(0, 10).map((mensaje) => ({ mensaje })) });
+    const version = curso.version + 1;
+    const r = await tx.curso.updateMany({ where: { id: curso.id, version: curso.version }, data: { documento: doc as unknown as Prisma.InputJsonValue, version, actualizadoPorId: u.id } });
+    if (!r.count) throw new ConflictException({ codigo: 'VERSION_CAMBIO', mensaje: 'Otra persona guardó cambios en el curso. Recarga para ver la última versión.' });
+    await tx.cursoVersion.create({ data: { cursoId: curso.id, version, documento: doc as unknown as Prisma.InputJsonValue, motivo: 'corrección al aprobar Pantallas', creadoPorId: u.id } });
+    await recalcularReglas(tx, curso.id, doc);
+    return version;
   }
 
   private async enRevision(u: UsuarioSesion, id: string, etapa: string) {

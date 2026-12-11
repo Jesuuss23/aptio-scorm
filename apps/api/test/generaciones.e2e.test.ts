@@ -1,6 +1,7 @@
 // HU-0401 y HU-0408 · Lanzar, ver, cancelar y continuar la generación (CP-036, CP-037, CP-045) contra PostgreSQL real;
 // la cola se sustituye por un doble. Las etapas corren en el worker y se prueban en apps/worker/test/generar.test.ts.
 import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { DatosTrabajo, NombreCola } from '@aptio/colas';
@@ -340,6 +341,36 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
       expect((await como('productor').post(`/generaciones/${voz.g.id}/etapas/VOZ_ES/aprobar`, { ediciones: [{ id: 'p01', campo: 'titulo', valor: 'x' }] })).body.codigo).toBe('EDICION_NO_DISPONIBLE');
       await como('productor').post(`/generaciones/${voz.g.id}/etapas/VOZ_ES/aprobar`, {});
       expect((await como('productor').get(`/generaciones/${voz.g.id}/etapas/VOZ_ES`)).body.revisiones[0].ediciones).toBeNull();
+    });
+
+    it('HU-1823 · aprobar Pantallas con textos corregidos cambia los bloques del curso y guarda una versión', async () => {
+      const curso = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/curso-esperado-es.json', import.meta.url), 'utf8'));
+      const datos = {
+        total: 1, kit: { nombre: 'Base', paleta: {}, tipografias: { titulos: 'Inter', textos: 'Inter' }, personaje: null }, modelos: {}, advertencias: [],
+        pantallas: [{ id: 'p04', orden: 4, capsulaId: 'C1', titulo: 'Apagado', disposicion: 'dato', fondo: 'fondo', pedidosImagen: [],
+          campos: { titulo: 'Apagado no es lo mismo que seguro', datoGrande: 'Apagado ≠ energía cero', texto: 'Un equipo puede guardar energía' } }],
+        curso: { id: 'x', version: 1 },
+      };
+      const { id, g } = await enRevision(4, datos);
+      const c = await prisma.curso.create({ data: { organizacionId: orgId, proyectoId: id, versionEsquema: '0.2.0', documento: curso, version: 1 } });
+      expect((await como('productor').get(`/generaciones/${g.id}/etapas/PANTALLAS`)).body.admiteEdicion).toBe(true);
+      const ruta = `/generaciones/${g.id}/etapas/PANTALLAS/aprobar`;
+      expect((await como('productor').post(ruta, { ediciones: [{ id: 'p04', campo: 'pregunta', valor: 'x' }] })).body.codigo).toBe('EDICIONES_NO_VALIDAS');
+
+      const res = await como('productor').post(ruta, { ediciones: [{ id: 'p04', campo: 'titulo', valor: 'Apagado no es seguro' }, { id: 'p04', campo: 'texto', valor: 'Un equipo puede guardar energía' }] });
+      expect(res.status).toBe(202);
+      const despues = await prisma.curso.findUniqueOrThrow({ where: { id: c.id } });
+      expect(despues.version).toBe(2);
+      type B = { id: string; contenido?: { es: string }; origen?: { revisado: boolean } };
+      const bloques = (despues.documento as { modulos: { capsulas: { pantallas: { id: string; bloques: B[] }[] }[] }[] }).modulos
+        .flatMap((m) => m.capsulas.flatMap((x) => x.pantallas)).find((p) => p.id === 'p04')!.bloques;
+      expect(bloques.find((b) => b.id === 'p04-titulo')).toMatchObject({ contenido: { es: 'Apagado no es seguro' }, origen: { revisado: true } });
+      // Lo que no cambió queda igual.
+      expect(bloques.find((b) => b.id === 'p04-dato-grande')).toMatchObject({ contenido: { es: 'Apagado ≠ energía cero' }, origen: { revisado: false } });
+      expect(await prisma.cursoVersion.findFirst({ where: { cursoId: c.id, version: 2 } })).toMatchObject({ motivo: 'corrección al aprobar Pantallas' });
+      const fila = await prisma.generacionEtapa.findFirstOrThrow({ where: { generacionId: g.id, etapa: 'PANTALLAS' } });
+      expect((fila.detalle as { datos: typeof datos }).datos).toMatchObject({ curso: { version: 2 }, pantallas: [{ campos: { titulo: 'Apagado no es seguro' } }] });
+      expect((await como('productor').get(`/generaciones/${g.id}/etapas/PANTALLAS`)).body.revisiones[0].ediciones).toEqual([{ id: 'p04', campo: 'titulo', valor: 'Apagado no es seguro' }]);
     });
 
     it('cancelar mientras espera revisión conserva la propuesta; continuar vuelve a esperar sin encolar', async () => {

@@ -162,6 +162,38 @@ test('fase 3 · corregir textos al aprobar: la etapa siguiente recibe la versió
   await expect(panel(gen, 'Storyboard y guion').getByRole('button', { name: 'Corregir textos y aprobar' })).toBeVisible();
 });
 
+test('HU-1823 · en Pantallas se corrigen los textos de cada pantalla al aprobar y la vista muestra la versión corregida', async ({ page }) => {
+  const gen = await generar(page);
+  for (const nombre of ['Leer y resumir el material', 'Objetivos y estructura', 'Storyboard y guion']) {
+    await expect(etapa(gen, nombre)).toContainText('Para revisar', { timeout: 15_000 });
+    await panel(gen, nombre).getByRole('button', { name: 'Aprobar y continuar' }).click();
+    await expect(etapa(gen, nombre)).toContainText('Lista');
+  }
+  const p = panel(gen, 'Pantallas con el kit');
+  await expect(p).toBeVisible({ timeout: 20_000 });
+  await p.getByRole('button', { name: 'Corregir textos y aprobar' }).click();
+  const form = p.getByRole('form', { name: 'Correcciones antes de aprobar' });
+  await expect(form).toContainText('el curso guarda una versión nueva con los cambios');
+  await form.locator('summary', { hasText: /^p04 · / }).click();
+  await expect(form.getByLabel('p04 · Título', { exact: true })).toHaveValue('Apagado no es lo mismo que seguro');
+  const texto = form.getByRole('textbox', { name: /^p04 · Texto/ });
+  await expect(texto).toHaveValue('Un equipo puede guardar energía aunque esté apagado.');
+  await texto.fill('Aunque esté apagado, un equipo aún guarda energía.');
+  // La actividad no se corrige aquí: solo los textos visibles.
+  await expect(form.getByLabel(/p04 · (Pregunta|Opciones)/)).toHaveCount(0);
+
+  const { violations } = await new AxeBuilder({ page }).include('[aria-label="Revisión de Pantallas con el kit"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+
+  await form.getByRole('button', { name: 'Aprobar con 1 cambio' }).click();
+  const pantallas = etapa(gen, 'Pantallas con el kit');
+  await expect(pantallas).toContainText('Lista');
+  await pantallas.getByRole('button', { name: 'Ver pantallas' }).click();
+  await expect(pantallas).toContainText('Aunque esté apagado, un equipo aún guarda energía.');
+  await expect(pantallas).not.toContainText('Un equipo puede guardar energía aunque esté apagado.');
+});
+
 test('el panel de revisión con el formulario abierto pasa axe (WCAG 2.2 AA) y se usa con teclado', async ({ page }) => {
   const gen = await generar(page);
   await expect(etapa(gen, 'Leer y resumir el material')).toContainText('Para revisar', { timeout: 15_000 });

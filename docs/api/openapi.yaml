@@ -5062,8 +5062,11 @@ paths:
       description: >-
         ADR-017. La etapa que espera revisión (EN_REVISION) queda terminada, se guarda la ronda APROBADA y la generación
         vuelve a la cola para seguir con la siguiente. Administración, diseño instruccional y producción. 409
-        ETAPA_SIN_REVISION si la etapa no espera revisión. Fase 3: en las etapas 1 a 3 se pueden enviar textos
+        ETAPA_SIN_REVISION si la etapa no espera revisión. Fase 3: en las etapas 1 a 4 se pueden enviar textos
         corregidos (`ediciones`); se guardan en la propuesta, que es la que reciben las etapas siguientes, y en la ronda.
+        HU-1823: en PANTALLAS los campos son los textos visibles de cada pantalla (`titulo`, `subtitulo`, `datoGrande`,
+        `texto`, `burbuja`, `dato`, `item-N-titulo` e `item-N-texto`); además se cambian los bloques de texto del curso
+        y se guarda una versión nueva (motivo «corrección al aprobar Pantallas»).
         Un campo que no existe, vacío o demasiado largo responde 422 EDICIONES_NO_VALIDAS y no se aplica nada; en las
         demás etapas, 422 EDICION_NO_DISPONIBLE.
       parameters:
@@ -14338,7 +14341,7 @@ components:
             description: ADR-017 · Si la etapa acepta «Rehacer con indicaciones» (etapas 1 a 4 y 10 desde la fase 3)
           admiteEdicion:
             type: boolean
-            description: 'ADR-017 · Fase 3: si al aprobar se pueden corregir a mano los textos de la propuesta (etapas 1 a 3)'
+            description: 'ADR-017 · Fase 3: si al aprobar se pueden corregir a mano los textos de la propuesta (etapas 1 a 4, HU-1823)'
     Indicacion:
       type: object
       required:
@@ -14379,7 +14382,7 @@ components:
           description: Hasta 2000 caracteres (20 000 el acta; 200 los títulos; 60 el verbo). Solo las notas pueden quedar vacías.
     AprobarEtapa:
       type: object
-      description: 'ADR-017 · Aprobar una etapa; en las etapas 1 a 3, con textos corregidos opcionales (hasta 300).'
+      description: 'ADR-017 · Aprobar una etapa; en las etapas 1 a 4, con textos corregidos opcionales (hasta 300).'
       properties:
         ediciones:
           type: array

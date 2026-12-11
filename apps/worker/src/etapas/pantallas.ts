@@ -11,7 +11,7 @@ import { type Prisma, recalcularReglas } from '@aptio/db';
 import { validarCurso, VERSION_ESQUEMA } from '@aptio/schema';
 import {
   type CamposPantalla, DISPOSICION_DE_ACTIVIDAD, DISPOSICIONES_DE_JUEGO, type EstructuraCurso, type GuionCurso, type PantallaCompuesta,
-  indicacionesDePantalla, indicacionesParaPrompt, type PantallaGuion, type PantallasCurso, pantallasARehacer, repeticionesSeguidas,
+  indicacionesDePantalla, indicacionesParaPrompt, type PantallaGuion, type PantallasCurso, lineaItemPantalla, pantallasARehacer, repeticionesSeguidas,
   type ResumenMaterial,
 } from '@aptio/schema/generacion';
 import { type Disposicion, KIT_INICIAL, modelosParaGenerar, type Paleta, type RolColor } from '@aptio/schema/marca';
@@ -57,8 +57,7 @@ export function revisarPantalla(p: { pantalla: Pick<PantallaGuion, 'id' | 'activ
 }
 
 /** Item de lista en una línea: «Eléctrica: Tableros y motores», o «Identificar las fuentes…» si sigue en minúscula. */
-const lineaItem = (it: { titulo: string; texto?: string }) =>
-  it.texto ? `${it.titulo}${/^\p{Ll}/u.test(it.texto) ? ' ' : ': '}${it.texto}` : it.titulo;
+const lineaItem = lineaItemPantalla;
 
 /**
  * Bloques del curso desde los campos de IA-15 (reglas de casos/loto/README.md): cada campo es un texto con su rol e id
