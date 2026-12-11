@@ -209,8 +209,8 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
                 {enVivo ? <div className="etapa-resultado"><enVivo.Vista generacionId={g.id} clave={e.detalle ?? ''} /></div> : null}
                 {enRevision ? (
                   <div className="etapa-resultado">
-                    {propuesta ? <propuesta.Vista key={`${e.etapa}-${e.rondas ?? 0}`} generacionId={g.id} proyectoId={proyectoId} clave={`revision-${e.rondas ?? 0}`} /> : null}
-                    <RevisionEtapa key={`r-${e.etapa}-${e.rondas ?? 0}`} generacionId={g.id} etapa={e.etapa} puedeDecidir={puedeGenerar} alDecidir={(nueva) => { setG(nueva); alCambiar(); }} />
+                    {propuesta ? <propuesta.Vista key={`${e.etapa}-${e.rondas ?? 0}-${e.fin ?? ''}`} generacionId={g.id} proyectoId={proyectoId} clave={`revision-${e.rondas ?? 0}-${e.fin ?? ''}`} /> : null}
+                    <RevisionEtapa key={`r-${e.etapa}-${e.rondas ?? 0}-${e.fin ?? ''}`} generacionId={g.id} proyectoId={proyectoId} etapa={e.etapa} puedeDecidir={puedeGenerar} alDecidir={(nueva) => { setG(nueva); alCambiar(); }} />
                   </div>
                 ) : null}
               </li>

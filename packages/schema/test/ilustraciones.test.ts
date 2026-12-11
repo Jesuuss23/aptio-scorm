@@ -1,7 +1,7 @@
 // HU-1805 y HU-1808 (ADR-018, SUP-379, SUP-380) · Dirección de arte y muestra de ilustraciones.
 import { describe, expect, it } from 'vitest';
 import {
-  DIRECCION_BASE, direccionDelCurso, direccionDesdeKit, elegirMuestra, erroresDireccion, estiloComun, mismaDireccion, pedidosDelCurso, REGLAS_BASE,
+  COSTO_IMAGEN_ESTIMADO_USD, DIRECCION_BASE, direccionDelCurso, erroresDecisiones, gastoPrevistoUsd, type ImagenIlustracion, imagenesPrevistas, MAX_REHECHOS_IMAGEN, direccionDesdeKit, elegirMuestra, erroresDireccion, estiloComun, mismaDireccion, pedidosDelCurso, REGLAS_BASE,
   textoIlustraciones, type PedidoIlustracion,
 } from '../src/ilustraciones.js';
 
@@ -76,5 +76,50 @@ describe('pedidos y muestra', () => {
     expect(textoIlustraciones({ fase: 'muestra', imagenes: [img, img, img, img], total: 20, muestraIds: ['a', 'b', 'c', 'd'] }, true)).toBe('Muestra de 4 imágenes con la dirección de arte: apruébala para dibujar las 20');
     expect(textoIlustraciones({ fase: 'muestra', imagenes: [img], total: 20, muestraIds: ['a', 'b', 'c', 'd'] }, false)).toBe('1 de 4 imágenes de la muestra listas');
     expect(textoIlustraciones({ fase: 'lote', imagenes: [img, { reutilizada: true } as never], total: 2, muestraIds: [] }, true)).toBe('2 ilustraciones listas (1 de la biblioteca)');
+  });
+});
+
+describe('decisiones por imagen, variantes y gasto previsto (ADR-019)', () => {
+  const img = (pedidoId: string, extra: Partial<ImagenIlustracion> = {}): ImagenIlustracion => ({
+    pedidoId, pantallaId: pedidoId.split('-')[0]!, uso: 'principal', descripcion: 'x', recursoId: `r-${pedidoId}`, mime: 'image/svg+xml', prompt: 'p', alt: 'a',
+    decorativa: false, reutilizada: false, costoUsd: 0.08, ...extra,
+  });
+  const lote = { fase: 'lote' as const, imagenes: [img('p01-img'), img('p02-img', { variantes: [{ recursoId: 'r-p02-img', mime: 'image/svg+xml' }, { recursoId: 'v2', mime: 'image/svg+xml' }] }), img('p03-img', { rehechos: MAX_REHECHOS_IMAGEN })] };
+
+  it('HU-1807 · acepta rehacer, reemplazar y elegir una imagen cada una', () => {
+    expect(erroresDecisiones(lote, {
+      rehacer: [{ pedidoId: 'p01-img', indicacion: 'Que el operario use casco', variantes: 3 }],
+      elegir: [{ pedidoId: 'p02-img', recursoId: 'v2' }],
+    })).toEqual([]);
+    expect(erroresDecisiones(lote, { reemplazar: [{ pedidoId: 'p01-img', recursoId: 'bib-1' }] })).toEqual([]);
+  });
+
+  it('HU-1807 · rechaza la muestra, la lista vacía, ids ajenos, decisiones dobles y la indicación vacía o larga', () => {
+    expect(erroresDecisiones({ ...lote, fase: 'muestra' }, { reemplazar: [{ pedidoId: 'p01-img', recursoId: 'x' }] })[0]).toMatch(/muestra/);
+    expect(erroresDecisiones(null, {})[0]).toMatch(/muestra/);
+    expect(erroresDecisiones(lote, {})[0]).toMatch(/al menos una/);
+    expect(erroresDecisiones(lote, { reemplazar: [{ pedidoId: 'p99-img', recursoId: 'x' }] })[0]).toMatch(/no es de este curso/);
+    expect(erroresDecisiones(lote, { rehacer: [{ pedidoId: 'p01-img', indicacion: 'a' }], reemplazar: [{ pedidoId: 'p01-img', recursoId: 'x' }] })[0]).toMatch(/más de una/);
+    expect(erroresDecisiones(lote, { rehacer: [{ pedidoId: 'p01-img', indicacion: '   ' }] })[0]).toMatch(/Escribe qué cambiar/);
+    expect(erroresDecisiones(lote, { rehacer: [{ pedidoId: 'p01-img', indicacion: 'x'.repeat(301) }] })[0]).toMatch(/300/);
+  });
+
+  it('HU-1806 · las variantes van de 1 a 4 y solo se elige entre las generadas; los rehechos tienen tope', () => {
+    expect(erroresDecisiones(lote, { rehacer: [{ pedidoId: 'p01-img', indicacion: 'x', variantes: 5 }] })[0]).toMatch(/1 a 4/);
+    expect(erroresDecisiones(lote, { rehacer: [{ pedidoId: 'p01-img', indicacion: 'x', variantes: 0 }] })[0]).toMatch(/1 a 4/);
+    expect(erroresDecisiones(lote, { elegir: [{ pedidoId: 'p02-img', recursoId: 'otra' }] })[0]).toMatch(/no es una variante/);
+    expect(erroresDecisiones(lote, { elegir: [{ pedidoId: 'p01-img', recursoId: 'r-p01-img' }] })[0]).toMatch(/no es una variante/);
+    expect(erroresDecisiones(lote, { rehacer: [{ pedidoId: 'p03-img', indicacion: 'x' }] })[0]).toMatch(/biblioteca/);
+  });
+
+  it('HU-1812 · prevé lo que falta tras la muestra o las rehechas por sus variantes; reemplazar y elegir no cuestan', () => {
+    expect(imagenesPrevistas({ fase: 'muestra', total: 10, imagenes: [img('a'), img('b'), img('c'), img('d')] })).toBe(6);
+    expect(imagenesPrevistas({ ...lote, total: 3 })).toBe(0);
+    expect(imagenesPrevistas({ ...lote, total: 3 }, {
+      rehacer: [{ pedidoId: 'p01-img', indicacion: 'x', variantes: 3 }, { pedidoId: 'p03-img', indicacion: 'y' }],
+      reemplazar: [{ pedidoId: 'p02-img', recursoId: 'b' }],
+    })).toBe(4);
+    expect(gastoPrevistoUsd(6)).toBe(Math.round(6 * COSTO_IMAGEN_ESTIMADO_USD * 100) / 100);
+    expect(gastoPrevistoUsd(0)).toBe(0);
   });
 });

@@ -10,7 +10,9 @@ import {
   type RecomendacionVerificacion, type VerificacionEtapa,
 } from '@aptio/schema/generacion';
 import { useEffect, useState } from 'react';
-import { api, ErrorApi, type Generacion, type RevisionEtapa as Ronda } from '../api';
+import { type IlustracionesCurso, imagenesPrevistas } from '@aptio/schema/ilustraciones';
+import { api, ErrorApi, type GastoImagenes, type Generacion, type RevisionEtapa as Ronda } from '../api';
+import { DecisionesImagenesForm, GastoPrevisto } from './DecisionesImagenes';
 
 /** Qué se escribe en cada grupo; la referencia apunta a un elemento de la propuesta (p04, obj-2, t05). */
 const AYUDA: Record<CampoIndicaciones, string> = {
@@ -96,8 +98,10 @@ const AYUDA_ETAPA: Partial<Record<Etapa, string>> = {
   CONTROL_CALIDAD: 'Por ejemplo: «no marques el tuteo, es el estilo del cliente» o «revisa con más cuidado las cifras de la pantalla p07».',
 };
 
-export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: {
+export function RevisionEtapa({ generacionId, proyectoId, etapa, puedeDecidir, alDecidir }: {
   generacionId: string;
+  /** HU-1807 · Para ofrecer la biblioteca del cliente en Ilustraciones. */
+  proyectoId?: string;
   etapa: Etapa;
   /** Quien puede generar decide; los demás ven que la etapa espera revisión. */
   puedeDecidir: boolean;
@@ -114,6 +118,7 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
   const [datos, setDatos] = useState<unknown>(null);
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [textos, setTextos] = useState<Record<string, string>>({});
+  const [gasto, setGasto] = useState<GastoImagenes | null>(null);
 
   useEffect(() => {
     api.etapaGeneracion(generacionId, etapa).then((e) => {
@@ -121,6 +126,7 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
       setAdmite(Boolean(e.admiteIndicaciones));
       setAdmiteEdicion(Boolean(e.admiteEdicion));
       setDatos(e.datos);
+      setGasto(e.gastoImagenes ?? null);
     }, () => undefined);
   }, [generacionId, etapa]);
 
@@ -133,6 +139,8 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
   const campos: CampoEditable[] = admiteEdicion ? camposEditables(etapa, datos) : [];
   // HU-1805 · En Ilustraciones, aprobar la muestra dibuja el lote; rehacerla dibuja otra muestra sin cobrar el lote.
   const muestra = etapa === 'ILUSTRACIONES' && (datos as { fase?: string } | null)?.fase === 'muestra';
+  // HU-1807 · En el lote, cada imagen se decide por separado.
+  const lote = etapa === 'ILUSTRACIONES' && (datos as { fase?: string } | null)?.fase === 'lote' ? (datos as IlustracionesCurso) : null;
   const clave = (c: { id: string; campo: string }) => `${c.id}|${c.campo}`;
   const ediciones: EdicionEtapa[] = campos.flatMap((c) => {
     const v = textos[clave(c)];
@@ -197,6 +205,10 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
             ) : null}
             {admite ? <span className="sec">{quedan > 0 ? `Puedes rehacerla ${quedan} ${quedan === 1 ? 'vez más' : 'veces más'}.` : 'Ya no quedan rondas: apruébala y ajústala a mano.'}</span> : null}
           </div>}
+          {muestra && !pidiendo ? <GastoPrevisto imagenes={imagenesPrevistas(datos as IlustracionesCurso)} gasto={gasto} /> : null}
+          {lote && lote.imagenes.length && !pidiendo && !corrigiendo ? (
+            <DecisionesImagenesForm generacionId={generacionId} {...(proyectoId ? { proyectoId } : {})} datos={lote} gasto={gasto} alDecidir={alDecidir} />
+          ) : null}
           {corrigiendo ? (
             <form className="correcciones-etapa" aria-label="Correcciones antes de aprobar"
               onSubmit={(ev) => { ev.preventDefault(); void decidir(() => api.aprobarEtapa(generacionId, etapa, ediciones), 'No se pudo aprobar'); }}>

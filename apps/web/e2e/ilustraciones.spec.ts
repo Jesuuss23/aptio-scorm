@@ -49,6 +49,8 @@ test('HU-1805 · la muestra se juzga junta, se rehace con indicaciones y, aproba
   await form.getByRole('button', { name: 'Rehacer con estas indicaciones' }).click();
   await expect(ilustraciones.getByRole('region', { name: 'Muestra de ilustraciones' })).toContainText('Notas de las rondas anteriores: Note: Menos saturado, más luz', { timeout: 15_000 });
 
+  // HU-1812 · Antes de aprobar se ve lo que costará dibujar el resto contra el límite del mes.
+  await expect(panel(gen, 'Ilustraciones').getByRole('group', { name: 'Gasto previsto' })).toContainText('2 imágenes, unos US$ 0.16. Este mes van US$ 4.70 en imágenes de un límite de US$ 5.00');
   await panel(gen, 'Ilustraciones').getByRole('button', { name: 'Aprobar la muestra y dibujar el resto' }).click();
   const lote = ilustraciones.getByRole('region', { name: 'Ilustraciones del curso' });
   await expect(lote).toContainText('6 de 6 imágenes', { timeout: 15_000 });
@@ -63,6 +65,52 @@ test('HU-1805 · la muestra se juzga junta, se rehace con indicaciones y, aproba
   const direccion = page.getByRole('group', { name: 'Dirección de arte' });
   await expect(direccion).toContainText('Guardada en el kit');
   await expect(direccion.getByLabel('Escenario recurrente')).toHaveValue('Planta industrial con tableros, tuberías y equipos de seguridad');
+});
+
+test('HU-1807, HU-1806 y HU-1812 · en el lote cada imagen se rehace con sus variantes, se cambia por una de la biblioteca o se elige otra variante', async ({ page }) => {
+  const gen = await hastaIlustraciones(page);
+  const ilustraciones = etapa(gen, 'Ilustraciones');
+  await panel(gen, 'Ilustraciones').getByRole('button', { name: 'Aprobar la muestra y dibujar el resto' }).click({ timeout: 20_000 });
+  await expect(ilustraciones.getByRole('region', { name: 'Ilustraciones del curso' })).toContainText('6 de 6 imágenes', { timeout: 15_000 });
+
+  const form = panel(gen, 'Ilustraciones').getByRole('form', { name: 'Revisión por imagen' });
+  await expect(form.getByRole('group', { name: 'Gasto previsto' })).toContainText('nada, no se llama al proveedor');
+  await expect(form.getByRole('button', { name: 'Aplicar cambios' })).toBeDisabled();
+  const p05 = form.getByRole('group', { name: 'p05 · principal' });
+  await p05.getByLabel('Rehacerla').check();
+  await p05.getByLabel('Qué cambiar en p05').fill('Que el operario use casco amarillo');
+  await p05.getByLabel('Variantes para elegir').selectOption('4');
+  // Cuatro variantes pasan lo que queda del límite: se avisa antes de confirmar.
+  const gasto = form.getByRole('group', { name: 'Gasto previsto' });
+  await expect(gasto).toContainText('4 imágenes, unos US$ 0.32');
+  await expect(gasto).toContainText('Supera lo que queda del límite del mes (US$ 0.30)');
+  await p05.getByLabel('Variantes para elegir').selectOption('3');
+  await expect(gasto).toContainText('3 imágenes, unos US$ 0.24');
+  await expect(gasto).not.toContainText('Supera');
+  // Cambiar por una de la biblioteca del cliente no suma al gasto.
+  const p11 = form.getByRole('group', { name: 'p11 · icono' });
+  await p11.getByLabel('Cambiarla por una de la biblioteca').check();
+  await p11.getByLabel('Imagen de la biblioteca del cliente').selectOption({ label: 'tablero-del-cliente.svg' });
+  await expect(gasto).toContainText('3 imágenes, unos US$ 0.24');
+
+  const { violations } = await new AxeBuilder({ page }).include('[aria-label="Revisión por imagen"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+
+  await form.getByRole('button', { name: 'Aplicar 2 cambios' }).click();
+  // Vuelve a revisión con la imagen rehecha (y sus variantes) y la de la biblioteca.
+  const otra = panel(gen, 'Ilustraciones').getByRole('form', { name: 'Revisión por imagen' });
+  const rehecha = otra.getByRole('group', { name: 'p05 · principal · rehecha 1 vez' });
+  await expect(rehecha).toBeVisible({ timeout: 15_000 });
+  await expect(ilustraciones.getByRole('region', { name: 'Ilustraciones del curso' }).getByText('De la biblioteca')).toBeVisible();
+  // Elegir otra variante no llama al proveedor.
+  await rehecha.getByLabel('Elegir otra variante').check();
+  await rehecha.getByRole('radiogroup', { name: 'Variantes de p05' }).getByRole('radio').nth(1).check();
+  await expect(otra.getByRole('group', { name: 'Gasto previsto' })).toContainText('nada, no se llama al proveedor');
+  await otra.getByRole('button', { name: 'Aplicar 1 cambio' }).click();
+  await expect(panel(gen, 'Ilustraciones').getByRole('form', { name: 'Revisión por imagen' }).getByRole('group', { name: 'p05 · principal · rehecha 1 vez' })).toBeVisible({ timeout: 15_000 });
+  await panel(gen, 'Ilustraciones').getByRole('button', { name: 'Aprobar y continuar' }).click();
+  await expect(ilustraciones).toContainText('Lista');
 });
 
 test('HU-1808 · el diseñador gráfico ajusta la dirección de arte del kit y puede volver a la propuesta del estilo', async ({ page }) => {

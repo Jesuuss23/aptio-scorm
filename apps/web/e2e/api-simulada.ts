@@ -22,7 +22,7 @@ import { aVtt, subtitulosDeNarracion } from '../../../packages/ai/src/subtitulos
 import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
 import { aplicarEdiciones, contradiccionesIndicaciones, type EdicionEtapa, ETAPAS_CON_EDICION, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
-import { direccionDesdeKit, erroresDireccion, type IlustracionesCurso, normalizarDireccion, type DireccionArte } from '@aptio/schema/ilustraciones';
+import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, type IlustracionesCurso, normalizarDireccion, type DireccionArte } from '@aptio/schema/ilustraciones';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
@@ -755,7 +755,12 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const propuestasKit = new Map<string, { trabajoId: string; recursoId: string; nombreArchivo: string; consultas: number }>();
   // HU-0609 · Lo que se subió al almacenamiento simulado y la biblioteca del proyecto (imágenes y SVG subidos).
   const archivos = new Map<string, { mime: string; cuerpo: Buffer }>();
-  const biblioteca: { id: string; tipo: string; origen: string; nombre: string; mime: string; bytes: number; url: string }[] = [];
+  const biblioteca: { id: string; tipo: string; origen: string; nombre: string; mime: string; bytes: number; url: string }[] = conIlustraciones
+    ? [{ id: '00000000-0000-4000-8000-000000000980', tipo: 'SVG', origen: 'BIBLIOTECA', nombre: 'tablero-del-cliente.svg', mime: 'image/svg+xml', bytes: 200, url: svgIlustracion('#2E7D6B') }]
+    : [];
+  // HU-1807 · Decisiones por imagen recibidas (para las pruebas) y cuántas imágenes se rehicieron.
+  const decisionesImagenes: DecisionesImagenes[] = [];
+  let imagenesRehechas = 0;
   const modelos: Record<string, unknown>[] = [];
   let glosario: { termino: string; traduccion: string | null; noTraducir: boolean }[] = [];
   // HU-1204 · Fichas de compatibilidad LMS, de la más nueva a la más vieja.
@@ -2141,6 +2146,40 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       g.estado = 'EN_CURSO';
       return responder(202, conAvance(g));
     }
+    // HU-1807 y HU-1806 · Decisiones por imagen sobre el lote: se aplican al volver a correr la etapa.
+    const deImagenes = ruta.match(/^\/generaciones\/([0-9a-f-]+)\/etapas\/ILUSTRACIONES\/imagenes$/);
+    if (deImagenes && req.method() === 'POST') {
+      const g = generaciones.find((x) => x.id === deImagenes[1]);
+      const e = g?.etapas.find((x) => x.etapa === 'ILUSTRACIONES');
+      if (!g || !e) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'Etapa no encontrada' });
+      if (e.estado !== 'EN_REVISION') return responder(409, { codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
+      const d = structuredClone(datosEtapa(g, e)) as IlustracionesCurso;
+      const x = req.postDataJSON() as DecisionesImagenes;
+      const errores = erroresDecisiones(d, x);
+      if (errores.length) return responder(422, { codigo: 'DECISIONES_NO_VALIDAS', mensaje: errores[0], detalles: errores.map((m) => ({ mensaje: m })) });
+      if ((x.reemplazar ?? []).some((r) => !biblioteca.some((b) => b.id === r.recursoId))) return responder(404, { codigo: 'RECURSO_NO_ENCONTRADO', mensaje: 'Esa imagen no está en la biblioteca de este cliente' });
+      let n = 50 + imagenesRehechas;
+      let costo = 0;
+      d.imagenes = d.imagenes.map((i) => {
+        const r = x.rehacer?.find((y) => y.pedidoId === i.pedidoId);
+        if (r) {
+          const variantes = Array.from({ length: r.variantes ?? 1 }, () => ({ recursoId: `00000000-0000-4000-8000-0000000009${n++}`, mime: 'image/svg+xml' }));
+          costo += 0.08 * variantes.length;
+          const { variantes: _v, ...resto } = i;
+          return { ...resto, recursoId: variantes[0]!.recursoId, rehechos: (i.rehechos ?? 0) + 1, indicaciones: [...(i.indicaciones ?? []), r.indicacion], costoUsd: i.costoUsd + 0.08 * variantes.length, ...(variantes.length > 1 ? { variantes } : {}) };
+        }
+        const b = x.reemplazar?.find((y) => y.pedidoId === i.pedidoId);
+        if (b) return { ...i, recursoId: b.recursoId, reutilizada: true };
+        const v = x.elegir?.find((y) => y.pedidoId === i.pedidoId);
+        return v ? { ...i, recursoId: v.recursoId } : i;
+      });
+      imagenesRehechas = n - 50;
+      decisionesImagenes.push(x);
+      e.corregidos = d;
+      Object.assign(e, { estado: 'EN_CURSO', detalle: 'Cambios en las imágenes', costoUsd: Math.round(costo * 100) / 100 });
+      g.estado = 'EN_CURSO';
+      return responder(202, conAvance(g));
+    }
     const etapaDe = ruta.match(/^\/generaciones\/([0-9a-f-]+)\/etapas\/([A-Z_]+)$/);
     if (etapaDe) {
       const e = generaciones.find((x) => x.id === etapaDe[1])?.etapas.find((x) => x.etapa === etapaDe[2]);
@@ -2149,6 +2188,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const { revisiones = [], corregidos: _c, ...resto } = e;
       return responder(200, {
         ...resto, datos: datosEtapa(g, e), revisiones,
+        // HU-1812 · El gasto del mes en imágenes y su límite.
+        ...(e.etapa === 'ILUSTRACIONES' && conIlustraciones ? { gastoImagenes: { gastoMesUsd: 4.7, limiteGastoMensualUsd: 5, costoImagenUsd: 0.08 } } : {}),
         admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa), admiteEdicion: ETAPAS_CON_EDICION.includes(e.etapa as Etapa),
       });
     }

@@ -8,14 +8,15 @@ import {
   ACTIVOS, aplicarEdiciones, avanceGeneracion, bloqueDeCampoPantalla, contradiccionesIndicaciones, DETALLE_RETOMA, erroresIndicaciones, type Etapa, ETAPAS, ETAPAS_CON_EDICION, ETAPAS_CON_INDICACIONES,
   type IndicacionesEtapa, MAX_RONDAS_REHACER, type PantallasCurso, NOMBRE_ETAPA, normalizarIndicaciones, TAREA_GENERAR, type VerificacionEtapa,
 } from '@aptio/schema/generacion';
-import type { IlustracionesCurso } from '@aptio/schema/ilustraciones';
+import { COSTO_IMAGEN_ESTIMADO_USD, erroresDecisiones, type DecisionesImagenes, type IlustracionesCurso } from '@aptio/schema/ilustraciones';
+import { inicioMesLima } from '@aptio/schema/conexiones';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { ColasService } from '../trabajos/colas.service.js';
 import { CuotasService } from '../ventas/cuotas.service.js';
 import type {
-  AprobarEtapaDto, EdicionEtapaDto, EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto, RevisionEtapaDto,
+  AprobarEtapaDto, DecisionesImagenesDto, EdicionEtapaDto, GastoImagenesDto, EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto, RevisionEtapaDto,
 } from './generacion.dto.js';
 
 const NINGUNO = '00000000-0000-0000-0000-000000000000';
@@ -92,7 +93,72 @@ export class GeneracionesService {
       ...dto, datos: visibles.includes(e.estado) ? ((e.detalle as { datos?: unknown } | null)?.datos ?? null) : null, revisiones,
       admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa),
       admiteEdicion: ETAPAS_CON_EDICION.includes(e.etapa as Etapa),
+      ...(e.etapa === 'ILUSTRACIONES' ? { gastoImagenes: await this.gastoImagenes(g.organizacionId) } : {}),
     };
+  }
+
+  /** HU-1812 · Gasto del mes en imágenes y el límite de su conexión, para el gasto previsto (no bloquea: avisa). */
+  private async gastoImagenes(organizacionId: string): Promise<GastoImagenesDto> {
+    const [suma, conexion] = await Promise.all([
+      this.bd.trabajoIA.aggregate({ where: { organizacionId, tipo: 'IMAGEN', creadoEn: { gte: inicioMesLima(new Date()) } }, _sum: { costoUsd: true } }),
+      this.bd.configProveedor.findFirst({ where: { organizacionId, tarea: 'IMAGEN', activo: true }, select: { limiteGastoMensualUsd: true } }),
+    ]);
+    return {
+      gastoMesUsd: Math.round(Number(suma._sum.costoUsd ?? 0) * 100) / 100,
+      limiteGastoMensualUsd: conexion?.limiteGastoMensualUsd == null ? null : Number(conexion.limiteGastoMensualUsd),
+      costoImagenUsd: COSTO_IMAGEN_ESTIMADO_USD,
+    };
+  }
+
+  /**
+   * HU-1807 y HU-1806 (ADR-019) · Decisiones por imagen sobre el lote de ilustraciones que espera revisión: rehacer una
+   * imagen con su indicación (con variantes), cambiarla por una de la biblioteca del cliente o elegir otra variante. La
+   * etapa vuelve a la cola con las decisiones y el worker solo llama al proveedor por las que se rehacen. Un recurso de
+   * otro cliente u organización responde 404 y queda en la auditoría (SUP-383). No es una ronda «rehacer» de la etapa.
+   */
+  async decidirImagenes(u: UsuarioSesion, id: string, dto: DecisionesImagenesDto): Promise<GeneracionDto> {
+    const { g, e } = await this.enRevision(u, id, 'ILUSTRACIONES');
+    const datos = (e.detalle as { datos?: IlustracionesCurso } | null)?.datos ?? null;
+    const decisiones: DecisionesImagenes = {
+      ...(dto.rehacer?.length ? { rehacer: dto.rehacer.map((r) => ({ pedidoId: r.pedidoId, indicacion: r.indicacion.trim(), ...(r.variantes ? { variantes: r.variantes } : {}) })) } : {}),
+      ...(dto.reemplazar?.length ? { reemplazar: dto.reemplazar.map((r) => ({ pedidoId: r.pedidoId, recursoId: r.recursoId })) } : {}),
+      ...(dto.elegir?.length ? { elegir: dto.elegir.map((r) => ({ pedidoId: r.pedidoId, recursoId: r.recursoId })) } : {}),
+    };
+    const errores = erroresDecisiones(datos, decisiones);
+    if (errores.length) throw new UnprocessableEntityException({ codigo: 'DECISIONES_NO_VALIDAS', mensaje: errores[0], detalles: errores.map((mensaje) => ({ mensaje })) });
+    if (decisiones.reemplazar?.length) {
+      const proyecto = await this.bd.proyecto.findUniqueOrThrow({ where: { id: g.proyectoId }, select: { clienteId: true } });
+      const ids = decisiones.reemplazar.map((r) => r.recursoId);
+      const encontrados = await this.bd.recurso.findMany({ where: { id: { in: ids }, organizacionId: g.organizacionId, clienteId: proyecto.clienteId, tipo: { in: ['IMAGEN', 'SVG'] } }, select: { id: true } });
+      const ajenos = ids.filter((x) => !encontrados.some((r) => r.id === x));
+      if (ajenos.length) {
+        await this.bd.auditoria.create({
+          data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'RECURSO_AJENO_RECHAZADO', entidad: 'Generacion', entidadId: g.id, datos: { etapa: 'ILUSTRACIONES', recursoIds: ajenos } },
+        });
+        throw new NotFoundException({ codigo: 'RECURSO_NO_ENCONTRADO', mensaje: 'Esa imagen no está en la biblioteca de este cliente' });
+      }
+    }
+    const rehacer = decisiones.rehacer ?? [];
+    const imagenes = rehacer.reduce((n, r) => n + (r.variantes ?? 1), 0);
+    await this.bd.$transaction(async (tx) => {
+      const partes = [
+        rehacer.length ? `${rehacer.length} por rehacer` : '', decisiones.reemplazar?.length ? `${decisiones.reemplazar.length} de la biblioteca` : '',
+        decisiones.elegir?.length ? `${decisiones.elegir.length} con otra variante` : '',
+      ].filter(Boolean);
+      const detalle = { texto: `Cambios en las imágenes: ${partes.join(', ')}`, datos: { ...datos!, pendientes: decisiones } };
+      const marcada = await tx.generacionEtapa.updateMany({
+        where: { id: e.id, estado: 'EN_REVISION' }, data: { estado: 'EN_COLA', inicio: null, fin: null, detalle: detalle as unknown as Prisma.InputJsonValue },
+      });
+      if (!marcada.count) throw new ConflictException({ codigo: 'ETAPA_SIN_REVISION', mensaje: 'Esta etapa ya no espera revisión' });
+      await tx.generacion.update({ where: { id: g.id }, data: { estado: 'EN_COLA' } });
+      await tx.auditoria.create({
+        data: {
+          organizacionId: g.organizacionId, usuarioId: u.id, accion: 'IMAGENES_DECIDIDAS', entidad: 'Generacion', entidadId: g.id,
+          datos: { etapa: 'ILUSTRACIONES', rehacer: rehacer.map((r) => r.pedidoId), reemplazar: (decisiones.reemplazar ?? []).map((r) => r.pedidoId), elegir: (decisiones.elegir ?? []).map((r) => r.pedidoId), imagenes },
+        },
+      });
+    });
+    return this.reencolar(u, g.id);
   }
 
   /**

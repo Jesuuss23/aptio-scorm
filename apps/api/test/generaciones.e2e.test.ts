@@ -410,6 +410,69 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
       }
     });
 
+    it('HU-1807, HU-1806 y HU-1812 · decidir por imagen encola solo lo pedido; un recurso ajeno responde 404 y queda auditado', async () => {
+      const img = (n: string, extra: object = {}) => ({
+        pedidoId: `${n}-img`, pantallaId: n, uso: 'principal', descripcion: 'Tablero', recursoId: '00000000-0000-4000-8000-000000000001', mime: 'image/svg+xml', prompt: 'x',
+        alt: 'Tablero', decorativa: false, reutilizada: false, costoUsd: 0.08, ...extra,
+      });
+      const datos = {
+        fase: 'lote', direccion: { tecnica: 'Vector', luz: 'Suave', escenario: 'Planta', reglas: [], proveedor: 'recraft' }, origenDireccion: 'kit', paleta: {}, notas: [], total: 3,
+        muestraIds: ['p05-img'], simulada: true, advertencias: [],
+        imagenes: [img('p05'), img('p06', { variantes: [{ recursoId: '00000000-0000-4000-8000-000000000001', mime: 'image/svg+xml' }, { recursoId: '00000000-0000-4000-8000-000000000002', mime: 'image/svg+xml' }] }), img('p07')],
+      };
+      const propio = await prisma.recurso.create({ data: { organizacionId: orgId, clienteId, tipo: 'SVG', origen: 'BIBLIOTECA', claveS3: `bib/propio-${sufijo}`, mime: 'image/svg+xml', bytes: 1, hash: 'x', nombre: 'propio.svg' } });
+      const ajeno = await prisma.recurso.create({ data: { organizacionId: otraOrgId, tipo: 'SVG', origen: 'BIBLIOTECA', claveS3: `bib/ajeno-${sufijo}`, mime: 'image/svg+xml', bytes: 1, hash: 'x', nombre: 'ajeno.svg' } });
+      const conexion = await prisma.configProveedor.create({ data: { organizacionId: orgId, tarea: 'IMAGEN', proveedor: 'recraft', modelo: 'recraftv3', limiteGastoMensualUsd: 20 } });
+      try {
+        const { g } = await enRevision(5, datos);
+        // HU-1812 · La etapa trae el gasto del mes en imágenes y el límite, para el gasto previsto.
+        const etapa = (await como('productor').get(`/generaciones/${g.id}/etapas/ILUSTRACIONES`)).body;
+        expect(etapa.gastoImagenes).toEqual({ gastoMesUsd: 0, limiteGastoMensualUsd: 20, costoImagenUsd: 0.08 });
+        expect((await como('productor').get(`/generaciones/${g.id}/etapas/OBJETIVOS_ESTRUCTURA`)).body.gastoImagenes).toBeUndefined();
+
+        const ruta = `/generaciones/${g.id}/etapas/ILUSTRACIONES/imagenes`;
+        expect((await como('revisor').post(ruta, { rehacer: [{ pedidoId: 'p05-img', indicacion: 'Con casco' }] })).status).toBe(403);
+        const vacio = await como('productor').post(ruta, {});
+        expect(vacio.status).toBe(422);
+        expect(vacio.body.codigo).toBe('DECISIONES_NO_VALIDAS');
+        expect((await como('productor').post(ruta, { rehacer: [{ pedidoId: 'p05-img', indicacion: 'x', variantes: 5 }] })).status).toBe(422);
+        expect((await como('productor').post(ruta, { elegir: [{ pedidoId: 'p07-img', recursoId: propio.id }] })).body.codigo).toBe('DECISIONES_NO_VALIDAS');
+
+        // SUP-383 · Un recurso de otra organización: 404 y auditoría, sin encolar.
+        const fuera = await como('productor').post(ruta, { reemplazar: [{ pedidoId: 'p07-img', recursoId: ajeno.id }] });
+        expect(fuera.status).toBe(404);
+        expect(fuera.body.codigo).toBe('RECURSO_NO_ENCONTRADO');
+        expect(await prisma.auditoria.findFirst({ where: { entidadId: g.id, accion: 'RECURSO_AJENO_RECHAZADO' } })).toMatchObject({ datos: { recursoIds: [ajeno.id] } });
+        expect(encolados).toHaveLength(0);
+
+        const res = await como('productor').post(ruta, {
+          rehacer: [{ pedidoId: 'p05-img', indicacion: '  Que use casco amarillo ', variantes: 3 }],
+          reemplazar: [{ pedidoId: 'p07-img', recursoId: propio.id }],
+          elegir: [{ pedidoId: 'p06-img', recursoId: '00000000-0000-4000-8000-000000000002' }],
+        });
+        expect(res.status).toBe(202);
+        expect(encolados).toHaveLength(1);
+        const fila = await prisma.generacionEtapa.findFirstOrThrow({ where: { generacionId: g.id, etapa: 'ILUSTRACIONES' } });
+        expect(fila.estado).toBe('EN_COLA');
+        expect(fila.detalle).toMatchObject({
+          texto: 'Cambios en las imágenes: 1 por rehacer, 1 de la biblioteca, 1 con otra variante',
+          datos: { fase: 'lote', pendientes: { rehacer: [{ pedidoId: 'p05-img', indicacion: 'Que use casco amarillo', variantes: 3 }], reemplazar: [{ recursoId: propio.id }], elegir: [{ pedidoId: 'p06-img' }] } },
+        });
+        // No es una ronda «rehacer» de la etapa (eso dibujaría otra muestra).
+        expect(await prisma.revisionEtapa.count({ where: { etapaId: fila.id } })).toBe(0);
+        expect(await prisma.auditoria.findFirst({ where: { entidadId: g.id, accion: 'IMAGENES_DECIDIDAS' } })).toMatchObject({ datos: { rehacer: ['p05-img'], imagenes: 3 } });
+        // Ya no espera revisión.
+        expect((await como('productor').post(ruta, { rehacer: [{ pedidoId: 'p05-img', indicacion: 'x' }] })).status).toBe(409);
+
+        // En la muestra no se decide por imagen.
+        const muestra = await enRevision(5, { ...datos, fase: 'muestra' });
+        expect((await como('productor').post(`/generaciones/${muestra.g.id}/etapas/ILUSTRACIONES/imagenes`, { rehacer: [{ pedidoId: 'p05-img', indicacion: 'x' }] })).body.codigo).toBe('DECISIONES_NO_VALIDAS');
+      } finally {
+        await prisma.configProveedor.delete({ where: { id: conexion.id } });
+        await prisma.recurso.deleteMany({ where: { id: { in: [propio.id, ajeno.id] } } });
+      }
+    });
+
     it('cancelar mientras espera revisión conserva la propuesta; continuar vuelve a esperar sin encolar', async () => {
       const { id, g } = await enRevision();
       expect((await como('productor').post(`/generaciones/${g.id}/cancelar`)).body.estado).toBe('CANCELADO');

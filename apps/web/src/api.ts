@@ -2,7 +2,7 @@
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
-import type { DireccionArte } from '@aptio/schema/ilustraciones';
+import type { DecisionesImagenes, DireccionArte } from '@aptio/schema/ilustraciones';
 import type { EdicionEtapa, Etapa, EstadoTrabajo, IndicacionesEtapa, VerificacionEtapa } from '@aptio/schema/generacion';
 import type { OperacionPatch } from '@aptio/schema/patch';
 import type { MarcadorVideo } from '@aptio/schema/marcadores';
@@ -277,7 +277,13 @@ export interface RevisionEtapa {
   ediciones?: EdicionEtapa[] | null;
 }
 /** Resultado de una etapa con su historial de revisión. */
-export type ResultadoEtapa<T> = EtapaGeneracion & { datos: T | null; revisiones?: RevisionEtapa[]; admiteIndicaciones?: boolean; admiteEdicion?: boolean };
+export type ResultadoEtapa<T> = EtapaGeneracion & {
+  datos: T | null; revisiones?: RevisionEtapa[]; admiteIndicaciones?: boolean; admiteEdicion?: boolean;
+  /** HU-1812 · Solo en Ilustraciones: lo gastado en imágenes este mes y el límite, para el gasto previsto. */
+  gastoImagenes?: GastoImagenes | null;
+};
+/** HU-1812 · Gasto del mes en imágenes contra el límite de su conexión. */
+export interface GastoImagenes { gastoMesUsd: number; limiteGastoMensualUsd: number | null; costoImagenUsd: number }
 export interface Generacion {
   id: string;
   proyectoId: string;
@@ -1369,6 +1375,8 @@ export const api = {
     pedir<Generacion>(`/generaciones/${id}/etapas/${etapa}/aprobar`, ediciones.length ? json({ ediciones }) : { method: 'POST' }),
   /** ADR-017 · Rehace la etapa con las indicaciones del diseñador (etapas 1 a 3). */
   rehacerEtapa: (id: string, etapa: Etapa, indicaciones: IndicacionesEtapa) => pedir<Generacion>(`/generaciones/${id}/etapas/${etapa}/rehacer`, json(indicaciones)),
+  /** HU-1807 y HU-1806 · Rehacer, cambiar por una de la biblioteca o elegir otra variante, imagen por imagen. */
+  decidirImagenes: (id: string, decisiones: DecisionesImagenes) => pedir<Generacion>(`/generaciones/${id}/etapas/ILUSTRACIONES/imagenes`, json(decisiones)),
   cancelarGeneracion: (id: string) => pedir<Generacion>(`/generaciones/${id}/cancelar`, { method: 'POST' }),
   continuarGeneracion: (id: string) => pedir<Generacion>(`/generaciones/${id}/continuar`, { method: 'POST' }),
   fichasLms: (clienteId: string) => pedir<FichaCompatibilidad[]>(`/clientes/${clienteId}/fichas-lms`),
@@ -1385,6 +1393,8 @@ export const api = {
   recursosGenerados: (proyectoId: string) => pedir<Recurso[]>(`/recursos?${new URLSearchParams({ proyectoId, origen: 'GENERADO' })}`),
   recurso: (id: string) => pedir<Recurso>(`/recursos/${id}`),
   /** HU-0609 · La biblioteca del proyecto: sus imágenes y SVG subidos o generados, con URL firmada (sin el material del cliente). */
+  /** HU-1807 · La biblioteca del cliente (imágenes y SVG de todos sus proyectos), con URL firmada. */
+  bibliotecaCliente: (clienteId: string) => pedir<Recurso[]>(`/recursos?${new URLSearchParams({ clienteId, biblioteca: 'true' })}`),
   bibliotecaProyecto: (proyectoId: string) => pedir<Recurso[]>(`/recursos?${new URLSearchParams({ proyectoId, biblioteca: 'true' })}`),
   /** Sube un archivo directo al almacenamiento cifrado (HU-1404): pide la URL firmada, envía el PUT y confirma. */
   async subir(archivo: File, destino: { clienteId?: string; proyectoId?: string; origen?: 'SUBIDO' | 'CLIENTE' }): Promise<Recurso> {

@@ -151,6 +151,15 @@ export interface ImagenIlustracion {
   /** true si se tomó de la biblioteca del cliente (no costó). */
   reutilizada: boolean;
   costoUsd: number;
+  /** Sujeto y escena (sin el estilo común): se reusa al rehacer la imagen sola (HU-1807). */
+  sujeto?: string;
+  /** Proporción con que se pidió, para rehacerla igual. */
+  relacionAspecto?: '1:1' | '4:3' | '16:9' | '3:4' | '9:16';
+  /** HU-1806 · Variantes generadas en la misma llamada; `recursoId` es la elegida. */
+  variantes?: { recursoId: string; mime: string }[];
+  /** HU-1807 · Veces que se rehízo sola y las indicaciones que se dieron. */
+  rehechos?: number;
+  indicaciones?: string[];
 }
 
 export interface IlustracionesCurso {
@@ -171,7 +180,68 @@ export interface IlustracionesCurso {
   advertencias: string[];
   /** Pantallas editadas a mano que no reciben imagen nueva en el curso (HU-1822). */
   sinTocar?: string[];
+  /** HU-1807 · Decisiones por imagen que la API dejó para que el worker las aplique. */
+  pendientes?: DecisionesImagenes;
 }
+
+// ---------- Aprobación por imagen, variantes y gasto previsto (ADR-019) ----------
+
+/** Variantes por pedido en una sola llamada (HU-1806, SUP-382). */
+export const MAX_VARIANTES = 4;
+/** Veces que una imagen se puede rehacer sola, como las rondas de una etapa (controla el gasto). */
+export const MAX_REHECHOS_IMAGEN = 5;
+export const LARGO_MAX_INDICACION_IMAGEN = 300;
+/**
+ * USD estimados por imagen para el gasto previsto (HU-1812): la tarifa de lista de Recraft para SVG (SUP-392). El
+ * costo registrado es el real de cada llamada; este número solo sirve para avisar antes de encolar.
+ */
+export const COSTO_IMAGEN_ESTIMADO_USD = 0.08;
+
+export interface DecisionesImagenes {
+  /** Rehacer con su indicación; con `variantes` > 1, varias en la misma llamada (HU-1806). */
+  rehacer?: { pedidoId: string; indicacion: string; variantes?: number }[];
+  /** Cambiar por un recurso de la biblioteca del cliente: no llama al proveedor ni suma costo (SUP-383). */
+  reemplazar?: { pedidoId: string; recursoId: string }[];
+  /** Elegir otra de las variantes ya generadas: no vuelve a llamar al proveedor (SUP-382). */
+  elegir?: { pedidoId: string; recursoId: string }[];
+}
+
+/** Errores de las decisiones sobre las imágenes de la etapa (ids, indicaciones, variantes y rehechos); [] si sirven. */
+export function erroresDecisiones(d: Pick<IlustracionesCurso, 'fase' | 'imagenes'> | null | undefined, x: DecisionesImagenes): string[] {
+  if (!d || d.fase !== 'lote') return ['Las imágenes se deciden una por una cuando ya están todas; la muestra se aprueba o se rehace entera'];
+  const errores: string[] = [];
+  const porId = new Map(d.imagenes.map((i) => [i.pedidoId, i]));
+  const vistos = new Set<string>();
+  const todas = [...(x.rehacer ?? []), ...(x.reemplazar ?? []), ...(x.elegir ?? [])];
+  if (!todas.length) return ['Elige al menos una imagen para rehacer, cambiar o elegir otra variante'];
+  for (const t of todas) {
+    if (!porId.has(t.pedidoId)) errores.push(`La imagen ${t.pedidoId} no es de este curso`);
+    else if (vistos.has(t.pedidoId)) errores.push(`La imagen ${t.pedidoId} tiene más de una decisión`);
+    vistos.add(t.pedidoId);
+  }
+  for (const r of x.rehacer ?? []) {
+    const i = porId.get(r.pedidoId);
+    const texto = r.indicacion?.trim() ?? '';
+    if (!texto) errores.push(`Escribe qué cambiar en ${r.pedidoId}`);
+    else if (texto.length > LARGO_MAX_INDICACION_IMAGEN) errores.push(`La indicación de ${r.pedidoId} pasa de ${LARGO_MAX_INDICACION_IMAGEN} caracteres`);
+    if (r.variantes !== undefined && (!Number.isInteger(r.variantes) || r.variantes < 1 || r.variantes > MAX_VARIANTES)) errores.push(`Las variantes de ${r.pedidoId} van de 1 a ${MAX_VARIANTES}`);
+    if (i && (i.rehechos ?? 0) >= MAX_REHECHOS_IMAGEN) errores.push(`${r.pedidoId} ya se rehízo ${MAX_REHECHOS_IMAGEN} veces: cámbiala por una de la biblioteca o edítala en el editor`);
+  }
+  for (const e of x.elegir ?? []) {
+    const i = porId.get(e.pedidoId);
+    if (i && !(i.variantes ?? []).some((v) => v.recursoId === e.recursoId)) errores.push(`${e.recursoId} no es una variante de ${e.pedidoId}`);
+  }
+  return errores;
+}
+
+/** Imágenes que se pagarían: lo que falta tras la muestra, o las rehechas por sus variantes (HU-1812). */
+export function imagenesPrevistas(d: Pick<IlustracionesCurso, 'fase' | 'imagenes' | 'total'>, x?: DecisionesImagenes): number {
+  if (x) return (x.rehacer ?? []).reduce((n, r) => n + (r.variantes ?? 1), 0);
+  return d.fase === 'muestra' ? Math.max(0, d.total - d.imagenes.length) : 0;
+}
+
+/** HU-1812 · Gasto previsto en USD con la tarifa de referencia. */
+export const gastoPrevistoUsd = (imagenes: number) => Math.round(imagenes * COSTO_IMAGEN_ESTIMADO_USD * 100) / 100;
 
 /** Los pedidos de imagen de las pantallas compuestas (etapa 4), con id único por pantalla. */
 export function pedidosDelCurso(pantallas: readonly { id: string; pedidosImagen: readonly { id: string; uso: PedidoIlustracion['uso']; descripcion: string }[] }[]): PedidoIlustracion[] {
