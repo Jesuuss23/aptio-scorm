@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.13 · 11 de diciembre de 2026**
+**Versión 1.14 · 11 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -554,9 +554,15 @@ En las demás etapas (voz, boca y subtítulos salen del texto que ya aprobaste),
 Las etapas 9 (versión en inglés) y 11 (paquete) aparecen **«En espera»** y no frenan a las demás: el inglés se traduce y revisa en **Idiomas** (15.8) y el paquete se arma y valida en **Entrega** (16.1).
 
 **La muestra de ilustraciones.** En la etapa 5 no se juzga cada imagen por separado sino la serie junta: ¿parecen dibujadas por la misma persona, con la misma luz y los colores del cliente? Arriba de las imágenes ves la dirección de arte que se usó y de dónde salió (guardada en el kit, propuesta desde su estilo o la base si el cliente no tiene kit).
+- Debajo de los botones ves el **gasto previsto**: cuántas imágenes faltan, cuánto costarían aproximadamente y cuánto se lleva gastado este mes en imágenes contra el límite de **Ilustraciones** en Conexiones IA. Si lo previsto pasa lo que queda del límite, verás un aviso: la etapa se detendrá al llegar al límite y se continúa cuando lo subas.
 - Si la serie se ve bien, pulsa **Aprobar la muestra y dibujar el resto**. Se dibujan las demás imágenes con la misma dirección y las de la muestra se conservan. Si la dirección era la propuesta desde el estilo, queda guardada en el kit del cliente.
 - Si no, pulsa **Rehacer la muestra con indicaciones** y escribe qué cambiar (por ejemplo, «menos saturado, más luz»). Se dibuja otra muestra con tus indicaciones; solo se vuelve a pagar la muestra, nunca el lote.
-- Cuando están todas, la etapa se aprueba como las demás con **Aprobar y continuar**. Las imágenes entran en sus pantallas; una pantalla que ya editaste a mano no se toca, y la etapa te dice cuáles quedaron sin imagen nueva.
+- Cuando están todas, aparece **Revisión por imagen**: decide solo sobre las que no te convencen; las demás quedan como están.
+  - **Rehacerla:** escribe en **Qué cambiar** lo que debe cambiar en esa imagen (hasta 300 caracteres, por ejemplo «que el operario use casco amarillo») y elige cuántas **variantes** quieres para elegir (de 1 a 4). Solo esa imagen se vuelve a pagar, una vez por cada variante. Cada imagen se puede rehacer hasta 5 veces.
+  - **Cambiarla por una de la biblioteca:** elige una imagen que el cliente ya tenga (de este u otros cursos suyos). No cuesta.
+  - **Elegir otra variante:** si la rehiciste con variantes, elige la que prefieras. No cuesta ni se vuelve a dibujar nada.
+  - El **gasto previsto** se actualiza mientras eliges. Pulsa **Aplicar cambios**: la etapa vuelve a trabajar solo con esas imágenes y regresa a tu revisión.
+- Cuando todas te convencen, la etapa se aprueba como las demás con **Aprobar y continuar**. Las imágenes entran en sus pantallas; una pantalla que ya editaste a mano no se toca, y la etapa te dice cuáles quedaron sin imagen nueva.
 
 #### Cómo revisar cada resultado
 
@@ -1937,6 +1943,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.14 | 11-12-2026 | Revisión imagen por imagen de las ilustraciones: dejarla, rehacerla con su indicación y variantes, cambiarla por una de la biblioteca o elegir otra variante (HU-1807, HU-1806), con el gasto previsto antes de confirmar (HU-1812). |
 | 1.13 | 11-12-2026 | Ilustraciones con dirección de arte: muestra de 4 imágenes que se aprueba o se rehace con indicaciones, y luego el resto (HU-1805); la dirección de arte en el kit del cliente (HU-1808). |
 | 1.12 | 11-12-2026 | Abrir cada pantalla en grande durante la revisión y editarla (HU-1821, HU-1822); «Rehacer con indicaciones» conserva lo editado a mano. |
 | 1.11 | 11-12-2026 | Corregir los textos de cada pantalla al aprobar la etapa Pantallas (HU-1823). |

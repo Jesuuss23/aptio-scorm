@@ -10,7 +10,7 @@ import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
 import { EventosService } from '../trabajos/eventos.service.js';
 import {
-  AprobarEtapaDto, EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto,
+  AprobarEtapaDto, DecisionesImagenesDto, EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto,
 } from './generacion.dto.js';
 import { GeneracionesService } from './generaciones.service.js';
 
@@ -100,6 +100,21 @@ export class GeneracionesController {
     @Body() dto: RehacerEtapaDto,
   ): Promise<GeneracionDto> {
     return this.generaciones.rehacer(u, id, etapa, dto);
+  }
+
+  @Post('generaciones/:generacionId/etapas/ILUSTRACIONES/imagenes')
+  @Roles(...CREAN)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiAcceptedResponse({
+    type: GeneracionDto,
+    description: 'HU-1807 y HU-1806 (ADR-019): rehace imágenes sueltas con su indicación (y variantes), las cambia por una de la biblioteca del cliente o elige otra variante; solo las rehechas se cobran. 404 RECURSO_NO_ENCONTRADO (recurso de otro cliente u organización, auditado); 409 ETAPA_SIN_REVISION; 422 DECISIONES_NO_VALIDAS',
+  })
+  decidirImagenes(
+    @UsuarioActual() u: UsuarioSesion,
+    @Param('generacionId', ParseUUIDPipe) id: string,
+    @Body() dto: DecisionesImagenesDto,
+  ): Promise<GeneracionDto> {
+    return this.generaciones.decidirImagenes(u, id, dto);
   }
 
   @Post('generaciones/:generacionId/cancelar')

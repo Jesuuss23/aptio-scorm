@@ -17,6 +17,8 @@ export interface PedidoImagenProveedor {
   colores: string[];
   fondo: string;
   proveedor: string;
+  /** HU-1806 · Variantes en la misma llamada (1 a 4); cada una se cobra como una imagen. */
+  variantes?: number;
 }
 
 export interface ImagenGenerada {
@@ -25,6 +27,8 @@ export interface ImagenGenerada {
   proveedor: string;
   modelo: string;
   simulada: boolean;
+  /** HU-1806 · Las demás variantes de la misma llamada, en el mismo formato (vacío si se pidió una). */
+  extras?: Uint8Array[];
 }
 
 export type GeneradorImagen = (pedido: PedidoImagenProveedor) => Promise<ImagenGenerada>;
@@ -40,9 +44,9 @@ export const MODELO_RECRAFT = 'recraftv3';
  */
 export const TARIFA_RECRAFT_USD = { svg: 0.08, png: 0.04 } as const;
 
-export function costoImagen(formato: 'svg' | 'png', proveedor: string): number {
+export function costoImagen(formato: 'svg' | 'png', proveedor: string, imagenes = 1): number {
   if (proveedor === 'simulado') return 0;
-  return TARIFA_RECRAFT_USD[formato];
+  return Math.round(TARIFA_RECRAFT_USD[formato] * imagenes * 100) / 100;
 }
 
 /** Licencia que guarda cada imagen generada (ADR-010). */
@@ -71,22 +75,26 @@ export async function generarRecraft(pedido: PedidoImagenProveedor, opciones: { 
       model: MODELO_RECRAFT,
       style: pedido.formato === 'svg' ? 'vector_illustration' : 'digital_illustration',
       size: `${ancho}x${alto}`,
-      n: 1,
+      n: Math.min(4, Math.max(1, pedido.variantes ?? 1)),
       controls: { colors: pedido.colores.map((c) => ({ rgb: rgb(c) })), background_color: { rgb: rgb(pedido.fondo) } },
     }),
   });
   if (!r.ok) throw new ImagenNoDisponible(`Recraft respondió ${r.status}`);
   const cuerpo = (await r.json()) as { data?: { url?: string; b64_json?: string }[] };
-  const item = cuerpo.data?.[0];
-  let datos: Uint8Array | undefined;
-  if (item?.b64_json) datos = Uint8Array.from(Buffer.from(item.b64_json, 'base64'));
-  else if (item?.url) {
-    const d = await f(item.url);
-    if (!d.ok) throw new ImagenNoDisponible(`No se pudo descargar la imagen de Recraft (${d.status})`);
-    datos = new Uint8Array(await d.arrayBuffer());
+  const todas: Uint8Array[] = [];
+  for (const item of cuerpo.data ?? []) {
+    let datos: Uint8Array | undefined;
+    if (item.b64_json) datos = Uint8Array.from(Buffer.from(item.b64_json, 'base64'));
+    else if (item.url) {
+      const d = await f(item.url);
+      if (!d.ok) throw new ImagenNoDisponible(`No se pudo descargar la imagen de Recraft (${d.status})`);
+      datos = new Uint8Array(await d.arrayBuffer());
+    }
+    if (datos?.byteLength) todas.push(datos);
   }
-  if (!datos?.byteLength) throw new ImagenNoDisponible('Recraft no devolvió una imagen');
-  return { datos, mime: pedido.formato === 'svg' ? 'image/svg+xml' : 'image/png', proveedor: 'recraft', modelo: MODELO_RECRAFT, simulada: false };
+  const [datos, ...extras] = todas;
+  if (!datos) throw new ImagenNoDisponible('Recraft no devolvió una imagen');
+  return { datos, mime: pedido.formato === 'svg' ? 'image/svg+xml' : 'image/png', proveedor: 'recraft', modelo: MODELO_RECRAFT, simulada: false, extras };
 }
 
 /**
@@ -94,7 +102,13 @@ export async function generarRecraft(pedido: PedidoImagenProveedor, opciones: { 
  * misma figura) y es la misma para el mismo prompt, para que las pruebas sean estables. No lleva texto.
  */
 export function imagenSimulada(pedido: PedidoImagenProveedor): ImagenGenerada {
-  const h = createHash('sha256').update(pedido.prompt).digest();
+  const n = Math.min(4, Math.max(1, pedido.variantes ?? 1));
+  const [datos, ...extras] = Array.from({ length: n }, (_, i) => svgSimulado(pedido, i ? `${pedido.prompt}#${i}` : pedido.prompt));
+  return { datos: datos!, mime: 'image/svg+xml', proveedor: 'simulado', modelo: 'simulado', simulada: true, extras };
+}
+
+function svgSimulado(pedido: PedidoImagenProveedor, semilla: string): Uint8Array {
+  const h = createHash('sha256').update(semilla).digest();
   const [ancho, alto] = TAMANOS[pedido.relacionAspecto].map((x) => Math.round(x / 4)) as [number, number];
   const colores = pedido.colores.length ? pedido.colores : ['#12355B', '#2E7D6B', '#F2A900'];
   const color = (i: number) => colores[h[i]! % colores.length]!;
@@ -110,7 +124,7 @@ export function imagenSimulada(pedido: PedidoImagenProveedor): ImagenGenerada {
     + `<rect width="${ancho}" height="${alto}" fill="${pedido.fondo}"/>`
     + `<rect y="${Math.round(alto * 0.78)}" width="${ancho}" height="${Math.round(alto * 0.22)}" fill="${color(15)}" opacity="0.35"/>`
     + formas.join('') + '</svg>';
-  return { datos: new TextEncoder().encode(svg), mime: 'image/svg+xml', proveedor: 'simulado', modelo: 'simulado', simulada: true };
+  return new TextEncoder().encode(svg);
 }
 
 /**

@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.06 · 11 de diciembre de 2026**
+**Versión 1.07 · 11 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -217,13 +217,13 @@ El excedente de Multilingual v2 cuesta $0,08 por cada 1.000 caracteres ($80 por 
 
 **Cómo obtener la credencial.** En [recraft.ai](https://www.recraft.ai), contrata un plan de pago con uso comercial y crea la llave en el perfil, sección API. Confirma los términos de uso comercial antes de usarla con clientes (ADR-010).
 
-**Costo referencial** ([precios](https://www.recraft.ai/docs/api-reference/pricing), consultado el 19-11-2026, referencial): $0,04 por imagen raster y $0,08 por imagen vectorial. El sistema registra cada imagen como un trabajo de tipo IMAGEN con ese costo (SUP-392, sin verificar contra una factura). Rehacer la muestra cobra solo la muestra.
+**Costo referencial** ([precios](https://www.recraft.ai/docs/api-reference/pricing), consultado el 19-11-2026, referencial): $0,04 por imagen raster y $0,08 por imagen vectorial. El sistema registra cada llamada como un trabajo de tipo IMAGEN con ese costo por imagen (SUP-392, sin verificar contra una factura). Rehacer la muestra cobra solo la muestra; en el lote, rehacer una imagen cobra solo esa, y con variantes (1 a 4, parámetro `n` de la misma llamada) cobra cada variante como una imagen (HU-1806, HU-1807). Cambiar por una de la biblioteca o elegir otra variante no llama a Recraft.
 
 **Límites de uso:** el worker pide hasta 3 imágenes a la vez y reintenta 3 veces cada una; si Recraft responde un error (por ejemplo 429), la etapa queda en error con su motivo y lo ya dibujado se conserva al continuar. El límite de gasto mensual de **Ilustraciones** en Conexiones IA se revisa antes de cada imagen.
 
 **Dónde va.** `RECRAFT_API_KEY` en **Configuración › Llaves** (sección IA) o en el entorno del worker. Sin ella, en modo real, la etapa 5 falla con «Las ilustraciones de Recraft no están configuradas en este entorno».
 
-**Cómo verificar.** Con `PROVEEDORES_MODO=real`, genera un curso corto y revisa que la muestra llegue con 4 imágenes. **Pendiente:** la llamada se escribió según la documentación pública de Recraft y solo se probó con respuestas simuladas; la primera prueba con una llave real confirma el formato (SUP-392).
+**Cómo verificar.** Con `PROVEEDORES_MODO=real`, genera un curso corto y revisa que la muestra llegue con 4 imágenes; después, en el lote, rehaz una imagen con 3 variantes y revisa que lleguen 3. **Pendiente:** la llamada se escribió según la documentación pública de Recraft y solo se probó con respuestas simuladas; la primera prueba con una llave real confirma el formato (SUP-392).
 
 ## 7. Mifact (facturación electrónica SUNAT)
 
@@ -409,6 +409,7 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.07 | 11-12-2026 | Recraft: variantes en una sola llamada (`n`, de 1 a 4) al rehacer una imagen (HU-1806, §6.1); solo las imágenes rehechas se cobran (HU-1807). |
 | 1.06 | 11-12-2026 | Recraft conectado en código para la etapa de ilustraciones (HU-1805, §6.1), con `RECRAFT_API_KEY`; sin probar todavía con una llave real (SUP-392). |
 | 1.05 | 11-12-2026 | Recraft elegido como proveedor de imágenes (DA-03), todavía sin conectar (HU-1805). |
 | 1.04 | 02-12-2026 | Google Gemini como alternativa de IA de texto (ADR-015), con sus modelos y costos referenciales. |

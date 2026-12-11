@@ -19,8 +19,8 @@
 | ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
 | ADR-021 | SCORM dinámico como salida opcional | Aceptada (2026-12-11), sin implementar |
 | ADR-020 | La evaluación la edita el cliente desde el editor | Aceptada (2026-12-11), sin implementar |
-| ADR-019 | Aprobación y cobro por elemento en las etapas que producen una pieza por pantalla | Aceptada (2026-12-11), sin implementar |
-| ADR-018 | Dirección de arte por curso, derivada del kit, con muestra antes del lote | Aceptada (2026-12-11), sin implementar |
+| ADR-019 | Aprobación y cobro por elemento en las etapas que producen una pieza por pantalla | Aceptada (2026-12-11), implementada en Ilustraciones |
+| ADR-018 | Dirección de arte por curso, derivada del kit, con muestra antes del lote | Aceptada (2026-12-11), implementada |
 | ADR-017 | Revisión humana obligatoria al terminar cada etapa de la generación: aprobar, o rehacer con indicaciones estructuradas (desarrolla el principio «la IA propone y el diseñador decide» de `CLAUDE.md`) | Aceptada, fases 1, 2 y 3 (2026-12-07) |
 | ADR-016 | Cifrado del almacén configurable (`ALMACEN_CIFRADO=kms\|sse\|ninguno`) para usar almacenes compatibles con S3 sin KMS, como Backblaze B2 (precisa ADR-009 y la decisión 14 de `CLAUDE.md`) | Aceptada (2026-12-03) |
 | ADR-015 | Gemini (API de Google) como tercera alternativa de IA de texto, elegible por tarea (modifica la decisión 2 de `CLAUDE.md`, sigue el patrón de ADR-014) | Aceptada (2026-12-02) |
@@ -293,6 +293,7 @@
 - **Antes de gastar:** la vista muestra el gasto previsto de la etapa contra lo que queda del límite mensual antes de encolar (HU-1812).
 - **Alternativas:** aprobar la etapa completa como en ADR-017 (descartado: una imagen mala tiraría veinte); cobrar también las descartadas de un lote de variantes (descartado: ya se pagaron al generarse, cobrarlas dos veces sería un error de registro).
 - **Consecuencias:** `TrabajoIA` deja de corresponder uno a uno con la etapa y pasa a registrar llamadas por pieza, lo que cambia cómo se agrupa el costo en Rentabilidad. Hay que revisar esa vista al implementarlo.
+- **Implementación (2026-12-11, HU-1807, HU-1806 y HU-1812):** en Ilustraciones, después del lote, cada imagen se deja, se rehace con su indicación (con 1 a 4 variantes en una sola llamada), se cambia por una de la biblioteca del cliente o se elige otra variante. Solo las rehechas llaman al proveedor; cada llamada es un `TrabajoIA` con su número de imágenes. Costos y Rentabilidad suman `costoUsd` por proyecto y por tarea, así que no cambian; lo que cambia es que cuentan llamadas, no etapas. El gasto previsto se muestra antes de confirmar y avisa sin bloquear (SUP-395 a SUP-397). Las narraciones siguen aprobándose por etapa.
 
 ## ADR-018 · Dirección de arte por curso
 

@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ETAPAS, ESTADOS_TRABAJO, type VerificacionEtapa } from '@aptio/schema/generacion';
+import { LARGO_MAX_INDICACION_IMAGEN, MAX_VARIANTES } from '@aptio/schema/ilustraciones';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import {
   LARGO_MAX_ACTA, LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_EDICIONES, MAX_INDICACIONES_POR_CAMPO,
@@ -95,6 +96,38 @@ export class EtapaResultadoDto extends EtapaDto {
   admiteIndicaciones: boolean;
   @ApiProperty({ description: 'ADR-017 · Fase 3: si al aprobar se pueden corregir a mano los textos de la propuesta (etapas 1 a 3)' })
   admiteEdicion: boolean;
+  @ApiPropertyOptional({ type: () => GastoImagenesDto, nullable: true, description: 'HU-1812 · Solo en ILUSTRACIONES: gasto del mes en imágenes y su límite, para mostrar el gasto previsto antes de encolar' })
+  gastoImagenes?: GastoImagenesDto | null;
+}
+
+/** HU-1812 · Lo gastado en imágenes este mes (Lima) y el límite de la conexión, si tiene. */
+export class GastoImagenesDto {
+  @ApiProperty({ description: 'USD gastados en imágenes desde el día 1 del mes de Lima' }) gastoMesUsd: number;
+  @ApiProperty({ type: Number, nullable: true, description: 'Límite mensual de la conexión de imágenes; null sin límite' }) limiteGastoMensualUsd: number | null;
+  @ApiProperty({ description: 'USD de referencia por imagen con que se calcula el gasto previsto' }) costoImagenUsd: number;
+}
+
+/** HU-1807 · Rehacer una imagen sola con su indicación; con variantes, varias en la misma llamada (HU-1806). */
+export class RehacerImagenDto {
+  @ApiProperty({ maxLength: 80 }) @IsString() @MaxLength(80) pedidoId: string;
+  @ApiProperty({ maxLength: LARGO_MAX_INDICACION_IMAGEN }) @IsString() @MaxLength(LARGO_MAX_INDICACION_IMAGEN) indicacion: string;
+  @ApiPropertyOptional({ minimum: 1, maximum: MAX_VARIANTES, default: 1 }) @IsOptional() @IsInt() @Min(1) @Max(MAX_VARIANTES) variantes?: number;
+}
+
+/** HU-1807 · Cambiar una imagen por un recurso (de la biblioteca del cliente o una variante ya generada). */
+export class RecursoImagenDto {
+  @ApiProperty({ maxLength: 80 }) @IsString() @MaxLength(80) pedidoId: string;
+  @ApiProperty({ format: 'uuid' }) @IsUUID() recursoId: string;
+}
+
+/** HU-1807 y HU-1806 · Decisiones por imagen sobre el lote de ilustraciones; cada imagen, una sola decisión. */
+export class DecisionesImagenesDto {
+  @ApiPropertyOptional({ type: [RehacerImagenDto], description: 'Se rehacen solas con su indicación: solo estas llaman al proveedor y suman al gasto' })
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => RehacerImagenDto) rehacer?: RehacerImagenDto[];
+  @ApiPropertyOptional({ type: [RecursoImagenDto], description: 'Se cambian por un recurso de la biblioteca del mismo cliente; no cuesta' })
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => RecursoImagenDto) reemplazar?: RecursoImagenDto[];
+  @ApiPropertyOptional({ type: [RecursoImagenDto], description: 'Se elige otra de las variantes ya generadas; no llama al proveedor' })
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => RecursoImagenDto) elegir?: RecursoImagenDto[];
 }
 
 /** HU-0703 · Qué narraciones regenerar. Por defecto, solo las desactualizadas (RN-07-1). */

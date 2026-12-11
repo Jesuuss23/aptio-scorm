@@ -5232,6 +5232,51 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /generaciones/{generacionId}/etapas/ILUSTRACIONES/imagenes:
+    post:
+      tags:
+      - Generación
+      summary: Decidir imagen por imagen en el lote de ilustraciones
+      operationId: post_generaciones_generacionId_etapas_ILUSTRACIONES_imagenes
+      description: >-
+        HU-1807 y HU-1806 (ADR-019). Con el lote de ilustraciones esperando revisión (`datos.fase: lote`), cada imagen se
+        rehace con su indicación (con 1 a 4 variantes en la misma llamada), se cambia por un recurso de la biblioteca del
+        mismo cliente o se elige otra de sus variantes; las que no se mencionan quedan como están. La etapa vuelve a la
+        cola con las decisiones (`datos.pendientes`) y el worker solo llama al proveedor por las rehechas; cambiar o elegir
+        no cuesta. No es una ronda «rehacer» de la etapa. 404 RECURSO_NO_ENCONTRADO si el recurso es de otro cliente u
+        organización (queda en la auditoría); 409 ETAPA_SIN_REVISION; 422 DECISIONES_NO_VALIDAS (en la muestra, sin
+        decisiones, ids ajenos, dos decisiones para una imagen, indicación vacía o de más de 300 caracteres, variante que
+        no es de la imagen o una imagen ya rehecha 5 veces).
+      parameters:
+      - name: generacionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionesImagenes'
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Generacion'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /generaciones/{generacionId}/continuar:
     post:
       tags:
@@ -14446,6 +14491,81 @@ components:
           admiteEdicion:
             type: boolean
             description: 'ADR-017 · Fase 3: si al aprobar se pueden corregir a mano los textos de la propuesta (etapas 1 a 4, HU-1823)'
+          gastoImagenes:
+            description: HU-1812 · Solo en ILUSTRACIONES, para el gasto previsto antes de encolar
+            allOf:
+            - $ref: '#/components/schemas/GastoImagenes'
+    GastoImagenes:
+      type: object
+      description: HU-1812 · Lo gastado en imágenes en el mes de Lima contra el límite de la conexión de imágenes
+      required:
+      - gastoMesUsd
+      - limiteGastoMensualUsd
+      - costoImagenUsd
+      properties:
+        gastoMesUsd:
+          type: number
+          example: 4.7
+        limiteGastoMensualUsd:
+          type: number
+          nullable: true
+          description: null si la conexión no tiene límite
+          example: 5
+        costoImagenUsd:
+          type: number
+          description: USD de referencia por imagen con que se calcula el gasto previsto (SUP-397)
+          example: 0.08
+    DecisionesImagenes:
+      type: object
+      description: HU-1807 y HU-1806 · Una decisión por imagen; las que no se mencionan quedan aprobadas como están
+      properties:
+        rehacer:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required:
+            - pedidoId
+            - indicacion
+            properties:
+              pedidoId:
+                type: string
+                maxLength: 80
+                example: p05-imagen
+              indicacion:
+                type: string
+                maxLength: 300
+                example: Que el operario use casco amarillo
+              variantes:
+                type: integer
+                minimum: 1
+                maximum: 4
+                default: 1
+                description: Variantes en la misma llamada; cada una se cobra como una imagen
+        reemplazar:
+          type: array
+          maxItems: 200
+          description: Por un recurso de la biblioteca del mismo cliente; no cuesta
+          items:
+            $ref: '#/components/schemas/RecursoImagen'
+        elegir:
+          type: array
+          maxItems: 200
+          description: Otra de las variantes ya generadas; no llama al proveedor
+          items:
+            $ref: '#/components/schemas/RecursoImagen'
+    RecursoImagen:
+      type: object
+      required:
+      - pedidoId
+      - recursoId
+      properties:
+        pedidoId:
+          type: string
+          maxLength: 80
+        recursoId:
+          type: string
+          format: uuid
     Indicacion:
       type: object
       required:

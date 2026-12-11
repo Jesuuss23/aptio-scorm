@@ -4103,3 +4103,41 @@ ul.fila-chips {
   width: 100%;
 }
 .ilustraciones-lista figcaption { display: grid; gap: 2px; margin-top: 4px; }
+
+/* HU-1807 y HU-1806 · Revisión por imagen del lote: cada imagen con su decisión; HU-1812 · gasto previsto. */
+.decisiones-imagenes { margin-top: 16px; }
+.decisiones-lista {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+.decision-imagen {
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px 16px;
+}
+.decision-imagen > img,
+.decision-variantes img {
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  display: block;
+  object-fit: contain;
+  width: 100%;
+}
+.decision-opciones { display: grid; gap: 4px; }
+.decision-opciones label { align-items: center; display: flex; gap: 8px; min-height: 32px; }
+.decision-detalle { display: grid; gap: 8px; }
+.decision-variantes {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.decision-variantes label { display: grid; gap: 4px; }
+.gasto-previsto { margin: 8px 0; }

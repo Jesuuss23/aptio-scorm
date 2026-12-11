@@ -144,6 +144,83 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 en el generador', () => 
     expect(await prisma.cursoVersion.count({ where: { cursoId: final.id, motivo: 'ilustraciones' } })).toBe(1);
   });
 
+  /** Lo que hace la API al decidir por imagen (`decidirImagenes`): la etapa vuelve a la cola con las decisiones. */
+  const decidir = async (generacionId: string, pendientes: NonNullable<IlustracionesCurso['pendientes']>) => {
+    const etapa = await etapaDe(generacionId, 'ILUSTRACIONES');
+    const datos = (etapa.detalle as unknown as { datos: IlustracionesCurso }).datos;
+    await prisma.generacionEtapa.update({ where: { id: etapa.id }, data: { estado: 'EN_COLA', detalle: { texto: 'Decisiones', datos: { ...datos, pendientes } } as object } });
+    await prisma.generacion.update({ where: { id: generacionId }, data: { estado: 'EN_COLA' } });
+  };
+
+  it('HU-1807 y HU-1806 · rehacer una imagen cobra solo esa (con sus variantes), reemplazar usa la biblioteca y elegir no llama al proveedor', async () => {
+    const { generacionId, proyectoId } = await e.preparar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: contar().g, subir, esperaMs: 0 }) });
+    await aprobarMuestra(generacionId);
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: contar().g, subir, esperaMs: 0 }) });
+    const lote = await datosDe(generacionId);
+    const [a, b, c] = lote.imagenes;
+    const deBiblioteca = await prisma.recurso.create({
+      data: { organizacionId: e.ids.orgId, clienteId: e.ids.clienteId, tipo: 'SVG', origen: 'BIBLIOTECA', claveS3: `bib/${generacionId}`, mime: 'image/svg+xml', bytes: 10, hash: 'x', nombre: 'tablero.svg' },
+    });
+    const imagenesAntes = await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN' } });
+
+    await decidir(generacionId, { rehacer: [{ pedidoId: a!.pedidoId, indicacion: 'Que el operario use casco amarillo', variantes: 3 }], reemplazar: [{ pedidoId: b!.pedidoId, recursoId: deBiblioteca.id }] });
+    const rehecha = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: rehecha.g, subir, esperaMs: 0 }) });
+    const d = await datosDe(generacionId);
+    // Una sola llamada al proveedor, con 3 variantes; nada de IA-11 de nuevo.
+    expect(rehecha.pedidos).toHaveLength(1);
+    expect(rehecha.pedidos[0]).toMatchObject({ variantes: 3 });
+    expect(rehecha.pedidos[0]!.prompt).toContain('Requested changes: Que el operario use casco amarillo');
+    expect(rehecha.pedidos[0]!.prompt).toContain(a!.sujeto!);
+    expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN' } })).toBe(imagenesAntes + 1);
+    expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN', imagenes: 3 } })).toBe(1);
+    expect(await prisma.trabajoIA.count({ where: { generacionId, tarea: 'IA-11' } })).toBe(2);
+    const na = d.imagenes.find((x) => x.pedidoId === a!.pedidoId)!;
+    expect(na).toMatchObject({ rehechos: 1, indicaciones: ['Que el operario use casco amarillo'], reutilizada: false });
+    expect(na.variantes).toHaveLength(3);
+    expect(na.recursoId).toBe(na.variantes![0]!.recursoId);
+    expect(na.recursoId).not.toBe(a!.recursoId);
+    expect(d.imagenes.find((x) => x.pedidoId === b!.pedidoId)).toMatchObject({ recursoId: deBiblioteca.id, reutilizada: true });
+    // Las demás no cambian y no quedan decisiones pendientes.
+    expect(d.imagenes.find((x) => x.pedidoId === c!.pedidoId)!.recursoId).toBe(c!.recursoId);
+    expect(d.pendientes).toBeUndefined();
+    let fd = (await prisma.curso.findUniqueOrThrow({ where: { proyectoId } })).documento as unknown as Doc;
+    const usa = (doc: Doc, recursoId: string) => pantallas(doc).flatMap((p) => p.bloques).some((x) => x.recursoId === recursoId || x.interaccion?.datos?.imagenId === recursoId);
+    expect(usa(fd, na.recursoId) && usa(fd, deBiblioteca.id)).toBe(true);
+    expect(usa(fd, a!.recursoId) || usa(fd, b!.recursoId)).toBe(false);
+    expect(fd.recursos.find((r) => r.id === deBiblioteca.id)?.origen).toBe('biblioteca');
+
+    // Elegir otra variante: no llama al proveedor ni cobra.
+    const otra = na.variantes![2]!.recursoId;
+    await decidir(generacionId, { elegir: [{ pedidoId: a!.pedidoId, recursoId: otra }] });
+    const eleccion = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: eleccion.g, subir, esperaMs: 0 }) });
+    expect(eleccion.pedidos).toHaveLength(0);
+    expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN' } })).toBe(imagenesAntes + 1);
+    expect((await datosDe(generacionId)).imagenes.find((x) => x.pedidoId === a!.pedidoId)!.recursoId).toBe(otra);
+    fd = (await prisma.curso.findUniqueOrThrow({ where: { proyectoId } })).documento as unknown as Doc;
+    expect(esCursoValido(fd)).toBe(true);
+    expect(usa(fd, otra)).toBe(true);
+    expect(usa(fd, na.recursoId)).toBe(false);
+    expect(fd.recursos.some((r) => r.id === na.recursoId)).toBe(false);
+  });
+
+  it('HU-1807 · un recurso que ya no es del cliente deja la etapa en error sin cobrar', async () => {
+    const { generacionId } = await e.preparar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: contar().g, subir, esperaMs: 0 }) });
+    await aprobarMuestra(generacionId);
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: contar().g, subir, esperaMs: 0 }) });
+    const lote = await datosDe(generacionId);
+    await decidir(generacionId, { reemplazar: [{ pedidoId: lote.imagenes[0]!.pedidoId, recursoId: '00000000-0000-0000-0000-000000000000' }] });
+    const otra = contar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: otra.g, subir, esperaMs: 0 }) });
+    const etapa = await etapaDe(generacionId, 'ILUSTRACIONES');
+    expect(etapa.estado).toBe('ERROR');
+    expect((etapa.detalle as { texto: string }).texto).toMatch(/ya no está en la biblioteca/);
+    expect(otra.pedidos).toHaveLength(0);
+  });
+
   it('HU-1808 · con una dirección guardada en el kit, el curso la usa', async () => {
     const direccionArte = { tecnica: 'Acuarela digital suave', luz: 'Luz de atardecer', escenario: 'Mina a tajo abierto', reglas: ['Sin personas reconocibles'], proveedor: 'recraft' };
     await prisma.kitMarca.create({

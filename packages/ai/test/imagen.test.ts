@@ -19,6 +19,11 @@ describe('imagen simulada', () => {
     expect(a.datos.byteLength).toBeLessThan(2000);
     expect(imagenSimulada(pedido).datos).toEqual(a.datos);
     expect(imagenSimulada({ ...pedido, prompt: 'Otra cosa' }).datos).not.toEqual(a.datos);
+    // HU-1806: las variantes simuladas son distintas entre sí y la primera es la de siempre.
+    const v = imagenSimulada({ ...pedido, variantes: 3 });
+    expect(v.datos).toEqual(a.datos);
+    expect(v.extras).toHaveLength(2);
+    expect(v.extras![0]).not.toEqual(v.extras![1]);
   });
 });
 
@@ -53,6 +58,21 @@ describe('Recraft', () => {
     expect(new TextDecoder().decode(r.datos)).toBe('png');
   });
 
+  it('HU-1806 · pide las variantes en la misma llamada y descarga todas', async () => {
+    let cuerpo: { n?: number } = {};
+    const f = (async (_url: string, init?: RequestInit | undefined) => {
+      if (init?.body) {
+        cuerpo = JSON.parse(String(init.body));
+        return new Response(JSON.stringify({ data: [{ b64_json: Buffer.from('a').toString('base64') }, { url: 'https://img/b' }, { b64_json: Buffer.from('c').toString('base64') }] }), { status: 200 });
+      }
+      return new Response('b', { status: 200 });
+    }) as typeof fetch;
+    const r = await generarRecraft({ ...pedido, variantes: 3 }, { apiKey: 'k', fetch: f });
+    expect(cuerpo.n).toBe(3);
+    expect(new TextDecoder().decode(r.datos)).toBe('a');
+    expect(r.extras?.map((x) => new TextDecoder().decode(x))).toEqual(['b', 'c']);
+  });
+
   it('un error del servicio o una respuesta sin imagen es ImagenNoDisponible (se reintenta)', async () => {
     const error = (async () => new Response('', { status: 429 })) as unknown as typeof fetch;
     await expect(generarRecraft(pedido, { apiKey: 'k', fetch: error })).rejects.toThrow(new ImagenNoDisponible('Recraft respondió 429'));
@@ -73,6 +93,8 @@ describe('generador del entorno, costo y licencia', () => {
     expect(costoImagen('svg', 'recraft')).toBe(0.08);
     expect(costoImagen('png', 'recraft')).toBe(0.04);
     expect(costoImagen('svg', 'simulado')).toBe(0);
+    // HU-1806: cada variante se cobra como una imagen.
+    expect(costoImagen('svg', 'recraft', 3)).toBe(0.24);
     expect(licenciaImagen('recraft')).toMatch(/Recraft · uso comercial/);
     expect(licenciaImagen('simulado')).toBe('Imagen simulada de prueba');
   });
