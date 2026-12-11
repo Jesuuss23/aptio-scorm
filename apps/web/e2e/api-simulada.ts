@@ -22,6 +22,7 @@ import { aVtt, subtitulosDeNarracion } from '../../../packages/ai/src/subtitulos
 import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
 import { aplicarEdiciones, contradiccionesIndicaciones, type EdicionEtapa, ETAPAS_CON_EDICION, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
+import { direccionDesdeKit, erroresDireccion, type IlustracionesCurso, normalizarDireccion, type DireccionArte } from '@aptio/schema/ilustraciones';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
@@ -251,6 +252,8 @@ export interface OpcionesSimulacion {
    */
   /** `revision` (ADR-017): cada etapa termina en «Para revisar» y espera aprobar o rehacer, como el worker real. */
   generacion?: 'normal' | 'lenta' | 'falla' | 'ajena' | 'limite' | 'revision';
+  /** HU-1805 · La etapa Ilustraciones tiene ejecutor: primero una muestra de 4 imágenes y, al aprobarla, el lote de 6. */
+  conIlustraciones?: boolean;
   /** HU-0703 · Narraciones «Por regenerar» (p. ej. las 4 con «pasos», SUP-36) hasta que se regeneran. */
   porRegenerar?: string[];
   /** HU-0503 · Cómo termina la cascada tras corregir una narración: avanza una etapa por consulta, o la voz falla. */
@@ -433,6 +436,24 @@ const ETAPAS_SIMULADAS: Record<string, { detalle: string; costoUsd: number }> = 
 /** Pantallas que la etapa 4 deja listas en cada consulta (y narraciones, la etapa 6). */
 const PANTALLAS_POR_CONSULTA = 10;
 
+/** HU-1805 · Imágenes simuladas de la etapa 5: una por pantalla con pedido, como SVG en línea (sin red). */
+const PEDIDOS_ILUSTRACION = [['p05', 'principal', 'Tablero eléctrico con señal de alerta'], ['p08', 'principal', 'Fuentes de energía de la planta'], ['p11', 'icono', 'Candado de bloqueo'],
+  ['p16', 'principal', 'Operario coloca su candado'], ['p20', 'escena', 'Faja transportadora con tablero'], ['p30', 'icono', 'Trofeo']] as const;
+const svgIlustracion = (color: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect width="40" height="30" fill="#F5F7FA"/><circle cx="20" cy="15" r="9" fill="${color}"/></svg>`)}`;
+function ilustracionesSim(fase: 'muestra' | 'lote', notas: string[], direccion: DireccionArte, origen: IlustracionesCurso['origenDireccion']): IlustracionesCurso {
+  const muestraIds = ['p05-imagen', 'p11-icono', 'p16-imagen', 'p30-icono'];
+  const todos = PEDIDOS_ILUSTRACION.map(([pantallaId, uso, descripcion], i) => ({
+    pedidoId: `${pantallaId}-${uso === 'principal' ? 'imagen' : uso}`, pantallaId, uso, descripcion,
+    recursoId: `00000000-0000-4000-8000-0000000009${String(i + 10 + notas.length * 10)}`, mime: 'image/svg+xml', prompt: `${descripcion}. Technique: ${direccion.tecnica}`,
+    alt: descripcion, decorativa: false, reutilizada: false, costoUsd: 0.08,
+  }));
+  return {
+    fase, direccion, origenDireccion: origen, paleta: { primario: '#12355B', secundario: '#2E7D6B', acento: '#F2A900', fondo: '#F5F7FA', texto: '#102033' }, notas,
+    total: todos.length, muestraIds, imagenes: fase === 'muestra' ? todos.filter((x) => muestraIds.includes(x.pedidoId)) : todos, simulada: true,
+    advertencias: origen === 'derivada' ? ['La dirección de arte se propuso desde el estilo del kit: al aprobar la muestra queda guardada en el kit'] : [],
+  };
+}
+
 /** HU-0701 · Resultado de la etapa 6 con las narraciones del curso LOTO; con `listas` < 30 sigue en curso. */
 export function vozLoto(listas: number) {
   const pantallas = (cursoLoto().modulos as { capsulas: { pantallas: { id: string; titulo: { es: string }; narracion: { texto: { es: string }; porIdioma: { es: { duracionMs: number; voz: { voz: string } } } } }[] }[] }[])
@@ -525,7 +546,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -718,7 +739,11 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   let conflicto = Boolean(kitEnConflicto);
   type RevisionSim = { ronda: number; decision: 'APROBADA' | 'REHACER'; indicaciones: IndicacionesEtapa | null; autorId: string; autor: string; creadoEn: string; verificacion: VerificacionEtapa | null; ediciones?: EdicionEtapa[] | null };
   // `corregidos`: la propuesta con los textos corregidos al aprobar (fase 3), que reemplaza a la grabada.
-  type EtapaSim = { etapa: string; orden: number; estado: string; detalle: string | null; inicio: null; fin: null; costoUsd: number; rondas: number; revisiones?: RevisionSim[]; corregidos?: unknown };
+  type EtapaSim = { etapa: string; orden: number; estado: string; detalle: string | null; inicio: null; fin: null; costoUsd: number; rondas: number; revisiones?: RevisionSim[]; corregidos?: unknown; muestraAprobada?: boolean };
+  // HU-1805 · Con ilustraciones, la etapa 5 tiene ejecutor en la simulación.
+  const simuladas: Record<string, { detalle: string; costoUsd: number }> = conIlustraciones
+    ? { ...ETAPAS_SIMULADAS, ILUSTRACIONES: { detalle: 'Muestra de 4 imágenes con la dirección de arte: apruébala para dibujar las 6', costoUsd: 0.32 } }
+    : ETAPAS_SIMULADAS;
   type GeneracionSim = { id: string; proyectoId: string; estado: string; avance: number; costoUsd: number; parametros: object; etapas: EtapaSim[]; creadoEn: string; terminadoEn: string | null };
   const generaciones: GeneracionSim[] = [];
   const pantallasListas = new Map<string, number>();
@@ -1879,6 +1904,12 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     if (ruta === '/recursos' && req.method() === 'GET') {
       return responder(200, new URL(req.url()).searchParams.get('biblioteca') === 'true' ? biblioteca : []);
     }
+    // HU-1805 · Las imágenes simuladas de la etapa de ilustraciones.
+    const imagenSim = ruta.match(/^\/recursos\/(00000000-0000-4000-8000-0000000009\d\d)$/);
+    if (imagenSim && req.method() === 'GET') {
+      const n = Number(imagenSim[1]!.slice(-2));
+      return responder(200, { id: imagenSim[1], tipo: 'SVG', origen: 'GENERADO', nombre: `ilustracion-${n}.svg`, mime: 'image/svg+xml', bytes: 200, proveedor: 'simulado', modelo: 'simulado', licencia: 'Imagen simulada de prueba', url: svgIlustracion(['#12355B', '#2E7D6B', '#F2A900'][n % 3]!) });
+    }
     if (ruta === '/recursos/subidas' && req.method() === 'POST') {
       const datos = req.postDataJSON() as { nombre: string; mime: string; proyectoId?: string };
       const subidaId = `00000000-0000-4000-8000-${String(subidas.size + 1).padStart(12, '0')}`;
@@ -1993,19 +2024,19 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       }
       if (generacion === 'revision') {
         // ADR-017: la etapa queda para revisar y la generación se detiene hasta que alguien decide.
-        Object.assign(e, { estado: 'EN_REVISION', ...ETAPAS_SIMULADAS[e.etapa] });
+        Object.assign(e, { estado: 'EN_REVISION', ...simuladas[e.etapa], ...(e.etapa === 'ILUSTRACIONES' && e.muestraAprobada ? { detalle: '6 ilustraciones listas', costoUsd: 0.48 } : {}) });
         // Fase 2: después de rehacer, el informe de la IA revisora con la salida grabada de IA-21.
         const ultima = e.revisiones?.at(-1);
         if (ultima?.decision === 'REHACER' && !ultima.verificacion) ultima.verificacion = verificacionSimulada(ultima.indicaciones!);
         g.estado = 'EN_REVISION';
         return;
       }
-      Object.assign(e, { estado: 'COMPLETADO', ...ETAPAS_SIMULADAS[e.etapa] });
+      Object.assign(e, { estado: 'COMPLETADO', ...simuladas[e.etapa] });
       seguir(g, e);
     };
     const seguir = (g: GeneracionSim, e: EtapaSim) => {
       // Las etapas sin ejecutor quedan en espera; la generación sigue con la siguiente que sí lo tiene (SUP-24).
-      const siguiente = g.etapas.find((x) => x.estado === 'EN_COLA' && x.orden > e.orden && ETAPAS_SIMULADAS[x.etapa]);
+      const siguiente = g.etapas.find((x) => x.estado === 'EN_COLA' && x.orden > e.orden && simuladas[x.etapa]);
       for (const x of g.etapas.filter((y) => y.estado === 'EN_COLA' && y.orden > e.orden && (!siguiente || y.orden < siguiente.orden))) x.detalle = DETALLE_PROXIMAMENTE;
       if (siguiente) {
         siguiente.estado = 'EN_CURSO';
@@ -2051,6 +2082,12 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (e.corregidos !== undefined) return e.corregidos;
       const lista = ['COMPLETADO', 'EN_REVISION'].includes(e.estado);
       const listas = (etapa: string) => (lista ? 30 : (pantallasListas.get(`${g.id}:${etapa}`) ?? 0));
+      if (e.etapa === 'ILUSTRACIONES' && conIlustraciones && lista) {
+        const notas = (e.revisiones ?? []).flatMap((r) => (r.decision === 'REHACER' && r.indicaciones?.comentario ? [`Note: ${r.indicaciones.comentario}`] : []));
+        const k = kits.get(CLIENTE_ID);
+        const guardada = k?.direccionArte as DireccionArte | null | undefined;
+        return ilustracionesSim(e.muestraAprobada ? 'lote' : 'muestra', notas, guardada ?? direccionDesdeKit(k as { estilo: string } | undefined), guardada ? 'kit' : k ? 'derivada' : 'base');
+      }
       return e.etapa === 'PANTALLAS' && (lista || e.estado === 'EN_CURSO') ? pantallasLoto(listas('PANTALLAS'))
         : e.etapa === 'VOZ_ES' && (lista || e.estado === 'EN_CURSO') ? vozLoto(listas('VOZ_ES'))
         : !lista ? null : e.etapa === 'RESUMEN_MATERIAL' ? resumenLoto() : e.etapa === 'OBJETIVOS_ESTRUCTURA' ? estructuraLoto() : e.etapa === 'STORYBOARD_GUION' ? guionLoto() : null;
@@ -2065,6 +2102,16 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const revisiones = (e.revisiones ??= []);
       const ronda = (decision: RevisionSim['decision'], indicaciones: IndicacionesEtapa | null, ediciones: EdicionEtapa[] | null = null) =>
         revisiones.push({ ronda: revisiones.length + 1, decision, indicaciones, autorId: '00000000-0000-4000-8000-000000000001', autor: 'Ana Torres', creadoEn: new Date().toISOString(), verificacion: null, ediciones });
+      if (decision[3] === 'aprobar' && e.etapa === 'ILUSTRACIONES' && conIlustraciones && !e.muestraAprobada) {
+        // HU-1805 · La muestra aprobada vuelve a correr la etapa para el lote; HU-1808: el kit sin dirección guarda la aprobada.
+        const d = datosEtapa(g, e) as IlustracionesCurso;
+        const k = kits.get(CLIENTE_ID);
+        if (k && !k.direccionArte && d.origenDireccion === 'derivada') Object.assign(k, { direccionArte: d.direccion, version: (k.version as number) + 1 });
+        ronda('APROBADA', null);
+        Object.assign(e, { estado: 'EN_CURSO', detalle: 'Muestra aprobada: se dibujan las 6 ilustraciones', rondas: revisiones.length, muestraAprobada: true });
+        g.estado = 'EN_CURSO';
+        return responder(202, conAvance(g));
+      }
       if (decision[3] === 'aprobar') {
         const pedidas = ((req.postDataJSON() as { ediciones?: EdicionEtapa[] } | null)?.ediciones) ?? [];
         let aplicadas: EdicionEtapa[] = [];
@@ -2090,7 +2137,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (choques.length) return responder(422, { codigo: 'INDICACIONES_CONTRADICTORIAS', mensaje: `Las indicaciones se contradicen: ${choques.join('; ')}`, detalles: choques.map((m) => ({ mensaje: m })) });
       if (revisiones.filter((r) => r.decision === 'REHACER').length >= MAX_RONDAS_REHACER) return responder(409, { codigo: 'REHECHOS_AGOTADOS', mensaje: 'Ya se rehizo 5 veces' });
       ronda('REHACER', indicaciones);
-      Object.assign(e, { estado: 'EN_CURSO', detalle: null, rondas: revisiones.length });
+      Object.assign(e, { estado: 'EN_CURSO', detalle: null, rondas: revisiones.length, muestraAprobada: false });
       g.estado = 'EN_CURSO';
       return responder(202, conAvance(g));
     }
@@ -2577,10 +2624,23 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       };
       return responder(200, actual);
     }
+    // HU-1808 · Dirección de arte del kit: guardada o propuesta desde el estilo.
+    const conDireccion = (k: Record<string, unknown>) => ({ ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }) });
+    const direccionKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/direccion-arte$/);
+    if (direccionKit && req.method() === 'PUT') {
+      const actual = kits.get(direccionKit[1]!);
+      if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de guardar la dirección de arte' });
+      const { direccion, version } = req.postDataJSON() as { direccion: DireccionArte | null; version: number };
+      if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
+      const errores = direccion ? erroresDireccion(direccion) : [];
+      if (errores.length) return responder(422, { codigo: 'DIRECCION_NO_VALIDA', mensaje: errores[0] });
+      Object.assign(actual, { direccionArte: direccion ? normalizarDireccion(direccion) : null, version: (actual.version as number) + 1 });
+      return responder(200, conDireccion(actual));
+    }
     const kit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit$/);
     if (kit) {
       const actual = kits.get(kit[1]!);
-      if (req.method() === 'GET') return actual ? responder(200, actual) : responder(404, { codigo: 'SIN_KIT', mensaje: 'El cliente todavía no tiene kit' });
+      if (req.method() === 'GET') return actual ? responder(200, conDireccion(actual)) : responder(404, { codigo: 'SIN_KIT', mensaje: 'El cliente todavía no tiene kit' });
       const datos = req.postDataJSON() as Record<string, unknown> & { version: number; paleta: Record<string, string> };
       if (conflicto || datos.version !== ((actual?.version as number | undefined) ?? 0)) {
         conflicto = false;
@@ -2597,7 +2657,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         advertencias: bajo ? [{ codigo: 'CONTRASTE_BAJO', mensaje: 'El texto sobre el fondo tiene contraste 2,6:1, menor a 4,5:1', colores: ['texto', 'fondo'], relacion: 2.64 }] : [],
       };
       kits.set(kit[1]!, nuevo);
-      return responder(200, nuevo);
+      return responder(200, conDireccion(nuevo));
     }
     const unCliente = ruta.match(/^\/clientes\/([0-9a-f-]+)$/);
     if (unCliente) {

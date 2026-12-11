@@ -373,6 +373,43 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
       expect((await como('productor').get(`/generaciones/${g.id}/etapas/PANTALLAS`)).body.revisiones[0].ediciones).toEqual([{ id: 'p04', campo: 'titulo', valor: 'Apagado no es seguro' }]);
     });
 
+    it('HU-1805 · aprobar la muestra de ilustraciones la vuelve a encolar para el lote y guarda la dirección en el kit (HU-1808)', async () => {
+      const direccion = { tecnica: 'Vector plano', luz: 'Luz suave', escenario: 'Planta', reglas: ['Sin texto'], proveedor: 'recraft' };
+      const datos = {
+        fase: 'muestra', direccion, origenDireccion: 'derivada', paleta: {}, notas: [], total: 12, muestraIds: ['p05-img'], simulada: true, advertencias: [],
+        imagenes: [{ pedidoId: 'p05-img', pantallaId: 'p05', uso: 'principal', descripcion: 'Tablero', recursoId: '00000000-0000-4000-8000-000000000001', mime: 'image/svg+xml', prompt: 'x', alt: 'Tablero', decorativa: false, reutilizada: false, costoUsd: 0 }],
+      };
+      await prisma.kitMarca.create({
+        data: { clienteId, estilo: 'Industrial', paleta: {}, tipografias: {}, voces: {} },
+      });
+      try {
+        const { g } = await enRevision(5, datos);
+        const etapa = (await como('productor').get(`/generaciones/${g.id}/etapas/ILUSTRACIONES`)).body;
+        expect(etapa).toMatchObject({ admiteIndicaciones: true, admiteEdicion: false, datos: { fase: 'muestra' } });
+        const ruta = `/generaciones/${g.id}/etapas/ILUSTRACIONES/aprobar`;
+        expect((await como('productor').post(ruta, { ediciones: [{ id: 'p05', campo: 'titulo', valor: 'x' }] })).body.codigo).toBe('EDICION_NO_DISPONIBLE');
+        const res = await como('productor').post(ruta);
+        expect(res.status).toBe(202);
+        // La etapa no termina: vuelve a la cola marcada para dibujar el lote, y la generación se encola.
+        const fila = await prisma.generacionEtapa.findFirstOrThrow({ where: { generacionId: g.id, etapa: 'ILUSTRACIONES' } });
+        expect(fila.estado).toBe('EN_COLA');
+        expect((fila.detalle as { texto: string; datos: { muestraAprobada: boolean } })).toMatchObject({ texto: 'Muestra aprobada: se dibujan las 12 ilustraciones', datos: { muestraAprobada: true, fase: 'muestra' } });
+        expect(encolados).toHaveLength(1);
+        expect(await prisma.revisionEtapa.findFirst({ where: { etapaId: fila.id } })).toMatchObject({ decision: 'APROBADA', ronda: 1 });
+        // HU-1808 · El kit no tenía dirección: queda la aprobada, con versión nueva.
+        const kit = await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+        expect(kit).toMatchObject({ direccionArte: direccion, version: 2 });
+        expect(await prisma.auditoria.findFirst({ where: { entidadId: g.id, accion: 'MUESTRA_APROBADA' } })).toMatchObject({ datos: { etapa: 'ILUSTRACIONES', imagenes: 1, guardadaEnKit: true } });
+
+        // Una segunda muestra aprobada no pisa la dirección que el kit ya tiene.
+        const otra = await enRevision(5, { ...datos, direccion: { ...direccion, tecnica: 'Acuarela' } });
+        await como('productor').post(`/generaciones/${otra.g.id}/etapas/ILUSTRACIONES/aprobar`);
+        expect((await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId } })).direccionArte).toEqual(direccion);
+      } finally {
+        await prisma.kitMarca.deleteMany({ where: { clienteId } });
+      }
+    });
+
     it('cancelar mientras espera revisión conserva la propuesta; continuar vuelve a esperar sin encolar', async () => {
       const { id, g } = await enRevision();
       expect((await como('productor').post(`/generaciones/${g.id}/cancelar`)).body.estado).toBe('CANCELADO');

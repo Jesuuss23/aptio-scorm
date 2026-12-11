@@ -17,7 +17,7 @@ import { opcionesRenderDesdeEnv } from '@aptio/sitio';
 import { bucketRespaldosDesdeEnv, crearRespaldo, purgarRespaldos } from '@aptio/respaldo';
 import { configurarAvisoLimite } from './conexiones.js';
 import { correoDesdeEntorno } from './correo.js';
-import { proveedorDesdeEntorno, proveedorSimulado, sintetizadorDesdeEntorno, transcriptorDesdeEntorno } from '@aptio/ai';
+import { generadorImagenDesdeEntorno, proveedorDesdeEntorno, proveedorSimulado, sintetizadorDesdeEntorno, transcriptorDesdeEntorno } from '@aptio/ai';
 import { Almacen } from '@aptio/almacen';
 import { borrarLeadsVencidos, prisma, publicarProgramadas, ultimaVersion } from '@aptio/db';
 import { prerenderizarVersion, versionPendienteDePrerender } from './sitio-prerender.js';
@@ -38,6 +38,7 @@ import { TAREA_CORRECCION } from '@aptio/schema/alineacion';
 import { TAREA_PATRON } from '@aptio/schema/navegacion';
 import { TAREA_PAUSAS } from '@aptio/schema/pausas';
 import { EJECUTORES } from './etapas/index.js';
+import { crearEtapaIlustraciones } from './etapas/ilustraciones.js';
 import { crearEtapaVoz } from './etapas/voz.js';
 import { crearEtapaSubtitulos } from './etapas/subtitulos.js';
 import { crearEtapaBoca } from './etapas/boca.js';
@@ -78,13 +79,14 @@ const extraer = crearExtractor({ bd: prisma, redis, leer: (clave) => almacen.lee
 const transcribir = crearTranscriptor({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), medios: mediosFfmpeg, proveedor: transcriptorDesdeEntorno(process.env) });
 // Generación de un proyecto (HU-0401): las 11 etapas en orden con el proveedor de texto del entorno.
 // La etapa 6 (HU-0701) necesita la voz del entorno y el almacenamiento para guardar los audios.
+const ilustraciones = crearEtapaIlustraciones({ generar: generadorImagenDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
 const vozEs = crearEtapaVoz({ sintetizar: sintetizadorDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
 // La etapa 7 (HU-0702) lee cada audio y calcula su boca con Rhubarb (modo real) o por letras (simulado).
 const boca = crearEtapaBoca({ calcular: calculadorBocasDesdeEntorno(process.env), leer: (clave) => almacen.leer(clave) });
 // La etapa 8 (HU-0801) escribe un WebVTT por narración y lo guarda en el almacenamiento.
 const subtitulos = crearEtapaSubtitulos({ subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
 const generar = crearGenerador({
-  bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()), ejecutores: { ...EJECUTORES, VOZ_ES: vozEs, BOCA: boca, SUBTITULOS: subtitulos, CONTROL_CALIDAD: controlCalidad },
+  bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()), ejecutores: { ...EJECUTORES, ILUSTRACIONES: ilustraciones, VOZ_ES: vozEs, BOCA: boca, SUBTITULOS: subtitulos, CONTROL_CALIDAD: controlCalidad },
 });
 // La regeneración en cascada (HU-0503) corre las etapas 6, 7 y 8 de una sola pantalla, fuera de la generación.
 const cascada = crearCascada({ bd: prisma, voz: vozEs, boca, subtitulos });

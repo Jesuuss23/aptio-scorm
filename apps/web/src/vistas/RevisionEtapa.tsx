@@ -131,6 +131,8 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
   const indicaciones: IndicacionesEtapa = normalizarIndicaciones({ ...filas, comentario });
   const choques = contradiccionesIndicaciones(indicaciones);
   const campos: CampoEditable[] = admiteEdicion ? camposEditables(etapa, datos) : [];
+  // HU-1805 · En Ilustraciones, aprobar la muestra dibuja el lote; rehacerla dibuja otra muestra sin cobrar el lote.
+  const muestra = etapa === 'ILUSTRACIONES' && (datos as { fase?: string } | null)?.fase === 'muestra';
   const clave = (c: { id: string; campo: string }) => `${c.id}|${c.campo}`;
   const ediciones: EdicionEtapa[] = campos.flatMap((c) => {
     const v = textos[clave(c)];
@@ -185,10 +187,10 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
         <>
           {corrigiendo ? null : <div className="acciones-form">
             <button className={pidiendo ? 'boton' : 'boton primario'} type="button" disabled={ocupado} onClick={() => void decidir(() => api.aprobarEtapa(generacionId, etapa), 'No se pudo aprobar')}>
-              Aprobar y continuar
+              {muestra ? 'Aprobar la muestra y dibujar el resto' : 'Aprobar y continuar'}
             </button>
             {admite && !pidiendo ? (
-              <button className="boton" type="button" disabled={ocupado || quedan <= 0} onClick={() => setPidiendo(true)}>Rehacer con indicaciones</button>
+              <button className="boton" type="button" disabled={ocupado || quedan <= 0} onClick={() => setPidiendo(true)}>{muestra ? 'Rehacer la muestra con indicaciones' : 'Rehacer con indicaciones'}</button>
             ) : null}
             {campos.length && !pidiendo ? (
               <button className="boton" type="button" disabled={ocupado} onClick={() => setCorrigiendo(true)}>Corregir textos y aprobar</button>

@@ -65,8 +65,12 @@ export const CONEXIONES: DefinicionConexion[] = [
     ],
   },
   {
-    tarea: 'IMAGEN', nombre: 'Ilustraciones', fijo: true, proveedorPorDefecto: 'pendiente', modeloPorDefecto: '-', modelos: [], costoEstimadoScorm: 1.8,
-    opciones: [{ proveedor: 'pendiente', nombre: 'Por definir (etapa de ilustraciones)', proximamente: true }],
+    // HU-1805 · Recraft (DA-03); el proveedor de cada curso lo dice su dirección de arte. Firefly, solo con indemnización.
+    tarea: 'IMAGEN', nombre: 'Ilustraciones', fijo: true, proveedorPorDefecto: 'recraft', modeloPorDefecto: 'recraftv3', modelos: [], costoEstimadoScorm: 1.8,
+    opciones: [
+      { proveedor: 'recraft', nombre: 'Recraft', variableClave: 'RECRAFT_API_KEY' },
+      { proveedor: 'firefly', nombre: 'Adobe Firefly', proximamente: true },
+    ],
   },
   {
     tarea: 'BOCA', nombre: 'Boca del personaje', fijo: true, proveedorPorDefecto: 'rhubarb', modeloPorDefecto: 'rhubarb', modelos: [], costoEstimadoScorm: 0,

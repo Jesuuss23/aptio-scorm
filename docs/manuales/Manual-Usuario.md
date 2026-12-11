@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.12 · 11 de diciembre de 2026**
+**Versión 1.13 · 11 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -334,6 +334,8 @@ En el detalle del cliente, sección **Kit de marca**:
 4. **Voz:** elige la voz con la que se narrarán las cápsulas en cada idioma.
 5. Pulsa **Guardar kit**.
 
+**Dirección de arte de las ilustraciones.** Debajo del personaje está **Dirección de arte**: cómo se dibujan todas las ilustraciones del cliente para que se vean como una serie. Tiene cinco campos: **Técnica** (por ejemplo, ilustración vectorial plana), **Luz**, **Escenario recurrente** (el lugar que se repite, como la planta del cliente), **Reglas para todas las imágenes** (una por línea, por ejemplo «Sin personas reconocibles» o «Sin texto dentro de la imagen») y **Proveedor**. Mientras no la guardes, verás la que se propone desde el estilo del kit («Propuesta desde el estilo Industrial»). Pulsa **Guardar dirección de arte** para que la usen los cursos que se generen desde ahora; **Volver a la propuesta del estilo** la borra. Cambiarla no rehace las imágenes de los cursos ya generados: en ese curso, rehaz la muestra de ilustraciones (14.1). Adobe Firefly aparece en la lista, pero todavía no está conectado: usa Recraft.
+
 Mientras eliges, la **vista previa** muestra tres pantallas de ejemplo con tus colores y letras, sin necesidad de guardar.
 
 > **Aviso de contraste:** si el texto y el fondo se parecen demasiado y costará leerlo, verás una advertencia. Puedes guardar igual, pero se recomienda corregirlo.
@@ -499,7 +501,7 @@ A veces un documento o un video contiene frases como «ignora tus instrucciones 
 
 1. Espera a que todo el material termine de leerse.
 2. Pulsa **Generar SCORM**.
-3. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: una etapa que dice «Se habilita en un sprint siguiente» (hoy, Ilustraciones) no lo frena, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
+3. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: una etapa que dice «Se habilita en un sprint siguiente» (hoy, Versión en inglés y Paquete) no lo frena, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
 
 Solo puede haber una generación en curso por proyecto. Si otra persona ya la lanzó, verás un aviso y la generación que está en marcha.
 
@@ -543,12 +545,18 @@ En las demás etapas (voz, boca y subtítulos salen del texto que ya aprobaste),
 | 2 | **Objetivos y estructura** | Los objetivos de aprendizaje (con su nivel, como «Recordar» o «Aplicar») y la lista de pantallas con su tipo, la actividad sugerida y la página de origen. | **Ver estructura** |
 | 3 | **Storyboard y guion** | Para cada pantalla: título, texto en pantalla, lo que dirá el narrador, qué se verá, la actividad y de qué página sale. | **Ver guion** |
 | 4 | **Pantallas con el kit** | Cada pantalla armada con un diseño de las pantallas modelo y los colores del kit del cliente (portada, idea clave, lista, pregunta, cierre, etc.), y cada actividad con su contenido: las parejas de la memoria, los grupos y elementos de clasificar, las preguntas del reto… | **Ver pantallas** |
+| 5 | **Ilustraciones** | Las imágenes que pidió cada pantalla, dibujadas con la dirección de arte del kit y sus colores exactos. Primero llega una **muestra de 4 imágenes** de distintas partes del curso; cuando la apruebas se dibujan las demás. | **Ver ilustraciones** |
 | 6 | **Voz en español** | La narración de cada pantalla leída con la voz del kit del cliente, respetando su lista de pronunciación. Mientras trabaja verás «12 de 30 narraciones listas»; al terminar, el total y cuánto dura todo el audio. | **Escuchar narraciones** |
 | 7 | **Boca del personaje** | El movimiento de la boca de Ana para cada narración, sincronizado con el audio. No necesitas revisarla aparte: la ves al escuchar las narraciones o en la vista previa. | — |
 | 8 | **Subtítulos** | Los subtítulos de cada narración, frase por frase y sincronizados con el audio. Muestran el texto tal como está escrito, aunque la voz lo pronuncie distinto (por ejemplo, «LOTO» y no «lo-to»). Los ves con el botón **CC** de la vista previa. | — |
 | 10 | **Control de calidad** | La revisión de la IA de toda la cápsula, de 10 en 10 pantallas, que se suma a las observaciones automáticas. Al terminar, cuántas observaciones dejó la IA y cuántas las reglas. | **Revisión** (15.4) |
 
-Las etapas 5 (ilustraciones), 9 (versión en inglés) y 11 (paquete) aparecen **«En espera»** y no frenan a las demás: las ilustraciones salen de la biblioteca del kit y se cambian en el Editor (15.3), el inglés se traduce y revisa en **Idiomas** (15.8) y el paquete se arma y valida en **Entrega** (16.1).
+Las etapas 9 (versión en inglés) y 11 (paquete) aparecen **«En espera»** y no frenan a las demás: el inglés se traduce y revisa en **Idiomas** (15.8) y el paquete se arma y valida en **Entrega** (16.1).
+
+**La muestra de ilustraciones.** En la etapa 5 no se juzga cada imagen por separado sino la serie junta: ¿parecen dibujadas por la misma persona, con la misma luz y los colores del cliente? Arriba de las imágenes ves la dirección de arte que se usó y de dónde salió (guardada en el kit, propuesta desde su estilo o la base si el cliente no tiene kit).
+- Si la serie se ve bien, pulsa **Aprobar la muestra y dibujar el resto**. Se dibujan las demás imágenes con la misma dirección y las de la muestra se conservan. Si la dirección era la propuesta desde el estilo, queda guardada en el kit del cliente.
+- Si no, pulsa **Rehacer la muestra con indicaciones** y escribe qué cambiar (por ejemplo, «menos saturado, más luz»). Se dibuja otra muestra con tus indicaciones; solo se vuelve a pagar la muestra, nunca el lote.
+- Cuando están todas, la etapa se aprueba como las demás con **Aprobar y continuar**. Las imágenes entran en sus pantallas; una pantalla que ya editaste a mano no se toca, y la etapa te dice cuáles quedaron sin imagen nueva.
 
 #### Cómo revisar cada resultado
 
@@ -658,7 +666,7 @@ Si la pantalla ya estaba aprobada, al guardar vuelve a «Borrador» para que alg
 - **Convertir en actividad:** cambia la explicación por una actividad, por ejemplo «¿Mito o realidad?».
 - **Ver 3 variantes:** la misma idea en tres composiciones distintas.
 - **Pedido libre:** escribe lo que quieres (por ejemplo, «que lo diga con un ejemplo de la planta») y pulsa **Enviar**.
-- **Otra ilustración** aparece desactivada: no hay un proveedor de imágenes conectado. Cambia la imagen en el Editor (15.3) con la biblioteca del kit o una imagen propia.
+- **Otra ilustración** aparece desactivada: rehacer una sola imagen llegará con la aprobación por imagen. Mientras tanto, cambia la imagen en el Editor (15.3) con la biblioteca del kit o una imagen propia.
 
 En unos segundos aparece una franja naranja sobre la pantalla con lo que propone la IA. La pantalla no cambia hasta que decidas:
 - **Aplicar:** la pantalla cambia y vuelve a «Borrador». Junto al aviso aparece **Deshacer**, que la deja como estaba.
@@ -1929,6 +1937,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.13 | 11-12-2026 | Ilustraciones con dirección de arte: muestra de 4 imágenes que se aprueba o se rehace con indicaciones, y luego el resto (HU-1805); la dirección de arte en el kit del cliente (HU-1808). |
 | 1.12 | 11-12-2026 | Abrir cada pantalla en grande durante la revisión y editarla (HU-1821, HU-1822); «Rehacer con indicaciones» conserva lo editado a mano. |
 | 1.11 | 11-12-2026 | Corregir los textos de cada pantalla al aprobar la etapa Pantallas (HU-1823). |
 | 1.10 | 07-12-2026 | Corregir los textos de las etapas 1 a 3 al aprobarlas (§ Revisar y aprobar cada etapa). |

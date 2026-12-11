@@ -2,6 +2,7 @@
 import './fuentes-kit';
 import { type CSSProperties, useEffect, useState } from 'react';
 import { BOCAS, ESTILOS_KIT, FUENTES_KIT, KIT_INICIAL, type Paleta, revisarPaleta, type RolColor } from '@aptio/schema/marca';
+import { DireccionArteKit } from './DireccionArteKit';
 import { PantallasModelo } from './PantallasModelo';
 import { PropuestaKitPanel } from './PropuestaKit';
 import { api, EDITAN_KIT, ErrorApi, type Kit, type KitEntrada, type Rol, type Voz } from '../api';
@@ -200,6 +201,16 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
             kit={kit}
             alGuardar={(k) => {
               // Solo cambia el personaje y la versión: lo demás que estés editando se conserva.
+              setKit(k);
+              setDatos({ ...datos, version: k.version });
+            }}
+            alConflicto={() => setConflicto(true)}
+          />
+
+          <DireccionArteKit
+            clienteId={clienteId}
+            kit={kit}
+            alGuardar={(k) => {
               setKit(k);
               setDatos({ ...datos, version: k.version });
             }}

@@ -28,6 +28,7 @@
     "./voz": "./src/voz.ts",
     "./proyecto": "./src/proyecto.ts",
     "./generacion": "./src/generacion.ts",
+    "./ilustraciones": "./src/ilustraciones.ts",
     "./revision": "./src/revision.ts",
     "./calidad": "./src/calidad.ts",
     "./patch": "./src/patch.ts",
