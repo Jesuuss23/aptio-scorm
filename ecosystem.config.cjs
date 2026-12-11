@@ -1,3 +1,6 @@
+// Piloto en el VPS (ADR-022, SUP-387). Las claves van en apps/api/.env y apps/worker/.env, nunca aquí.
+// TRUST_PROXY=1: Nginx es el único proxy delante de la API (IP real del visitante para los límites por IP).
+// WORKER_CONCURRENCIA=2: el VPS comparte CPU con la base, Redis y la web; subir a 3 solo si sobra memoria.
 module.exports = {
   apps: [
     {
@@ -5,14 +8,14 @@ module.exports = {
       cwd: '/var/www/aptio-scorm/apps/api',
       script: 'pnpm',
       args: 'start',
-      env: { NODE_ENV: 'production', NODE_OPTIONS: '--max-old-space-size=512' }
+      env: { NODE_ENV: 'production', TRUST_PROXY: '1', NODE_OPTIONS: '--max-old-space-size=512' }
     },
     {
       name: 'aptio-worker',
       cwd: '/var/www/aptio-scorm/apps/worker',
       script: 'pnpm',
       args: 'start',
-      env: { NODE_ENV: 'production', NODE_OPTIONS: '--max-old-space-size=512' }
+      env: { NODE_ENV: 'production', WORKER_CONCURRENCIA: '2', NODE_OPTIONS: '--max-old-space-size=512' }
     },
     {
       name: 'aptio-web',

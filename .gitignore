@@ -41,3 +41,5 @@ dump.rdb
 # Resultados de Playwright
 test-results/
 playwright-report/
+# Claves del piloto en el VPS (ADR-022): solo en el servidor.
+.env.vps

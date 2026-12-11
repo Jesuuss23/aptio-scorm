@@ -1,8 +1,8 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.08 · 3 de diciembre de 2026**
+**Versión 1.09 · 11 de diciembre de 2026**
 
-Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es como corre hoy el entorno de pruebas (staging).
+Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
 Documentos relacionados: el uso de las pantallas está en [`Manual-Usuario.md`](Manual-Usuario.md), el código en [`Manual-Programador.md`](Manual-Programador.md) y los servicios externos en [`Manual-APIs.md`](Manual-APIs.md). Las decisiones están en `docs/adr/` y en `CLAUDE.md`, y el estado vivo en `docs/ESTADO.md`.
 
@@ -37,8 +37,8 @@ Aptio SCORM es la herramienta interna de AulasEducativas (Grupo de Soluciones Cr
 | Generador de 11 etapas, revisión, editor, idiomas, calidad y entrega (SCORM 1.2, HTML, kit de gamificación) | Disponible |
 | Sitio comercial, captación, CRM, chatbot y agendador | Disponible |
 | Organizaciones, planes, Stripe y Culqi, cupones, cobranza y comprobantes con Mifact | Disponible; las pasarelas y Mifact no se han probado con llaves reales |
-| Infraestructura AWS definida como código | Definida y probada con pruebas de plantilla; falta el primer despliegue en la cuenta real |
-| Entorno de pruebas (staging) en VPS | En uso (anexo A) |
+| Infraestructura AWS definida como código | Definida y probada con pruebas de plantilla; sin uso: el piloto va al VPS (ADR-022) |
+| Piloto interno en VPS (ADR-022) | Compose y PM2 listos en el repositorio, sin claves escritas (anexo A.0); falta montarlo y verificarlo en el servidor |
 
 ## 2. Arquitectura lógica
 
@@ -304,6 +304,25 @@ La lista completa de supuestos está en `docs/ESTADO.md` (SUP-###). Las que más
 El entorno de pruebas (staging) corre hoy en un VPS. Este anexo describe una instalación de referencia en **Ubuntu 24.04** con PM2, Nginx, PostgreSQL 16 y Redis 7. Los valores entre `<…>` son tuyos. Ajusta el anexo si el VPS real difiere y registra la diferencia en `docs/ESTADO.md`.
 
 > **Lo que cambia frente a AWS.** No hay CloudFront ni WAF: Nginx termina el HTTPS, sirve la web y limita por IP. No hay Secrets Manager: las llaves van en archivos `.env` con permisos `600`. El almacenamiento puede ser **S3 con KMS** (por defecto: un bucket y una clave KMS de AWS con un usuario IAM de permisos mínimos) o un almacén compatible con S3 sin KMS, como Backblaze B2, con `ALMACEN_CIFRADO=sse` (cifrado AES256 del proveedor, ADR-016). Tiene que tener una dirección pública: el navegador sube directo con la URL firmada, así que una dirección como `http://localhost:9010` no le sirve. LocalStack solo sirve para desarrollo.
+
+### A.0 Piloto interno (ADR-022)
+
+El piloto interno corre en un VPS de Contabo, no en AWS. Lo que cambia frente al resto del anexo:
+
+- **PostgreSQL y Redis en contenedores.** En lugar de instalarlos con `apt` (A.3 y A.4) se puede usar `docker-compose.vps.yml` del repositorio, que levanta PostgreSQL 16 en `127.0.0.1:5434` y Redis 7 en `127.0.0.1:6381`. El archivo **no trae claves**: las lee de `.env.vps`, que vive solo en el servidor (está en `.gitignore`). Sin `POSTGRES_PASSWORD` o `REDIS_PASSWORD`, `docker compose` se niega a arrancar.
+
+  ```bash
+  cp .env.vps.example .env.vps && chmod 600 .env.vps
+  # Llena POSTGRES_PASSWORD y REDIS_PASSWORD con: openssl rand -hex 24 (sin caracteres que rompan la URL)
+  docker compose --env-file .env.vps -f docker-compose.vps.yml up -d
+  ```
+
+  En `apps/api/.env` y `apps/worker/.env`: `DATABASE_URL=postgresql://aptio:<POSTGRES_PASSWORD>@127.0.0.1:5434/aptio_scorm`, `REDIS_HOST=127.0.0.1`, `REDIS_PORT=6381` y `REDIS_PASSWORD`. **Si el servidor ya tenía el volumen creado con la clave anterior** (`password123`, que estuvo en el repositorio público), PostgreSQL no cambia ni el usuario ni la clave al reiniciar: pon `POSTGRES_USER=postgres` (el usuario con que se creó) en `.env.vps` y en `DATABASE_URL`, entra con la clave vieja y ejecuta `ALTER USER postgres PASSWORD '<nueva>';` antes de seguir.
+- **Almacén en Backblaze B2.** El material del cliente nunca va al disco del VPS ni a LocalStack, que es un emulador de desarrollo y ya no está en el compose del VPS. Usa dos buckets privados de B2 (material y respaldos), una llave de aplicación limitada a ellos, `ALMACEN_CIFRADO=sse`, el endpoint S3 del bucket en `AWS_ENDPOINT` y su región en `AWS_REGION` (A.5). CORS del bucket de material: `PUT` y `GET` solo desde el dominio de la web.
+- **Correo.** Mailpit solo arranca con `--profile correo-local`, para probar sin enviar. El piloto usa un SMTP real en `SMTP_URL`, con SPF, DKIM y DMARC publicados en el DNS del dominio remitente; sin ellos, los correos caen en spam.
+- **PM2.** `ecosystem.config.cjs` del repositorio pone `TRUST_PROXY=1` en la API (Nginx es el único proxy, así los límites por IP ven la IP real) y `WORKER_CONCURRENCIA=2` en el worker, porque el VPS comparte CPU con la base, Redis y la web. Súbelo a 3 solo si `pm2 monit` muestra memoria libre durante una generación.
+- **ffmpeg y Rhubarb** se instalan como en A.2; **respaldos** como en A.12, con el bucket de respaldos en B2.
+- **Qué comprobar** (además de A.13): adjuntar un material y ver que el objeto quede en B2 con cifrado `AES256` (en el panel de B2, «Server-Side Encryption»), y escuchar una narración en Vista previa sin errores de red.
 
 ### A.1 Requisitos
 
@@ -1129,6 +1148,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.09 | 11-12-2026 | Piloto interno en VPS (ADR-022, SUP-387): anexo A.0 con el compose sin claves escritas (`.env.vps` fuera de git), Redis con clave, Backblaze B2 con `sse` en lugar de LocalStack, Mailpit solo con perfil, SMTP con SPF, DKIM y DMARC, y PM2 con `TRUST_PROXY=1` y `WORKER_CONCURRENCIA=2`. |
 | 1.08 | 03-12-2026 | `ALMACEN_CIFRADO` (ADR-016): el VPS puede usar Backblaze B2 u otro almacén compatible con S3 sin KMS, con cifrado AES256 del proveedor (A.1 y A.5). El worker no arranca con Node anterior a 22 y dice cómo recrear los procesos de PM2 (A.2). |
 | 1.07 | 02-12-2026 | La corrección de alineación usa IA-17 v3: recibe los ids ocupados y los siguientes libres, una pantalla modelo y el esquema de la pantalla. |
 | 1.06 | 02-12-2026 | Gemini (Google) como alternativa de texto por tarea (ADR-015) y `GEMINI_API_KEY` entre las llaves comunes de la nube. |

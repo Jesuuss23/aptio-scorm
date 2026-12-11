@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.13 · 7 de diciembre de 2026**
+**Versión 1.14 · 11 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -207,6 +207,7 @@ pnpm db:generate
 ### 10.1 Infraestructura (`infra/`)
 
 - `pnpm --filter @aptio/infra test` corre las pruebas de la plantilla con `aws-cdk-lib/assertions` (HTTPS, buckets privados con KMS, cero secretos en las tareas, comportamientos de CloudFront, tamaño y OIDC). Entran en `pnpm test` y `pnpm typecheck` del CI.
+- `infra/test/vps.test.ts` vigila el piloto en el VPS (ADR-022, SUP-387): `docker-compose.vps.yml` sin claves escritas (exige `POSTGRES_PASSWORD` y `REDIS_PASSWORD` de `.env.vps`), sin LocalStack, con Mailpit detrás del perfil `correo-local` y puertos solo en `127.0.0.1`; PM2 con `TRUST_PROXY=1` y `WORKER_CONCURRENCIA=2`; y que ningún archivo de configuración versionado (los `docker-compose`, los `.env.example`, `.env.vps.example`, `ecosystem.config.cjs` y `apiskey.md`) tenga un valor con formato de llave. Si agregas un archivo de configuración con variables, súmalo a esa lista.
 - `pnpm --filter @aptio/infra exec cdk synth` arma las plantillas; necesita credenciales de la cuenta para resolver la lista de prefijos de CloudFront y las zonas.
 - Parámetros por contexto (`-c` o `infra/cdk.json`): `entorno`, `etiquetaImagen`, `dominio` con `certificadoCloudFrontArn` (us-east-1), `dominioOrigen` con `certificadoAlbArn` (sa-east-1), `modoProveedores`, `replicas`, `repositorioGithub` y `proteccionBorrado`.
 - Una variable nueva de la app que sea secreta se agrega a `llavesAplicacion` (`infra/src/config.ts`, que arma la lista según el entorno) y a `apiskey.md`; una que no lo sea, a `entornoComun` (`infra/src/entorno.ts`). Las pruebas fallan si una variable de entorno de las tareas parece un secreto.
@@ -681,6 +682,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.14 | 11-12-2026 | Piloto en el VPS (ADR-022, SUP-387): `infra/test/vps.test.ts` y las reglas del compose sin claves (§10.1). Plan de evolución aprobado: ADR-018 a ADR-024 y las historias HU-1805 a HU-1829, HU-1901 y HU-1902, registradas en `docs/ESTADO.md` y sin implementar. |
 | 1.13 | 07-12-2026 | Corregir textos al aprobar (ADR-017 fase 3 parte 2, SUP-378): `ETAPAS_CON_EDICION`, `camposEditables`, `aplicarEdiciones`, `RevisionEtapa.ediciones` (migración `20261207120000_ediciones_revision`) y el cuerpo opcional de `aprobar` (§12.1). |
 | 1.12 | 03-12-2026 | Indicaciones en Pantallas y Control de calidad (ADR-017 fase 3 parte 1, SUP-377): `pantallasARehacer`, `indicacionesDePantalla`, `paraVerificar`, IA-15 v3, IA-07 v3 e IA-12 v3 (§12.1). |
 | 1.11 | 03-12-2026 | IA revisora de las indicaciones (ADR-017 fase 2, SUP-376): `verificarIndicaciones`, `VerificacionEtapa` y la opción `verificacionIA` de `crearGenerador` (§12.1). |
