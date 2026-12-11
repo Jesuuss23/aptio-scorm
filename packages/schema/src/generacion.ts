@@ -528,10 +528,11 @@ export function duracionLegible(ms: number): string {
 
 /**
  * Etapas cuya propuesta se puede corregir a mano al aprobarla, sin gastar otra ronda de IA: los textos del resumen, de
- * los objetivos y la estructura, y del guion. Los ids y la forma no cambian (las etapas siguientes y las indicaciones
- * los citan); para quitar, agregar o reordenar se usa «Rehacer con indicaciones».
+ * los objetivos y la estructura, del guion y, desde la HU-1823, los textos visibles de cada pantalla compuesta. Los ids
+ * y la forma no cambian (las etapas siguientes y las indicaciones los citan); para quitar, agregar o reordenar se usa
+ * «Rehacer con indicaciones».
  */
-export const ETAPAS_CON_EDICION: readonly Etapa[] = ['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION'];
+export const ETAPAS_CON_EDICION: readonly Etapa[] = ['RESUMEN_MATERIAL', 'OBJETIVOS_ESTRUCTURA', 'STORYBOARD_GUION', 'PANTALLAS'];
 export const MAX_EDICIONES = 300;
 export const LARGO_MAX_EDICION = 2000;
 export const LARGO_MAX_ACTA = 20000;
@@ -558,6 +559,35 @@ export interface CampoEditable {
 }
 
 type Editable = CampoEditable & { poner: (v: string) => void };
+
+/** HU-1823 · Campos de texto de una pantalla compuesta que se corrigen a mano, con el sufijo de su bloque en el curso. */
+const CAMPOS_TEXTO_PANTALLA = [
+  { campo: 'titulo', sufijo: 'titulo', etiqueta: 'Título', largoMax: 200, multilinea: false },
+  { campo: 'subtitulo', sufijo: 'subtitulo', etiqueta: 'Subtítulo', largoMax: 200, multilinea: false },
+  { campo: 'datoGrande', sufijo: 'dato-grande', etiqueta: 'Dato grande', largoMax: 200, multilinea: false },
+  { campo: 'texto', sufijo: 'texto', etiqueta: 'Texto', largoMax: LARGO_MAX_EDICION, multilinea: true },
+  { campo: 'burbuja', sufijo: 'burbuja', etiqueta: 'Burbuja del personaje', largoMax: LARGO_MAX_EDICION, multilinea: true },
+  { campo: 'dato', sufijo: 'dato', etiqueta: 'Dato destacado', largoMax: LARGO_MAX_EDICION, multilinea: true },
+] as const satisfies readonly { campo: keyof CamposPantalla; sufijo: string; etiqueta: string; largoMax: number; multilinea: boolean }[];
+
+/** Texto de un ítem de lista tal como lo muestra el bloque del curso (igual que `bloquesDe` del worker). */
+export const lineaItemPantalla = (it: { titulo: string; texto?: string }) =>
+  it.texto ? `${it.titulo}${/^\p{Ll}/u.test(it.texto) ? ' ' : ': '}${it.texto}` : it.titulo;
+
+/**
+ * HU-1823 · El bloque de texto del curso que muestra un campo corregido de la etapa PANTALLAS, con su texto nuevo. Los
+ * ids de bloque son `<pantalla>-<sufijo>` (ver `bloquesDe` del worker); un ítem es `<pantalla>-item-<n>`.
+ */
+export function bloqueDeCampoPantalla(p: Pick<PantallaCompuesta, 'id' | 'campos'>, campo: string): { bloqueId: string; texto: string } | null {
+  const fijo = CAMPOS_TEXTO_PANTALLA.find((c) => c.campo === campo);
+  if (fijo) {
+    const valor = p.campos[fijo.campo];
+    return typeof valor === 'string' && valor.trim() ? { bloqueId: `${p.id}-${fijo.sufijo}`, texto: valor.trim() } : null;
+  }
+  const m = /^item-(\d+)-(titulo|texto)$/.exec(campo);
+  const item = m ? p.campos.items?.[Number(m[1]) - 1] : undefined;
+  return item ? { bloqueId: `${p.id}-item-${m![1]}`, texto: lineaItemPantalla(item).trim() } : null;
+}
 
 const NOMBRE_CAMPO_GUION: Record<string, string> = {
   titulo: 'Título', textoPantalla: 'Texto en pantalla', narracion: 'Narración', visual: 'Visual', consigna: 'Consigna de la actividad', notas: 'Notas',
@@ -613,6 +643,21 @@ function editables(etapa: Etapa, datos: unknown): Editable[] {
         }
         campo('notas', { opcional: true });
       }
+    }
+  } else if (etapa === 'PANTALLAS') {
+    // HU-1823 · Solo los textos visibles que ya tienen contenido: la actividad se corrige en el editor (HU-1814).
+    const d = datos as PantallasCurso;
+    for (const p of d.pantallas ?? []) {
+      const grupo = `${p.id} · ${p.titulo}`;
+      for (const c of CAMPOS_TEXTO_PANTALLA) {
+        const valor = p.campos?.[c.campo];
+        if (typeof valor !== 'string' || !valor.trim()) continue;
+        agregar({ id: p.id, campo: c.campo, grupo, etiqueta: `${p.id} · ${c.etiqueta}`, valor, largoMax: c.largoMax, multilinea: c.multilinea, poner: (v) => { p.campos[c.campo] = v; } });
+      }
+      (p.campos?.items ?? []).forEach((it, i) => {
+        agregar({ id: p.id, campo: `item-${i + 1}-titulo`, grupo, etiqueta: `${p.id} · Ítem ${i + 1}`, valor: it.titulo, largoMax: 200, multilinea: false, poner: (v) => { it.titulo = v; } });
+        if (it.texto?.trim()) agregar({ id: p.id, campo: `item-${i + 1}-texto`, grupo, etiqueta: `${p.id} · Ítem ${i + 1} · detalle`, valor: it.texto, poner: (v) => { it.texto = v; } });
+      });
     }
   }
   return salida;

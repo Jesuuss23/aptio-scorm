@@ -1,6 +1,6 @@
 // ADR-017 · fase 3, parte 2: corregir a mano los textos de las etapas 1 a 3 al aprobarlas.
 import { describe, expect, it } from 'vitest';
-import { aplicarEdiciones, camposEditables, type EstructuraCurso, type GuionCurso, type ResumenMaterial } from '../src/generacion.js';
+import { aplicarEdiciones, bloqueDeCampoPantalla, camposEditables, type EstructuraCurso, type GuionCurso, type PantallasCurso, type ResumenMaterial } from '../src/generacion.js';
 
 const resumen: ResumenMaterial = {
   tema: null, documentos: [], metaMinutos: null, minutosEstimados: null, observaciones: [],
@@ -29,6 +29,7 @@ describe('edición directa al aprobar (fase 3, parte 2)', () => {
     expect(camposEditables('OBJETIVOS_ESTRUCTURA', estructura).map((c) => `${c.id}|${c.campo}`)).toEqual(['O1|texto', 'O1|verbo', 'M1|tituloModulo', 'C1|tituloCapsula', 'p01|proposito']);
     expect(camposEditables('STORYBOARD_GUION', guion).map((c) => c.campo)).toEqual(['titulo', 'textoPantalla', 'narracion', 'visual', 'consigna', 'notas']);
     expect(camposEditables('PANTALLAS', {})).toEqual([]);
+    expect(camposEditables('VOZ_ES', { pantallas: [] })).toEqual([]);
   });
 
   it('aplica sobre una copia, ignora lo que no cambia y deja igual los ids', () => {
@@ -70,6 +71,57 @@ describe('edición directa al aprobar (fase 3, parte 2)', () => {
     ]);
     expect(aplicarEdiciones('STORYBOARD_GUION', guion, [{ id: 'p02', campo: 'titulo', valor: 'x'.repeat(201) }]).errores).toEqual(['«p02 · Título»: hasta 200 caracteres']);
     expect(aplicarEdiciones('STORYBOARD_GUION', guion, [{ id: 'p02', campo: 'notas', valor: '' }]).errores).toEqual([]);
-    expect(aplicarEdiciones('PANTALLAS', {}, [{ id: 'p01', campo: 'titulo', valor: 'x' }]).errores).toEqual(['«Pantallas con el kit» no se corrige a mano al aprobar']);
+    expect(aplicarEdiciones('PANTALLAS', {}, [{ id: 'p01', campo: 'titulo', valor: 'x' }]).errores).toEqual(['No hay un campo «titulo» en «p01» que se pueda corregir']);
+    expect(aplicarEdiciones('VOZ_ES', {}, [{ id: 'p01', campo: 'titulo', valor: 'x' }]).errores).toEqual(['«Voz en español» no se corrige a mano al aprobar']);
+  });
+});
+
+// HU-1823 · Corregir los textos de la etapa Pantallas al aprobar, sin otra ronda de IA.
+const pantallas: PantallasCurso = {
+  total: 1, kit: { nombre: 'Base', paleta: {} as PantallasCurso['kit']['paleta'], tipografias: { titulos: 'Inter', textos: 'Inter' }, personaje: null },
+  modelos: {}, advertencias: [], curso: { id: 'c1', version: 1 },
+  pantallas: [{
+    id: 'p04', orden: 4, capsulaId: 'C1', titulo: 'Las seis energías', disposicion: 'lista', fondo: 'fondo', pedidosImagen: [],
+    campos: { titulo: 'Seis energías', subtitulo: '', texto: 'Todas se bloquean', items: [{ titulo: 'Eléctrica', texto: 'tableros y motores' }, { titulo: 'Térmica' }] },
+  }],
+};
+
+describe('HU-1823 · corregir textos en Pantallas', () => {
+  it('lista solo los textos visibles con contenido, ítems incluidos', () => {
+    expect(camposEditables('PANTALLAS', pantallas).map((c) => `${c.id}|${c.campo}|${c.grupo}|${c.etiqueta}`)).toEqual([
+      'p04|titulo|p04 · Las seis energías|p04 · Título',
+      'p04|texto|p04 · Las seis energías|p04 · Texto',
+      'p04|item-1-titulo|p04 · Las seis energías|p04 · Ítem 1',
+      'p04|item-1-texto|p04 · Las seis energías|p04 · Ítem 1 · detalle',
+      'p04|item-2-titulo|p04 · Las seis energías|p04 · Ítem 2',
+    ]);
+  });
+
+  it('aplica sobre una copia y dice qué bloque del curso cambia', () => {
+    const r = aplicarEdiciones('PANTALLAS', pantallas, [
+      { id: 'p04', campo: 'titulo', valor: 'Las 6 energías peligrosas' },
+      { id: 'p04', campo: 'item-1-texto', valor: 'tableros, motores y bancos de baterías' },
+    ]);
+    expect(r.errores).toEqual([]);
+    const p = (r.datos as PantallasCurso).pantallas[0]!;
+    expect(p.campos.titulo).toBe('Las 6 energías peligrosas');
+    expect(pantallas.pantallas[0]!.campos.titulo).toBe('Seis energías');
+    expect(bloqueDeCampoPantalla(p, 'titulo')).toEqual({ bloqueId: 'p04-titulo', texto: 'Las 6 energías peligrosas' });
+    expect(bloqueDeCampoPantalla(p, 'item-1-texto')).toEqual({ bloqueId: 'p04-item-1', texto: 'Eléctrica tableros, motores y bancos de baterías' });
+    expect(bloqueDeCampoPantalla(p, 'item-2-titulo')).toEqual({ bloqueId: 'p04-item-2', texto: 'Térmica' });
+    expect(bloqueDeCampoPantalla(p, 'subtitulo')).toBeNull();
+    expect(bloqueDeCampoPantalla(p, 'item-9-titulo')).toBeNull();
+  });
+
+  it('no deja vaciar un texto ni corregir un campo vacío o la actividad', () => {
+    expect(aplicarEdiciones('PANTALLAS', pantallas, [
+      { id: 'p04', campo: 'texto', valor: ' ' },
+      { id: 'p04', campo: 'subtitulo', valor: 'Nuevo' },
+      { id: 'p04', campo: 'pregunta', valor: '¿Cuál?' },
+    ]).errores).toEqual([
+      '«p04 · Texto» no puede quedar vacío',
+      'No hay un campo «subtitulo» en «p04» que se pueda corregir',
+      'No hay un campo «pregunta» en «p04» que se pueda corregir',
+    ]);
   });
 });

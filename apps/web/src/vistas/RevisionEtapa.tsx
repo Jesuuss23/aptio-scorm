@@ -198,7 +198,7 @@ export function RevisionEtapa({ generacionId, etapa, puedeDecidir, alDecidir }: 
           {corrigiendo ? (
             <form className="correcciones-etapa" aria-label="Correcciones antes de aprobar"
               onSubmit={(ev) => { ev.preventDefault(); void decidir(() => api.aprobarEtapa(generacionId, etapa, ediciones), 'No se pudo aprobar'); }}>
-              <p className="sec">Corrige los textos y aprueba: las etapas siguientes usan la versión corregida. Para quitar, agregar o reordenar elementos, mejor rehaz la etapa con indicaciones.</p>
+              <p className="sec">Corrige los textos y aprueba: las etapas siguientes usan la versión corregida{etapa === 'PANTALLAS' ? ', y el curso guarda una versión nueva con los cambios' : ''}. Para quitar, agregar o reordenar elementos, mejor rehaz la etapa con indicaciones.{etapa === 'PANTALLAS' ? ' La actividad se corrige en el editor.' : ''}</p>
               {grupos.map((grupo) => {
                 const delGrupo = campos.filter((c) => c.grupo === grupo);
                 const cambiados = delGrupo.filter((c) => ediciones.some((e) => clave(e) === clave(c))).length;
