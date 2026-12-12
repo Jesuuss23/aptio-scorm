@@ -1,4 +1,4 @@
-// HU-1814 · Encuentra el bloque de actividad editable (quiz, verdadero o falso, decisión) de una pantalla.
+// HU-1814 · Encuentra el bloque de actividad editable (quiz, verdadero o falso, decisión, diálogo) de una pantalla.
 import { esActividadEditable, type TipoActividadEditable } from '@aptio/schema/actividad';
 import type { PantallaDoc } from '@aptio/schema/revision';
 import type { TextoI18n } from '../api';

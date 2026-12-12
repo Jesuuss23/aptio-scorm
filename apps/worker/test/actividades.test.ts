@@ -60,6 +60,30 @@ describe('reglas de las actividades', () => {
     expect(regla('p17', 'INT-08')(decision)).toEqual(['inicioId "p17-x" no es un nodo']);
   });
 
+  it('HU-1829 · el diálogo con el personaje: inicio y respuestas que llevan a nodos que existen', () => {
+    const dialogo = {
+      pantallaId: 'p09', tipo: 'INT-09', modo: 'formativa',
+      datos: {
+        inicioId: 'dl-1',
+        nodos: [
+          { id: 'dl-1', dice: { es: '¿Qué haces primero?' }, respuestas: [
+            { id: 'dl-1a', texto: { es: 'Avisar' }, reaccion: { es: 'Bien.' }, puntaje: 100, siguienteId: 'dl-2' },
+            { id: 'dl-1b', texto: { es: 'Nada' }, reaccion: { es: 'Ojo.' }, puntaje: 0, siguienteId: 'dl-9' },
+          ] },
+          { id: 'dl-2', dice: { es: '¿Y después?' }, respuestas: [
+            { id: 'dl-2a', texto: { es: 'Bloquear' }, reaccion: { es: 'Eso.' }, puntaje: 100 },
+            { id: 'dl-2b', texto: { es: 'Esperar' }, reaccion: { es: 'No.' }, puntaje: 20 },
+          ] },
+        ],
+      },
+    } as unknown as SalidaIa07;
+    expect(regla('p09', 'INT-09')(dialogo)).toEqual(['Respuestas que llevan a un nodo que no existe: dl-1b']);
+    (dialogo.datos.nodos as { respuestas: { siguienteId?: string }[] }[])[0]!.respuestas[1]!.siguienteId = 'dl-2';
+    expect(regla('p09', 'INT-09')(dialogo)).toEqual([]);
+    dialogo.datos.inicioId = 'dl-x';
+    expect(regla('p09', 'INT-09')(dialogo)).toEqual(['inicioId "dl-x" no es un nodo']);
+  });
+
   it('la exploración usa la escena de su pantalla y la salida pierde pantallaId y tipo', () => {
     const r = interaccionDe('p20', salida('p20'));
     expect(r).not.toHaveProperty('pantallaId');

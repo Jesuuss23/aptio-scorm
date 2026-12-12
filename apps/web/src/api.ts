@@ -1391,8 +1391,8 @@ export const api = {
   propuestaKit: (clienteId: string) => pedir<PropuestaKit>(`/clientes/${clienteId}/kit/propuesta`),
   descartarPropuestaKit: (clienteId: string) => pedir<void>(`/clientes/${clienteId}/kit/propuesta`, { method: 'DELETE' }),
   pantallasModelo: (clienteId: string) => pedir<PantallaModelo[]>(`/clientes/${clienteId}/kit/pantallas-modelo`),
-  /** HU-1814 · La actividad de una pantalla editada a mano (quiz, verdadero o falso y decisión). */
-  editarActividad: (cursoId: string, pantallaId: string, datos: { version: number; bloqueId: string; instruccion?: TextoI18n; datos: unknown }) =>
+  /** HU-1814 · La actividad de una pantalla editada a mano (quiz, verdadero o falso, decisión y diálogo); HU-1829 · `tipo` convierte la decisión en diálogo. */
+  editarActividad: (cursoId: string, pantallaId: string, datos: { version: number; bloqueId: string; instruccion?: TextoI18n; datos: unknown; tipo?: 'INT-09' }) =>
     pedir<{ version: number; estado?: string }>(`/cursos/${cursoId}/pantallas/${pantallaId}/actividad`, json(datos, 'PUT')),
   guardarPantallaModelo: (clienteId: string, datos: PantallaModeloEntrada, id?: string) =>
     id

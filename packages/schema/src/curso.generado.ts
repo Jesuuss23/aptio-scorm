@@ -58,7 +58,7 @@ export type Boca = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'X';
  * via the `definition` "interaccion".
  */
 export type Interaccion = {
-  tipo: 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08';
+  tipo: 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08' | 'INT-09';
   modo: 'formativa' | 'sumativa';
   peso?: number;
   instruccion?: TextoI18N;
@@ -2774,6 +2774,351 @@ export interface DatosDeslizar {
           retroalimentacion: TextoI18N;
         }
       ];
+}
+/**
+ * HU-1829 · INT-09 Diálogo con el personaje: el personaje dice algo, el participante elige qué responder y el personaje reacciona con un gesto. Puntaje = promedio del camino
+ *
+ * This interface was referenced by `CursoDeCapsulasEsquemaV0`'s JSON-Schema
+ * via the `definition` "datosDialogo".
+ */
+export interface DatosDialogo {
+  /**
+   * El bloque personaje de la pantalla que conversa; sin él, el primero
+   */
+  personajeId?: string;
+  /**
+   * El nombre del personaje en la conversación (el del kit); sin él, «Personaje»
+   */
+  nombre?: string;
+  inicioId: Id;
+  /**
+   * Como mucho 8 situaciones y 4 de profundidad (lo revisa validarCurso)
+   *
+   * @minItems 1
+   */
+  nodos: [
+    {
+      id: Id;
+      dice: TextoI18N1;
+      /**
+       * El gesto con que lo dice
+       */
+      gesto?:
+        | 'reposo'
+        | 'explicar'
+        | 'celebrar'
+        | 'pensar'
+        | 'advertir'
+        | 'saludar'
+        | 'senalar_izquierda'
+        | 'senalar_derecha'
+        | 'enumerar'
+        | 'asentir'
+        | 'negar'
+        | 'encogerse'
+        | 'mirar_pantalla';
+      /**
+       * @minItems 2
+       * @maxItems 3
+       */
+      respuestas:
+        | [
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            },
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            }
+          ]
+        | [
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            },
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            },
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            }
+          ];
+    },
+    ...{
+      id: Id;
+      dice: TextoI18N1;
+      /**
+       * El gesto con que lo dice
+       */
+      gesto?:
+        | 'reposo'
+        | 'explicar'
+        | 'celebrar'
+        | 'pensar'
+        | 'advertir'
+        | 'saludar'
+        | 'senalar_izquierda'
+        | 'senalar_derecha'
+        | 'enumerar'
+        | 'asentir'
+        | 'negar'
+        | 'encogerse'
+        | 'mirar_pantalla';
+      /**
+       * @minItems 2
+       * @maxItems 3
+       */
+      respuestas:
+        | [
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            },
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            }
+          ]
+        | [
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            },
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            },
+            {
+              id: Id;
+              texto: TextoI18N2;
+              reaccion: TextoI18N3;
+              /**
+               * El gesto con que reacciona
+               */
+              gesto?:
+                | 'reposo'
+                | 'explicar'
+                | 'celebrar'
+                | 'pensar'
+                | 'advertir'
+                | 'saludar'
+                | 'senalar_izquierda'
+                | 'senalar_derecha'
+                | 'enumerar'
+                | 'asentir'
+                | 'negar'
+                | 'encogerse'
+                | 'mirar_pantalla';
+              puntaje: number;
+              siguienteId?: Id;
+            }
+          ];
+    }[]
+  ];
+}
+/**
+ * Lo que dice el personaje
+ */
+export interface TextoI18N1 {
+  es?: string;
+  en?: string;
+}
+/**
+ * Lo que responde el participante
+ */
+export interface TextoI18N2 {
+  es?: string;
+  en?: string;
+}
+/**
+ * Lo que contesta el personaje a esa respuesta: por qué está bien o mal
+ */
+export interface TextoI18N3 {
+  es?: string;
+  en?: string;
 }
 /**
  * This interface was referenced by `CursoDeCapsulasEsquemaV0`'s JSON-Schema

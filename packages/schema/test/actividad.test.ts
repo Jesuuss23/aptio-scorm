@@ -1,6 +1,6 @@
 // HU-1814 (ADR-020, SUP-384) · Reglas de la actividad editada a mano y marcado de lo revisado.
 import { describe, expect, it } from 'vitest';
-import { type DatosDecision, type DatosQuiz, erroresActividad, esActividadEditable, idNuevo, marcarRevisadas } from '../src/actividad.js';
+import { type DatosDecision, type DatosQuiz, decisionADialogo, erroresActividad, esActividadEditable, idNuevo, marcarRevisadas } from '../src/actividad.js';
 
 const pregunta = (id: string, extra: object = {}) => ({
   id, enunciado: { es: '¿Qué se hace primero?' }, opciones: [{ id: 'a', contenido: { texto: { es: 'Avisar' } }, correcta: true }, { id: 'b', contenido: { texto: { es: 'Cortar' } }, correcta: false }],
@@ -8,8 +8,8 @@ const pregunta = (id: string, extra: object = {}) => ({
 });
 
 describe('actividad editable', () => {
-  it('solo el quiz, verdadero o falso y la decisión tienen formulario', () => {
-    expect(['INT-05', 'INT-07', 'INT-08'].every(esActividadEditable)).toBe(true);
+  it('solo el quiz, verdadero o falso, la decisión y el diálogo tienen formulario', () => {
+    expect(['INT-05', 'INT-07', 'INT-08', 'INT-09'].every(esActividadEditable)).toBe(true);
     expect(esActividadEditable('INT-01')).toBe(false);
     expect(erroresActividad('INT-01', {})).toEqual(['Esta actividad todavía no se edita con formulario']);
   });
@@ -41,6 +41,32 @@ describe('actividad editable', () => {
     };
     expect(erroresActividad('INT-08', decision)).toEqual(['La opción 2 de la situación 1 lleva a una situación que no existe']);
     expect(erroresActividad('INT-08', { ...decision, inicioId: 'zz' })[0]).toBe('La decisión no tiene situación de inicio');
+  });
+
+  it('HU-1829 · la decisión se convierte en diálogo: la situación es lo que dice el personaje y la consecuencia, su reacción', () => {
+    const decision: DatosDecision = {
+      inicioId: 'n1',
+      nodos: [
+        { id: 'n1', situacion: { es: 'Llega un técnico' }, opciones: [{ id: 'o1', texto: { es: 'Bloquear' }, consecuencia: { es: 'Bien' }, puntaje: 100, siguienteId: 'n2' }, { id: 'o2', texto: { es: 'Seguir' }, consecuencia: { es: 'Riesgo' }, puntaje: 0, recursoId: 'img' }] },
+        { id: 'n2', situacion: { es: '¿Y ahora?' }, opciones: [{ id: 'o3', texto: { es: 'Probar' }, consecuencia: { es: 'Eso' }, puntaje: 100 }, { id: 'o4', texto: { es: 'Irse' }, consecuencia: { es: 'No' }, puntaje: 0 }] },
+      ],
+    };
+    const dialogo = decisionADialogo(decision, 'p-ana');
+    expect(dialogo).toEqual({
+      personajeId: 'p-ana', inicioId: 'n1',
+      nodos: [
+        { id: 'n1', dice: { es: 'Llega un técnico' }, respuestas: [{ id: 'o1', texto: { es: 'Bloquear' }, reaccion: { es: 'Bien' }, puntaje: 100, siguienteId: 'n2' }, { id: 'o2', texto: { es: 'Seguir' }, reaccion: { es: 'Riesgo' }, puntaje: 0 }] },
+        { id: 'n2', dice: { es: '¿Y ahora?' }, respuestas: [{ id: 'o3', texto: { es: 'Probar' }, reaccion: { es: 'Eso' }, puntaje: 100 }, { id: 'o4', texto: { es: 'Irse' }, reaccion: { es: 'No' }, puntaje: 0 }] },
+      ],
+    });
+    expect(erroresActividad('INT-09', dialogo)).toEqual([]);
+    dialogo.nodos[0]!.respuestas[1]!.reaccion = { es: '' };
+    dialogo.nodos[1]!.respuestas[0]!.siguienteId = 'n9';
+    expect(erroresActividad('INT-09', dialogo)).toEqual([
+      'Falta la reacción a la respuesta 2 del turno 1',
+      'La respuesta 1 del turno 2 lleva a un turno que no existe',
+    ]);
+    expect(erroresActividad('INT-09', { ...dialogo, inicioId: 'zz' })[0]).toBe('El diálogo no tiene un primer turno');
   });
 
   it('las preguntas que cambiaron quedan revisadas por una persona; las demás conservan su origen', () => {

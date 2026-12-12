@@ -17,7 +17,8 @@
         "INT-05",
         "INT-06",
         "INT-07",
-        "INT-08"
+        "INT-08",
+        "INT-09"
       ]
     },
     "modo": {
@@ -168,6 +169,22 @@
         "properties": {
           "datos": {
             "$ref": "https://aulaseducativas.local/esquemas/curso/v0.json#/$defs/datosDecision"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "INT-09"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "datos": {
+            "$ref": "https://aulaseducativas.local/esquemas/curso/v0.json#/$defs/datosDialogo"
           }
         }
       }

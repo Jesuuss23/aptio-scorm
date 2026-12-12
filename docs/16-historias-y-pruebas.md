@@ -2546,6 +2546,54 @@ Pruebas de lógica: la salida grabada pasa el esquema y las reglas, los segundos
 
 Subtareas sugeridas: IA (prompt IA-23 y caso LOTO), Worker, Backend, Reproductor, Frontend.
 
+### HU-1829 · Diálogo con el personaje (INT-09)
+
+Como diseñador instruccional, quiero que el participante converse con el personaje de la pantalla, eligiendo qué responderle y viendo cómo reacciona, para practicar conversaciones difíciles (corregir a un compañero, atender a un cliente) y no solo decisiones sueltas.
+
+**CP-189 · Conversar con Ana con el dedo y el ratón**
+
+```gherkin
+Dado un curso con el diálogo de Ana (dos turnos, la pantalla con Ana articulada)
+Cuando el participante abre la pantalla
+Entonces Ana dice el primer turno y advierte, y debajo están las respuestas en el grupo «¿Qué le respondes?»
+Cuando toca una respuesta floja
+Entonces aparece su respuesta («Tú») y la reacción de Ana marcada como floja, Ana niega y el foco va a «Continuar»
+Cuando continúa
+Entonces el foco va a lo que Ana dice ahora y Ana piensa
+Cuando elige con el ratón la respuesta buena
+Entonces la reacción se marca como buena y Ana celebra
+Y al ver el resultado (50, el promedio del camino) Ana se encoge de hombros y el foco va al resultado
+Y «Intentar de nuevo» vuelve al primer turno con el foco en lo que dice Ana
+```
+
+**CP-190 · El diálogo sumativo reporta la nota en SCORM 1.2, solo con teclado**
+
+```gherkin
+Dado el paquete SCORM 1.2 con el diálogo de Ana como actividad sumativa, dentro del LMS de prueba
+Cuando el participante responde con Enter y continúa con Espacio, eligiendo las mejores respuestas
+Entonces el foco llega al resultado
+Y el LMS recibe cmi.core.score.raw 100 (mín. 0, máx. 100) y cmi.core.lesson_status passed
+```
+
+**CP-191 · Convertir una decisión en diálogo en el editor**
+
+```gherkin
+Dado p17 de LOTO con su decisión con consecuencias y sin personaje
+Cuando el diseñador abre «Editar la actividad»
+Entonces no se ofrece «Convertir en diálogo»
+Dado p17 con Ana en la pantalla
+Cuando pulsa «Convertir en diálogo»
+Entonces el formulario pasa a «Diálogo con el personaje»: cada situación es lo que dice el personaje y cada consecuencia, su reacción
+Y elige los gestos del turno y de la reacción; sin una reacción no se guarda («Falta la reacción a la respuesta 1 del turno 1»)
+Y el formulario pasa axe WCAG 2.2 A/AA sin violaciones
+Y al guardar se envía tipo INT-09 con el personaje de la pantalla y la pantalla vuelve a borrador
+Y la API responde 422 SIN_PERSONAJE si la pantalla no tiene personaje y CONVERSION_NO_PERMITIDA si la actividad no es una decisión
+```
+
+Pruebas de lógica: el esquema del curso acepta el diálogo en una pantalla con personaje y las reglas rechazan el que no tiene personaje, el personaje de otra pantalla, los nodos que no existen, las vueltas y los que pasan de 8 nodos o 4 de profundidad (`packages/schema/test/dialogo.test.ts`); la conversión desde la decisión y los errores del formulario (`packages/schema/test/actividad.test.ts`); el flujo, el puntaje, los gestos, «reducir movimiento», el inglés y sin personaje articulado (`packages/player/test/dialogo.test.ts`); el foco (`packages/player/test/foco.test.ts`); la ficha de IA-07 (`apps/worker/test/actividades.test.ts`); la API (`apps/api/test/actividad.e2e.test.ts`). El catálogo completo pasa por teclado y axe en `apps/web/e2e/accesibilidad.spec.ts` (CP-101, ahora 9 interacciones).
+
+Subtareas sugeridas: Esquema, Reproductor, Frontend (editor), Backend, IA (ficha de IA-07).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

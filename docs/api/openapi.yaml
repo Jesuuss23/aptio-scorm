@@ -5630,6 +5630,8 @@ paths:
         auditoría (`ACTIVIDAD_EDITADA`). El revisor del cliente edita solo si su cliente lo permite
         (`revisorEditaActividad`). 403 EDICION_NO_HABILITADA; 409 VERSION_CAMBIO; 422 BLOQUE_NO_EXISTE,
         ACTIVIDAD_NO_EDITABLE (otras actividades), ACTIVIDAD_NO_VALIDA o CURSO_NO_VALIDO.
+        HU-1829 · Con `tipo` INT-09 la decisión (INT-08) se convierte en diálogo con el personaje; 422
+        SIN_PERSONAJE si la pantalla no tiene personaje y CONVERSION_NO_PERMITIDA si la actividad no es una decisión.
       parameters:
       - name: cursoId
         in: path
@@ -13439,8 +13441,15 @@ components:
           additionalProperties: true
           description: >-
             Los datos completos de la actividad con la forma del esquema del curso según su tipo: INT-05 (preguntas con
-            enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones) o INT-08 (situaciones y opciones).
-            El tipo y el modo no cambian.
+            enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones), INT-08 (situaciones y opciones)
+            o INT-09 (turnos del personaje con respuestas, reacciones y gestos). El modo no cambia; el tipo, solo con `tipo`.
+        tipo:
+          type: string
+          enum:
+          - INT-09
+          description: >-
+            HU-1829 · Convierte la decisión con consecuencias (INT-08) en diálogo con el personaje (INT-09). Solo en
+            una pantalla con personaje; los datos ya vienen con la forma del diálogo.
     ExtraerKitSolicitud:
       type: object
       required:

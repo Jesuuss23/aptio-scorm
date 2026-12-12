@@ -389,7 +389,8 @@ export class CursosService {
 
   /**
    * HU-1814 (ADR-020, SUP-384) · La actividad de una pantalla editada a mano: enunciado, opciones, respuesta correcta y
-   * retroalimentación (quiz, verdadero o falso y decisión). El tipo y el modo no cambian; el esquema del curso la valida
+   * retroalimentación (quiz, verdadero o falso, decisión y diálogo). El modo no cambia y el tipo solo de decisión a diálogo
+   * (HU-1829); el esquema del curso la valida
    * al guardar. La pantalla vuelve a borrador, las preguntas tocadas quedan revisadas por una persona y queda en la
    * auditoría. El revisor del cliente edita solo si su cliente lo permite (`revisorEditaActividad`).
    */
@@ -407,6 +408,13 @@ export class CursosService {
       if (!b || b.tipo !== 'interaccion' || !interaccion) throw new UnprocessableEntityException({ codigo: 'BLOQUE_NO_EXISTE', mensaje: `La pantalla no tiene la actividad «${dto.bloqueId}»` });
       tipo = interaccion.tipo;
       if (!esActividadEditable(tipo)) throw new UnprocessableEntityException({ codigo: 'ACTIVIDAD_NO_EDITABLE', mensaje: 'Esta actividad todavía no se edita con formulario: cámbiala en Revisión con la IA' });
+      // HU-1829 · La decisión se convierte en diálogo con el personaje; el esquema del curso pide el personaje en la pantalla.
+      if (dto.tipo && dto.tipo !== tipo) {
+        if (!(tipo === 'INT-08' && dto.tipo === 'INT-09')) throw new UnprocessableEntityException({ codigo: 'CONVERSION_NO_PERMITIDA', mensaje: 'Solo una decisión con consecuencias se convierte en diálogo' });
+        if (!(p.bloques as Bloque[]).some((x) => x.tipo === 'personaje')) throw new UnprocessableEntityException({ codigo: 'SIN_PERSONAJE', mensaje: 'Para convertirla en diálogo, la pantalla necesita un personaje' });
+        tipo = dto.tipo;
+        interaccion.tipo = tipo;
+      }
       const instruccion = dto.instruccion ? limpio(dto.instruccion) : undefined;
       const errores = erroresActividad(tipo, dto.datos, dto.instruccion ? (instruccion ?? {}) : undefined);
       if (errores.length) throw new UnprocessableEntityException({ codigo: 'ACTIVIDAD_NO_VALIDA', mensaje: errores[0], detalles: errores.slice(0, 10).map((mensaje) => ({ mensaje })) });

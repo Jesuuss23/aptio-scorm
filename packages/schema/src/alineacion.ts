@@ -24,7 +24,7 @@ export const NIVEL_DISPOSICION: Record<string, NivelBloom> = {
 };
 /** La disposición de una interacción, para las pantallas sin `disposicion`. */
 const DISPOSICION_INTERACCION: Record<string, string> = {
-  'INT-01': 'memoria', 'INT-02': 'clasificar', 'INT-03': 'ordenar', 'INT-04': 'lista', 'INT-05': 'quiz', 'INT-06': 'hotspot', 'INT-07': 'vf', 'INT-08': 'decision',
+  'INT-01': 'memoria', 'INT-02': 'clasificar', 'INT-03': 'ordenar', 'INT-04': 'lista', 'INT-05': 'quiz', 'INT-06': 'hotspot', 'INT-07': 'vf', 'INT-08': 'decision', 'INT-09': 'decision',
 };
 const NIVEL_POR_OMISION: NivelBloom = 'comprender';
 

@@ -1,11 +1,13 @@
 // HU-1814 (ADR-020, SUP-384) · Editar la actividad de una pantalla a mano: el quiz (enunciado, opciones, respuesta
 // correcta y retroalimentación), verdadero o falso (afirmaciones) y la decisión (situaciones, opciones, consecuencias y
-// puntaje). Se usa en el editor y en Revisión (también por el revisor del cliente si su cliente lo permite). Guardar
-// valida antes de enviar; la pantalla vuelve a borrador.
+// puntaje) y el diálogo con el personaje (HU-1829: lo que dice, las respuestas, sus reacciones y gestos; una decisión en
+// una pantalla con personaje se convierte en diálogo). Se usa en el editor y en Revisión (también por el revisor del
+// cliente si su cliente lo permite). Guardar valida antes de enviar; la pantalla vuelve a borrador.
 import {
-  type DatosDecision, type DatosDeslizar, type DatosQuiz, erroresActividad, idNuevo, LARGO_MAX_TEXTO_ACTIVIDAD, NOMBRE_ACTIVIDAD,
-  type PreguntaActividad,
+  type DatosDecision, type DatosDeslizar, type DatosDialogo, type DatosQuiz, decisionADialogo, erroresActividad, idNuevo, LARGO_MAX_TEXTO_ACTIVIDAD,
+  NOMBRE_ACTIVIDAD, type PreguntaActividad, type TipoActividadEditable,
 } from '@aptio/schema/actividad';
+import { GESTOS_CATALOGO, NOMBRE_GESTO } from '@aptio/schema/gestos';
 import type { PantallaDoc } from '@aptio/schema/revision';
 import { useState } from 'react';
 import { api, ErrorApi } from '../api';
@@ -24,9 +26,13 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
   const [datos, setDatos] = useState<unknown>(() => structuredClone(actividad?.interaccion.datos ?? null));
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // HU-1829 · La decisión convertida en diálogo se guarda con su tipo nuevo.
+  const [convertida, setConvertida] = useState(false);
   if (!actividad) return null;
-  const { tipo } = actividad;
+  const tipo: TipoActividadEditable = convertida ? 'INT-09' : actividad.tipo;
   const sumativa = actividad.interaccion.modo === 'sumativa';
+  const personajes = (pantalla.bloques as { id: string; tipo: string; nombre?: string }[]).filter((b) => b.tipo === 'personaje');
+  const nombre = (datos as DatosDialogo | null)?.nombre || 'el personaje';
 
   const cambiar = (f: (d: never) => void) => {
     const d = structuredClone(datos) as never;
@@ -41,7 +47,7 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
     setOcupado(true);
     setError('');
     try {
-      await api.editarActividad(cursoId, pantalla.id, { version, bloqueId: actividad!.bloqueId, ...(conInstruccion ? { instruccion: conInstruccion } : {}), datos });
+      await api.editarActividad(cursoId, pantalla.id, { version, bloqueId: actividad!.bloqueId, ...(conInstruccion ? { instruccion: conInstruccion } : {}), ...(convertida ? { tipo: 'INT-09' as const } : {}), datos });
       await alGuardar('Actividad guardada: la pantalla vuelve a borrador para revisarla.');
     } catch (e) {
       setError(e instanceof ErrorApi ? e.message : 'No se pudo guardar la actividad');
@@ -54,6 +60,15 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
     <label className="campo">
       {etiqueta}
       <textarea rows={filas} maxLength={LARGO_MAX_TEXTO_ACTIVIDAD} value={valor ?? ''} onChange={(e) => alCambiar(e.target.value)} />
+    </label>
+  );
+  const gesto = (etiqueta: string, valor: string | undefined, alCambiar: (v: string | undefined) => void) => (
+    <label className="campo">
+      {etiqueta}
+      <select value={valor ?? ''} onChange={(e) => alCambiar(e.target.value || undefined)}>
+        <option value="">Automático</option>
+        {GESTOS_CATALOGO.map((g) => <option key={g} value={g}>{NOMBRE_GESTO[g]}</option>)}
+      </select>
     </label>
   );
 
@@ -163,10 +178,45 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
         ))
       ) : null}
 
+      {tipo === 'INT-08' && personajes.length && !sumativa ? (
+        <div className="nota">
+          <p>La pantalla tiene un personaje: la decisión puede ser una conversación con él, con sus reacciones y gestos.</p>
+          <button type="button" className="boton" onClick={() => { setDatos(decisionADialogo(datos as DatosDecision, personajes[0]!.id)); setConvertida(true); setError(''); }}>
+            Convertir en diálogo
+          </button>
+        </div>
+      ) : null}
+
+      {tipo === 'INT-09' ? (
+        <>
+          {convertida ? <p className="nota" role="status">Convertida en diálogo: guarda para aplicarlo o descarta los cambios para volver a la decisión.</p> : null}
+          {(datos as DatosDialogo).nodos.map((n, i) => (
+            <fieldset key={n.id} className="grupo-actividad">
+              <legend>Turno {i + 1}</legend>
+              {texto(`Lo que dice ${nombre}`, n.dice.es, (v) => cambiar((d: DatosDialogo) => { d.nodos[i]!.dice = { ...d.nodos[i]!.dice, es: v }; }), 3)}
+              {gesto(`Gesto al decirlo`, n.gesto, (v) => cambiar((d: DatosDialogo) => { if (v) d.nodos[i]!.gesto = v; else delete d.nodos[i]!.gesto; }))}
+              {n.respuestas.map((r, j) => (
+                <fieldset key={r.id} className="grupo-actividad">
+                  <legend>Respuesta {j + 1} del turno {i + 1}</legend>
+                  {texto('Lo que responde el participante', r.texto.es, (v) => cambiar((d: DatosDialogo) => { d.nodos[i]!.respuestas[j]!.texto = { ...d.nodos[i]!.respuestas[j]!.texto, es: v }; }))}
+                  {texto(`Cómo reacciona ${nombre}`, r.reaccion.es, (v) => cambiar((d: DatosDialogo) => { d.nodos[i]!.respuestas[j]!.reaccion = { ...d.nodos[i]!.respuestas[j]!.reaccion, es: v }; }))}
+                  {gesto('Gesto de la reacción', r.gesto, (v) => cambiar((d: DatosDialogo) => { if (v) d.nodos[i]!.respuestas[j]!.gesto = v; else delete d.nodos[i]!.respuestas[j]!.gesto; }))}
+                  <label className="campo">
+                    Puntaje (0 a 100)
+                    <input type="number" min={0} max={100} value={r.puntaje}
+                      onChange={(e) => cambiar((d: DatosDialogo) => { d.nodos[i]!.respuestas[j]!.puntaje = Math.max(0, Math.min(100, Number(e.target.value) || 0)); })} />
+                  </label>
+                </fieldset>
+              ))}
+            </fieldset>
+          ))}
+        </>
+      ) : null}
+
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       <div className="acciones-form">
         <button className="boton primario" type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar la actividad'}</button>
-        <button className="boton" type="button" disabled={ocupado} onClick={() => { setDatos(structuredClone(actividad.interaccion.datos)); setInstruccion(actividad.interaccion.instruccion?.es ?? ''); setError(''); }}>
+        <button className="boton" type="button" disabled={ocupado} onClick={() => { setDatos(structuredClone(actividad.interaccion.datos)); setConvertida(false); setInstruccion(actividad.interaccion.instruccion?.es ?? ''); setError(''); }}>
           Descartar cambios
         </button>
       </div>

@@ -259,6 +259,8 @@ export interface OpcionesSimulacion {
   conIlustraciones?: boolean;
   /** HU-1814 · El cliente de prueba deja que su revisor edite la actividad. */
   revisorEditaActividad?: boolean;
+  /** HU-1829 · Ana está en la pantalla de la decisión (p17), para convertirla en diálogo. */
+  anaEnDecision?: boolean;
   /** HU-0703 · Narraciones «Por regenerar» (p. ej. las 4 con «pasos», SUP-36) hasta que se regeneran. */
   porRegenerar?: string[];
   /** HU-0503 · Cómo termina la cascada tras corregir una narración: avanza una etapa por consulta, o la voz falla. */
@@ -551,7 +553,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -783,6 +785,11 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const limpiezaSim: { estado: 'procesando' | 'listo' | null; consultas: number } = { estado: null, consultas: 0 };
   // El curso del proyecto con pantallas: CP-047 lo muestra tomado del «Manual» del cliente y 3 pantallas tienen observaciones.
   const revision = { version: 1, documento: cursoTraducido ? traducirLoto(cursoLoto()) : cursoLoto(), observaciones: OBSERVACIONES.map((o) => ({ ...o })) };
+  if (anaEnDecision) {
+    const pantallas = pantallasDe(revision.documento as unknown as CursoDoc);
+    const ana = pantallas.find((x) => x.id === 'p09')!.bloques.find((b) => b.tipo === 'personaje')!;
+    pantallas.find((x) => x.id === 'p17')!.bloques.push({ ...structuredClone(ana), id: 'p17-ana' });
+  }
   if (retoquesP05) {
     const p05 = pantallasDe(revision.documento as unknown as CursoDoc).find((x) => x.id === 'p05')!;
     Object.assign(p05, structuredClone(RETOQUES_P05));
@@ -2294,10 +2301,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (limpiezaSim.estado !== 'listo') Object.assign(limpiezaSim, { estado: 'procesando', consultas: 0 });
       return responder(202, { estado: limpiezaSim.estado });
     }
-    // HU-1814 · La actividad editada a mano (quiz, verdadero o falso y decisión).
+    // HU-1814 · La actividad editada a mano (quiz, verdadero o falso, decisión y diálogo); HU-1829 · `tipo` la convierte en diálogo.
     const deActividad = ruta.match(new RegExp(`^/cursos/${CURSO_ID}/pantallas/(p\\d+)/actividad$`));
     if (deActividad && req.method() === 'PUT') {
-      const datos = req.postDataJSON() as { version: number; bloqueId: string; instruccion?: { es?: string }; datos: unknown };
+      const datos = req.postDataJSON() as { version: number; bloqueId: string; instruccion?: { es?: string }; datos: unknown; tipo?: string };
       if (rol === 'REVISOR_CLIENTE' && !(clientes.find((c) => c.id === CLIENTE_ID) as { revisorEditaActividad?: boolean } | undefined)?.revisorEditaActividad) {
         return responder(403, { codigo: 'EDICION_NO_HABILITADA', mensaje: 'Tu organización todavía no habilitó que edites la evaluación: pídeselo a tu contacto' });
       }
@@ -2305,10 +2312,15 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const p = pantallasSim().find((x) => x.id === deActividad[1]) as unknown as { estado: string; bloques: { id: string; tipo: string; interaccion?: { tipo: string; instruccion?: unknown; datos: unknown } }[] };
       const b = p?.bloques.find((x) => x.id === datos.bloqueId && x.tipo === 'interaccion');
       if (!b?.interaccion) return responder(422, { codigo: 'BLOQUE_NO_EXISTE', mensaje: 'La pantalla no tiene esa actividad' });
-      const errores = erroresActividad(b.interaccion.tipo, datos.datos, datos.instruccion);
+      if (datos.tipo && datos.tipo !== b.interaccion.tipo) {
+        if (b.interaccion.tipo !== 'INT-08' || datos.tipo !== 'INT-09') return responder(422, { codigo: 'CONVERSION_NO_PERMITIDA', mensaje: 'Solo una decisión con consecuencias se convierte en diálogo' });
+        if (!p.bloques.some((x) => x.tipo === 'personaje')) return responder(422, { codigo: 'SIN_PERSONAJE', mensaje: 'Para convertirla en diálogo, la pantalla necesita un personaje' });
+      }
+      const errores = erroresActividad(datos.tipo ?? b.interaccion.tipo, datos.datos, datos.instruccion);
       if (errores.length) return responder(422, { codigo: 'ACTIVIDAD_NO_VALIDA', mensaje: errores[0], detalles: errores.map((m) => ({ mensaje: m })) });
       historial.set(revision.version, structuredClone(revision.documento));
       b.interaccion.datos = datos.datos;
+      if (datos.tipo) b.interaccion.tipo = datos.tipo;
       if (datos.instruccion) b.interaccion.instruccion = datos.instruccion;
       p.estado = 'borrador';
       actividadesEditadas.push({ pantallaId: deActividad[1]!, ...datos });

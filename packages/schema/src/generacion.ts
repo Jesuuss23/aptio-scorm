@@ -397,7 +397,7 @@ export function advertenciasDeLongitud(pantallas: Pick<PantallaGuion, 'id' | 'te
 /** Disposición que corresponde a cada actividad del catálogo (IA-15 v2). Las tarjetas (INT-04) van en una lista. */
 export const DISPOSICION_DE_ACTIVIDAD: Record<string, Disposicion> = {
   'INT-01': 'memoria', 'INT-02': 'clasificar', 'INT-03': 'ordenar', 'INT-04': 'lista', 'INT-05': 'quiz',
-  'INT-06': 'hotspot', 'INT-07': 'vf', 'INT-08': 'decision',
+  'INT-06': 'hotspot', 'INT-07': 'vf', 'INT-08': 'decision', 'INT-09': 'decision',
 };
 /** Disposiciones que solo tienen sentido con los datos de una actividad (los da IA-07). */
 export const DISPOSICIONES_DE_JUEGO: readonly Disposicion[] = ['memoria', 'clasificar', 'ordenar', 'hotspot'];

@@ -3,6 +3,7 @@ import { clasificar } from './clasificar.ts';
 import type { Actividad } from './comun.ts';
 import { decision } from './decision.ts';
 import { deslizar } from './deslizar.ts';
+import { dialogo } from './dialogo.ts';
 import { exploracion } from './exploracion.ts';
 import { memoria } from './memoria.ts';
 import { ordenar } from './ordenar.ts';
@@ -19,6 +20,7 @@ export const ACTIVIDADES: Record<TipoInteraccion, Actividad> = {
   'INT-06': exploracion,
   'INT-07': deslizar,
   'INT-08': decision,
+  'INT-09': dialogo,
 };
 
 export type { ContextoActividad } from './comun.ts';

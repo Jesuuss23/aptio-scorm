@@ -122,6 +122,7 @@ function sinRetroalimentacion(i: { tipo: string; datos: Record<string, unknown> 
     case 'INT-02': return lista(d.elementos).length > 0 && lista(d.elementos).every((e) => texto(e.retroalimentacion));
     case 'INT-07': return lista(d.afirmaciones).length > 0 && lista(d.afirmaciones).every((a) => texto(a.retroalimentacion));
     case 'INT-08': return lista(d.nodos).some((n) => lista(n.opciones).some((o) => texto(o.consecuencia)));
+    case 'INT-09': return lista(d.nodos).some((n) => lista(n.respuestas).some((r) => texto(r.reaccion)));
     default: return false;
   }
 }

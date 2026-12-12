@@ -1,14 +1,14 @@
 // HU-1814 (ADR-020, SUP-384) · La actividad de una pantalla se edita a mano: enunciado, opciones, respuesta correcta y
 // retroalimentación. El esquema del curso valida la forma al guardar; aquí van las reglas que el esquema no dice con
-// palabras claras (textos vacíos, una sola correcta en selección única, decisiones que apuntan a nodos que no existen)
+// palabras claras (textos vacíos, una sola correcta en selección única, decisiones o diálogos que apuntan a nodos que no existen)
 // y el marcado de lo que una persona revisó. Lo comparten la API y el formulario de la web.
 
 /** Actividades con formulario de edición: las que tienen enunciado, opciones o afirmaciones con su retroalimentación. */
-export const TIPOS_ACTIVIDAD_EDITABLES = ['INT-05', 'INT-07', 'INT-08'] as const;
+export const TIPOS_ACTIVIDAD_EDITABLES = ['INT-05', 'INT-07', 'INT-08', 'INT-09'] as const;
 export type TipoActividadEditable = (typeof TIPOS_ACTIVIDAD_EDITABLES)[number];
 export const esActividadEditable = (tipo: unknown): tipo is TipoActividadEditable => TIPOS_ACTIVIDAD_EDITABLES.includes(tipo as TipoActividadEditable);
 
-export const NOMBRE_ACTIVIDAD: Record<TipoActividadEditable, string> = { 'INT-05': 'Quiz', 'INT-07': 'Verdadero o falso', 'INT-08': 'Decisión con consecuencias' };
+export const NOMBRE_ACTIVIDAD: Record<TipoActividadEditable, string> = { 'INT-05': 'Quiz', 'INT-07': 'Verdadero o falso', 'INT-08': 'Decisión con consecuencias', 'INT-09': 'Diálogo con el personaje' };
 
 /** Largo máximo de cada texto de la actividad (enunciado, opción, retroalimentación, situación). */
 export const LARGO_MAX_TEXTO_ACTIVIDAD = 500;
@@ -29,6 +29,33 @@ export interface DatosDeslizar { afirmaciones: { id: string; texto: Texto; verda
 export interface DatosDecision {
   inicioId: string;
   nodos: { id: string; situacion: Texto; opciones: { id: string; texto: Texto; consecuencia: Texto; puntaje: number; siguienteId?: string; recursoId?: string }[] }[];
+}
+
+/** HU-1829 · Diálogo con el personaje (INT-09): el personaje dice, el alumno responde y el personaje reacciona. */
+export interface DatosDialogo {
+  personajeId?: string;
+  nombre?: string;
+  inicioId: string;
+  nodos: { id: string; dice: Texto; gesto?: string; respuestas: { id: string; texto: Texto; reaccion: Texto; puntaje: number; gesto?: string; siguienteId?: string }[] }[];
+}
+
+/**
+ * HU-1829 · Convierte una decisión con consecuencias (INT-08) en un diálogo con el personaje (INT-09): cada situación
+ * pasa a ser lo que dice el personaje y cada consecuencia, su reacción. Las imágenes de las opciones no pasan.
+ */
+export function decisionADialogo(d: DatosDecision, personajeId?: string): DatosDialogo {
+  return {
+    ...(personajeId ? { personajeId } : {}),
+    inicioId: d.inicioId,
+    nodos: (d.nodos ?? []).map((n) => ({
+      id: n.id,
+      dice: n.situacion,
+      respuestas: n.opciones.map((o) => ({
+        id: o.id, texto: o.texto, reaccion: o.consecuencia, puntaje: o.puntaje,
+        ...(o.siguienteId ? { siguienteId: o.siguienteId } : {}),
+      })),
+    })),
+  };
 }
 
 const vacio = (t: Texto | undefined) => !t?.es?.trim();
@@ -72,6 +99,18 @@ export function erroresActividad(tipo: string, datos: unknown, instruccion?: Tex
         texto(o.texto, `la opción ${j + 1} de la situación ${i + 1}`);
         texto(o.consecuencia, `la consecuencia de la opción ${j + 1} de la situación ${i + 1}`);
         if (o.siguienteId && !ids.has(o.siguienteId)) errores.push(`La opción ${j + 1} de la situación ${i + 1} lleva a una situación que no existe`);
+      });
+    });
+  } else if (tipo === 'INT-09') {
+    const d = datos as DatosDialogo;
+    const ids = new Set((d.nodos ?? []).map((x) => x.id));
+    if (!ids.has(d.inicioId)) errores.push('El diálogo no tiene un primer turno');
+    (d.nodos ?? []).forEach((nodo, i) => {
+      texto(nodo.dice, `lo que dice el personaje en el turno ${i + 1}`);
+      nodo.respuestas.forEach((r, j) => {
+        texto(r.texto, `la respuesta ${j + 1} del turno ${i + 1}`);
+        texto(r.reaccion, `la reacción a la respuesta ${j + 1} del turno ${i + 1}`);
+        if (r.siguienteId && !ids.has(r.siguienteId)) errores.push(`La respuesta ${j + 1} del turno ${i + 1} lleva a un turno que no existe`);
       });
     });
   } else {
