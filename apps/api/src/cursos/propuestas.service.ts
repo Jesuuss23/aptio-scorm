@@ -5,12 +5,15 @@
 // curso (su patch usa posiciones) y solo lo piden, aplican y descartan administración y diseño instruccional.
 // HU-1104 · El tipo `patron` (IA-14) también es del curso entero y de esos dos roles: recomienda un patrón del catálogo o
 // crea un personalizado; al aplicarlo solo cambian `patron` y `patronPersonalizado` (RN-11-1), con motivo «navegación».
+// HU-1819 · El tipo `animacion` (IA-22) es de una pantalla con voz: al aplicarlo cambian la entrada, el tiempo y el
+// resalte de los elementos propuestos (sus demás retoques se conservan) y la transición de la pantalla.
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma, Propuesta } from '@aptio/db';
 import { aplicarCorreccion, type CambioCorreccion, informeAlineacion, type PantallaAfectada, TAREA_CORRECCION } from '@aptio/schema/alineacion';
 import { aplicarPatron, type NavegacionPatron, type PropuestaPatron, TAREA_PATRON } from '@aptio/schema/navegacion';
 import type { MarcadorVideo } from '@aptio/schema/marcadores';
 import { aplicarPausas, type CambioTema, TAREA_PAUSAS } from '@aptio/schema/pausas';
+import { aplicarAnimacion, type CambiosAnimacion, elementosAnimables, marcasDePantalla, type PantallaAnimable, TAREA_ANIMACION, TIPO_ANIMACION } from '@aptio/schema/animacion';
 import type { OperacionPatch } from '@aptio/schema/patch';
 import { aplicarEnPantalla, type CambiosPropuesta, huellaPantalla, patchDe, TAREA_PROPUESTA, TIPOS_PROPUESTA, type Variante } from '@aptio/schema/propuesta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
@@ -86,6 +89,7 @@ export class PropuestasService {
     if (dto.tipo === ALINEACION) return this.pedirCorreccion(u, cursoId);
     if (dto.tipo === PATRON) return this.pedirPatron(u, cursoId, dto);
     if (dto.tipo === PAUSAS) return this.pedirPausas(u, cursoId, dto);
+    if (dto.tipo === TIPO_ANIMACION) return this.pedirAnimacion(u, cursoId, dto);
     const c = await this.cursos.buscar(u, cursoId);
     if (!(TIPOS_PROPUESTA as readonly string[]).includes(dto.tipo)) {
       throw new UnprocessableEntityException({
@@ -184,6 +188,30 @@ export class PropuestasService {
     return { id: t.id, estado: 'EN_COLA', eventos: '/api/v1/eventos' };
   }
 
+  /**
+   * HU-1819 · «✦ Animar con intención»: encola IA-22 con la pantalla y su narración. Sin voz en español no hay palabras a
+   * las que anclar: 422 SIN_VOZ.
+   */
+  private async pedirAnimacion(u: UsuarioSesion, cursoId: string, dto: PropuestaSolicitudDto): Promise<Trabajo202Dto> {
+    if (!dto.pantallaId) throw new UnprocessableEntityException({ codigo: 'PANTALLA_REQUERIDA', mensaje: 'Indica la pantalla' });
+    const c = await this.cursos.buscar(u, cursoId);
+    const pantalla = pantallasDe(c.documento as unknown as CursoDoc).find((p) => p.id === dto.pantallaId);
+    if (!pantalla) throw new NotFoundException('Pantalla no encontrada');
+    if (!marcasDePantalla(pantalla as unknown as PantallaAnimable).length) {
+      throw new UnprocessableEntityException({ codigo: 'SIN_VOZ', mensaje: 'Genera la narración de la pantalla primero: la animación se ancla a sus palabras' });
+    }
+    const t = await this.bd.trabajoIA.create({
+      data: { organizacionId: c.organizacionId, proyectoId: c.proyectoId, tarea: TAREA_ANIMACION, tipo: 'TEXTO', proveedor: '-', modelo: '-' },
+    });
+    try {
+      await this.colas.encolar('ia', { trabajoId: t.id, organizacionId: c.organizacionId, tarea: TAREA_ANIMACION, pantallaId: dto.pantallaId, propuesta: { cursoId: c.id, tipo: TIPO_ANIMACION } });
+    } catch (e) {
+      await this.bd.trabajoIA.update({ where: { id: t.id }, data: { estado: 'ERROR', error: 'No se pudo encolar' } });
+      throw e;
+    }
+    return { id: t.id, estado: 'EN_COLA', eventos: '/api/v1/eventos' };
+  }
+
   /** RN-05-4: al listar, una pendiente cuya pantalla cambió pasa a VENCIDA. */
   async listar(u: UsuarioSesion, cursoId: string, f: FiltroPropuestasDto): Promise<PropuestaDto[]> {
     const c = await this.cursos.buscar(u, cursoId);
@@ -218,6 +246,14 @@ export class PropuestasService {
         versionBase: p.versionBase, estado: p.estado, costoUsd, creadoEn: p.creadoEn.toISOString(),
       };
     }
+    if (p.tipo === TIPO_ANIMACION) {
+      const g = p.cambios as unknown as CambiosAnimacion;
+      return {
+        id: p.id, tipo: p.tipo, pantallaId: p.pantallaId, titulo: p.titulo, descripcion: p.descripcion, cambios: [],
+        animacion: { transicion: g.transicion, elementos: g.elementos, ajustes: g.ajustes },
+        versionBase: p.versionBase, estado: p.estado, costoUsd, creadoEn: p.creadoEn.toISOString(),
+      };
+    }
     const cambios = p.cambios as unknown as Guardado;
     return {
       id: p.id, tipo: p.tipo, pantallaId: p.pantallaId, titulo: p.titulo, descripcion: p.descripcion,
@@ -241,6 +277,7 @@ export class PropuestasService {
     if (p.tipo === PATRON) return this.aplicarPatronPropuesto(u, p);
     if (p.estado === 'VENCIDA') throw new ConflictException(VENCIDA);
     if (p.tipo === PAUSAS && p.estado === 'PENDIENTE') return this.aplicarPausasPropuestas(u, p, dto.marcadorIds ?? []);
+    if (p.tipo === TIPO_ANIMACION && p.estado === 'PENDIENTE') return this.aplicarAnimacionPropuesta(u, p);
     if (p.estado !== 'PENDIENTE') throw new ConflictException({ codigo: 'PROPUESTA_RESUELTA', mensaje: p.estado === 'APLICADA' ? 'Esta propuesta ya se aplicó' : 'Esta propuesta se descartó' });
     const guardado = p.cambios as unknown as Guardado;
     let patch: OperacionPatch[];
@@ -311,6 +348,40 @@ export class PropuestasService {
       });
       await this.bd.propuesta.update({ where: { id: p.id }, data: { estado: 'APLICADA', resueltoPorId: u.id, resueltoEn: new Date() } });
       return { ...r, agregados: resultado!.agregados, observaciones: resultado!.observaciones };
+    } catch (e) {
+      if (vencida) await this.bd.propuesta.update({ where: { id: p.id }, data: { estado: 'VENCIDA' } });
+      throw e;
+    }
+  }
+
+  /**
+   * HU-1819 · Aplica la animación si la pantalla no cambió: entrada, tiempo y resalte de cada elemento propuesto (lo demás
+   * de su ajuste se conserva) y la transición. Es un retoque de diseño: el estado de la pantalla no cambia. Versión nueva
+   * con motivo «propuesta»; se deshace como cualquier cambio. Un elemento que ya no está se omite y se dice.
+   */
+  private async aplicarAnimacionPropuesta(u: UsuarioSesion, p: Propuesta): Promise<CambioResultadoDto> {
+    const g = p.cambios as unknown as CambiosAnimacion;
+    let vencida = false;
+    let omitidos: string[] = [];
+    try {
+      const r = await this.cursos.guardar(u, p.cursoId, null, 'propuesta', (doc) => {
+        if (huellaPantalla(doc, p.pantallaId!) !== g.huella) {
+          vencida = true;
+          throw new ConflictException(VENCIDA);
+        }
+        const nueva = reemplazar(doc, p.pantallaId!, (pantalla) => {
+          const ids = new Set(elementosAnimables(pantalla as unknown as PantallaAnimable).map((e) => e.id));
+          const conAjustes = pantalla as typeof pantalla & { ajustes?: Record<string, Record<string, unknown>>; transicion?: string };
+          const r2 = aplicarAnimacion(conAjustes.ajustes, g.ajustes, ids);
+          omitidos = r2.omitidos;
+          conAjustes.ajustes = r2.ajustes;
+          conAjustes.transicion = g.transicion;
+          return pantalla;
+        });
+        return { regenerando: [] as string[], estado: nueva.estado };
+      });
+      await this.bd.propuesta.update({ where: { id: p.id }, data: { estado: 'APLICADA', resueltoPorId: u.id, resueltoEn: new Date() } });
+      return { ...r, ...(omitidos.length ? { observaciones: omitidos.map((id) => `«${id}» ya no está en la pantalla: se omitió`) } : {}) };
     } catch (e) {
       if (vencida) await this.bd.propuesta.update({ where: { id: p.id }, data: { estado: 'VENCIDA' } });
       throw e;

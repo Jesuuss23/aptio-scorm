@@ -1696,6 +1696,15 @@
             "cierre"
           ]
         },
+        "transicion": {
+          "description": "HU-1819 · Cómo entra la pantalla al llegar a ella. Sin valor, la entrada de siempre",
+          "enum": [
+            "ninguna",
+            "fundido",
+            "deslizar",
+            "zoom"
+          ]
+        },
         "objetivoIds": {
           "type": "array",
           "items": {
@@ -1878,6 +1887,17 @@
           "type": "integer",
           "minimum": 0,
           "description": "Índice de la palabra de la narración con la que aparece. Si la narración cambia, el tiempo se recalcula con las marcas de la nueva voz"
+        },
+        "resaltarS": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600,
+          "description": "HU-1819 · Línea de tiempo: segundo en que el elemento se resalta un instante (cuando la narración lo nombra)"
+        },
+        "resaltarPalabra": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "HU-1819 · Índice de la palabra de la narración con la que se resalta. Sigue a su palabra como anclaPalabra"
         },
         "oculto": {
           "type": "boolean"

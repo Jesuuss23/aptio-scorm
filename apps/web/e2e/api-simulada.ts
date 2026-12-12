@@ -31,6 +31,7 @@ import { conservarRetoques } from '@aptio/schema/retoques';
 import { erroresDisparadores, purgarDisparadores } from '@aptio/schema/disparadores';
 import { erroresMarcadores } from '@aptio/schema/marcadores';
 import { aplicarPausas, type PropuestaPausas } from '@aptio/schema/pausas';
+import { ajustesAnimacion, aplicarAnimacion, elementosAnimables, marcasDePantalla, type PantallaAnimable, type SalidaAnimacion } from '@aptio/schema/animacion';
 import { rangoPeriodo } from '../src/vistas/costos-periodo.ts';
 import { CLAVES_ETAPA, normalizarParametros, PARAMETROS_EJEMPLO } from '@aptio/schema/rentabilidad';
 import { CONEXIONES, definicionConexion, mensajeLimiteGasto, modelosDe, tareaDeRuta } from '@aptio/schema/conexiones';
@@ -734,7 +735,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   // HU-0504 · Pedidos a la IA (terminan a la 2.ª consulta), propuestas con la salida grabada de p05 e historial de versiones.
   const salidasIA16 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-16-propuestas-p05.json', import.meta.url), 'utf8')) as
     { tipo: string; titulo: string; resumen: string; patch?: unknown[]; variantes?: { nombre: string; disposicion: string; patch: unknown[] }[] }[];
-  type PropuestaSim = { id: string; tipo: string; pantallaId: string; titulo: string; descripcion: string; cambios: unknown[]; vistaPrevia?: unknown[]; pausas?: PropuestaPausas & { bloqueId: string; observaciones: string[] }; versionBase: number; estado: string; costoUsd: number; creadoEn: string; huella: string | null };
+  // HU-1819 · La animación de p05 propuesta por IA-22 (salida grabada).
+  const salidaIA22 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-22-animacion-p05.json', import.meta.url), 'utf8')) as SalidaAnimacion;
+  type PropuestaSim = { id: string; tipo: string; pantallaId: string; titulo: string; descripcion: string; cambios: unknown[]; vistaPrevia?: unknown[]; pausas?: PropuestaPausas & { bloqueId: string; observaciones: string[] }; animacion?: { transicion: string; elementos: unknown[]; ajustes: ReturnType<typeof ajustesAnimacion> }; versionBase: number; estado: string; costoUsd: number; creadoEn: string; huella: string | null };
   const pedidosIA = new Map<string, { tipo: string; pantallaId: string; consultas: number; falla: boolean }>();
   let fallaIA = Boolean(propuestaFalla);
   const propuestasSim: PropuestaSim[] = [];
@@ -2376,7 +2379,15 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const t = pedidosIA.get(trabajoIA[1]!)!;
       if (++t.consultas < 2) return responder(200, { id: trabajoIA[1], estado: 'EN_CURSO', error: null });
       if (t.falla) return responder(200, { id: trabajoIA[1], estado: 'ERROR', error: 'La salida de IA-16 no validó tras 3 intentos' });
-      if (t.consultas === 2 && t.tipo === 'pausas-video') {
+      if (t.consultas === 2 && t.tipo === 'animacion') {
+        const pantalla = pantallasSim().find((x) => x.id === t.pantallaId) as unknown as PantallaAnimable;
+        propuestasSim.unshift({
+          id: trabajoIA[1]!.replace(/-8000-/, '-9000-'), tipo: t.tipo, pantallaId: t.pantallaId, titulo: 'Animación con intención: 4 elementos, 1 resalte',
+          descripcion: salidaIA22.resumen, cambios: [],
+          animacion: { transicion: salidaIA22.transicion, elementos: salidaIA22.elementos, ajustes: ajustesAnimacion(salidaIA22, marcasDePantalla(pantalla)) },
+          versionBase: revision.version, estado: 'PENDIENTE', costoUsd: 0.02, creadoEn: new Date().toISOString(), huella: huellaPantalla(docSim(), t.pantallaId),
+        });
+      } else if (t.consultas === 2 && t.tipo === 'pausas-video') {
         // HU-0903 · IA-09 sobre el video de prueba de 60 s: 2 cambios de tema y 5 marcadores; el punto de 0:21 queda a
         // menos de 2 s del punto que ya tiene el video en 0:20.
         propuestasSim.unshift({
@@ -2409,6 +2420,16 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (huellaPantalla(docSim(), p.pantallaId) !== p.huella) {
         p.estado = 'VENCIDA';
         return responder(409, { codigo: 'PROPUESTA_VENCIDA', mensaje: 'La pantalla cambió desde que se calculó esta propuesta. Recalcular propuesta.' });
+      }
+      if (p.animacion) {
+        // HU-1819 · Como la API: entrada, tiempo y resalte de cada elemento, y la transición; el estado no cambia.
+        historial.set(revision.version, structuredClone(revision.documento));
+        const pantalla = pantallasSim().find((x) => x.id === p.pantallaId) as unknown as PantallaAnimable & { ajustes?: Record<string, Record<string, unknown>>; transicion?: string; estado: string };
+        const r = aplicarAnimacion(pantalla.ajustes, p.animacion.ajustes, new Set(elementosAnimables(pantalla).map((e) => e.id)));
+        pantalla.ajustes = r.ajustes;
+        pantalla.transicion = p.animacion.transicion;
+        p.estado = 'APLICADA';
+        return responder(200, { version: ++revision.version, regenerando: [], estado: pantalla.estado });
       }
       if (p.pausas) {
         const { marcadorIds = [] } = req.postDataJSON() as { marcadorIds?: string[] };

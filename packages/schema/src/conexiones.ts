@@ -92,7 +92,7 @@ export function tareaDeRuta(valor: string): TareaConexion | null {
 
 /** El tipo de una tarea de IA de texto (IA-##): pantallas, traducción, calidad o texto. */
 export function tipoDeTareaIA(tarea: string): TareaConexion {
-  if (tarea === 'IA-15' || tarea === 'IA-16') return 'PANTALLAS';
+  if (tarea === 'IA-15' || tarea === 'IA-16' || tarea === 'IA-22') return 'PANTALLAS';
   if (tarea === 'IA-10') return 'TRADUCCION';
   if (tarea === 'IA-12') return 'CALIDAD';
   return 'TEXTO';

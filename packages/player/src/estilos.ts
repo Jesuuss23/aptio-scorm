@@ -319,6 +319,19 @@ button:disabled{cursor:not-allowed}
 @keyframes ap-capa-objeto{from{transform:translateY(18px) scale(.97);opacity:0}to{transform:none;opacity:1}}
 @keyframes ap-capa-personaje{from{transform:translateX(-28px);opacity:0}to{transform:none;opacity:1}}
 @keyframes ap-capa-personaje-der{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
+/* HU-1819 · Animación con intención: el elemento que la voz nombra se resalta un instante con un aro del color de acento
+   (un pseudo-elemento, para no reiniciar la entrada del elemento), y la pantalla entra con su transición. Con «reducir
+   movimiento» el aro se ve quieto mientras dura el resalte y la pantalla aparece sin moverse. */
+.ap-resaltado{position:relative}
+.ap-extra.ap-resaltado{position:absolute}
+.ap-resaltado::after{content:'';position:absolute;inset:-6px;border-radius:12px;border:3px solid var(--ap-acento);pointer-events:none;animation:ap-resaltar 1s ease-out both}
+.ap-r.ap-sin-movimiento .ap-resaltado::after{animation:none!important}
+@keyframes ap-resaltar{0%{opacity:0;scale:.96}25%{opacity:1;scale:1.02}100%{opacity:0;scale:1}}
+.ap-trans-fundido{animation:ap-aparecer .4s ease-out}
+.ap-trans-deslizar{animation:ap-trans-deslizar .45s cubic-bezier(.2,.8,.3,1)}
+.ap-trans-zoom{animation:ap-trans-zoom .45s cubic-bezier(.2,.8,.3,1)}
+@keyframes ap-trans-deslizar{from{opacity:.3;transform:translateX(32px)}to{opacity:1;transform:none}}
+@keyframes ap-trans-zoom{from{opacity:.3;transform:scale(.96)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* HU-1103 · Patrones de navegación. */

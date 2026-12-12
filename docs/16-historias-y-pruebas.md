@@ -2372,6 +2372,44 @@ Entonces las capas se ven, pero quietas y sin paralaje
 
 Subtareas sugeridas: Reproductor.
 
+### HU-1819 · Animación con intención (IA-22)
+
+Como productor, quiero que la IA proponga qué entra primero, qué se resalta cuando la narración lo nombra y la transición de la pantalla, para que el movimiento ayude a entender y no solo adorne.
+
+**CP-175 · La IA propone sobre las palabras de la voz**
+
+```gherkin
+Dado la pantalla p05 de LOTO con su voz en español
+Cuando el productor pulsa «✦ Animar con intención»
+Entonces se encola IA-22 con los elementos y la narración con las palabras numeradas dentro de <material_cliente>
+Y la propuesta guarda el orden, la entrada, la palabra con que aparece y la palabra con que se resalta cada elemento, y la transición
+Y una respuesta con una palabra que no está en ese lugar de la narración se reintenta con el error
+Y una pantalla sin voz responde 422 SIN_VOZ sin llamar a la IA
+```
+
+**CP-176 · Ver, aplicar y deshacer la propuesta en el editor**
+
+```gherkin
+Dado la propuesta de animación de p05
+Cuando el productor la ve en la línea de tiempo
+Entonces las barras muestran dónde quedaría cada elemento y ★ cuándo se resalta el dato clave («mover»)
+Y Aplicar guarda la entrada, el tiempo y el resalte sin borrar los demás retoques ni devolver la pantalla a borrador
+Y Ctrl+Z vuelve los tiempos de antes
+Y si la pantalla cambió desde la propuesta, Aplicar responde «Recalcular propuesta»
+```
+
+**CP-177 · El resalte cae cuando la voz lo nombra**
+
+```gherkin
+Dado p05 con la animación aplicada
+Cuando el participante la abre en la vista previa o en el paquete
+Entonces la pantalla entra con su transición
+Y el dato clave se resalta a menos de 300 ms de la palabra «mover» y deja de estarlo 1,2 s después
+Y la pantalla pasa axe WCAG 2.2 AA, y con «reducir movimiento» el aro se ve quieto
+```
+
+Subtareas sugeridas: IA, Worker, Backend, Reproductor, Frontend.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

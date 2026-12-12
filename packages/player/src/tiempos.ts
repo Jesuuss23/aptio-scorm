@@ -46,6 +46,21 @@ export function duracionDe(p: Pick<Pantalla, 'bloques' | 'ajustes' | 'extras' | 
   return Math.round(fin * 100) / 100;
 }
 
+/** HU-1819 · Cuánto dura el resalte de un elemento, desde que la voz lo nombra. */
+export const DURACION_RESALTE_S = 1.2;
+
+/** HU-1819 · Los elementos que se resaltan y en qué segundo (`resaltarS`), en el orden de la pantalla. */
+export function resaltesDe(p: Pick<Pantalla, 'bloques' | 'ajustes' | 'extras'>): { id: string; s: number }[] {
+  const ids = [...p.bloques.map((b) => b.id), ...(p.extras ?? []).map((e) => e.id)];
+  return ids.flatMap((id) => {
+    const s = numero(p.ajustes?.[id]?.resaltarS);
+    return s === null ? [] : [{ id, s }];
+  });
+}
+
+/** HU-1819 · Si el elemento está resaltado en el segundo `s`. */
+export const resaltadoEn = (r: { s: number }, s: number) => s >= r.s && s < r.s + DURACION_RESALTE_S;
+
 /** El último límite que mueve el reloj (una entrada o una salida definida): después de él no cambia nada. */
 export function ultimoCambio(tiempos: TiempoElemento[]): number {
   return tiempos.filter((x) => x.definido).reduce((m, x) => Math.max(m, x.inicioS, x.finS ?? 0), 0);

@@ -1,0 +1,51 @@
+{
+  "pantallaId": "p05",
+  "transicion": "deslizar",
+  "resumen": "La pantalla entra deslizándose; la definición aparece cuando Ana la empieza, la imagen con «energía» y el dato clave entra con «puede» y se resalta al oír «mover».",
+  "elementos": [
+    {
+      "elementoId": "p05-titulo",
+      "orden": 1,
+      "entrada": "aparecer",
+      "aparece": null,
+      "resaltar": null,
+      "motivo": "El título abre la pantalla antes de la voz."
+    },
+    {
+      "elementoId": "p05-texto",
+      "orden": 2,
+      "entrada": "deslizar",
+      "aparece": {
+        "indice": 1,
+        "palabra": "cualquier"
+      },
+      "resaltar": null,
+      "motivo": "La definición entra cuando Ana empieza a decirla."
+    },
+    {
+      "elementoId": "p05-imagen",
+      "orden": 3,
+      "entrada": "zoom",
+      "aparece": {
+        "indice": 2,
+        "palabra": "energía"
+      },
+      "resaltar": null,
+      "motivo": "El tablero con el rayo ilustra la energía en el momento en que se nombra."
+    },
+    {
+      "elementoId": "p05-dato",
+      "orden": 4,
+      "entrada": "rebotar",
+      "aparece": {
+        "indice": 4,
+        "palabra": "puede"
+      },
+      "resaltar": {
+        "indice": 5,
+        "palabra": "mover"
+      },
+      "motivo": "El dato clave es la regla que se recuerda: se resalta cuando la voz dice «mover»."
+    }
+  ]
+}

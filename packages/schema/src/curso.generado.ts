@@ -221,6 +221,10 @@ export interface Pantalla {
   id: Id;
   titulo: TextoI18N;
   tipo: 'portada' | 'contenido' | 'interactiva' | 'evaluacion' | 'video' | 'cierre';
+  /**
+   * HU-1819 · Cómo entra la pantalla al llegar a ella. Sin valor, la entrada de siempre
+   */
+  transicion?: 'ninguna' | 'fundido' | 'deslizar' | 'zoom';
   objetivoIds?: Id[];
   /**
    * Nivel de Bloom de la pantalla para la alineación (HU-1001). Si falta, se toma el de su disposición.
@@ -355,6 +359,14 @@ export interface AjusteElemento {
    * Índice de la palabra de la narración con la que aparece. Si la narración cambia, el tiempo se recalcula con las marcas de la nueva voz
    */
   anclaPalabra?: number;
+  /**
+   * HU-1819 · Línea de tiempo: segundo en que el elemento se resalta un instante (cuando la narración lo nombra)
+   */
+  resaltarS?: number;
+  /**
+   * HU-1819 · Índice de la palabra de la narración con la que se resalta. Sigue a su palabra como anclaPalabra
+   */
+  resaltarPalabra?: number;
   oculto?: boolean;
 }
 /**

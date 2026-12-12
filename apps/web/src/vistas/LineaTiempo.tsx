@@ -5,12 +5,17 @@
 // las flechas mueven la barra elegida de a 0,1 s (Mayús: 1 s). En pantallas angostas se ve plegada: aguja y narración.
 // PR 2 · «✦ Sincronizar con la voz» muestra la propuesta en la franja morada, con las barras donde quedarían (CP-068);
 // «⚠ revisar tiempo» marca el elemento que perdió su palabra al cambiar la narración (CP-067).
+// HU-1819 · «✦ Animar con intención» pide a la IA (IA-22) el orden, la entrada y el resalte de cada elemento; la
+// propuesta se ve en la misma franja, con las barras donde quedarían y ★ donde se resaltaría cada elemento.
 import type { MarcaPalabra } from '@aptio/schema/tiempos';
 import { palabraEn } from '@aptio/schema/tiempos';
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { arrastrar, type Borde, type CambioTiempo, formatoS, marcasRegla, pxAS, zoomAjustado, zoomSiguiente } from './linea-tiempo';
 
-export type BarraTiempo = { id: string; nombre: string; inicioS: number; finS: number | null; oculto: boolean; revisar?: boolean; propuesta?: boolean };
+export type BarraTiempo = { id: string; nombre: string; inicioS: number; finS: number | null; oculto: boolean; revisar?: boolean; propuesta?: boolean; resaltarS?: number | undefined };
+/** HU-1819 · La animación propuesta por la IA, para leerla antes de aplicarla. */
+export type AnimacionVista = { resumen: string; transicion: string; filas: { id: string; texto: string; motivo: string }[] };
+const NOMBRE_TRANSICION: Record<string, string> = { ninguna: 'sin transición', fundido: 'fundido', deslizar: 'deslizar', zoom: 'zoom' };
 type Tramo = { inicioS: number; finS: number };
 
 const UMBRAL_PX = 3;
@@ -19,6 +24,7 @@ export function LineaTiempo({
   barras, disparos = [], marcas, subtitulos, boca, vozS, duracion, tiempo, reproduciendo, elegidoId, ocupado,
   alIr, alReproducir, alPausar, alDetener, alCambiar, alElegir, alAlternarOculto, alOcultar,
   sincronizacion, alSincronizar, alAplicarSincronizacion, alDescartarSincronizacion,
+  animacion = null, animando = false, alAnimar, alAplicarAnimacion, alDescartarAnimacion,
 }: {
   barras: BarraTiempo[];
   /** HU-0610 · Los disparadores por tiempo, como ◆ sobre la regla. */
@@ -30,6 +36,9 @@ export function LineaTiempo({
   /** La propuesta de «Sincronizar con la voz» que se está viendo. */
   sincronizacion: { encontrados: number; total: number } | null;
   alSincronizar: () => void; alAplicarSincronizacion: () => void; alDescartarSincronizacion: () => void;
+  /** HU-1819 · La animación propuesta por la IA, si hay una vigente; `animando` mientras la IA trabaja. Sin `alAnimar` no se ofrece. */
+  animacion?: AnimacionVista | null; animando?: boolean;
+  alAnimar?: () => void; alAplicarAnimacion?: () => void; alDescartarAnimacion?: () => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const [pps, setPps] = useState<number | null>(null);
@@ -105,6 +114,12 @@ export function LineaTiempo({
         </span>
         <button type="button" className="boton ia" title="Cada elemento aparece cuando Ana lo nombra" disabled={ocupado || !marcas.length || sincronizacion !== null}
           onClick={alSincronizar}>✦ Sincronizar con la voz</button>
+        {alAnimar ? (
+          <button type="button" className="boton ia" title="La IA propone qué entra primero, qué se resalta cuando Ana lo nombra y la transición"
+            disabled={ocupado || animando || !marcas.length || animacion !== null || sincronizacion !== null} onClick={alAnimar}>
+            {animando ? '✦ Animando…' : '✦ Animar con intención'}
+          </button>
+        ) : null}
         <button type="button" className="boton" onClick={alOcultar}>Ocultar</button>
       </div>
       {sincronizacion ? (
@@ -119,6 +134,21 @@ export function LineaTiempo({
           <div className="acciones-form">
             <button type="button" className="boton ia" disabled={ocupado} onClick={alAplicarSincronizacion}>Aplicar</button>
             <button type="button" className="boton" disabled={ocupado} onClick={alDescartarSincronizacion}>Descartar</button>
+          </div>
+        </div>
+      ) : null}
+      {animacion ? (
+        <div className="franja-ia lt-franja" role="region" aria-label="Propuesta: animación con intención">
+          <div className="franja-ia-texto">
+            <b>✦ Animación con intención</b>
+            <span>{animacion.resumen} Transición: {NOMBRE_TRANSICION[animacion.transicion] ?? animacion.transicion}. Las barras muestran dónde quedarían y ★ cuándo se resalta.</span>
+            <ol className="lt-animacion">
+              {animacion.filas.map((f) => <li key={f.id}><b>{f.texto}</b> <span className="sec">{f.motivo}</span></li>)}
+            </ol>
+          </div>
+          <div className="acciones-form">
+            <button type="button" className="boton ia" disabled={ocupado} onClick={alAplicarAnimacion}>Aplicar</button>
+            <button type="button" className="boton" disabled={ocupado} onClick={alDescartarAnimacion}>Descartar</button>
           </div>
         </div>
       ) : null}
@@ -186,6 +216,11 @@ export function LineaTiempo({
                   <span>{b.nombre}</span>
                   <i data-borde="fin" title="Arrastra: cuándo sale" />
                 </div>
+                {b.resaltarS !== undefined ? (
+                  <span className="lt-resalte" style={{ left: x(b.resaltarS) }} title={`Se resalta a los ${formatoS(b.resaltarS)}`} data-resalte={b.id}>
+                    <span aria-hidden="true">★</span><span className="sr">{b.nombre}: se resalta a los {formatoS(b.resaltarS)}</span>
+                  </span>
+                ) : null}
               </div>,
             ];
           })}
