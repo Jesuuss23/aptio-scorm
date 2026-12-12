@@ -61,6 +61,18 @@ export class AprobacionDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() soloSinObservaciones?: boolean;
 }
 
+/** HU-1814 (ADR-020) · La actividad de una pantalla editada a mano: los datos completos del bloque de interacción. */
+export class ActividadCambioDto {
+  @ApiProperty({ description: 'Versión del curso leída (bloqueo optimista)' }) @IsInt() @Min(1) version: number;
+  @ApiProperty({ maxLength: 64, description: 'Id del bloque de interacción de la pantalla' }) @IsString() @MaxLength(64) bloqueId: string;
+  @ApiPropertyOptional({ type: TextoI18nDto, description: 'La consigna que ve el participante' }) @IsOptional() @ValidateNested() @Type(() => TextoI18nDto) instruccion?: TextoI18nDto;
+  @ApiProperty({
+    type: 'object', additionalProperties: true,
+    description: 'Los datos completos de la actividad, con la misma forma que el esquema del curso según su tipo: INT-05 (preguntas con enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones) o INT-08 (situaciones y opciones). El tipo y el modo no cambian.',
+  })
+  @IsObject() datos: Record<string, unknown>;
+}
+
 export class CambioResultadoDto {
   @ApiProperty() version: number;
   @ApiProperty({ type: [String], description: 'HU-0503 · Lo que se regenera en cascada tras el cambio: `voz-es`, `boca` y `subtitulos-es` cuando cambia la narración en español de una pantalla que ya tenía voz. El inglés se suma en el S7.' }) regenerando: string[];

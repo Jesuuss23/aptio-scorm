@@ -46,6 +46,8 @@ import { PanelImagenes } from './panel-imagenes';
 import { PanelIzquierdo, type PestanaIzquierda } from './panel-izquierdo';
 import { PanelDisenos } from './disenos';
 import { PanelDisparadores } from './PanelDisparadores';
+import { actividadDe } from './actividad';
+import { EditorActividad } from './EditorActividad';
 import { marcasDisparo } from './disparadores-panel';
 import { nombreDiseno } from './disenos-pantalla';
 import { type AccionesRetoque, BarraElemento, PanelPropiedades } from './propiedades';
@@ -85,6 +87,8 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   const [sinCurso, setSinCurso] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
+  // HU-1814 · El formulario de la actividad (quiz, verdadero o falso y decisión) se abre bajo el lienzo.
+  const [conActividad, setConActividad] = useState(false);
   const [escribiendo, setEscribiendo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   // HU-0602 · Elemento elegido (de una pantalla) y el tamaño que se veía al elegirlo; «Ver animación» vuelve a montar.
@@ -815,6 +819,11 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
           <button type="button" className="opcion" aria-pressed={modo === 'auto'} title="La disposición acomoda los elementos" onClick={() => setModo('auto')}>Automático</button>
           <button type="button" className="opcion" aria-pressed={modo === 'libre'} title="Arrastra los elementos donde quieras" onClick={() => setModo('libre')}>Libre</button>
         </div>
+        {editan && actividadDe(actual) ? (
+          <button type="button" className="boton" aria-expanded={conActividad} disabled={ocupado} onClick={() => setConActividad(!conActividad)}>
+            {conActividad ? 'Cerrar la actividad' : 'Editar la actividad'}
+          </button>
+        ) : null}
       </div>
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {aviso ? (
@@ -864,6 +873,10 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
             }, 0);
           }} />
       </div>
+      {conActividad && editan && curso && actividadDe(actual) ? (
+        <EditorActividad key={`a-${actual.id}-${curso.version}`} cursoId={curso.id} version={curso.version} pantalla={actual}
+          alGuardar={async (texto) => { await recargar(); setAviso(texto); }} />
+      ) : null}
       {conLinea ? (
         <LineaTiempo key={actual.id} barras={barras} disparos={marcasDisparo(disparadores, opcionesElemento, opcionesPantalla)} marcas={marcas} subtitulos={subtitulosLinea} boca={bocaLinea} vozS={(vozEs?.duracionMs ?? 0) / 1000}
           duracion={duracion} tiempo={tiempo} reproduciendo={reproduciendo} elegidoId={elegidoId} ocupado={ocupado}

@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.10 · 11 de diciembre de 2026**
+**Versión 1.11 · 11 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -178,7 +178,7 @@ El modelo completo está en `packages/db/prisma/schema.prisma` y en `docs/12-mod
 | Sitio y captación | Páginas y versiones del sitio, `Lead` (con origen y UTM), envíos al CRM, popups, `AgendaCita`, asesores y conversaciones del chatbot |
 | Ventas | `Plan`, `PlanesAjustes`, `Suscripcion`, `SolicitudSuscripcion`, cobros, cupones y convenios, comprobantes electrónicos con su PDF, XML y CDR |
 
-Las migraciones están en `packages/db/prisma/migrations` y se aplican con `prisma migrate deploy` (en la nube, con la tarea de migración; ver §8). El documento de cada curso es un JSON que valida contra `packages/schema/esquemas/curso-v0.schema.json` y es la fuente de verdad del curso.
+Las migraciones están en `packages/db/prisma/migrations` y se aplican con `prisma migrate deploy` (en la nube, con la tarea de migración; ver §8). La última, `20261211150000_revisor_edita_actividad`, agrega `Cliente.revisorEditaActividad` (falso por defecto, HU-1814); cada actividad editada a mano queda en la auditoría como `ACTIVIDAD_EDITADA`. El documento de cada curso es un JSON que valida contra `packages/schema/esquemas/curso-v0.schema.json` y es la fuente de verdad del curso.
 
 ### 4.2 Redis y BullMQ
 
@@ -1148,6 +1148,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.11 | 11-12-2026 | Migración `20261211150000_revisor_edita_actividad` (`Cliente.revisorEditaActividad`, HU-1814) y la acción de auditoría `ACTIVIDAD_EDITADA`. |
 | 1.10 | 11-12-2026 | `RECRAFT_API_KEY` para la etapa de ilustraciones (HU-1805) y la migración `20261211120000_direccion_arte` (`KitMarca.direccionArte`). |
 | 1.09 | 11-12-2026 | Piloto interno en VPS (ADR-022, SUP-387): anexo A.0 con el compose sin claves escritas (`.env.vps` fuera de git), Redis con clave, Backblaze B2 con `sse` en lugar de LocalStack, Mailpit solo con perfil, SMTP con SPF, DKIM y DMARC, y PM2 con `TRUST_PROXY=1` y `WORKER_CONCURRENCIA=2`. |
 | 1.08 | 03-12-2026 | `ALMACEN_CIFRADO` (ADR-016): el VPS puede usar Backblaze B2 u otro almacén compatible con S3 sin KMS, con cifrado AES256 del proveedor (A.1 y A.5). El worker no arranca con Node anterior a 22 y dice cómo recrear los procesos de PM2 (A.2). |

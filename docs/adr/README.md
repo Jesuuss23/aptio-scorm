@@ -18,7 +18,7 @@
 | ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
 | ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
 | ADR-021 | SCORM dinámico como salida opcional | Aceptada (2026-12-11), sin implementar |
-| ADR-020 | La evaluación la edita el cliente desde el editor | Aceptada (2026-12-11), sin implementar |
+| ADR-020 | La evaluación la edita el cliente desde el editor | Aceptada (2026-12-11), implementada para quiz, verdadero o falso y decisión |
 | ADR-019 | Aprobación y cobro por elemento en las etapas que producen una pieza por pantalla | Aceptada (2026-12-11), implementada en Ilustraciones |
 | ADR-018 | Dirección de arte por curso, derivada del kit, con muestra antes del lote | Aceptada (2026-12-11), implementada |
 | ADR-017 | Revisión humana obligatoria al terminar cada etapa de la generación: aprobar, o rehacer con indicaciones estructuradas (desarrolla el principio «la IA propone y el diseñador decide» de `CLAUDE.md`) | Aceptada, fases 1, 2 y 3 (2026-12-07) |
@@ -284,6 +284,7 @@
 - **Decisión:** la actividad de una pantalla se edita desde el editor (HU-1814), con validación contra el esquema del curso antes de guardar. Editarla devuelve la pantalla a borrador, como cualquier otro cambio, y queda en auditoría. Editan los roles que editan pantallas y, cuando la organización lo habilita, el revisor del cliente.
 - **Alternativas:** dejar la corrección en manos del equipo productor (lo que hay; descartado porque es la dependencia que el cliente quiere romper); regenerar la actividad con IA en lugar de editarla a mano (descartado: una corrección menor no debe costar créditos ni cambiar el resto).
 - **Consecuencias:** el cliente puede dejar una evaluación peor que la generada. Se asume: la alternativa es que no pueda tocarla. El control de calidad sigue avisando sobre lo que esté mal formado.
+- **Implementación (2026-12-11, HU-1814):** formulario «Actividad» en el editor y en Revisión para el quiz (también la evaluación con nota), verdadero o falso y la decisión; `PUT /cursos/{id}/pantallas/{pantallaId}/actividad` valida, devuelve la pantalla a borrador y audita `ACTIVIDAD_EDITADA`. El permiso del revisor del cliente se habilita por cliente (`revisorEditaActividad`), no para toda la organización (SUP-398). Las demás actividades siguen con «Ajustar con IA».
 
 ## ADR-019 · Aprobación y cobro por elemento
 

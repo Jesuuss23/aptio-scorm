@@ -22,6 +22,7 @@ import { aVtt, subtitulosDeNarracion } from '../../../packages/ai/src/subtitulos
 import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
 import { aplicarEdiciones, contradiccionesIndicaciones, type EdicionEtapa, ETAPAS_CON_EDICION, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
+import { erroresActividad } from '@aptio/schema/actividad';
 import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, type IlustracionesCurso, normalizarDireccion, type DireccionArte } from '@aptio/schema/ilustraciones';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
@@ -254,6 +255,8 @@ export interface OpcionesSimulacion {
   generacion?: 'normal' | 'lenta' | 'falla' | 'ajena' | 'limite' | 'revision';
   /** HU-1805 · La etapa Ilustraciones tiene ejecutor: primero una muestra de 4 imágenes y, al aprobarla, el lote de 6. */
   conIlustraciones?: boolean;
+  /** HU-1814 · El cliente de prueba deja que su revisor edite la actividad. */
+  revisorEditaActividad?: boolean;
   /** HU-0703 · Narraciones «Por regenerar» (p. ej. las 4 con «pasos», SUP-36) hasta que se regeneran. */
   porRegenerar?: string[];
   /** HU-0503 · Cómo termina la cascada tras corregir una narración: avanza una etapa por consulta, o la voz falla. */
@@ -546,7 +549,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -760,6 +763,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     : [];
   // HU-1807 · Decisiones por imagen recibidas (para las pruebas) y cuántas imágenes se rehicieron.
   const decisionesImagenes: DecisionesImagenes[] = [];
+  // HU-1814 · Actividades editadas a mano.
+  const actividadesEditadas: Record<string, unknown>[] = [];
   let imagenesRehechas = 0;
   const modelos: Record<string, unknown>[] = [];
   let glosario: { termino: string; traduccion: string | null; noTraducir: boolean }[] = [];
@@ -940,7 +945,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     };
   };
   const clientes = [
-    clienteBase(CLIENTE_ID, 'Minera Andina', { lmsHabitual: 'Moodle 4.5 o superior', idiomas: ['es', 'en'], tieneKit: true }),
+    clienteBase(CLIENTE_ID, 'Minera Andina', { lmsHabitual: 'Moodle 4.5 o superior', idiomas: ['es', 'en'], tieneKit: true, revisorEditaActividad }),
     clienteBase('00000000-0000-4000-8000-0000000000c2', 'Municipalidad de Lima'),
   ];
   const proyecto = (n: number, clienteId: string, nombre: string, extra: Record<string, unknown> = {}) => {
@@ -2282,6 +2287,26 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     if (ruta === `/materiales/${AUDIO_CLIENTE.materialId}/limpiar` && req.method() === 'POST') {
       if (limpiezaSim.estado !== 'listo') Object.assign(limpiezaSim, { estado: 'procesando', consultas: 0 });
       return responder(202, { estado: limpiezaSim.estado });
+    }
+    // HU-1814 · La actividad editada a mano (quiz, verdadero o falso y decisión).
+    const deActividad = ruta.match(new RegExp(`^/cursos/${CURSO_ID}/pantallas/(p\\d+)/actividad$`));
+    if (deActividad && req.method() === 'PUT') {
+      const datos = req.postDataJSON() as { version: number; bloqueId: string; instruccion?: { es?: string }; datos: unknown };
+      if (rol === 'REVISOR_CLIENTE' && !(clientes.find((c) => c.id === CLIENTE_ID) as { revisorEditaActividad?: boolean } | undefined)?.revisorEditaActividad) {
+        return responder(403, { codigo: 'EDICION_NO_HABILITADA', mensaje: 'Tu organización todavía no habilitó que edites la evaluación: pídeselo a tu contacto' });
+      }
+      if (datos.version !== revision.version) return responder(409, { codigo: 'VERSION_CAMBIO', mensaje: 'Otra persona guardó cambios en el curso. Recarga para ver la última versión.' });
+      const p = pantallasSim().find((x) => x.id === deActividad[1]) as unknown as { estado: string; bloques: { id: string; tipo: string; interaccion?: { tipo: string; instruccion?: unknown; datos: unknown } }[] };
+      const b = p?.bloques.find((x) => x.id === datos.bloqueId && x.tipo === 'interaccion');
+      if (!b?.interaccion) return responder(422, { codigo: 'BLOQUE_NO_EXISTE', mensaje: 'La pantalla no tiene esa actividad' });
+      const errores = erroresActividad(b.interaccion.tipo, datos.datos, datos.instruccion);
+      if (errores.length) return responder(422, { codigo: 'ACTIVIDAD_NO_VALIDA', mensaje: errores[0], detalles: errores.map((m) => ({ mensaje: m })) });
+      historial.set(revision.version, structuredClone(revision.documento));
+      b.interaccion.datos = datos.datos;
+      if (datos.instruccion) b.interaccion.instruccion = datos.instruccion;
+      p.estado = 'borrador';
+      actividadesEditadas.push({ pantallaId: deActividad[1]!, ...datos });
+      return responder(200, { version: ++revision.version, estado: 'borrador', regenerando: [] });
     }
     const deGrabacion = ruta.match(new RegExp(`^/cursos/${CURSO_ID}/narraciones/(p\\d+)/(grabacion|relocutar)$`));
     if (deGrabacion && req.method() === 'POST') {

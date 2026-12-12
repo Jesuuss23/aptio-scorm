@@ -5,12 +5,13 @@
 // HU-0503: corregir la narración en español regenera su voz, boca y subtítulos en cascada (trabajo CASCADA, cola voz).
 // HU-0608: al corregirla, los elementos anclados siguen a su palabra; si la palabra ya no está, conservan su segundo y
 // queda la observación «Revisar tiempo» (RN-06-8, CP-067). Mover o anclar de nuevo el elemento la quita.
-import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { hashNarracion } from '@aptio/ai';
 import { type Prisma, recalcularReglas } from '@aptio/db';
 import { erroresCurso } from '@aptio/schema';
 import { CASCADA_ES, ESPERA_CASCADA_MS, TAREA_CASCADA } from '@aptio/schema/generacion';
 import { erroresExtras, TIPOS_IMAGEN } from '@aptio/schema/biblioteca';
+import { erroresActividad, esActividadEditable, marcarRevisadas } from '@aptio/schema/actividad';
 import { esGrabacion } from '@aptio/schema/grabacion';
 import { erroresDisparadores, purgarDisparadores } from '@aptio/schema/disparadores';
 import { erroresMarcadores } from '@aptio/schema/marcadores';
@@ -22,7 +23,7 @@ import { AlmacenService } from '../recursos/almacen.service.js';
 import { ColasService } from '../trabajos/colas.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
-import { aObservacionDto, type AprobacionDto, type CambioResultadoDto, type FiltroNarracionesDto, type FiltroObservacionesDto, type NarracionDto, type ObservacionDto, type PantallaCambioDto, type TextoI18nDto } from './curso.dto.js';
+import { type ActividadCambioDto, aObservacionDto, type AprobacionDto, type CambioResultadoDto, type FiltroNarracionesDto, type FiltroObservacionesDto, type NarracionDto, type ObservacionDto, type PantallaCambioDto, type TextoI18nDto } from './curso.dto.js';
 
 const NINGUNO = '00000000-0000-0000-0000-000000000000';
 type Texto = { es?: string; en?: string };
@@ -383,6 +384,40 @@ export class CursosService {
       await this.colas.encolarConEspera('voz', { trabajoId: cursoId, organizacionId: c.organizacionId, tarea: TAREA_CASCADA, pantallaId }, `cascada-${cursoId}-${pantallaId}`, ESPERA_CASCADA_MS);
       return { ...r, regenerando: [...CASCADA_ES] };
     }
+    return r;
+  }
+
+  /**
+   * HU-1814 (ADR-020, SUP-384) · La actividad de una pantalla editada a mano: enunciado, opciones, respuesta correcta y
+   * retroalimentación (quiz, verdadero o falso y decisión). El tipo y el modo no cambian; el esquema del curso la valida
+   * al guardar. La pantalla vuelve a borrador, las preguntas tocadas quedan revisadas por una persona y queda en la
+   * auditoría. El revisor del cliente edita solo si su cliente lo permite (`revisorEditaActividad`).
+   */
+  async editarActividad(u: UsuarioSesion, cursoId: string, pantallaId: string, dto: ActividadCambioDto): Promise<CambioResultadoDto> {
+    const c = await this.buscar(u, cursoId);
+    if (u.rol === 'REVISOR_CLIENTE') {
+      const cliente = await this.bd.cliente.findFirst({ where: { id: u.clienteId ?? '', proyectos: { some: { id: c.proyectoId } } }, select: { revisorEditaActividad: true } });
+      if (!cliente?.revisorEditaActividad) throw new ForbiddenException({ codigo: 'EDICION_NO_HABILITADA', mensaje: 'Tu organización todavía no habilitó que edites la evaluación: pídeselo a tu contacto' });
+    }
+    let tipo = '';
+    const r = await this.guardar(u, cursoId, dto.version, 'edición de la actividad', (doc) => {
+      const p = this.pantalla(doc, pantallaId);
+      const b = (p.bloques as Bloque[]).find((x) => x.id === dto.bloqueId);
+      const interaccion = (b as unknown as { interaccion?: { tipo: string; datos: unknown; instruccion?: unknown } } | undefined)?.interaccion;
+      if (!b || b.tipo !== 'interaccion' || !interaccion) throw new UnprocessableEntityException({ codigo: 'BLOQUE_NO_EXISTE', mensaje: `La pantalla no tiene la actividad «${dto.bloqueId}»` });
+      tipo = interaccion.tipo;
+      if (!esActividadEditable(tipo)) throw new UnprocessableEntityException({ codigo: 'ACTIVIDAD_NO_EDITABLE', mensaje: 'Esta actividad todavía no se edita con formulario: cámbiala en Revisión con la IA' });
+      const instruccion = dto.instruccion ? limpio(dto.instruccion) : undefined;
+      const errores = erroresActividad(tipo, dto.datos, dto.instruccion ? (instruccion ?? {}) : undefined);
+      if (errores.length) throw new UnprocessableEntityException({ codigo: 'ACTIVIDAD_NO_VALIDA', mensaje: errores[0], detalles: errores.slice(0, 10).map((mensaje) => ({ mensaje })) });
+      interaccion.datos = marcarRevisadas(tipo, interaccion.datos, dto.datos);
+      if (instruccion) interaccion.instruccion = instruccion;
+      p.estado = 'borrador';
+      return { regenerando: [] as string[], estado: p.estado };
+    });
+    await this.bd.auditoria.create({
+      data: { organizacionId: c.organizacionId, usuarioId: u.id, accion: 'ACTIVIDAD_EDITADA', entidad: 'Curso', entidadId: cursoId, datos: { pantallaId, bloqueId: dto.bloqueId, tipo, version: r.version, rol: u.rol } },
+    });
     return r;
   }
 
