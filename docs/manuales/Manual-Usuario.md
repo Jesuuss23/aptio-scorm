@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.17 · 12 de diciembre de 2026**
+**Versión 1.18 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1039,6 +1039,7 @@ La cápsula exportada (SCORM o HTML) y la vista previa se usan completas sin rat
 - Al cambiar de pantalla, el lector anuncia el título. Al comprobar o terminar una actividad, el resultado se anuncia y queda enfocado, así no hay que buscarlo. Al pasar de pregunta, el foco va al enunciado.
 - En el reto con tiempo aparece **Quitar el límite de tiempo** junto al reloj. Detiene la cuenta para el resto del reto, sin quitar vidas ni puntaje.
 - Las actividades responden con movimiento: el acierto crece y brilla, el error tiembla, las tarjetas giran, los contadores laten y el resultado cuenta hasta su cifra. Nada dura más de medio segundo ni destella. Quien activa **reducir movimiento** en su sistema o en el panel de accesibilidad de la cápsula ve todo quieto y la cifra completa de una vez; el texto del resultado y lo que anuncia el lector no cambian.
+- Las pantallas de portada, contenido y cierre tienen profundidad: un fondo y unas formas suaves con los colores del kit, detrás del texto, entran con un movimiento corto (menos de 2 segundos) y la imagen y el personaje aparecen delante. Con el ratón, el fondo se mueve un poco. Son solo decoración: el lector de pantalla no las lee. Las pantallas con actividad no las llevan, para no distraer. En el editor se ven quietas. Con **reducir movimiento** quedan quietas.
 - Si el verde o el naranja del kit tienen poco contraste, la cápsula usa un tono más oscuro del mismo color en los textos de acierto y error y en el contorno del foco. El kit no cambia.
 
 Se verificó con un recorrido completo solo con teclado y con la revisión automática WCAG 2.2 AA (axe), en Chromium. Falta probar con NVDA, VoiceOver y en Firefox y Safari.
@@ -1970,6 +1971,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.18 | 12-12-2026 | Las pantallas de portada, contenido y cierre se ven por capas, con fondo y formas que entran con movimiento suave; con «reducir movimiento» quedan quietas (16.5, HU-1817). |
 | 1.17 | 12-12-2026 | Las actividades responden con una animación al acertar o fallar y el resultado cuenta hasta su cifra; con «reducir movimiento» quedan quietas (16.5, HU-1820). |
 | 1.16 | 12-12-2026 | SCORM dinámico: se sube una vez al LMS y cada corrección exportada se ve sin volver a subirlo; desactivarlo y volver a activarlo (16.8, HU-1815). |
 | 1.15 | 11-12-2026 | Editar la actividad de una pantalla (quiz, verdadero o falso y decisión) desde el Editor o Revisión, y permitir que el revisor del cliente lo haga (HU-1814). |

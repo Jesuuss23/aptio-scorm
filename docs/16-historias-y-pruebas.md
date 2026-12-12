@@ -2347,6 +2347,31 @@ Entonces no corre ninguna animación y la cifra aparece completa de una vez
 
 Subtareas sugeridas: Reproductor.
 
+### HU-1817 · Escenas por capas
+
+Como participante, quiero que las pantallas que cuentan algo tengan profundidad y movimiento suave, para que la cápsula se sienta viva sin distraerme de la actividad.
+
+**CP-173 · Capas animadas que pasan axe**
+
+```gherkin
+Dado la pantalla de contenido p03 de LOTO, con el personaje
+Cuando el participante la abre
+Entonces se ven un fondo y un plano medio detrás del contenido, cada uno con su animación de entrada, y el personaje entra delante desde su lado
+Y las capas no tienen texto para el lector de pantalla ni reciben clics, y todo termina antes de 2 s
+Y la pantalla pasa axe WCAG 2.2 AA
+Y las pantallas interactivas, de evaluación y de video no llevan capas
+```
+
+**CP-174 · Reducir movimiento**
+
+```gherkin
+Dado un participante con «reducir movimiento» en su sistema o en el panel de accesibilidad
+Cuando abre una pantalla de contenido y pasa el ratón por encima
+Entonces las capas se ven, pero quietas y sin paralaje
+```
+
+Subtareas sugeridas: Reproductor.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

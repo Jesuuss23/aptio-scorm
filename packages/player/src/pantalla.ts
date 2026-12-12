@@ -21,6 +21,42 @@ export interface ContextoPantalla {
   cargarSvg?: (recursoId: string) => Promise<string | undefined>;
   /** HU-0606 · Lo que hace un botón agregado con «Siguiente». */
   alSiguiente?: (() => void) | undefined;
+  /** HU-1817 · Capas de la escena sin movimiento (el editor las muestra quietas para poder elegir y mover). */
+  capasQuietas?: boolean;
+}
+
+/** HU-1817 · Tipos de pantalla que se arman como escena por capas: las que cuentan, no las que piden una respuesta. */
+export const TIPOS_CON_CAPAS: ReadonlySet<Pantalla['tipo']> = new Set(['portada', 'contenido', 'cierre']);
+
+/** Cuánto se mueve cada capa con el ratón (px por cada mitad de pantalla): la del fondo menos que la del plano medio. */
+const PARALAJE = { fondo: 6, medio: 14 } as const;
+
+/**
+ * HU-1817 · Fondo y plano medio decorativos detrás del contenido (que queda en primer plano con los objetos y el
+ * personaje). Entran una vez, cada una a su ritmo (menos de 2 s), y con el ratón se desplazan un poco, la del fondo menos
+ * que la del medio. Ocultas al lector de pantalla y sin recibir clics. «Reducir movimiento» las deja quietas (CSS).
+ */
+function capasEscena(seccion: HTMLElement, quietas: boolean): HTMLElement {
+  const capas = h('div', { class: 'ap-capas', 'aria-hidden': 'true' },
+    h('div', { class: 'ap-capa ap-capa-fondo' }),
+    h('div', { class: 'ap-capa ap-capa-medio' }, h('span', { class: 'ap-forma ap-forma-1' }), h('span', { class: 'ap-forma ap-forma-2' }), h('span', { class: 'ap-forma ap-forma-3' })));
+  if (quietas) return capas;
+  const movimientoReducido = () => seccion.closest('.ap-sin-movimiento') !== null
+    || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  seccion.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || movimientoReducido()) return;
+    const caja = seccion.getBoundingClientRect();
+    if (!caja.width || !caja.height) return;
+    const x = ((e.clientX - caja.left) / caja.width - 0.5) * 2;
+    const y = ((e.clientY - caja.top) / caja.height - 0.5) * 2;
+    seccion.style.setProperty('--ap-px', x.toFixed(3));
+    seccion.style.setProperty('--ap-py', y.toFixed(3));
+  });
+  seccion.addEventListener('pointerleave', () => {
+    seccion.style.removeProperty('--ap-px');
+    seccion.style.removeProperty('--ap-py');
+  });
+  return capas;
 }
 
 /** Luminancia relativa (WCAG) de un color #RRGGBB. */
@@ -182,12 +218,16 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   }
   if (!conTitulo) texto.unshift(h('h2', { class: 'ap-titulo-pantalla', id: idTitulo, tabindex: '-1' }, t(p.titulo, ctx.idioma)));
 
-  return h('section', {
-    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}`,
-    style: `--ap-bg:var(--ap-${fondo})`, 'data-pantalla': p.id, 'aria-labelledby': idTitulo,
+  const conCapas = TIPOS_CON_CAPAS.has(p.tipo);
+  const quietas = ctx.capasQuietas === true;
+  const seccion = h('section', {
+    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
+    style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px`, 'data-pantalla': p.id, 'aria-labelledby': idTitulo,
   },
   ctx.revision ? h('span', { class: 'ap-id ap-id-pantalla' }, p.id) : null,
   h('div', { class: 'ap-contenido' }, h('div', { class: 'ap-texto' }, texto), medios.length ? h('div', { class: 'ap-medios' }, medios) : null),
   actividades,
   p.extras?.length ? h('div', { class: 'ap-extras' }, p.extras.map((e) => dibujarExtra(e, p, ctx))) : null);
+  if (conCapas) seccion.prepend(capasEscena(seccion, quietas));
+  return seccion;
 }

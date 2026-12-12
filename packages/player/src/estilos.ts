@@ -295,6 +295,30 @@ button:disabled{cursor:not-allowed}
 @keyframes ap-girar{from{transform:perspective(600px) rotateY(80deg)}to{transform:none}}
 @keyframes ap-latir{0%{transform:none}40%{transform:scale(1.15)}100%{transform:none}}
 @keyframes ap-brillo{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--ap-secundario) 50%,transparent)}to{box-shadow:0 0 0 12px transparent}}
+/* HU-1817 · Escena por capas (portada, contenido y cierre): fondo, plano medio, y delante el contenido con los objetos y
+   el personaje. Cada capa entra a su ritmo una sola vez (todo termina antes de 2 s) y con el ratón se desplaza un poco,
+   la del fondo menos que la del medio. Decorativas: detrás del texto, sin clics y ocultas al lector de pantalla.
+   El objeto y el personaje cambian su entrada por la de su capa; la espera la sigue poniendo la línea de tiempo (en
+   línea) y una animación elegida en el editor (.ap-anim-*) se respeta. */
+.ap-con-capas{isolation:isolate}
+.ap-capas{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.ap-capa{position:absolute;inset:-24px}
+.ap-capa-fondo{background:radial-gradient(60% 55% at 85% 10%,color-mix(in srgb,var(--ap-secundario) 16%,transparent),transparent 70%),radial-gradient(55% 50% at 5% 95%,color-mix(in srgb,var(--ap-primario) 12%,transparent),transparent 70%);translate:calc(var(--ap-px,0) * var(--ap-paralaje-fondo)) calc(var(--ap-py,0) * var(--ap-paralaje-fondo));transition:translate .6s ease-out}
+.ap-capa-medio{translate:calc(var(--ap-px,0) * var(--ap-paralaje-medio)) calc(var(--ap-py,0) * var(--ap-paralaje-medio));transition:translate .45s ease-out}
+.ap-forma{position:absolute;display:block;border-radius:50%;background:color-mix(in srgb,var(--ap-acento) 14%,transparent)}
+.ap-forma-1{width:clamp(90px,22cqi,220px);aspect-ratio:1;right:-4%;bottom:6%}
+.ap-forma-2{width:clamp(60px,12cqi,130px);aspect-ratio:1;left:-2%;top:12%;background:color-mix(in srgb,var(--ap-secundario) 12%,transparent)}
+.ap-forma-3{width:clamp(120px,30cqi,320px);height:clamp(10px,1.6cqi,18px);right:8%;top:6%;border-radius:999px;background:color-mix(in srgb,var(--ap-primario) 10%,transparent)}
+.ap-con-capas:not(.ap-capas-quietas) .ap-capa-fondo{animation:ap-capa-fondo 1.6s ease-out both}
+.ap-con-capas:not(.ap-capas-quietas) .ap-capa-medio{animation:ap-capa-medio 1.2s .15s cubic-bezier(.2,.8,.3,1) both}
+.ap-con-capas:not(.ap-capas-quietas) .ap-medios>.ap-imagen:not([class*=ap-anim-]){animation:ap-capa-objeto .9s .25s cubic-bezier(.2,.8,.3,1) both}
+.ap-con-capas:not(.ap-capas-quietas) .ap-medios>.ap-personaje:not([class*=ap-anim-]){animation:ap-capa-personaje .8s .35s cubic-bezier(.2,.8,.3,1) both}
+.ap-con-capas:not(.ap-capas-quietas) .ap-medios>.ap-personaje.ap-lado-derecha:not([class*=ap-anim-]){animation-name:ap-capa-personaje-der}
+@keyframes ap-capa-fondo{from{transform:scale(1.08);opacity:.4}to{transform:none;opacity:1}}
+@keyframes ap-capa-medio{from{transform:translateX(-5%);opacity:0}to{transform:none;opacity:1}}
+@keyframes ap-capa-objeto{from{transform:translateY(18px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+@keyframes ap-capa-personaje{from{transform:translateX(-28px);opacity:0}to{transform:none;opacity:1}}
+@keyframes ap-capa-personaje-der{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* HU-1103 · Patrones de navegación. */
