@@ -2286,6 +2286,43 @@ Entonces la API responde 403 y el menú no muestra Llaves
 
 Subtareas sugeridas: Backend, Worker, Frontend, Infraestructura.
 
+### HU-1815 · SCORM dinámico (ADR-021)
+
+Como productor, quiero entregar un SCORM que se sube una vez al LMS y trae el curso del servidor de Aptio, para que una corrección se vea en el LMS del cliente sin volver a subir el paquete.
+
+**CP-168 · Una corrección se ve sin volver a subir el paquete**
+
+```gherkin
+Dado el envoltorio SCORM dinámico de LOTO subido a un LMS
+Y un participante que ya entró y avanzó
+Cuando el equipo corrige un texto en Aptio y vuelve a exportar el SCORM dinámico
+Entonces la publicación conserva su token y pasa a la versión nueva
+Y el participante ve el texto corregido en su siguiente ingreso, con su avance, sin que nadie suba otro paquete
+Y el LMS recibe LMSInitialize, lesson_location y LMSCommit como con el paquete autocontenido
+```
+
+**CP-169 · Servidor caído o publicación desactivada**
+
+```gherkin
+Dado el envoltorio en el LMS
+Cuando el servidor de Aptio no responde o la publicación está desactivada
+Entonces el participante ve «No se pudo cargar el curso desde el servidor» con el botón «Reintentar», con foco en él
+Y al volver el servidor, «Reintentar» abre el curso
+```
+
+**CP-170 · Elegir el formato en Entrega**
+
+```gherkin
+Dado un productor en Entrega
+Cuando elige «SCORM 1.2 dinámico · se sube una vez»
+Entonces una línea explica la diferencia con el paquete autocontenido
+Y la verificación avisa que el curso depende del servidor y no compara el peso con el límite del LMS
+Y al exportar, «SCORM dinámico publicado» muestra la versión que ven los participantes, con Desactivar y Activar
+Y el revisor del cliente no ve las publicaciones (403)
+```
+
+Subtareas sugeridas: Backend, Worker, Reproductor, Frontend. Falta: probarlo en Moodle 4.5 y SCORM Cloud (SUP-399).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

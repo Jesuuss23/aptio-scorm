@@ -17,7 +17,7 @@
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
 | ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
 | ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
-| ADR-021 | SCORM dinámico como salida opcional | Aceptada (2026-12-11), sin implementar |
+| ADR-021 | SCORM dinámico como salida opcional | Aceptada (2026-12-11), implementada (HU-1815, falta probar en un LMS real) |
 | ADR-020 | La evaluación la edita el cliente desde el editor | Aceptada (2026-12-11), implementada para quiz, verdadero o falso y decisión |
 | ADR-019 | Aprobación y cobro por elemento en las etapas que producen una pieza por pantalla | Aceptada (2026-12-11), implementada en Ilustraciones |
 | ADR-018 | Dirección de arte por curso, derivada del kit, con muestra antes del lote | Aceptada (2026-12-11), implementada |
@@ -277,6 +277,7 @@
 - **Decisión:** se agrega una salida SCORM dinámica: un envoltorio pequeño que se sube una vez al LMS y trae el contenido desde el servidor en cada lanzamiento (HU-1815). El paquete autocontenido sigue siendo el predeterminado. En la vista de Entrega se elige, con una línea que explica la diferencia.
 - **Alternativas:** solo paquete autocontenido (lo que hay; descartado porque obliga a volver a subir por cada corrección); publicar el curso como enlace externo fuera del LMS (descartado: pierde el seguimiento SCORM, que es lo que la empresa necesita para la constancia).
 - **Consecuencias:** quien elija dinámico hace depender su capacitación de la disponibilidad del servidor, y eso hay que decirlo al contratar. Obliga a tratar la disponibilidad del VPS como un compromiso con el cliente y no solo como un entorno interno.
+- **Implementación (2026-12-12, HU-1815):** formato `SCORM12_DINAMICO` en Entrega. El envoltorio (manifiesto, `index.html` y `aptio-envoltorio.js`) trae el reproductor, los datos y los recursos de `/api/v1/scorm-dinamico/{token}/` y busca la API SCORM desde su propia ventana, así el seguimiento es el mismo del paquete autocontenido. Cada exportación dinámica publica la versión del curso con el mismo token (`PublicacionDinamica`); la publicación se desactiva o reactiva desde Entrega. La verificación avisa que el curso depende del servidor. Probado con el LMS de prueba; falta Moodle 4.5 y SCORM Cloud (SUP-399).
 
 ## ADR-020 · La evaluación la edita el cliente
 

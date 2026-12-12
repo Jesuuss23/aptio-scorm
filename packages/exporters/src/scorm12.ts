@@ -90,6 +90,8 @@ export interface ContenidoPaquete {
   idioma: Idioma;
   idiomas: Idioma[];
   titulo: string;
+  /** HU-1815 · Lo mismo que va en `datos.js` (el SCORM dinámico lo sirve desde el servidor). */
+  datos: Record<string, unknown>;
 }
 
 /** Arma index.html, el reproductor, datos.js, iniciar.js y `recursos/`. `extra` se agrega a `datos.js`. */
@@ -130,7 +132,7 @@ export function armarContenido(entrada: EntradaScorm12, extra: Record<string, un
   contenido.set('iniciar.js', INICIAR_JS);
 
   const lista = [...contenido.keys()].sort((a, b) => (a === 'index.html' ? -1 : b === 'index.html' ? 1 : a < b ? -1 : a > b ? 1 : 0));
-  return { contenido, lista, faltantes, idioma, idiomas, titulo };
+  return { contenido, lista, faltantes, idioma, idiomas, titulo, datos };
 }
 
 /** ZIP determinista: orden dado, fecha fija y compresión fija. */

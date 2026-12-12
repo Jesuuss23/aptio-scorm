@@ -12,3 +12,4 @@ export {
   LADO_INSIGNIA, lineas, LMS_KIT, type LmsKit, type MarcaKit, NOMBRE_LMS, type NivelInsignia, nombreLms, PALETA_KIT_BASE, type PlanGamificacion, planGamificacion, svgInsignia,
 } from './kit-gamificacion.ts';
 export { CARPETA_FUENTES, fuentesDelKit, type FuentesPaquete, HOJA_FUENTES, pesoFuentes } from './fuentes.ts';
+export { ARCHIVOS_ENVOLTORIO, construirEnvoltorio, type EntradaEnvoltorio, type Envoltorio, ENVOLTORIO_JS, indexEnvoltorio, RUTA_DINAMICO, urlApiPublica, urlServidorDinamico } from './dinamico.ts';

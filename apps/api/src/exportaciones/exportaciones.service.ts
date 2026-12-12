@@ -8,10 +8,12 @@
 // HU-1205 · KIT_GAMIFICACION: insignias, plan y guía del LMS de `perfilLms`; sin él, el LMS del cliente que dicen los datos
 // técnicos del proyecto (SUP-164). No se valida antes: `validar` sigue siendo de SCORM 1.2 y HTML. Con `mismo-paquete`
 // los nombres van en los dos idiomas y lo que no tenga inglés queda en español con una advertencia (no bloquea).
+// HU-1815 · SCORM12_DINAMICO: el envoltorio que se sube una vez al LMS; cada exportación publica la versión actual en el
+// servidor con el mismo token (PublicacionDinamica). Se valida como SCORM 1.2, sin límite de peso, con el aviso de ADR-021.
 import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { TAREA_EXPORTAR } from '@aptio/colas';
-import type { Exportacion } from '@aptio/db';
-import { armarCreditos, codigoReproductor, cursoBilingue, type ModoIdioma, textosEnIngles, validarExportacion } from '@aptio/exporters';
+import type { Exportacion, PublicacionDinamica } from '@aptio/db';
+import { armarCreditos, codigoReproductor, cursoBilingue, MB, urlServidorDinamico, type ModoIdioma, textosEnIngles, validarExportacion } from '@aptio/exporters';
 import { erroresCurso } from '@aptio/schema';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
@@ -19,10 +21,14 @@ import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
 import { ColasService } from '../trabajos/colas.service.js';
-import type { ExportacionDto, ExportacionEntradaDto, InformeExportacionDto, ValidacionDto } from './exportacion.dto.js';
+import type { ExportacionDto, ExportacionEntradaDto, InformeExportacionDto, PublicacionCambioDto, PublicacionDinamicaDto, ValidacionDto } from './exportacion.dto.js';
 
 /** Límite de subida que se usa para advertir cuando el cliente no tiene ficha de compatibilidad (configurable). */
 export const LIMITE_REFERENCIA_MB = 100;
+/** HU-1815 · Lo que pesa el envoltorio del SCORM dinámico (manifiesto, index.html y el arranque): unos 5 KB. */
+const PESO_ENVOLTORIO = 5_000;
+/** HU-1815 (ADR-021) · Lo que hay que decir al elegir el SCORM dinámico. */
+export const AVISO_DINAMICO = 'El curso se carga desde el servidor de Aptio en cada lanzamiento: si el servidor no está disponible, los participantes no pueden abrirlo.';
 /** Peso del reproductor si no se pudo empaquetar para medirlo (hoy pesa menos que esto). */
 const REPRODUCTOR_ESTIMADO = 200_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,9 +55,9 @@ export class ExportacionesService {
     return c;
   }
 
-  private formatoDisponible(dto: ExportacionEntradaDto, conKit = false): { formato: 'SCORM12' | 'HTML' | 'KIT_GAMIFICACION'; modoIdioma: ModoIdioma } {
-    if (dto.formato !== 'SCORM12' && dto.formato !== 'HTML' && !(conKit && dto.formato === 'KIT_GAMIFICACION')) {
-      throw new UnprocessableEntityException({ codigo: 'FORMATO_NO_DISPONIBLE', mensaje: `El formato ${dto.formato} todavía no está disponible: por ahora se exporta SCORM 1.2, HTML o el kit de gamificación` });
+  private formatoDisponible(dto: ExportacionEntradaDto, conKit = false): { formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'KIT_GAMIFICACION'; modoIdioma: ModoIdioma } {
+    if (dto.formato !== 'SCORM12' && dto.formato !== 'SCORM12_DINAMICO' && dto.formato !== 'HTML' && !(conKit && dto.formato === 'KIT_GAMIFICACION')) {
+      throw new UnprocessableEntityException({ codigo: 'FORMATO_NO_DISPONIBLE', mensaje: `El formato ${dto.formato} todavía no está disponible: por ahora se exporta SCORM 1.2 (autocontenido o dinámico), HTML o el kit de gamificación` });
     }
     const modoIdioma = dto.modoIdioma ?? 'unico';
     if (modoIdioma === 'separados') {
@@ -63,8 +69,12 @@ export class ExportacionesService {
   /** HU-1201 · Valida el curso actual para el formato pedido. Responde 200 aunque haya errores: la web los lista. */
   async validar(u: UsuarioSesion, cursoId: string, dto: ExportacionEntradaDto): Promise<ValidacionDto> {
     const c = await this.curso(u, cursoId);
-    // Sin kit: el formato es SCORM12 o HTML.
-    const { formato, modoIdioma } = this.formatoDisponible(dto) as { formato: 'SCORM12' | 'HTML'; modoIdioma: ModoIdioma };
+    // Sin kit: el formato es SCORM12, SCORM12_DINAMICO o HTML. El dinámico se valida como SCORM 1.2 (mismo reproductor y
+    // mismo seguimiento), pero lo que se sube al LMS es el envoltorio: el peso del curso no cuenta para el límite.
+    const pedido = this.formatoDisponible(dto) as { formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML'; modoIdioma: ModoIdioma };
+    const dinamico = pedido.formato === 'SCORM12_DINAMICO';
+    const formato = (dinamico ? 'SCORM12' : pedido.formato) as 'SCORM12' | 'HTML';
+    const { modoIdioma } = pedido;
     const doc = c.documento as { recursos?: { id?: unknown; tipo?: unknown; idioma?: unknown }[]; idiomas?: unknown[] } | null;
     const ids = (Array.isArray(doc?.recursos) ? doc.recursos : []).map((r) => r?.id).filter((id): id is string => typeof id === 'string' && UUID.test(id));
     const [filas, proyecto, organizacion] = await Promise.all([
@@ -89,6 +99,12 @@ export class ExportacionesService {
     const delPaquete = new Set((Array.isArray(doc?.recursos) ? doc.recursos : [])
       .filter((r) => r?.tipo !== 'documento' && (!r?.idioma || idiomas.includes(r.idioma))).map((r) => r?.id));
     const creditos = armarCreditos(filas.filter((f) => delPaquete.has(f.id)), organizacion?.nombre ?? '', idioma);
+    if (dinamico) {
+      return {
+        ...v, formato: 'SCORM12_DINAMICO', origenLimite, creditos, superaLimite: false, alternativas: [], pesoEstimadoBytes: PESO_ENVOLTORIO, pesoEstimadoMb: Math.round((PESO_ENVOLTORIO / MB) * 100) / 100,
+        advertencias: [AVISO_DINAMICO, ...v.advertencias.filter((a) => !/límite de subida|supera el límite/i.test(a))],
+      };
+    }
     return { ...v, origenLimite: formato === 'HTML' ? null : origenLimite, creditos };
   }
 
@@ -146,6 +162,28 @@ export class ExportacionesService {
       ? await this.bd.recurso.findFirst({ where: { id: e.recursoId, organizacionId: e.organizacionId }, select: { claveS3: true, nombre: true } })
       : null;
     return this.dto(e, r?.nombre ?? null, r ? await this.almacenes.almacen.urlDescarga(r.claveS3, r.nombre) : null);
+  }
+
+  /** HU-1815 · Las publicaciones del SCORM dinámico del curso (una por modo de idioma). */
+  async publicaciones(u: UsuarioSesion, cursoId: string): Promise<PublicacionDinamicaDto[]> {
+    await this.curso(u, cursoId);
+    const lista = await this.bd.publicacionDinamica.findMany({ where: { cursoId }, orderBy: { creadoEn: 'asc' } });
+    return lista.map((p) => this.publicacionDto(p));
+  }
+
+  /** HU-1815 · Desactiva o vuelve a activar una publicación; el envoltorio en el LMS no cambia. Queda en auditoría. */
+  async cambiarPublicacion(u: UsuarioSesion, id: string, dto: PublicacionCambioDto): Promise<PublicacionDinamicaDto> {
+    const p = await this.bd.publicacionDinamica.findFirst({ where: { id, organizacionId: organizacionDe(u) } });
+    if (!p) throw new NotFoundException('Publicación no encontrada');
+    const nueva = await this.bd.publicacionDinamica.update({ where: { id }, data: { activa: dto.activa } });
+    await this.bd.auditoria.create({
+      data: { organizacionId: p.organizacionId, usuarioId: u.id, accion: dto.activa ? 'PUBLICACION_ACTIVADA' : 'PUBLICACION_DESACTIVADA', entidad: 'Curso', entidadId: p.cursoId, datos: { publicacionId: id, modoIdioma: p.modoIdioma, versionCurso: p.versionCurso } },
+    });
+    return this.publicacionDto(nueva);
+  }
+
+  private publicacionDto(p: PublicacionDinamica): PublicacionDinamicaDto {
+    return { id: p.id, modoIdioma: p.modoIdioma, versionCurso: p.versionCurso, activa: p.activa, servidor: urlServidorDinamico(p.token), actualizadoEn: p.actualizadoEn.toISOString() };
   }
 
   private async nombres(lista: Exportacion[]): Promise<Map<string, string>> {

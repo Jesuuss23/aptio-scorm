@@ -41,6 +41,7 @@ model Organizacion {
   trabajosIA        TrabajoIA[]
   recursos          Recurso[]
   exportaciones     Exportacion[]
+  publicaciones     PublicacionDinamica[]
   mediciones        MedicionProceso[]
   parametrosNegocio ParametrosNegocio?
   conexionesIA      ConfigProveedor[]
@@ -302,6 +303,7 @@ model Curso {
   narraciones   Narracion[]
   traducciones  Traduccion[]
   exportaciones Exportacion[]
+  publicaciones PublicacionDinamica[]
   comentarios   Comentario[]
   organizacion  Organizacion   @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
 }
@@ -661,6 +663,7 @@ enum FormatoExportacion {
   HTML
   JSON
   KIT_GAMIFICACION
+  SCORM12_DINAMICO // HU-1815: envoltorio que trae el contenido del servidor
 }
 
 model Exportacion {
@@ -683,6 +686,28 @@ model Exportacion {
   curso        Curso        @relation(fields: [cursoId], references: [id], onDelete: Cascade)
   creadoPor    Usuario      @relation(fields: [creadoPorId], references: [id])
   organizacion Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+}
+
+/// HU-1815 (ADR-021) · SCORM dinámico: lo que sirve el envoltorio subido al LMS. Una por curso y modo de idioma; el
+/// token no cambia al volver a publicar, así el mismo envoltorio muestra la última versión publicada.
+model PublicacionDinamica {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizacionId String   @db.Uuid
+  cursoId        String   @db.Uuid
+  modoIdioma     String // unico | mismo-paquete
+  token          String   @unique // secreto de la URL del envoltorio (32 bytes en base64url)
+  versionCurso   Int // versión publicada
+  exportacionId  String   @db.Uuid // la exportación que la publicó por última vez
+  datos          Json // lo que el reproductor recibe en datos.js (curso, kit, rutas, SVG, WebVTT, créditos)
+  recursos       Json // ruta dentro de datos.rutas → clave en el almacenamiento
+  activa         Boolean  @default(true)
+  creadoEn       DateTime @default(now())
+  actualizadoEn  DateTime @updatedAt
+
+  curso        Curso        @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  organizacion Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+
+  @@unique([cursoId, modoIdioma])
 }
 
 // ---------- Configuración, negocio y auditoría ----------

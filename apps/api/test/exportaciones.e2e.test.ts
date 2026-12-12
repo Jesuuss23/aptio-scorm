@@ -6,6 +6,8 @@
 // HU-0804 · ES + EN en el mismo paquete: 202 con todo el inglés escrito; sin él, validar lo dice y exportar responde 422.
 // HU-1205 · CP-095 · KIT_GAMIFICACION: 202 en la cola export con el LMS pedido o, sin él, el del cliente; con ES + EN no
 // exige el inglés; RBAC de M14 y aislamiento por organización en la descarga; SCORM 2004 sigue en 422.
+// HU-1815 · SCORM12_DINAMICO: valida sin límite de peso, se exporta, y las rutas sin sesión del envoltorio sirven datos,
+// reproductor, fuentes y recursos con CORS abierto; desactivar la publicación lo corta.
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -339,5 +341,84 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('exportar SCORM 1.2 (HU
     } finally {
       await prisma.organizacion.delete({ where: { id: ajena.id } });
     }
+  });
+
+  it('HU-1815 · SCORM dinámico: valida sin límite de peso con el aviso, se exporta (202) y RBAC', async () => {
+    const v = await como('instruccional').post(`/cursos/${cursoId}/validar`, { formato: 'SCORM12_DINAMICO', perfilLms: 'moodle' });
+    expect(v.status).toBe(200);
+    expect(v.body).toMatchObject({ formato: 'SCORM12_DINAMICO', superaLimite: false, alternativas: [], errores: [] });
+    expect(v.body.advertencias[0]).toBe('El curso se carga desde el servidor de Aptio en cada lanzamiento: si el servidor no está disponible, los participantes no pueden abrirlo.');
+    expect(v.body.pesoEstimadoBytes).toBeLessThan(10_000);
+    const r = await como('productor').post(`/cursos/${cursoId}/exportaciones`, { formato: 'SCORM12_DINAMICO', perfilLms: 'moodle' });
+    expect({ status: r.status, body: r.body }).toMatchObject({ status: 202, body: { formato: 'SCORM12_DINAMICO', perfilLms: 'moodle', versionCurso: 7, estado: 'EN_COLA' } });
+    expect((await crearCola('export').getJob(r.body.id))?.data).toEqual({ trabajoId: r.body.id, organizacionId: orgId, tarea: TAREA_EXPORTAR });
+    expect((await como('grafico').post(`/cursos/${cursoId}/exportaciones`, { formato: 'SCORM12_DINAMICO' })).status).toBe(403);
+  });
+
+  it('HU-1815 · el envoltorio trae datos, reproductor, fuentes y recursos sin sesión; desactivar la publicación lo corta', async () => {
+    const exp = await prisma.exportacion.create({ data: { organizacionId: orgId, cursoId, versionCurso: 7, formato: 'SCORM12_DINAMICO', modoIdioma: 'unico', creadoPorId: (await prisma.usuario.findFirstOrThrow({ where: { email: correo('instruccional') } })).id } });
+    // Lo que deja el worker: la publicación con los datos y la clave de cada recurso.
+    const claveImg = `org/${orgId}/${clienteId}/${randomUUID()}`;
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    await almacen.subir(claveImg, png, 'image/png');
+    const curso = loto();
+    curso.metadatos.titulo.es = 'Bloqueo </script> y etiquetado';
+    const token = randomUUID().replaceAll('-', '').padEnd(43, 'x');
+    const pub = await prisma.publicacionDinamica.create({ data: {
+      organizacionId: orgId, cursoId, modoIdioma: 'unico', token, versionCurso: 7, exportacionId: exp.id,
+      datos: { curso, idioma: 'es', rutas: { img: 'recursos/img.png' }, kit: { tipografias: { titulos: 'Montserrat', textos: 'Open Sans' } }, fuentes: true },
+      recursos: { 'recursos/img.png': claveImg },
+    } });
+    const base = `/api/v1/scorm-dinamico/${token}`;
+    const cruzado = (r: request.Response) => expect(r.headers).toMatchObject({ 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' });
+
+    const datos = await request(servidor).get(`${base}/datos.js`);
+    expect(datos.status).toBe(200);
+    cruzado(datos);
+    expect(datos.headers['content-type']).toMatch(/^text\/javascript/);
+    expect(datos.headers['cache-control']).toBe('no-store');
+    expect(datos.text.startsWith('window.APTIO_DATOS = {')).toBe(true);
+    expect(datos.text).toContain('Bloqueo <\\/script> y etiquetado');
+    expect(datos.text).not.toContain('</script>');
+
+    const reproductor = await request(servidor).get(`${base}/reproductor.js`);
+    expect(reproductor.status).toBe(200);
+    expect(reproductor.text).toContain('iniciarPaquete');
+
+    const css = await request(servidor).get(`${base}/fuentes/fuentes.css`);
+    expect({ status: css.status, tipo: css.headers['content-type'] }).toEqual({ status: 200, tipo: 'text/css; charset=utf-8' });
+    expect(css.text).toContain('font-family:"Montserrat"');
+    cruzado(css);
+    const woff = await request(servidor).get(`${base}/fuentes/montserrat-400.woff2`).buffer(true);
+    expect({ status: woff.status, tipo: woff.headers['content-type'] }).toEqual({ status: 200, tipo: 'font/woff2' });
+    expect((await request(servidor).get(`${base}/fuentes/inter-400.woff2`)).status).toBe(404);
+    expect((await request(servidor).get(`${base}/fuentes/..%2Fdatos.js`)).status).toBe(404);
+
+    const img = await request(servidor).get(`${base}/recursos/img.png`).redirects(0);
+    expect(img.status).toBe(302);
+    cruzado(img);
+    const descargada = new Uint8Array(await (await fetch(img.headers.location!)).arrayBuffer());
+    expect(Buffer.from(descargada).equals(Buffer.from(png))).toBe(true);
+    // Solo los recursos que publicó el curso.
+    expect((await request(servidor).get(`${base}/recursos/otro.png`)).status).toBe(404);
+    expect((await request(servidor).get(`/api/v1/scorm-dinamico/${'z'.repeat(43)}/datos.js`)).status).toBe(404);
+    expect((await request(servidor).get('/api/v1/scorm-dinamico/corto/datos.js')).status).toBe(404);
+
+    // Las publicaciones del curso: las ve el equipo; solo los que exportan las desactivan.
+    const lista = await como('grafico').get(`/cursos/${cursoId}/publicaciones`);
+    expect(lista.status).toBe(200);
+    expect(lista.body).toEqual([{ id: pub.id, modoIdioma: 'unico', versionCurso: 7, activa: true, servidor: expect.stringMatching(new RegExp(`/api/v1/scorm-dinamico/${token}/$`)), actualizadoEn: expect.any(String) }]);
+    expect((await como('revisor').get(`/cursos/${cursoId}/publicaciones`)).status).toBe(403);
+    const patch = (quien: string, activa: unknown) => request(servidor).patch(`/api/v1/publicaciones/${pub.id}`).set('Cookie', cookies[quien]!).send({ activa });
+    expect((await patch('grafico', false)).status).toBe(403);
+    expect((await patch('instruccional', 'no')).status).toBe(422);
+    const apagada = await patch('instruccional', false);
+    expect({ status: apagada.status, activa: apagada.body.activa }).toEqual({ status: 200, activa: false });
+    expect((await request(servidor).get(`${base}/datos.js`)).status).toBe(404);
+    expect((await request(servidor).get(`${base}/recursos/img.png`).redirects(0)).status).toBe(404);
+    expect(await prisma.auditoria.findFirst({ where: { organizacionId: orgId, accion: 'PUBLICACION_DESACTIVADA' } })).toMatchObject({ entidadId: cursoId, datos: { publicacionId: pub.id, versionCurso: 7 } });
+    expect((await patch('instruccional', true)).body.activa).toBe(true);
+    expect((await request(servidor).get(`${base}/datos.js`)).status).toBe(200);
+    expect((await request(servidor).patch(`/api/v1/publicaciones/${randomUUID()}`).set('Cookie', cookies.instruccional!).send({ activa: false })).status).toBe(404);
   });
 });

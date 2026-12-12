@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.15 · 11 de diciembre de 2026**
+**Versión 1.16 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -952,7 +952,7 @@ Comentar no cambia el estado de la pantalla: una pantalla aprobada sigue aprobad
 
 **Cómo se usa.**
 
-Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **formato**: **SCORM 1.2** (el de siempre, para subir al LMS) o **HTML autocontenido**, para presentar sin LMS (ver 16.3). Con SCORM 1.2 eliges el **LMS destino** (Genérico, Moodle 4.5+, Blackboard, Chamilo o Canvas). El paquete es el mismo para todos: el LMS solo cambia la recomendación que ves debajo.
+Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **formato**: **SCORM 1.2** (el de siempre, para subir al LMS), **SCORM 1.2 dinámico**, que se sube una vez y recibe las correcciones sin volver a subirlo (ver 16.8), o **HTML autocontenido**, para presentar sin LMS (ver 16.3). Debajo del formato, una línea explica la diferencia entre el paquete de siempre y el dinámico. Con SCORM 1.2 eliges el **LMS destino** (Genérico, Moodle 4.5+, Blackboard, Chamilo o Canvas). El paquete es el mismo para todos: el LMS solo cambia la recomendación que ves debajo.
 
 **Verificación automática.** Antes de exportar, Entrega revisa el curso para ese LMS y lo vuelve a revisar si cambias de LMS:
 - **Peso estimado** frente al límite de subida del destino. El límite sale de la ficha de compatibilidad del cliente; si no la tiene, se usa un valor de referencia de 100 MB, que el LMS del cliente puede superar. Si el paquete pesa más, ves las alternativas (pedir al administrador que amplíe el límite, comprimir, dividir el curso, alojar el video fuera o el paquete de distribución) y los recursos que más pesan. **Puedes exportar igual**: el peso nunca bloquea.
@@ -1075,6 +1075,25 @@ Cuando un cliente dice «el curso no guarda el avance» o «no llega la nota», 
 4. Cierra con **Cerrar** o **Escape**.
 
 Si dice **«No se encontró la API SCORM 1.2»**, el curso funciona pero el LMS no recibe avance ni nota: suele pasar cuando el paquete se abrió fuera del LMS o en una ventana que el LMS no controla. El informe no incluye el nombre ni el código del participante.
+
+### 16.8 SCORM dinámico
+
+**Qué es.** Un paquete SCORM 1.2 pequeño que se sube una vez al LMS y, cada vez que un participante entra, trae el curso del servidor de Aptio.
+
+**Por qué.** Con el paquete de siempre, una corrección hecha en Aptio no llega al LMS hasta exportar y volver a subir el paquete. Con el dinámico basta con exportarlo de nuevo: los participantes ven la versión nueva la próxima vez que entran.
+
+**Cómo se usa.**
+
+1. En **Entrega**, elige el formato **SCORM 1.2 dinámico · se sube una vez** y el LMS destino. La verificación avisa que el curso se carga desde el servidor de Aptio.
+2. Pulsa **Exportar SCORM dinámico**, descarga el ZIP (`<proyecto>-scorm12-dinamico-v<versión>.zip`) y súbelo al LMS como cualquier SCORM. El avance y la nota llegan al LMS igual que con el paquete de siempre.
+3. Para publicar una corrección, corrígela en Aptio y vuelve a pulsar **Exportar SCORM dinámico**. **No hace falta volver a subir nada**: el paquete que ya está en el LMS muestra la versión nueva en el siguiente ingreso.
+4. La sección **SCORM dinámico publicado** dice qué versión ven hoy los participantes, por idioma. **Desactivar** hace que el curso no abra desde el LMS (el participante ve «No se pudo cargar el curso»); **Activar** lo devuelve con la misma versión.
+
+Ten en cuenta:
+
+- Lo que está en borrador no llega a los participantes: solo lo que exportas.
+- El curso necesita internet y que el servidor de Aptio esté disponible. Si no responde, el participante ve un aviso con **Reintentar**. Díselo al cliente al contratar: si necesita el curso sin depender del servidor, usa el SCORM 1.2 de siempre.
+- Todavía no se ha probado en Moodle ni en SCORM Cloud: pruébalo con una cuenta de prueba del LMS antes de entregarlo.
 
 ## 17. Empresa: rentabilidad, conexiones y operación
 
@@ -1950,6 +1969,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.16 | 12-12-2026 | SCORM dinámico: se sube una vez al LMS y cada corrección exportada se ve sin volver a subirlo; desactivarlo y volver a activarlo (16.8, HU-1815). |
 | 1.15 | 11-12-2026 | Editar la actividad de una pantalla (quiz, verdadero o falso y decisión) desde el Editor o Revisión, y permitir que el revisor del cliente lo haga (HU-1814). |
 | 1.14 | 11-12-2026 | Revisión imagen por imagen de las ilustraciones: dejarla, rehacerla con su indicación y variantes, cambiarla por una de la biblioteca o elegir otra variante (HU-1807, HU-1806), con el gasto previsto antes de confirmar (HU-1812). |
 | 1.13 | 11-12-2026 | Ilustraciones con dirección de arte: muestra de 4 imágenes que se aprueba o se rehace con indicaciones, y luego el resto (HU-1805); la dirección de arte en el kit del cliente (HU-1808). |
