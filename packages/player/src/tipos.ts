@@ -97,7 +97,8 @@ export interface AjusteElemento {
   /** HU-1824 · Gesto del personaje (catálogo de gestos.ts); sin él, el de su pose. */
   gesto?: string;
   /** HU-1824 · Línea de gestos: desde el segundo `s`, el personaje hace `gesto`. */
-  gestos?: { gesto: string; s: number }[];
+  /** HU-1825: al señalar, `hacia` es el elemento al que apunta; `palabra`, la de la narración con que empieza. */
+  gestos?: { gesto: string; s: number; hacia?: string; palabra?: number }[];
   oculto?: boolean;
   desplazamiento?: { x: number; y: number; dispositivo?: 'todos' | 'escritorio' | 'celular' };
 }

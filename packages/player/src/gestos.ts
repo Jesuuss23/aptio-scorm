@@ -65,6 +65,46 @@ export function gestoEn(base: Gesto, linea: readonly { gesto: string; s: number 
   return elegido;
 }
 
+/** Un paso de la línea de gestos (HU-1825: al señalar, `hacia` es el elemento al que apunta). */
+export type PasoLinea = { gesto: string; s: number; hacia?: string };
+
+/** El paso de la línea que rige en el segundo `s`, o ninguno (rige el gesto de base). */
+export function pasoEn(linea: readonly PasoLinea[] | undefined, s: number): PasoLinea | undefined {
+  let elegido: PasoLinea | undefined;
+  for (const x of linea ?? []) if (esGesto(x.gesto) && x.s <= s && (!elegido || x.s >= elegido.s)) elegido = x;
+  return elegido;
+}
+
+/** Si el elemento queda casi encima o debajo del personaje (menos de esto de su ancho a un lado), no hay lado claro. */
+export const ZONA_CENTRAL = 0.25;
+
+/**
+ * HU-1825 · Al señalar un elemento, el lado sale de dónde quedó en este dispositivo: si su centro está a la izquierda
+ * del centro del personaje, señala a la izquierda; si está a la derecha, a la derecha. Si queda casi encima o debajo
+ * (en el celular el contenido se apila), señala hacia el centro de la pantalla: un personaje del lado derecho, a la
+ * izquierda, y al revés. Sin el elemento (o sin medidas, porque todavía no aparece) queda el lado guardado.
+ */
+export function orientar(gesto: Gesto, objetivo: Element | null | undefined, figura: Element): Gesto {
+  if (!objetivo || !gesto.startsWith('senalar_')) return gesto;
+  const a = objetivo.getBoundingClientRect();
+  const b = figura.getBoundingClientRect();
+  if (!a.width || !b.width) return gesto;
+  const dx = a.left + a.width / 2 - (b.left + b.width / 2);
+  if (Math.abs(dx) < b.width * ZONA_CENTRAL) {
+    if (figura.classList.contains('ap-lado-derecha')) return 'senalar_izquierda';
+    if (figura.classList.contains('ap-lado-izquierda')) return 'senalar_derecha';
+    return gesto;
+  }
+  return dx < 0 ? 'senalar_izquierda' : 'senalar_derecha';
+}
+
+/** El gesto en el segundo `s`, con el lado de «señalar» puesto según dónde está el elemento al que apunta. */
+export function gestoOrientadoEn(base: Gesto, linea: readonly PasoLinea[] | undefined, s: number, figura: Element, buscar: (id: string) => Element | null | undefined): Gesto {
+  const paso = pasoEn(linea, s);
+  if (!paso) return base;
+  return orientar(paso.gesto as Gesto, paso.hacia ? buscar(paso.hacia) : null, figura);
+}
+
 /** El gesto con que empieza el personaje: el que eligió el equipo o el de su pose. */
 export const gestoBase = (ajuste: { gesto?: string } | undefined, pose: string | undefined): Gesto =>
   esGesto(ajuste?.gesto) ? ajuste.gesto : GESTO_DE_POSE[pose ?? 'neutral'] ?? 'reposo';

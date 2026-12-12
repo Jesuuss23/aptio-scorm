@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aulaseducativas.local/esquemas/ia/IA-23.json",
+  "title": "IA-23 · Gestos según el contenido (salida, v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pantallaId",
+    "personajeId",
+    "resumen",
+    "gestos"
+  ],
+  "properties": {
+    "pantallaId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "personajeId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "El id del personaje de la pantalla que hace los gestos."
+    },
+    "resumen": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "En una o dos frases, la intención de los gestos para el diseñador."
+    },
+    "gestos": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gesto",
+          "palabra",
+          "hacia",
+          "motivo"
+        ],
+        "properties": {
+          "gesto": {
+            "enum": [
+              "reposo",
+              "explicar",
+              "celebrar",
+              "pensar",
+              "advertir",
+              "saludar",
+              "senalar",
+              "enumerar",
+              "asentir",
+              "negar",
+              "encogerse",
+              "mirar_pantalla"
+            ]
+          },
+          "palabra": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "indice",
+              "palabra"
+            ],
+            "properties": {
+              "indice": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "palabra": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            "description": "La palabra de la narración con la que empieza el gesto (índice y cómo se escribe), o null solo en el primero, que abre la pantalla."
+          },
+          "hacia": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "description": "Al señalar, el id del elemento al que apunta; null en los demás gestos."
+          },
+          "motivo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      }
+    }
+  }
+}

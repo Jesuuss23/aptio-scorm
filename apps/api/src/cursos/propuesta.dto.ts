@@ -5,7 +5,7 @@ import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength, Mi
 const recortar = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /** Tipos del contrato; en el S5 se calculan mas-visual, menos-texto, actividad, variantes y libre (SUP-39). */
-export const TIPOS_CONTRATO = ['mas-visual', 'menos-texto', 'actividad', 'variantes', 'otra-ilustracion', 'libre', 'alineacion', 'patron', 'pausas-video', 'kit-extraer', 'animacion'] as const;
+export const TIPOS_CONTRATO = ['mas-visual', 'menos-texto', 'actividad', 'variantes', 'otra-ilustracion', 'libre', 'alineacion', 'patron', 'pausas-video', 'kit-extraer', 'animacion', 'gestos'] as const;
 /** HU-1104 · Pedidos del tipo `patron` (IA-14). */
 export const MODOS_PATRON_DTO = ['recomendar', 'crear'] as const;
 
@@ -98,6 +98,27 @@ export class AnimacionPropuestaDto {
   @ApiProperty({ type: 'object', additionalProperties: { type: 'object' }, description: 'Por elemento: animacion, retardoS, anclaPalabra, resaltarS y resaltarPalabra' }) ajustes: Record<string, object>;
 }
 
+/** HU-1825 · Un gesto propuesto por la IA (IA-23). */
+export class GestoPropuestoDto {
+  @ApiProperty({ enum: ['reposo', 'explicar', 'celebrar', 'pensar', 'advertir', 'saludar', 'senalar', 'enumerar', 'asentir', 'negar', 'encogerse', 'mirar_pantalla'] }) gesto: string;
+  @ApiProperty({ type: PalabraElegidaDto, nullable: true, description: 'La palabra con la que empieza; null: al empezar la pantalla (solo el primero)' }) palabra: PalabraElegidaDto | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Al señalar, el elemento al que apunta' }) hacia: string | null;
+  @ApiProperty() motivo: string;
+}
+/** HU-1825 · Un paso de la línea de gestos, con el segundo que sale de las marcas de la voz. */
+export class PasoGestoDto {
+  @ApiProperty() gesto: string;
+  @ApiProperty() s: number;
+  @ApiPropertyOptional({ description: 'Al señalar, el elemento al que apunta (el reproductor elige el lado)' }) hacia?: string;
+  @ApiPropertyOptional({ description: 'Índice de la palabra con que empieza' }) palabra?: number;
+}
+/** HU-1825 · La línea de gestos propuesta (salida de IA-23 ya validada) y la que resulta, con los segundos de la voz. */
+export class GestosPropuestosDto {
+  @ApiProperty() personajeId: string;
+  @ApiProperty({ type: [GestoPropuestoDto] }) gestos: GestoPropuestoDto[];
+  @ApiProperty({ type: [PasoGestoDto] }) linea: PasoGestoDto[];
+}
+
 export class PropuestaDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty() tipo: string;
@@ -110,6 +131,7 @@ export class PropuestaDto {
   @ApiPropertyOptional({ type: PatronPropuestoDto, description: 'HU-1104 · El patrón propuesto (tipo `patron`)' }) patron?: PatronPropuestoDto;
   @ApiPropertyOptional({ type: PausasPropuestasDto, description: 'HU-0903 · Las pausas propuestas (tipo `pausas-video`)' }) pausas?: PausasPropuestasDto;
   @ApiPropertyOptional({ type: AnimacionPropuestaDto, description: 'HU-1819 · La animación propuesta (tipo `animacion`)' }) animacion?: AnimacionPropuestaDto;
+  @ApiPropertyOptional({ type: GestosPropuestosDto, description: 'HU-1825 · La línea de gestos propuesta (tipo `gestos`)' }) gestos?: GestosPropuestosDto;
   @ApiProperty() versionBase: number;
   @ApiProperty({ enum: ['PENDIENTE', 'APLICADA', 'DESCARTADA', 'VENCIDA'] }) estado: string;
   @ApiProperty() costoUsd: number;

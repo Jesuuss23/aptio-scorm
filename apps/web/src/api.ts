@@ -414,6 +414,14 @@ export interface PausasPropuestas {
 
 /** HU-1819 · Una palabra de la narración elegida por la IA (índice desde 0). */
 export interface PalabraElegida { indice: number; palabra: string }
+/** HU-1825 · Un paso de la línea de gestos del personaje (al señalar, `hacia` es el elemento al que apunta). */
+export interface PasoGesto { gesto: string; s: number; hacia?: string; palabra?: number }
+/** HU-1825 · La línea de gestos propuesta (IA-23): lo que eligió la IA y la línea con los segundos de la voz. */
+export interface GestosPropuestos {
+  personajeId: string;
+  gestos: { gesto: string; palabra: PalabraElegida | null; hacia: string | null; motivo: string }[];
+  linea: PasoGesto[];
+}
 /** HU-1819 · La animación propuesta (IA-22) y los ajustes que resultan, con los segundos de la voz. */
 export interface AnimacionPropuesta {
   transicion: 'ninguna' | 'fundido' | 'deslizar' | 'zoom';
@@ -424,7 +432,7 @@ export interface AnimacionPropuesta {
 /** HU-0504 · Propuesta de la IA sobre una pantalla. `cambios` es el JSON Patch; las variantes van en `vistaPrevia`. */
 export interface Propuesta {
   id: string;
-  tipo: 'mas-visual' | 'menos-texto' | 'actividad' | 'variantes' | 'libre' | 'alineacion' | 'patron' | 'pausas-video' | 'animacion';
+  tipo: 'mas-visual' | 'menos-texto' | 'actividad' | 'variantes' | 'libre' | 'alineacion' | 'patron' | 'pausas-video' | 'animacion' | 'gestos';
   pantallaId: string | null;
   titulo: string;
   descripcion: string;
@@ -438,6 +446,8 @@ export interface Propuesta {
   pausas?: PausasPropuestas;
   /** HU-1819 · La animación propuesta por IA-22 (tipo `animacion`, de una pantalla). */
   animacion?: AnimacionPropuesta;
+  /** HU-1825 · La línea de gestos propuesta por IA-23 (tipo `gestos`, de una pantalla con personaje). */
+  gestos?: GestosPropuestos;
   versionBase: number;
   estado: 'PENDIENTE' | 'APLICADA' | 'DESCARTADA' | 'VENCIDA';
   costoUsd: number;
@@ -1351,6 +1361,8 @@ export const api = {
   aplicarPropuesta: (id: string, varianteIndice?: number) => pedir<CambioResultado>(`/propuestas/${id}/aplicar`, json(varianteIndice === undefined ? {} : { varianteIndice })),
   /** HU-0903 · «✦ Proponer pausas desde la transcripción» (IA-09, de la pantalla con video) y aplicar las elegidas. */
   /** HU-1819 · «✦ Animar con intención»: encola IA-22 sobre la pantalla (necesita voz en español). */
+  /** HU-1825 · «✦ Gestos según la narración»: encola IA-23 sobre la pantalla (necesita personaje y voz en español). */
+  pedirGestos: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'gestos', pantallaId })),
   pedirAnimacion: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'animacion', pantallaId })),
   pedirPausas: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'pausas-video', pantallaId })),
   aplicarPausas: (id: string, marcadorIds: string[]) => pedir<CambioResultado>(`/propuestas/${id}/aplicar`, json({ marcadorIds })),

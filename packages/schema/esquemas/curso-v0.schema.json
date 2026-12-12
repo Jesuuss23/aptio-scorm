@@ -1910,14 +1910,16 @@
         "gestos": {
           "type": "array",
           "maxItems": 40,
-          "description": "HU-1824 · Línea de gestos del personaje: desde el segundo s hace ese gesto (el paso de uno a otro se anima)",
+          "description": "HU-1824 · Línea de gestos del personaje: desde el segundo s hace ese gesto (el paso de uno a otro se anima). HU-1825: la propone la IA-23 desde la narración",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": ["gesto", "s"],
             "properties": {
               "gesto": { "$ref": "#/$defs/gesto" },
-              "s": { "type": "number", "minimum": 0, "maximum": 600 }
+              "s": { "type": "number", "minimum": 0, "maximum": 600 },
+              "hacia": { "type": "string", "minLength": 1, "maxLength": 80, "description": "HU-1825 · Al señalar, el elemento de la pantalla al que apunta: el reproductor elige el lado según dónde quedó en ese dispositivo" },
+              "palabra": { "type": "integer", "minimum": 0, "description": "HU-1825 · Índice de la palabra de la narración con la que empieza (lo propuso la IA-23 o el equipo lo imantó)" }
             }
           }
         },

@@ -1,6 +1,7 @@
 // HU-0602 · Retoques del elemento elegido en el editor (CP-057): qué se puede cambiar de cada elemento, los pasos de
 // A−/A+ y cómo queda el ajuste que se guarda en `ajustes` de la pantalla (RN-06-1). Lógica pura, sin DOM.
 import type { AjusteElemento, RolColor } from '@aptio/player';
+import { NOMBRE_GESTO as NOMBRE_GESTO_CATALOGO } from '@aptio/schema/gestos';
 
 /** RN-06-4: solo los roles del kit. «Fondo» queda para el fondo de la pantalla. */
 export const COLORES_KIT: [RolColor, string][] = [
@@ -42,17 +43,13 @@ export function escalaSiguiente(actual: number | undefined, paso: 1 | -1): numbe
   return Math.round(limitar((actual ?? 1) * 1.1 ** paso, ESCALA) * 100) / 100;
 }
 
+/** HU-1824 · Nombre de cada gesto del personaje articulado, en el orden del catálogo (HU-1825: el mismo de la pista «Gestos»). */
+export const NOMBRE_GESTO: Record<string, string> = NOMBRE_GESTO_CATALOGO;
+
 /**
  * El ajuste con el cambio aplicado. Una clave en `undefined` se quita; «auto» es la animación por defecto y no se guarda.
  * Devuelve null si no queda nada (el elemento vuelve a como lo dibujó la disposición).
  */
-/** HU-1824 · Nombre de cada gesto del personaje articulado, en el orden del catálogo. */
-export const NOMBRE_GESTO: Record<string, string> = {
-  reposo: 'Reposo', explicar: 'Explicar', celebrar: 'Celebrar', pensar: 'Pensar', advertir: 'Advertir', saludar: 'Saludar',
-  senalar_izquierda: 'Señalar a la izquierda', senalar_derecha: 'Señalar a la derecha', enumerar: 'Enumerar', asentir: 'Asentir',
-  negar: 'Negar', encogerse: 'Encogerse de hombros', mirar_pantalla: 'Mirar la pantalla',
-};
-
 export function ajusteCon(actual: AjusteElemento | undefined, cambio: Partial<Record<keyof AjusteElemento, unknown>>): AjusteElemento | null {
   const r: Record<string, unknown> = { ...actual, ...cambio };
   if (r.animacion === 'auto') delete r.animacion;

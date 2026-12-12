@@ -31,6 +31,7 @@ import { conservarRetoques } from '@aptio/schema/retoques';
 import { erroresDisparadores, purgarDisparadores } from '@aptio/schema/disparadores';
 import { erroresMarcadores } from '@aptio/schema/marcadores';
 import { aplicarPausas, type PropuestaPausas } from '@aptio/schema/pausas';
+import { aplicarGestos, type CambiosGestos, lineaGestos, personajesDe, type SalidaGestos } from '@aptio/schema/gestos';
 import { ajustesAnimacion, aplicarAnimacion, elementosAnimables, marcasDePantalla, type PantallaAnimable, type SalidaAnimacion } from '@aptio/schema/animacion';
 import { rangoPeriodo } from '../src/vistas/costos-periodo.ts';
 import { CLAVES_ETAPA, normalizarParametros, PARAMETROS_EJEMPLO } from '@aptio/schema/rentabilidad';
@@ -737,7 +738,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     { tipo: string; titulo: string; resumen: string; patch?: unknown[]; variantes?: { nombre: string; disposicion: string; patch: unknown[] }[] }[];
   // HU-1819 · La animación de p05 propuesta por IA-22 (salida grabada).
   const salidaIA22 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-22-animacion-p05.json', import.meta.url), 'utf8')) as SalidaAnimacion;
-  type PropuestaSim = { id: string; tipo: string; pantallaId: string; titulo: string; descripcion: string; cambios: unknown[]; vistaPrevia?: unknown[]; pausas?: PropuestaPausas & { bloqueId: string; observaciones: string[] }; animacion?: { transicion: string; elementos: unknown[]; ajustes: ReturnType<typeof ajustesAnimacion> }; versionBase: number; estado: string; costoUsd: number; creadoEn: string; huella: string | null };
+  // HU-1825 · Los gestos de Ana en p04 propuestos por IA-23 (salida grabada).
+  const salidaIA23 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-23-gestos-p04.json', import.meta.url), 'utf8')) as SalidaGestos;
+  type PropuestaSim = { id: string; tipo: string; pantallaId: string; titulo: string; descripcion: string; cambios: unknown[]; vistaPrevia?: unknown[]; pausas?: PropuestaPausas & { bloqueId: string; observaciones: string[] }; animacion?: { transicion: string; elementos: unknown[]; ajustes: ReturnType<typeof ajustesAnimacion> }; gestos?: Omit<CambiosGestos, 'huella'>; versionBase: number; estado: string; costoUsd: number; creadoEn: string; huella: string | null };
   const pedidosIA = new Map<string, { tipo: string; pantallaId: string; consultas: number; falla: boolean }>();
   let fallaIA = Boolean(propuestaFalla);
   const propuestasSim: PropuestaSim[] = [];
@@ -2387,6 +2390,14 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
           animacion: { transicion: salidaIA22.transicion, elementos: salidaIA22.elementos, ajustes: ajustesAnimacion(salidaIA22, marcasDePantalla(pantalla)) },
           versionBase: revision.version, estado: 'PENDIENTE', costoUsd: 0.02, creadoEn: new Date().toISOString(), huella: huellaPantalla(docSim(), t.pantallaId),
         });
+      } else if (t.consultas === 2 && t.tipo === 'gestos') {
+        const pantalla = pantallasSim().find((x) => x.id === t.pantallaId) as unknown as PantallaAnimable;
+        propuestasSim.unshift({
+          id: trabajoIA[1]!.replace(/-8000-/, '-9000-'), tipo: t.tipo, pantallaId: t.pantallaId, titulo: 'Gestos según la narración: 5 gestos, señala 2 veces',
+          descripcion: salidaIA23.resumen, cambios: [],
+          gestos: { personajeId: salidaIA23.personajeId, gestos: salidaIA23.gestos, linea: lineaGestos(salidaIA23, marcasDePantalla(pantalla)) },
+          versionBase: revision.version, estado: 'PENDIENTE', costoUsd: 0.01, creadoEn: new Date().toISOString(), huella: huellaPantalla(docSim(), t.pantallaId),
+        });
       } else if (t.consultas === 2 && t.tipo === 'pausas-video') {
         // HU-0903 · IA-09 sobre el video de prueba de 60 s: 2 cambios de tema y 5 marcadores; el punto de 0:21 queda a
         // menos de 2 s del punto que ya tiene el video en 0:20.
@@ -2428,6 +2439,14 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         const r = aplicarAnimacion(pantalla.ajustes, p.animacion.ajustes, new Set(elementosAnimables(pantalla).map((e) => e.id)));
         pantalla.ajustes = r.ajustes;
         pantalla.transicion = p.animacion.transicion;
+        p.estado = 'APLICADA';
+        return responder(200, { version: ++revision.version, regenerando: [], estado: pantalla.estado });
+      }
+      if (p.gestos) {
+        // HU-1825 · Como la API: reemplaza la línea de gestos del personaje; el estado no cambia.
+        historial.set(revision.version, structuredClone(revision.documento));
+        const pantalla = pantallasSim().find((x) => x.id === p.pantallaId) as unknown as Parameters<typeof personajesDe>[0] & { ajustes?: Record<string, Record<string, unknown>>; estado: string };
+        pantalla.ajustes = aplicarGestos(pantalla.ajustes, p.gestos.personajeId, p.gestos.linea, personajesDe(pantalla)).ajustes;
         p.estado = 'APLICADA';
         return responder(200, { version: ++revision.version, regenerando: [], estado: pantalla.estado });
       }
