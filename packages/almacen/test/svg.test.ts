@@ -49,5 +49,8 @@ describe('saneado de SVG (CP-024)', () => {
     expect(r.ids).toEqual(expect.arrayContaining(['personaje', 'cabeza', 'bocas', 'boca_A', 'boca_G', 'boca_X', 'pose_neutral']));
     expect(r.svg).toContain('#0000FE');
     expect(r.svg).toContain('display="none"');
+    // HU-1824 · El esqueleto y sus puntos de giro pasan el saneado.
+    expect(r.ids).toEqual(expect.arrayContaining(['esqueleto', 'art_torso', 'art_brazo_der', 'art_antebrazo_der', 'art_mano_der']));
+    expect(r.svg).toContain('id="art_brazo_der" data-pivote="54 58"');
   });
 });

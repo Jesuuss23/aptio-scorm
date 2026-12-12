@@ -106,6 +106,8 @@ export interface Personaje {
   bocasFaltantes: string[];
   reemplazos: Record<string, string>;
   poses: string[];
+  /** HU-1824 · Se anima con gestos (tiene esqueleto completo). */
+  articulado?: boolean;
   avisos: string[];
   eliminadosAlSanear: string[];
   url?: string;

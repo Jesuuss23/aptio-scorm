@@ -2469,6 +2469,42 @@ Y la sección pasa axe WCAG 2.2 A/AA sin violaciones
 
 Subtareas sugeridas: Exportadores, Worker, Backend, Frontend, Infraestructura (Chromium en la imagen del worker).
 
+### HU-1824 · Personaje articulado (ADR-024)
+
+Como diseñador, quiero que el personaje mueva brazos, manos, cabeza y cara con gestos que pasan de uno a otro, para que deje de verse rígido mientras habla.
+
+**CP-183 · Los gestos pasan de uno a otro sin saltos y la boca sigue sincronizada**
+
+```gherkin
+Dado p03 de LOTO con Ana articulada y la línea de gestos explicar (0 s), saludar (1 s) y señalar a la derecha (2,2 s)
+Cuando el participante escucha la narración en la vista previa
+Entonces Ana hace los tres gestos en ese orden, cada uno desde su segundo
+Y el brazo pasa por los ángulos de en medio, sin girar más de 35° de un cuadro al siguiente
+Y la boca sigue las marcas de la voz con un desfase menor a 100 ms
+```
+
+**CP-184 · Con «reducir movimiento» solo se mueven la boca y los ojos**
+
+```gherkin
+Dado el sistema con «reducir movimiento»
+Cuando suena la narración de p03
+Entonces Ana cambia de postura en el segundo de cada gesto, sin animación ni vaivén
+Y la boca se sigue moviendo con la voz
+```
+
+**CP-185 · Elegir el gesto en el editor**
+
+```gherkin
+Dado el editor en p03 con Ana elegida
+Cuando el diseñador elige «Saludar» en Gesto de Propiedades
+Entonces se guarda como retoque de Ana (`ajustes.p03-ana.gesto`) y el lienzo la muestra quieta saludando
+Y «Según la pose» vuelve al gesto de su pose
+```
+
+Pruebas de lógica: catálogo de 13 gestos, las 5 poses como gestos, la línea de gestos, la transformación sobre el punto de giro y el personaje sin esqueleto con sus poses fijas (`packages/player/test/gestos.test.ts`); el esqueleto en `revisarPersonaje` y en el saneado del SVG.
+
+Subtareas sugeridas: Diseño gráfico (plantilla), Reproductor, Frontend, Backend (kit).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

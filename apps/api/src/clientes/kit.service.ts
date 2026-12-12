@@ -96,6 +96,7 @@ export class KitService {
       bocasFaltantes: revision.bocasFaltantes,
       reemplazos: revision.reemplazos as Record<string, string>,
       poses: revision.poses,
+      articulado: revision.articulado,
       avisos: revision.avisos,
       eliminadosAlSanear: svg.eliminados,
     };

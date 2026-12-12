@@ -770,7 +770,7 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   const control = bloque ? controlesDe(bloque.tipo) : null;
   const tamano = control?.tamano === 'escala' ? (ajuste?.escala ?? 1) : (ajuste?.tamanoCqw ?? elegido?.tamanoVisto ?? 2);
   const datosElegido = bloque
-    ? { nombre: extraElegido ? nombreExtra(extraElegido) : nombreElemento(bloqueElegido!), tipo: bloque.tipo, ajuste, tamano, extra: extraElegido ?? null }
+    ? { nombre: extraElegido ? nombreExtra(extraElegido) : nombreElemento(bloqueElegido!), tipo: bloque.tipo, ajuste, tamano, extra: extraElegido ?? null, pose: (bloqueElegido as { pose?: string } | undefined)?.pose }
     : null;
   /** El tamaño que se ve de un elemento, en % del ancho, para que A−/A+ partan de ahí (como al elegirlo con un clic). */
   const tamanoVistoDe = (id: string) => {
@@ -875,6 +875,7 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
     alColor: (rol) => retocar({ color: rol }),
     alAlinear: (a) => retocar({ alineacion: a }),
     alAnimar: (a) => retocar({ animacion: a }),
+    alGesto: (g) => retocar({ gesto: g ?? undefined }),
     alRestablecer: () => {
       if (bloque) void enviar(actual, { ajustes: { [bloque.id]: null } }, 'Se restableció el elemento.');
     },

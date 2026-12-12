@@ -1809,6 +1809,10 @@
         "fondo"
       ]
     },
+    "gesto": {
+      "enum": ["reposo", "explicar", "celebrar", "pensar", "advertir", "saludar", "senalar_izquierda", "senalar_derecha", "enumerar", "asentir", "negar", "encogerse", "mirar_pantalla"],
+      "description": "HU-1824 (ADR-024) · Catálogo de gestos del personaje articulado; las 5 poses son reposo, explicar, celebrar, pensar y advertir"
+    },
     "ajusteElemento": {
       "type": "object",
       "additionalProperties": false,
@@ -1898,6 +1902,24 @@
           "type": "integer",
           "minimum": 0,
           "description": "HU-1819 · Índice de la palabra de la narración con la que se resalta. Sigue a su palabra como anclaPalabra"
+        },
+        "gesto": {
+          "$ref": "#/$defs/gesto",
+          "description": "HU-1824 · Gesto del personaje con esqueleto; sin él, el que corresponde a su pose"
+        },
+        "gestos": {
+          "type": "array",
+          "maxItems": 40,
+          "description": "HU-1824 · Línea de gestos del personaje: desde el segundo s hace ese gesto (el paso de uno a otro se anima)",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["gesto", "s"],
+            "properties": {
+              "gesto": { "$ref": "#/$defs/gesto" },
+              "s": { "type": "number", "minimum": 0, "maximum": 600 }
+            }
+          }
         },
         "oculto": {
           "type": "boolean"

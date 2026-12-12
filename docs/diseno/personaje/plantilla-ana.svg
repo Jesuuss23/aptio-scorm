@@ -22,7 +22,24 @@
       <g id="cuerpo_pensando"><rect x="16" y="52" width="40" height="44" rx="12" fill="#0000FE"/><rect x="31" y="52" width="10" height="16" fill="#FE0000"/><rect x="16" y="78" width="40" height="3" fill="#00FE00"/></g>
       <g id="brazos_pensando"><path d="M18 58L12 82" stroke="#0000FE" stroke-width="7" stroke-linecap="round"/><circle cx="12" cy="82" r="3.6" fill="#C68B62"/><path d="M54 58L44 52" stroke="#0000FE" stroke-width="7" stroke-linecap="round"/><circle cx="44" cy="52" r="3.6" fill="#C68B62"/></g>
     </g>
-    <g id="cabeza">
+    <!-- HU-1824 · Esqueleto (ADR-024): grupos con nombre y punto de giro (data-pivote, en las unidades de #personaje). El
+         reproductor que lo entiende oculta las poses fijas y anima los gestos; uno anterior sigue usando las poses. -->
+    <g id="esqueleto" display="none">
+      <g id="art_torso" data-pivote="36 94">
+        <rect x="16" y="52" width="40" height="44" rx="12" fill="#0000FE"/><rect x="31" y="52" width="10" height="16" fill="#FE0000"/><rect x="16" y="78" width="40" height="3" fill="#00FE00"/>
+        <g id="art_brazo_izq" data-pivote="18 58"><path d="M18 58L15 70" stroke="#0000FE" stroke-width="7" stroke-linecap="round"/>
+          <g id="art_antebrazo_izq" data-pivote="15 70"><path d="M15 70L12 82" stroke="#0000FE" stroke-width="7" stroke-linecap="round"/>
+            <g id="art_mano_izq" data-pivote="12 82"><circle cx="12" cy="82" r="3.6" fill="#C68B62"/></g>
+          </g>
+        </g>
+        <g id="art_brazo_der" data-pivote="54 58"><path d="M54 58L57 70" stroke="#0000FE" stroke-width="7" stroke-linecap="round"/>
+          <g id="art_antebrazo_der" data-pivote="57 70"><path d="M57 70L60 82" stroke="#0000FE" stroke-width="7" stroke-linecap="round"/>
+            <g id="art_mano_der" data-pivote="60 82"><circle cx="60" cy="82" r="3.6" fill="#C68B62"/></g>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g id="cabeza" data-pivote="36 54">
       <circle id="cara" cx="36" cy="38" r="17" fill="#C68B62"/>
       <g id="casco"><path d="M18 30a18 16 0 0 1 36 0z" fill="#FE0000"/><rect x="15" y="28" width="42" height="5" rx="2.5" fill="#FE0000"/></g>
       <g id="cejas"><path d="M26 33.5q3-2 6 0M40 33.5q3-2 6 0" stroke="#4A2A1A" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>

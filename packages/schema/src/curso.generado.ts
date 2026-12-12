@@ -29,6 +29,26 @@ export type Bloque = {
  */
 export type RolColor = 'primario' | 'secundario' | 'acento' | 'texto' | 'blanco' | 'alerta' | 'fondo';
 /**
+ * HU-1824 (ADR-024) · Catálogo de gestos del personaje articulado; las 5 poses son reposo, explicar, celebrar, pensar y advertir
+ *
+ * This interface was referenced by `CursoDeCapsulasEsquemaV0`'s JSON-Schema
+ * via the `definition` "gesto".
+ */
+export type Gesto =
+  | 'reposo'
+  | 'explicar'
+  | 'celebrar'
+  | 'pensar'
+  | 'advertir'
+  | 'saludar'
+  | 'senalar_izquierda'
+  | 'senalar_derecha'
+  | 'enumerar'
+  | 'asentir'
+  | 'negar'
+  | 'encogerse'
+  | 'mirar_pantalla';
+/**
  * This interface was referenced by `CursoDeCapsulasEsquemaV0`'s JSON-Schema
  * via the `definition` "boca".
  */
@@ -367,6 +387,32 @@ export interface AjusteElemento {
    * HU-1819 · Índice de la palabra de la narración con la que se resalta. Sigue a su palabra como anclaPalabra
    */
   resaltarPalabra?: number;
+  /**
+   * HU-1824 · Gesto del personaje con esqueleto; sin él, el que corresponde a su pose
+   */
+  gesto?:
+    | 'reposo'
+    | 'explicar'
+    | 'celebrar'
+    | 'pensar'
+    | 'advertir'
+    | 'saludar'
+    | 'senalar_izquierda'
+    | 'senalar_derecha'
+    | 'enumerar'
+    | 'asentir'
+    | 'negar'
+    | 'encogerse'
+    | 'mirar_pantalla';
+  /**
+   * HU-1824 · Línea de gestos del personaje: desde el segundo s hace ese gesto (el paso de uno a otro se anima)
+   *
+   * @maxItems 40
+   */
+  gestos?: {
+    gesto: Gesto;
+    s: number;
+  }[];
   oculto?: boolean;
 }
 /**

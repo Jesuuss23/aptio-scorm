@@ -76,12 +76,15 @@ test.describe('vista previa', () => {
     const siguiente = page.getByRole('button', { name: 'Siguiente', exact: true });
     await siguiente.click();
     await siguiente.click();
-    // Ana se dibuja en línea con sus capas: en reposo, con una sola boca visible y la pose de la pantalla.
+    // Ana se dibuja en línea con sus capas: en reposo, con una sola boca visible y el gesto de la pose de la pantalla
+    // (HU-1824: con esqueleto, las poses fijas quedan ocultas).
     const ana = page.locator('[data-pantalla="p03"] .ap-personaje svg:not(.ap-silueta)');
     await expect(ana).toHaveAttribute('data-boca', 'X');
     await expect(ana.locator('[id="boca_X"]')).toBeVisible();
     await expect(ana.locator('[id="boca_A"]')).toBeHidden();
-    await expect(ana.locator('[id="pose_explicando"]')).toBeVisible();
+    await expect(ana).toHaveAttribute('data-gesto', 'explicar');
+    await expect(ana.locator('[id="art_brazo_der"]')).toBeVisible();
+    await expect(ana.locator('[id="pose_explicando"]')).toBeHidden();
     await expect(ana.locator('[id="pose_neutral"]')).toBeHidden();
     // El uniforme toma los colores del kit: no queda ningún color marcador.
     const marcado = await ana.evaluate((el) => el.outerHTML);

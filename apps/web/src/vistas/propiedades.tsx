@@ -1,12 +1,12 @@
 // HU-0602 · Barra contextual y panel de Propiedades del elemento elegido en el editor (CP-057): tamaño A−/A+, colores
 // del kit (RN-06-4), alineación y animación de entrada. Los dos usan las mismas acciones; el estado vive en EditorVista.
 // HU-0606 · Ocultar o mostrar cualquier elemento; eliminar, la imagen y lo que hace el botón, solo en los extras.
-import type { AjusteElemento, ElementoExtra, RolColor } from '@aptio/player';
+import { type AjusteElemento, type ElementoExtra, GESTO_DE_POSE, GESTOS, type RolColor } from '@aptio/player';
 import type { MarcaPalabra } from '@aptio/schema/tiempos';
 import { NOMBRE_PIEZA, PIEZAS_KIT, type PiezaKit } from '@aptio/schema/biblioteca';
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 import type { CambioTiempo } from './linea-tiempo';
-import { ALINEACIONES, ANIMACIONES, type Animacion, COLORES_KIT, controlesDe, ESCALA, TAMANO } from './ajustes-elemento';
+import { ALINEACIONES, ANIMACIONES, type Animacion, COLORES_KIT, controlesDe, ESCALA, NOMBRE_GESTO, TAMANO } from './ajustes-elemento';
 
 export interface AccionesRetoque {
   alTamano: (paso: 1 | -1) => void;
@@ -22,6 +22,8 @@ export interface AccionesRetoque {
   alOcultar: () => void;
   /** HU-0606 · Solo los extras se eliminan. */
   alEliminar: () => void;
+  /** HU-1824 · Gesto del personaje; null vuelve al de su pose. */
+  alGesto?: (gesto: string | null) => void;
 }
 interface Elegido {
   nombre: string;
@@ -31,6 +33,8 @@ interface Elegido {
   tamano: number;
   /** HU-0606 · El extra, si el elemento es uno agregado en el editor. */
   extra: ElementoExtra | null;
+  /** HU-1824 · La pose que eligió el generador (solo el personaje): da el gesto cuando no se eligió otro. */
+  pose?: string | undefined;
 }
 type CambioExtra = Partial<Pick<ElementoExtra, 'recursoId' | 'pieza' | 'decorativa' | 'texto' | 'alClic'>>;
 
@@ -156,6 +160,7 @@ export function PanelPropiedades({ elegido, paleta, ocupado, modo, acciones, dis
           ) : null}
         </div>
       ) : null}
+      {elegido.tipo === 'personaje' && acciones.alGesto ? <CampoGesto elegido={elegido} ocupado={ocupado} alGesto={acciones.alGesto} /> : null}
       {tiempo ? <TiempoElemento key={`${elegido.nombre}-${tiempo.inicioS}-${tiempo.finS}`} tiempo={tiempo} ocupado={ocupado} /> : null}
       {elegido.extra && alCambiarExtra ? <DatosExtra key={`${elegido.extra.id}:${elegido.extra.texto?.es ?? ''}`} extra={elegido.extra} imagenes={imagenes} revisarAlt={revisarAlt} ocupado={ocupado} alCambiar={alCambiarExtra} /> : null}
       <div className="acciones-form">
@@ -164,6 +169,21 @@ export function PanelPropiedades({ elegido, paleta, ocupado, modo, acciones, dis
         <OcultarEliminar elegido={elegido} ocupado={ocupado} acciones={acciones} />
       </div>
     </aside>
+  );
+}
+
+/** HU-1824 · El gesto del personaje con esqueleto (uno sin esqueleto usa la pose más parecida). */
+function CampoGesto({ elegido, ocupado, alGesto }: { elegido: Elegido; ocupado: boolean; alGesto: (gesto: string | null) => void }) {
+  const dePose = GESTO_DE_POSE[elegido.pose ?? 'neutral'] ?? 'reposo';
+  return (
+    <label className="campo">
+      <span>Gesto</span>
+      <select value={elegido.ajuste?.gesto ?? ''} disabled={ocupado} onChange={(e) => alGesto(e.target.value || null)}>
+        <option value="">Según la pose ({NOMBRE_GESTO[dePose]})</option>
+        {GESTOS.map((g) => <option key={g} value={g}>{NOMBRE_GESTO[g]}</option>)}
+      </select>
+      <span className="ayuda">{elegido.ajuste?.gestos?.length ? `Cambia de gesto ${elegido.ajuste.gestos.length} ${elegido.ajuste.gestos.length === 1 ? 'vez' : 'veces'} durante la narración.` : 'En la vista previa pasa al gesto sin saltos; con «reducir movimiento» queda quieto.'}</span>
+    </label>
   );
 }
 
