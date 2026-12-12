@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1.7
 # HU-1405 · Imagen del worker (BullMQ). Se construye desde la raíz del monorepo:
 #   docker build -f docker/worker.Dockerfile -t aptio-worker .
-# Lleva ffmpeg (audio y video del cliente), Rhubarb Lip Sync (boca), las fuentes para resvg (SUP-163) y el cliente de
-# PostgreSQL 16 para los respaldos (HU-1403, la misma versión del servidor). Corre como el usuario sin privilegios `aptio`.
+# Lleva ffmpeg (audio y video del cliente), Rhubarb Lip Sync (boca), las fuentes para resvg (SUP-163), el cliente de
+# PostgreSQL 16 para los respaldos (HU-1403, la misma versión del servidor) y Chromium sin ventana para capturar las
+# pantallas del video narrado (HU-1816). Corre como el usuario sin privilegios `aptio`.
 ARG NODE_IMAGEN=node:22-bookworm-slim
 ARG UBUNTU_IMAGEN=ubuntu:24.04
 
@@ -53,6 +54,10 @@ RUN apt-get update \
   && test -x /usr/lib/postgresql/16/bin/pg_dump
 COPY --from=rhubarb /opt/rhubarb /opt/rhubarb
 COPY --from=build --chown=aptio:aptio /app /app
+# HU-1816 · Chromium sin ventana (headless shell) con sus bibliotecas, de la versión de playwright-core del lockfile.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+RUN cd /app/apps/worker && node node_modules/playwright-core/cli.js install --with-deps chromium-headless-shell \
+  && rm -rf /var/lib/apt/lists/* && chmod -R a+rX /opt/pw-browsers
 COPY --chmod=755 docker/entrada.sh /usr/local/bin/aptio-entrada
 ENV RHUBARB_PATH=/opt/rhubarb/rhubarb PG_BIN_DIR=/usr/lib/postgresql/16/bin
 USER aptio

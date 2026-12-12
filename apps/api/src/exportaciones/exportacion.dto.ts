@@ -2,13 +2,13 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ESTADOS_TRABAJO } from '@aptio/schema/generacion';
 import { IsBoolean, IsIn, IsOptional } from 'class-validator';
 
-export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JSON', 'KIT_GAMIFICACION'] as const;
+export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JSON', 'KIT_GAMIFICACION', 'VIDEO'] as const;
 export const PERFILES_LMS = ['generico', 'moodle', 'blackboard', 'chamilo', 'canvas'] as const;
 export const MODOS_IDIOMA = ['unico', 'separados', 'mismo-paquete'] as const;
 
 /** HU-1202 · SCORM12 o HTML (HU-1203) en un idioma (SUP-49) o en los dos (HU-0804); el perfil no cambia el paquete (RN-12-1). */
 export class ExportacionEntradaDto {
-  @ApiProperty({ enum: FORMATOS, description: 'SCORM12, SCORM12_DINAMICO (HU-1815: envoltorio que trae el curso publicado del servidor), HTML (HU-1203, sin LMS ni seguimiento) o KIT_GAMIFICACION (HU-1205: insignias, plan y guía del LMS de perfilLms; solo al exportar, no se valida); los demás responden 422 FORMATO_NO_DISPONIBLE' })
+  @ApiProperty({ enum: FORMATOS, description: 'SCORM12, SCORM12_DINAMICO (HU-1815: envoltorio que trae el curso publicado del servidor), HTML (HU-1203, sin LMS ni seguimiento), VIDEO (HU-1816: MP4 narrado, una captura por pantalla, en un solo idioma) o KIT_GAMIFICACION (HU-1205: insignias, plan y guía del LMS de perfilLms; solo al exportar, no se valida); los demás responden 422 FORMATO_NO_DISPONIBLE' })
   @IsIn(FORMATOS) formato: (typeof FORMATOS)[number];
   @ApiPropertyOptional({ enum: PERFILES_LMS, default: 'generico', description: 'Solo agrega recomendaciones; el paquete es el mismo. En HTML se ignora y se guarda generico. En KIT_GAMIFICACION es el LMS de la guía; sin él, el LMS del cliente en los datos técnicos del proyecto' })
   @IsOptional() @IsIn(PERFILES_LMS) perfilLms?: (typeof PERFILES_LMS)[number];
@@ -75,7 +75,7 @@ export class TextosInglesDto {
 }
 
 export class ValidacionDto {
-  @ApiProperty({ enum: ['SCORM12', 'SCORM12_DINAMICO', 'HTML'] }) formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML';
+  @ApiProperty({ enum: ['SCORM12', 'SCORM12_DINAMICO', 'HTML', 'VIDEO'] }) formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'VIDEO';
   @ApiProperty({ type: [String], description: 'Impiden exportar (el curso no cumple el esquema)' }) errores: string[];
   @ApiProperty({ type: [String], description: 'No impiden exportar: peso sobre el límite, archivos faltantes, suspend_data, pantallas sin aprobar' }) advertencias: string[];
   @ApiProperty({ description: 'Peso estimado del paquete en MB (1 MB = 1.048.576 bytes)' }) pesoEstimadoMb: number;
@@ -93,6 +93,7 @@ export class ValidacionDto {
   @ApiProperty({ type: TextosInglesDto, nullable: true, description: 'HU-0804 · En el paquete bilingüe, cuántos textos tienen su inglés; null con un solo idioma' }) textosIngles: TextosInglesDto | null;
   @ApiProperty({ description: 'HU-1001 · Objetivos con alertas de alineación; advierte, no bloquea' }) objetivosSinAlinear: number;
   @ApiProperty({ type: CreditosDto, nullable: true, description: 'HU-1406 · Créditos de IA tal como saldrán en el paquete; null si ningún recurso es de IA' }) creditos: CreditosDto | null;
+  @ApiPropertyOptional({ nullable: true, type: Number, description: 'HU-1816 · Solo en VIDEO: duración estimada del video en segundos (null si el curso tiene errores)' }) duracionS?: number | null;
 }
 
 /** HU-1815 · La publicación del SCORM dinámico de un curso, por modo de idioma. */

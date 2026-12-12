@@ -535,8 +535,8 @@ export interface Exportacion {
 }
 export type PerfilExportacion = 'generico' | 'moodle' | 'blackboard' | 'chamilo' | 'canvas';
 /** HU-1201 · Validar antes de exportar: solo `errores` impiden exportar; el peso nunca bloquea (RN-12-2). */
-/** HU-1203 · Formatos que se exportan hoy: SCORM 1.2 y HTML autocontenido. HU-1815: SCORM 1.2 dinámico. */
-export type FormatoExportacion = 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML';
+/** HU-1203 · Formatos que se exportan hoy: SCORM 1.2 y HTML autocontenido. HU-1815: SCORM 1.2 dinámico. HU-1816: video. */
+export type FormatoExportacion = 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'VIDEO';
 /** HU-1815 · La publicación del SCORM dinámico de un curso, por modo de idioma. */
 export interface PublicacionDinamica {
   id: string;
@@ -573,6 +573,8 @@ export interface Validacion {
   textosIngles?: { traducidos: number; total: number } | null;
   /** HU-1001 · Objetivos con alertas de alineación (advierten, no bloquean). */
   objetivosSinAlinear?: number;
+  /** HU-1816 · Solo en VIDEO: duración estimada en segundos. */
+  duracionS?: number | null;
 }
 /** HU-1204 · Ficha de compatibilidad del LMS de un cliente, con el informe del modo diagnóstico si se pegó. */
 export interface FichaCompatibilidad {

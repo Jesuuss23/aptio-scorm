@@ -8,6 +8,8 @@
 // exige el inglés; RBAC de M14 y aislamiento por organización en la descarga; SCORM 2004 sigue en 422.
 // HU-1815 · SCORM12_DINAMICO: valida sin límite de peso, se exporta, y las rutas sin sesión del envoltorio sirven datos,
 // reproductor, fuentes y recursos con CORS abierto; desactivar la publicación lo corta.
+// HU-1816 · CP-181 · VIDEO: valida como HTML con la duración y el peso estimados y el aviso; se exporta (202) en un solo
+// idioma, con perfil generico y sin diagnóstico; con ES + EN responde 422 IDIOMA_NO_DISPONIBLE.
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -353,6 +355,25 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('exportar SCORM 1.2 (HU
     expect({ status: r.status, body: r.body }).toMatchObject({ status: 202, body: { formato: 'SCORM12_DINAMICO', perfilLms: 'moodle', versionCurso: 7, estado: 'EN_COLA' } });
     expect((await crearCola('export').getJob(r.body.id))?.data).toEqual({ trabajoId: r.body.id, organizacionId: orgId, tarea: TAREA_EXPORTAR });
     expect((await como('grafico').post(`/cursos/${cursoId}/exportaciones`, { formato: 'SCORM12_DINAMICO' })).status).toBe(403);
+  });
+
+  it('HU-1816 · CP-181 · video narrado: valida con duración, peso y avisos, se exporta (202) en un idioma y respeta RBAC', async () => {
+    const v = await como('instruccional').post(`/cursos/${cursoId}/validar`, { formato: 'VIDEO', perfilLms: 'moodle' });
+    expect(v.status).toBe(200);
+    expect(v.body).toMatchObject({ formato: 'VIDEO', limiteMb: null, origenLimite: null, superaLimite: false, suspendDataCaracteres: null, errores: [] });
+    expect(v.body.advertencias.slice(0, 2)).toEqual([
+      'El video muestra cada pantalla quieta con su narración y sus subtítulos, en orden: las actividades y la evaluación no se responden y no hay seguimiento ni nota.',
+      'Las pantallas 7, 10, 15, 17, 18, 20, 22, 25, 26, 28 tienen una actividad o un video: en el video se ven quietas, sin responder.',
+    ]);
+    expect(v.body.duracionS).toBeGreaterThan(100);
+    expect(v.body.pesoEstimadoBytes).toBe(Math.round((v.body.duracionS * 1_000_000) / 8));
+    const r = await como('productor').post(`/cursos/${cursoId}/exportaciones`, { formato: 'VIDEO', perfilLms: 'moodle', incluirDiagnostico: true });
+    expect({ status: r.status, body: r.body }).toMatchObject({ status: 202, body: { formato: 'VIDEO', perfilLms: 'generico', modoIdioma: 'unico', versionCurso: 7, estado: 'EN_COLA' } });
+    expect((await crearCola('export').getJob(r.body.id))?.data).toEqual({ trabajoId: r.body.id, organizacionId: orgId, tarea: TAREA_EXPORTAR });
+    expect(await prisma.exportacion.findUniqueOrThrow({ where: { id: r.body.id } })).toMatchObject({ formato: 'VIDEO', incluirDiagnostico: false });
+    const bilingue = await como('productor').post(`/cursos/${cursoId}/exportaciones`, { formato: 'VIDEO', modoIdioma: 'mismo-paquete' });
+    expect({ status: bilingue.status, codigo: bilingue.body.codigo }).toEqual({ status: 422, codigo: 'IDIOMA_NO_DISPONIBLE' });
+    expect((await como('grafico').post(`/cursos/${cursoId}/exportaciones`, { formato: 'VIDEO' })).status).toBe(403);
   });
 
   it('HU-1815 · el envoltorio trae datos, reproductor, fuentes y recursos sin sesión; desactivar la publicación lo corta', async () => {

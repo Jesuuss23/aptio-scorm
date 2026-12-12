@@ -17118,7 +17118,8 @@ components:
           - HTML
           - JSON
           - KIT_GAMIFICACION
-          description: SCORM12, SCORM12_DINAMICO (HU-1815, el envoltorio que se sube una vez al LMS y trae del servidor la versión publicada; cada exportación publica la versión actual con el mismo token, `<proyecto>-scorm12-dinamico-v<n>.zip`), HTML (HU-1203, carpeta autocontenida sin LMS ni seguimiento, `<proyecto>-html-v<n>.zip`) o KIT_GAMIFICACION (HU-1205, solo al exportar; `validar` responde 422); los demás responden 422 FORMATO_NO_DISPONIBLE
+          - VIDEO
+          description: SCORM12, SCORM12_DINAMICO (HU-1815, el envoltorio que se sube una vez al LMS y trae del servidor la versión publicada; cada exportación publica la versión actual con el mismo token, `<proyecto>-scorm12-dinamico-v<n>.zip`), HTML (HU-1203, carpeta autocontenida sin LMS ni seguimiento, `<proyecto>-html-v<n>.zip`) VIDEO (HU-1816, MP4 narrado con una captura por pantalla, su voz y los subtítulos como pista seleccionable, `<proyecto>-video-v<n>.mp4`; un solo idioma, con mismo-paquete responde 422 IDIOMA_NO_DISPONIBLE) o KIT_GAMIFICACION (HU-1205, solo al exportar; `validar` responde 422); los demás responden 422 FORMATO_NO_DISPONIBLE
         perfilLms:
           type: string
           enum:
@@ -17170,7 +17171,8 @@ components:
           - SCORM12
           - SCORM12_DINAMICO
           - HTML
-          description: HU-1815 · SCORM12_DINAMICO se valida como SCORM 1.2 pero el peso es el del envoltorio (sin `superaLimite` ni alternativas) y la primera advertencia dice que el curso depende del servidor
+          - VIDEO
+          description: HU-1815 · SCORM12_DINAMICO se valida como SCORM 1.2 pero el peso es el del envoltorio (sin `superaLimite` ni alternativas) y la primera advertencia dice que el curso depende del servidor. HU-1816 · VIDEO se valida como HTML (sin límite de subida ni suspend_data); el peso es el estimado del MP4, trae `duracionS` y las primeras advertencias dicen que cada pantalla se ve quieta y cuáles tienen una actividad o un video
         errores:
           type: array
           description: Impiden exportar (el curso no cumple el esquema)
@@ -17263,6 +17265,10 @@ components:
           type: integer
           minimum: 0
           description: HU-1001 · Objetivos con alertas de alineación (PNT-18); advierte «N objetivos sin alinear», no bloquea
+        duracionS:
+          type: number
+          nullable: true
+          description: HU-1816 · Solo en VIDEO, duración estimada del video en segundos (cada pantalla, su voz + 1 s o 3 s sin voz); null si el curso tiene errores
       description: Nunca bloquea por tamaño; solo advierte (RN-12-2, CP-090).
     Creditos:
       type: object
@@ -17418,6 +17424,12 @@ components:
           - chamilo
           - canvas
           description: HU-1205 · LMS de la guía del kit de gamificación
+        duracionS:
+          type: number
+          description: HU-1816 · Solo en VIDEO, duración del MP4 en segundos
+        pantallas:
+          type: integer
+          description: HU-1816 · Solo en VIDEO, pantallas del video (una captura cada una)
         insignias:
           type: integer
           description: HU-1205 · Insignias del kit de gamificación

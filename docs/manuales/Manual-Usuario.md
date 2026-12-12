@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.19 · 12 de diciembre de 2026**
+**Versión 1.20 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -953,7 +953,7 @@ Comentar no cambia el estado de la pantalla: una pantalla aprobada sigue aprobad
 
 **Cómo se usa.**
 
-Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **formato**: **SCORM 1.2** (el de siempre, para subir al LMS), **SCORM 1.2 dinámico**, que se sube una vez y recibe las correcciones sin volver a subirlo (ver 16.8), o **HTML autocontenido**, para presentar sin LMS (ver 16.3). Debajo del formato, una línea explica la diferencia entre el paquete de siempre y el dinámico. Con SCORM 1.2 eliges el **LMS destino** (Genérico, Moodle 4.5+, Blackboard, Chamilo o Canvas). El paquete es el mismo para todos: el LMS solo cambia la recomendación que ves debajo.
+Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **formato**: **SCORM 1.2** (el de siempre, para subir al LMS), **SCORM 1.2 dinámico**, que se sube una vez y recibe las correcciones sin volver a subirlo (ver 16.8), **HTML autocontenido**, para presentar sin LMS (ver 16.3), o **Video narrado · MP4** (ver 16.9). Debajo del formato, una línea explica la diferencia entre el paquete de siempre y el dinámico. Con SCORM 1.2 eliges el **LMS destino** (Genérico, Moodle 4.5+, Blackboard, Chamilo o Canvas). El paquete es el mismo para todos: el LMS solo cambia la recomendación que ves debajo.
 
 **Verificación automática.** Antes de exportar, Entrega revisa el curso para ese LMS y lo vuelve a revisar si cambias de LMS:
 - **Peso estimado** frente al límite de subida del destino. El límite sale de la ficha de compatibilidad del cliente; si no la tiene, se usa un valor de referencia de 100 MB, que el LMS del cliente puede superar. Si el paquete pesa más, ves las alternativas (pedir al administrador que amplíe el límite, comprimir, dividir el curso, alojar el video fuera o el paquete de distribución) y los recursos que más pesan. **Puedes exportar igual**: el peso nunca bloquea.
@@ -1097,6 +1097,25 @@ Ten en cuenta:
 - Lo que está en borrador no llega a los participantes: solo lo que exportas.
 - El curso necesita internet y que el servidor de Aptio esté disponible. Si no responde, el participante ve un aviso con **Reintentar**. Díselo al cliente al contratar: si necesita el curso sin depender del servidor, usa el SCORM 1.2 de siempre.
 - Todavía no se ha probado en Moodle ni en SCORM Cloud: pruébalo con una cuenta de prueba del LMS antes de entregarlo.
+
+### 16.9 Video narrado
+
+**Qué es.** Un video MP4 del curso: cada pantalla aparece en orden, con su narración y sus subtítulos, un acercamiento suave y un fundido entre una y otra.
+
+**Por qué.** Hay clientes que piden un video corto antes que un SCORM, para compartirlo o proyectarlo. Sale del mismo curso, con la misma voz, el mismo personaje y los mismos colores, y no se paga ninguna generación nueva.
+
+**Cómo se usa.**
+
+1. En **Entrega**, elige el formato **Video narrado · MP4**. No hay LMS destino y el video se arma en el idioma del curso (no hay opción de español e inglés juntos).
+2. La verificación muestra cuánto durará el video y avisa qué pantallas tienen una actividad o un video: en el video se ven quietas, sin responder.
+3. Pulsa **Exportar video**. Cuando el historial diga **Listo**, descarga `<proyecto>-video-v<versión>.mp4`.
+
+Ten en cuenta:
+
+- Cada pantalla dura lo que dura su voz más un segundo; una pantalla sin voz dura 3 segundos en silencio.
+- Los subtítulos van dentro del archivo como una pista que se activa en el reproductor de video (CC o Subtítulos); algunos reproductores no los muestran hasta activarlos.
+- El video no lleva actividades, evaluación ni seguimiento: para medir el avance y la nota, entrega el SCORM.
+- Si una pantalla tiene más contenido del que cabe en una pantalla de computadora, lo que sobra no se ve en el video.
 
 ## 17. Empresa: rentabilidad, conexiones y operación
 
@@ -1972,6 +1991,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.20 | 12-12-2026 | Video narrado: exportar el curso como MP4 con cada pantalla, su voz y sus subtítulos, desde Entrega (16.9, HU-1816). |
 | 1.19 | 12-12-2026 | «✦ Animar con intención» en la línea de tiempo: la IA propone qué entra primero, qué se resalta cuando Ana lo nombra y la transición (15, HU-1819). |
 | 1.18 | 12-12-2026 | Las pantallas de portada, contenido y cierre se ven por capas, con fondo y formas que entran con movimiento suave; con «reducir movimiento» quedan quietas (16.5, HU-1817). |
 | 1.17 | 12-12-2026 | Las actividades responden con una animación al acertar o fallar y el resultado cuenta hasta su cifra; con «reducir movimiento» quedan quietas (16.5, HU-1820). |

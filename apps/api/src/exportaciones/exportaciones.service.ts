@@ -10,10 +10,12 @@
 // los nombres van en los dos idiomas y lo que no tenga inglés queda en español con una advertencia (no bloquea).
 // HU-1815 · SCORM12_DINAMICO: el envoltorio que se sube una vez al LMS; cada exportación publica la versión actual en el
 // servidor con el mismo token (PublicacionDinamica). Se valida como SCORM 1.2, sin límite de peso, con el aviso de ADR-021.
+// HU-1816 · VIDEO: el MP4 narrado (ADR-023). Se valida como HTML (sin LMS), con la duración y el peso estimados y lo que se
+// ve distinto en el video; se arma en un solo idioma (con `mismo-paquete`, 422 IDIOMA_NO_DISPONIBLE).
 import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { TAREA_EXPORTAR } from '@aptio/colas';
 import type { Exportacion, PublicacionDinamica } from '@aptio/db';
-import { armarCreditos, codigoReproductor, cursoBilingue, MB, urlServidorDinamico, type ModoIdioma, textosEnIngles, validarExportacion } from '@aptio/exporters';
+import { armarCreditos, codigoReproductor, cursoBilingue, estimarVideo, MB, planVideo, urlServidorDinamico, type ModoIdioma, textosEnIngles, validarExportacion } from '@aptio/exporters';
 import { erroresCurso } from '@aptio/schema';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
@@ -29,6 +31,8 @@ export const LIMITE_REFERENCIA_MB = 100;
 const PESO_ENVOLTORIO = 5_000;
 /** HU-1815 (ADR-021) · Lo que hay que decir al elegir el SCORM dinámico. */
 export const AVISO_DINAMICO = 'El curso se carga desde el servidor de Aptio en cada lanzamiento: si el servidor no está disponible, los participantes no pueden abrirlo.';
+/** HU-1816 (ADR-023) · Lo que hay que saber al elegir el video narrado. */
+export const AVISO_VIDEO = 'El video muestra cada pantalla quieta con su narración y sus subtítulos, en orden: las actividades y la evaluación no se responden y no hay seguimiento ni nota.';
 /** Peso del reproductor si no se pudo empaquetar para medirlo (hoy pesa menos que esto). */
 const REPRODUCTOR_ESTIMADO = 200_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,11 +59,14 @@ export class ExportacionesService {
     return c;
   }
 
-  private formatoDisponible(dto: ExportacionEntradaDto, conKit = false): { formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'KIT_GAMIFICACION'; modoIdioma: ModoIdioma } {
-    if (dto.formato !== 'SCORM12' && dto.formato !== 'SCORM12_DINAMICO' && dto.formato !== 'HTML' && !(conKit && dto.formato === 'KIT_GAMIFICACION')) {
-      throw new UnprocessableEntityException({ codigo: 'FORMATO_NO_DISPONIBLE', mensaje: `El formato ${dto.formato} todavía no está disponible: por ahora se exporta SCORM 1.2 (autocontenido o dinámico), HTML o el kit de gamificación` });
+  private formatoDisponible(dto: ExportacionEntradaDto, conKit = false): { formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'VIDEO' | 'KIT_GAMIFICACION'; modoIdioma: ModoIdioma } {
+    if (dto.formato !== 'SCORM12' && dto.formato !== 'SCORM12_DINAMICO' && dto.formato !== 'HTML' && dto.formato !== 'VIDEO' && !(conKit && dto.formato === 'KIT_GAMIFICACION')) {
+      throw new UnprocessableEntityException({ codigo: 'FORMATO_NO_DISPONIBLE', mensaje: `El formato ${dto.formato} todavía no está disponible: por ahora se exporta SCORM 1.2 (autocontenido o dinámico), HTML, video narrado o el kit de gamificación` });
     }
     const modoIdioma = dto.modoIdioma ?? 'unico';
+    if (dto.formato === 'VIDEO' && modoIdioma !== 'unico') {
+      throw new UnprocessableEntityException({ codigo: 'IDIOMA_NO_DISPONIBLE', mensaje: 'El video narrado se arma en un solo idioma: elige el idioma del curso' });
+    }
     if (modoIdioma === 'separados') {
       throw new UnprocessableEntityException({ codigo: 'IDIOMA_NO_DISPONIBLE', mensaje: 'Los paquetes separados por idioma todavía no están disponibles: exporta un idioma o los dos en el mismo paquete' });
     }
@@ -69,11 +76,13 @@ export class ExportacionesService {
   /** HU-1201 · Valida el curso actual para el formato pedido. Responde 200 aunque haya errores: la web los lista. */
   async validar(u: UsuarioSesion, cursoId: string, dto: ExportacionEntradaDto): Promise<ValidacionDto> {
     const c = await this.curso(u, cursoId);
-    // Sin kit: el formato es SCORM12, SCORM12_DINAMICO o HTML. El dinámico se valida como SCORM 1.2 (mismo reproductor y
-    // mismo seguimiento), pero lo que se sube al LMS es el envoltorio: el peso del curso no cuenta para el límite.
-    const pedido = this.formatoDisponible(dto) as { formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML'; modoIdioma: ModoIdioma };
+    // Sin kit: el formato es SCORM12, SCORM12_DINAMICO, HTML o VIDEO. El dinámico se valida como SCORM 1.2 (mismo reproductor y
+    // mismo seguimiento), pero lo que se sube al LMS es el envoltorio: el peso del curso no cuenta para el límite. El video
+    // se valida como HTML: los mismos archivos, sin LMS.
+    const pedido = this.formatoDisponible(dto) as { formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'VIDEO'; modoIdioma: ModoIdioma };
     const dinamico = pedido.formato === 'SCORM12_DINAMICO';
-    const formato = (dinamico ? 'SCORM12' : pedido.formato) as 'SCORM12' | 'HTML';
+    const esVideo = pedido.formato === 'VIDEO';
+    const formato = (dinamico ? 'SCORM12' : esVideo ? 'HTML' : pedido.formato) as 'SCORM12' | 'HTML';
     const { modoIdioma } = pedido;
     const doc = c.documento as { recursos?: { id?: unknown; tipo?: unknown; idioma?: unknown }[]; idiomas?: unknown[] } | null;
     const ids = (Array.isArray(doc?.recursos) ? doc.recursos : []).map((r) => r?.id).filter((id): id is string => typeof id === 'string' && UUID.test(id));
@@ -105,6 +114,19 @@ export class ExportacionesService {
         advertencias: [AVISO_DINAMICO, ...v.advertencias.filter((a) => !/límite de subida|supera el límite/i.test(a))],
       };
     }
+    if (esVideo && !v.errores.length) {
+      // HU-1816 · La duración y el peso del MP4 (estimado), y lo que el video no muestra igual que el SCORM. Los archivos que
+      // faltan ya los dice la validación del HTML.
+      const curso = c.documento as unknown as Parameters<typeof estimarVideo>[0];
+      const est = estimarVideo(curso, idioma);
+      const todas = Object.fromEntries((Array.isArray(doc?.recursos) ? doc.recursos : []).map((r) => [String(r?.id), 'x']));
+      const plan = planVideo({ curso, idioma, rutas: todas, subtitulos: {} });
+      return {
+        ...v, formato: 'VIDEO', origenLimite: null, creditos, duracionS: est.duracionS, pesoEstimadoBytes: est.bytes, pesoEstimadoMb: Math.round((est.bytes / MB) * 100) / 100,
+        advertencias: [AVISO_VIDEO, ...plan.advertencias, ...v.advertencias],
+      };
+    }
+    if (esVideo) return { ...v, formato: 'VIDEO', origenLimite: null, creditos, duracionS: null };
     return { ...v, origenLimite: formato === 'HTML' ? null : origenLimite, creditos };
   }
 
@@ -122,6 +144,7 @@ export class ExportacionesService {
     const { formato, modoIdioma } = this.formatoDisponible(dto, true);
     const html = formato === 'HTML';
     const kit = formato === 'KIT_GAMIFICACION';
+    const sinLms = html || formato === 'VIDEO';
     const errores = erroresCurso(c.documento);
     if (errores.length) {
       throw new UnprocessableEntityException({ codigo: 'ESQUEMA_NO_VALIDO', mensaje: 'El curso no cumple el esquema: corrígelo antes de exportar', detalles: errores.slice(0, 10).map((e) => ({ mensaje: e })) });
@@ -136,13 +159,13 @@ export class ExportacionesService {
         throw new UnprocessableEntityException({ codigo: 'ESQUEMA_NO_VALIDO', mensaje: 'El curso bilingüe no cumple el esquema: corrígelo antes de exportar', detalles: bilingues.slice(0, 10).map((e) => ({ mensaje: e })) });
       }
     }
-    let perfilLms: string = html ? 'generico' : (dto.perfilLms ?? 'generico');
+    let perfilLms: string = sinLms ? 'generico' : (dto.perfilLms ?? 'generico');
     if (kit && !dto.perfilLms) {
       const p = await this.bd.proyecto.findFirst({ where: { id: c.proyectoId }, select: { datosTecnicos: true } });
       perfilLms = perfilPropuesto(p?.datosTecnicos as Parameters<typeof perfilPropuesto>[0]).toLowerCase();
     }
     const exp = await this.bd.exportacion.create({
-      data: { organizacionId: c.organizacionId, cursoId: c.id, versionCurso: c.version, formato, perfilLms, modoIdioma, incluirDiagnostico: html || kit ? false : (dto.incluirDiagnostico ?? true), creadoPorId: u.id },
+      data: { organizacionId: c.organizacionId, cursoId: c.id, versionCurso: c.version, formato, perfilLms, modoIdioma, incluirDiagnostico: sinLms || kit ? false : (dto.incluirDiagnostico ?? true), creadoPorId: u.id },
     });
     await this.colas.encolar('export', { trabajoId: exp.id, organizacionId: c.organizacionId, tarea: TAREA_EXPORTAR });
     return this.dto(exp, null, null);

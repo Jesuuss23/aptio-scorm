@@ -8,12 +8,16 @@ export const FORMATOS: { id: FormatoExportacion; nombre: string }[] = [
   { id: 'SCORM12', nombre: 'SCORM 1.2 · un solo SCO' },
   { id: 'SCORM12_DINAMICO', nombre: 'SCORM 1.2 dinámico · se sube una vez' },
   { id: 'HTML', nombre: 'HTML autocontenido · para presentar sin LMS' },
+  { id: 'VIDEO', nombre: 'Video narrado · MP4' },
 ];
 /** HU-1815 (ADR-021) · La diferencia entre el paquete autocontenido y el dinámico, en una línea cada uno. */
 export const EXPLICA_FORMATO: Partial<Record<FormatoExportacion, string>> = {
   SCORM12: 'Todo el curso va dentro del paquete y funciona aunque el servidor de Aptio no responda. Cada corrección obliga a exportar y volver a subirlo al LMS.',
   SCORM12_DINAMICO: 'Se sube una vez al LMS y trae el curso del servidor de Aptio: cada vez que exportes de nuevo, los participantes ven la versión nueva sin volver a subir nada. Si el servidor no responde, el curso no abre.',
+  VIDEO: 'Un MP4 de 1920 × 1080 con cada pantalla en orden, su narración y los subtítulos (se activan en el reproductor de video). Para compartir o proyectar: no lleva actividades, evaluación ni seguimiento.',
 };
+/** HU-1816 · 162,4 → «2:42». */
+export const duracion = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 /** HU-0804 · Idiomas del paquete. */
 export const MODOS_IDIOMA: { id: ModoIdiomaExportacion; nombre: string }[] = [
   { id: 'unico', nombre: 'Español' },
@@ -23,7 +27,7 @@ export const MODOS_IDIOMA: { id: ModoIdiomaExportacion; nombre: string }[] = [
 export const esFaltaIngles = (e: string): boolean => /^Faltan \d+ textos en inglés/.test(e);
 export const esAvisoIngles = (a: string): boolean => /\(Desborde\)|^Sin voz en inglés/.test(a);
 /** Nombre del formato en el historial. */
-export const NOMBRE_FORMATO: Record<string, string> = { SCORM12: 'SCORM 1.2', SCORM12_DINAMICO: 'SCORM 1.2 dinámico', HTML: 'HTML', KIT_GAMIFICACION: 'Kit de gamificación' };
+export const NOMBRE_FORMATO: Record<string, string> = { SCORM12: 'SCORM 1.2', SCORM12_DINAMICO: 'SCORM 1.2 dinámico', HTML: 'HTML', VIDEO: 'Video narrado', KIT_GAMIFICACION: 'Kit de gamificación' };
 /** HU-1205 · Idioma de las insignias del kit: el del curso o los dos nombres. */
 export const IDIOMAS_KIT: { id: ModoIdiomaExportacion; nombre: string }[] = [
   { id: 'unico', nombre: 'Idioma del curso' },

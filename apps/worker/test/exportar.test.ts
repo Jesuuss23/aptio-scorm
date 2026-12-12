@@ -6,6 +6,8 @@
 // HU-1205 · KIT_GAMIFICACION: insignias PNG reales de 512 px con @resvg/resvg-js, la paleta y el logo del kit, el plan
 // y la guía del LMS de la exportación.
 // HU-1815 · SCORM12_DINAMICO: publica el curso con un token que no cambia y guarda el envoltorio; no lee audio ni imágenes.
+// HU-1816 · CP-180 · VIDEO: el MP4 sale de los archivos del paquete HTML y se guarda como PAQUETE `video/mp4` (el armado
+// real con Chromium y ffmpeg está en video.test.ts).
 // PostgreSQL real; el almacenamiento es un mapa en memoria (la API e2e usa S3 de LocalStack).
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -52,8 +54,8 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
   };
 
   /** Lo que hace la API al exportar: la Exportacion en cola, ligada a la versión del curso. */
-  const exportacion = (versionCurso: number, formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'KIT_GAMIFICACION' = 'SCORM12', modoIdioma = 'unico') => prisma.exportacion.create({
-    data: { organizacionId: e.ids.orgId, cursoId, versionCurso, formato, perfilLms: formato === 'HTML' ? 'generico' : 'moodle', modoIdioma, creadoPorId: e.ids.usuarioId },
+  const exportacion = (versionCurso: number, formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'KIT_GAMIFICACION' | 'VIDEO' = 'SCORM12', modoIdioma = 'unico') => prisma.exportacion.create({
+    data: { organizacionId: e.ids.orgId, cursoId, versionCurso, formato, perfilLms: formato === 'HTML' || formato === 'VIDEO' ? 'generico' : 'moodle', modoIdioma, creadoPorId: e.ids.usuarioId },
   });
   const correr = (id: string, r: Redis = redis) => crearExportador({ bd: prisma, redis: r, leer, subir })({
     data: { trabajoId: id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined,
@@ -272,6 +274,32 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
     await prisma.publicacionDinamica.deleteMany({ where: { cursoId } });
   }, 60_000);
 
+  it('CP-180 · VIDEO arma el MP4 con los archivos del paquete HTML y lo guarda como -video-v<n>.mp4 con su informe', async () => {
+    const exp = await exportacion(3, 'VIDEO');
+    const recibido: { rutas: string[]; diagnostico: unknown; voz: boolean }[] = [];
+    const avances: number[] = [];
+    const conAvance = { publish: async (_c: string, m: string) => (avances.push((JSON.parse(m) as { progreso: number }).progreso), 1) } as unknown as Redis;
+    const mp4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+    const { recursoId } = await crearExportador({
+      bd: prisma, redis: conAvance, leer, subir,
+      video: async (contenido, progreso) => {
+        recibido.push({ rutas: [...contenido.contenido.keys()], diagnostico: contenido.datos.diagnostico, voz: contenido.contenido.has(`recursos/${ids.voz}.mp3`) });
+        await progreso(0.5);
+        return { mp4, plan: { segmentos: [], duracionS: 162.4, subtitulos: 'WEBVTT\n\n', advertencias: [] }, advertencias: ['Las pantallas 7, 10 tienen una actividad o un video: en el video se ven quietas, sin responder.'] };
+      },
+    })({ data: { trabajoId: exp.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined });
+    expect(recibido).toEqual([expect.objectContaining({ diagnostico: false, voz: true })]);
+    expect(recibido[0]!.rutas).toEqual(expect.arrayContaining(['index.html', 'datos.js', 'aptio-reproductor.js', `recursos/${ids.ana}.svg`]));
+    expect(recibido[0]!.rutas.some((n) => n.endsWith('.pdf'))).toBe(false);
+    expect(avances).toContain(73);
+    const r = await prisma.recurso.findUniqueOrThrow({ where: { id: recursoId } });
+    expect(r).toMatchObject({ tipo: 'PAQUETE', mime: 'video/mp4', nombre: 'bloqueo-y-etiquetado-video-v3.mp4', proveedor: 'aptio', modelo: 'video-narrado v1', bytes: BigInt(mp4.byteLength) });
+    expect(almacen.get(r.claveS3)).toEqual(mp4);
+    const guardada = await prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } });
+    expect(guardada).toMatchObject({ estado: 'COMPLETADO', formato: 'VIDEO', recursoId, bytes: BigInt(mp4.byteLength) });
+    expect(guardada.informe).toMatchObject({ errores: [], idioma: 'es', archivos: 1, duracionS: 162.4, pantallas: 0, advertencias: expect.arrayContaining(['Las pantallas 7, 10 tienen una actividad o un video: en el video se ven quietas, sin responder.']) });
+  }, 60_000);
+
   it('una exportación de otra organización no se procesa', async () => {
     const exp = await exportacion(3);
     await expect(crearExportador({ bd: prisma, redis, leer, subir })({
@@ -286,5 +314,6 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
     expect(nombrePaquete('Inducción · Seguridad', 2, 'HTML')).toBe('induccion-seguridad-html-v2.zip');
     expect(nombrePaquete('Inducción · Seguridad', 2, 'KIT_GAMIFICACION', 'canvas')).toBe('induccion-seguridad-kit-canvas-v2.zip');
     expect(nombrePaquete('Inducción · Seguridad', 2, 'SCORM12_DINAMICO')).toBe('induccion-seguridad-scorm12-dinamico-v2.zip');
+    expect(nombrePaquete('Inducción · Seguridad', 2, 'VIDEO')).toBe('induccion-seguridad-video-v2.mp4');
   });
 });

@@ -2410,6 +2410,65 @@ Y la pantalla pasa axe WCAG 2.2 AA, y con «reducir movimiento» el aro se ve qu
 
 Subtareas sugeridas: IA, Worker, Backend, Reproductor, Frontend.
 
+### HU-1816 · Video narrado del curso (ADR-023)
+
+Como productor, quiero exportar el curso como un video narrado, para entregarlo a clientes que piden video corto antes que un paquete SCORM, sin pagar otra generación de IA.
+
+**CP-178 · LOTO sale en video con voz y subtítulos sincronizados**
+
+```gherkin
+Dado el curso LOTO con la voz y los subtítulos en español de cada pantalla
+Cuando el worker arma el video
+Entonces hay una captura por pantalla, en el orden del curso, dibujada con el reproductor único y el kit del cliente
+Y cada pantalla dura su voz más 1 s (3 s sin voz), redondeado a cuadros de 25 fps
+Y el MP4 tiene video H.264 16:9, audio AAC y una pista de subtítulos en español
+Y las frases de cada pantalla empiezan cuando empieza su tramo, y la duración del archivo es la del plan (±0,15 s)
+Y no se llama a ninguna IA
+```
+
+**CP-179 · Un audio ilegible no detiene el video**
+
+```gherkin
+Dado una pantalla cuyo audio ffmpeg no puede leer
+Cuando el worker arma el video
+Entonces esa pantalla queda en silencio con su captura y su duración
+Y el informe avisa «No se pudo leer el audio de la pantalla N: en el video queda en silencio.»
+```
+
+**CP-180 · La exportación VIDEO guarda el MP4**
+
+```gherkin
+Dado una exportación con formato VIDEO de la versión 3 del curso
+Cuando la procesa la cola export
+Entonces el video se arma con los archivos del paquete HTML, sin el modo diagnóstico ni el material del cliente
+Y se guarda como recurso PAQUETE «<proyecto>-video-v3.mp4» de tipo video/mp4, con proveedor aptio y modelo «video-narrado v1»
+Y el informe trae la duración, las pantallas y las advertencias
+```
+
+**CP-181 · Validar y pedir el video desde la API**
+
+```gherkin
+Dado el curso LOTO
+Cuando el equipo valida con formato VIDEO
+Entonces responde 200 sin límite de subida ni suspend_data, con la duración y el peso estimados
+Y avisa que el video muestra cada pantalla quieta y cuáles tienen una actividad o un video
+Cuando el productor exporta VIDEO
+Entonces responde 202 en la cola export con perfil generico, un solo idioma y sin diagnóstico
+Y con «ES + EN en el mismo paquete» responde 422 IDIOMA_NO_DISPONIBLE; el diseñador gráfico recibe 403
+```
+
+**CP-182 · Exportar el video desde Entrega**
+
+```gherkin
+Dado la vista Entrega del proyecto LOTO
+Cuando el productor elige «Video narrado · MP4»
+Entonces la vista explica el formato, no pide LMS destino ni ofrece ES + EN, y muestra la duración (2:42) y los avisos
+Y «Exportar video» lo pide en un idioma y el historial lo descarga como «bloqueo-y-etiquetado-video-v3.mp4»
+Y la sección pasa axe WCAG 2.2 A/AA sin violaciones
+```
+
+Subtareas sugeridas: Exportadores, Worker, Backend, Frontend, Infraestructura (Chromium en la imagen del worker).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
