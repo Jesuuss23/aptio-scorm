@@ -21,7 +21,7 @@ import { api, type Curso, ErrorApi, EXPORTAN, type Exportacion, type FormatoExpo
 import { navegar } from '../ruta';
 import { CreditosLicencias } from './CreditosLicencias';
 import { KitGamificacion } from './KitGamificacion';
-import { esAvisoIngles, esFaltaIngles, EXPLICA_FORMATO, FORMATOS, LIMITE_SUSPEND, mb, megas, MODOS_IDIOMA, NOMBRE_FORMATO, PERFILES } from './entrega';
+import { duracion, esAvisoIngles, esFaltaIngles, EXPLICA_FORMATO, FORMATOS, LIMITE_SUSPEND, mb, megas, MODOS_IDIOMA, NOMBRE_FORMATO, PERFILES } from './entrega';
 
 const CONSULTA_MS = 2000;
 const ACTIVAS = new Set<Exportacion['estado']>(['EN_COLA', 'EN_CURSO']);
@@ -56,8 +56,12 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   const cursoId = curso?.id;
   const html = formato === 'HTML';
   const dinamico = formato === 'SCORM12_DINAMICO';
-  // En HTML el LMS no cambia nada: la validación es la misma para cualquier perfil.
-  const clave = `${html ? 'HTML' : `${formato}|${perfil}`}|${modoIdioma}`;
+  // HU-1816 · El video no va a un LMS y se arma en un solo idioma.
+  const video = formato === 'VIDEO';
+  const sinLms = html || video;
+  const modo: ModoIdiomaExportacion = video ? 'unico' : modoIdioma;
+  // En HTML y en el video el LMS no cambia nada: la validación es la misma para cualquier perfil.
+  const clave = `${sinLms ? formato : `${formato}|${perfil}`}|${modo}`;
   const validacion = validada?.clave === clave ? validada.v : null;
   const validando = validada?.clave !== clave;
 
@@ -77,12 +81,12 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   useEffect(() => {
     if (!cursoId || !veHistorial) return;
     let vigente = true;
-    api.validar(cursoId, { formato, perfilLms: html ? 'generico' : perfil, modoIdioma }).then(
+    api.validar(cursoId, { formato, perfilLms: sinLms ? 'generico' : perfil, modoIdioma: modo }).then(
       (v) => { if (vigente) setValidada({ clave, v }); },
       (e: unknown) => { if (vigente) setError(e instanceof ErrorApi ? e.message : 'No se pudo validar el curso'); },
     );
     return () => { vigente = false; };
-  }, [cursoId, perfil, html, formato, modoIdioma, clave, veHistorial]);
+  }, [cursoId, perfil, sinLms, formato, modo, clave, veHistorial]);
 
   const recargar = useCallback(() => {
     if (!cursoId || !veHistorial) return;
@@ -139,11 +143,11 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
     setError('');
     setAviso('');
     try {
-      const nueva = await api.exportar(cursoId, { formato, perfilLms: html ? 'generico' : perfil, modoIdioma });
+      const nueva = await api.exportar(cursoId, { formato, perfilLms: sinLms ? 'generico' : perfil, modoIdioma: modo });
       setLista((l) => [nueva, ...l]);
       setAviso(dinamico
         ? `Exportación pedida: se publica la versión ${nueva.versionCurso} del curso. Si el SCORM dinámico ya está en el LMS, no hace falta volver a subirlo.`
-        : `Exportación pedida: se arma ${html ? 'la carpeta HTML' : 'el paquete'} con la versión ${nueva.versionCurso} del curso.`);
+        : `Exportación pedida: se arma ${html ? 'la carpeta HTML' : video ? 'el video' : 'el paquete'} con la versión ${nueva.versionCurso} del curso.`);
     } catch (e) {
       setError(e instanceof ErrorApi ? e.message : 'No se pudo exportar');
     } finally {
@@ -221,6 +225,8 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   const avisosIngles = v?.advertencias.filter(esAvisoIngles) ?? [];
   const bilingue = v?.modoIdioma === 'mismo-paquete' && v.textosIngles;
   const otrasAdvertencias = v?.advertencias.filter((a) => /^Falta/.test(a)) ?? [];
+  // HU-1816 · Lo que el video muestra distinto que el SCORM (pantallas quietas, sin voz); advierte, no bloquea.
+  const avisosVideo = video ? v?.advertencias.filter((a) => /^El video muestra|en el video/.test(a) && !/^Falta/.test(a)) ?? [] : [];
   const sinAlinear = v?.objetivosSinAlinear ?? 0;
   const hayPaquete = lista.some((e) => e.estado === 'COMPLETADO' && e.formato !== 'KIT_GAMIFICACION');
   const irARevision = (
@@ -242,15 +248,15 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
           </div>
           <h2>Idioma</h2>
           <div className="opciones" role="group" aria-label="Idioma">
-            {MODOS_IDIOMA.map((m) => (
-              <button key={m.id} type="button" className="opcion" aria-pressed={modoIdioma === m.id} onClick={() => setModoIdioma(m.id)}>{m.nombre}</button>
+            {MODOS_IDIOMA.filter((m) => !video || m.id === 'unico').map((m) => (
+              <button key={m.id} type="button" className="opcion" aria-pressed={modo === m.id} onClick={() => setModoIdioma(m.id)}>{m.nombre}</button>
             ))}
           </div>
           {EXPLICA_FORMATO[formato] ? <p className="nota" aria-live="polite" data-formato={formato}>{EXPLICA_FORMATO[formato]}</p> : null}
-          <p className="sec">{modoIdioma === 'mismo-paquete' ? 'El paquete abre en español y lleva un botón EN / ES para cambiar sin perder el avance.' : 'SCORM 2004 y un paquete separado por idioma llegan en las próximas entregas.'}</p>
+          <p className="sec">{video ? 'El video se arma en el idioma del curso, con su voz y sus subtítulos.' : modo === 'mismo-paquete' ? 'El paquete abre en español y lleva un botón EN / ES para cambiar sin perder el avance.' : 'SCORM 2004 y un paquete separado por idioma llegan en las próximas entregas.'}</p>
           {html ? (
             <p className="nota" aria-live="polite" data-formato="HTML">Una carpeta que abre con doble clic en <span className="num">index.html</span>, sin internet y sin LMS. No guarda el avance ni la nota: para el seguimiento, exporta SCORM 1.2.</p>
-          ) : (
+          ) : video ? null : (
             <>
               <h2>LMS destino</h2>
               <div className="opciones" role="group" aria-label="LMS destino">
@@ -267,7 +273,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
               {v ? (
                 <>
                   <div className="cifras-entrega">
-                    <div className={v.superaLimite ? 'aviso' : ''}><span>Peso estimado</span><b className="num">{mb(v.pesoEstimadoMb)} MB</b><small>{v.limiteMb === null ? 'sin límite de subida: no hay LMS' : `de ${v.limiteMb} MB ${v.origenLimite === 'ficha' ? 'según la ficha del cliente' : 'de referencia'}`}</small></div>
+                    <div className={v.superaLimite ? 'aviso' : ''}><span>Peso estimado</span><b className="num">{mb(v.pesoEstimadoMb)} MB</b><small>{video && typeof v.duracionS === 'number' ? <>video de <span className="num" data-duracion>{duracion(v.duracionS)}</span> · sin LMS</> : v.limiteMb === null ? 'sin límite de subida: no hay LMS' : `de ${v.limiteMb} MB ${v.origenLimite === 'ficha' ? 'según la ficha del cliente' : 'de referencia'}`}</small></div>
                     <div className={sinAprobar ? 'aviso' : ''}><span>Pantallas aprobadas</span><b className="num">{total - sinAprobar} / {total}</b></div>
                     {bilingue ? (
                       <div className={faltaIngles ? 'error' : ''} data-cifra="ingles"><span>Textos en inglés</span><b className="num">{bilingue.traducidos} / {bilingue.total}</b></div>
@@ -283,7 +289,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                     <Comprobacion ok={!erroresEsquema.length} grave>
                       {erroresEsquema.length ? (
                         <>El curso no cumple el esquema: corrígelo antes de exportar.<ul>{erroresEsquema.slice(0, 5).map((e) => <li key={e}>{e}</li>)}</ul></>
-                      ) : html ? 'Carpeta HTML autocontenida: abre sin internet y sin LMS · el curso cumple el esquema' : dinamico ? 'Envoltorio SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)' : 'Manifiesto SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)'}
+                      ) : html ? 'Carpeta HTML autocontenida: abre sin internet y sin LMS · el curso cumple el esquema' : video ? 'Video MP4 con una captura por pantalla, su voz y sus subtítulos · el curso cumple el esquema' : dinamico ? 'Envoltorio SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)' : 'Manifiesto SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)'}
                     </Comprobacion>
                     {v.limiteMb === null || v.suspendDataCaracteres === null ? null : (
                       <>
@@ -295,6 +301,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                         </Comprobacion>
                       </>
                     )}
+                    {avisosVideo.map((a) => <Comprobacion key={a} ok={false}>{a}</Comprobacion>)}
                     <Comprobacion ok={!otrasAdvertencias.length}>{otrasAdvertencias[0] ?? 'Están todos los archivos del idioma exportado'}</Comprobacion>
                     <Comprobacion ok={!sinAprobar}>
                       {sinAprobar ? <>{sinAprobar} de {total} pantallas sin aprobar. Puedes exportar igual; revísalas antes de entregar al cliente. {irARevision}</> : 'Todas las pantallas están aprobadas'}
@@ -319,12 +326,12 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
           ) : null}
           {puedeExportar ? (
             <div className="acciones-form">
-              <button className="boton primario" type="button" disabled={ocupado || conErrores || !v} onClick={pedirExportar}>{ocupado ? 'Exportando…' : html ? 'Exportar HTML' : dinamico ? 'Exportar SCORM dinámico' : 'Exportar SCORM 1.2'}</button>
+              <button className="boton primario" type="button" disabled={ocupado || conErrores || !v} onClick={pedirExportar}>{ocupado ? 'Exportando…' : html ? 'Exportar HTML' : video ? 'Exportar video' : dinamico ? 'Exportar SCORM dinámico' : 'Exportar SCORM 1.2'}</button>
             </div>
           ) : <p className="sec">Solo administración, diseño instruccional y producción exportan.</p>}
           <dialog ref={confirmar} className="confirmar-exportar" aria-labelledby="confirmar-exportar-titulo" aria-describedby="confirmar-exportar-detalle">
             <h2 id="confirmar-exportar-titulo">¿Exportar con pantallas sin aprobar?</h2>
-            <p id="confirmar-exportar-detalle">{sinAprobar} de {total} pantallas no están aprobadas. {html ? 'La carpeta HTML' : 'El paquete'} saldrá con su contenido actual; revísalas antes de entregarlo al cliente.</p>
+            <p id="confirmar-exportar-detalle">{sinAprobar} de {total} pantallas no están aprobadas. {html ? 'La carpeta HTML' : video ? 'El video' : 'El paquete'} saldrá con su contenido actual; revísalas antes de entregarlo al cliente.</p>
             <div className="acciones-form">
               <button className="boton" type="button" autoFocus onClick={() => confirmar.current?.close()}>Cancelar</button>
               <button className="boton primario" type="button" onClick={() => void exportar()}>Exportar igual</button>
@@ -346,7 +353,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                       <td>{fecha(e.creadoEn)}</td>
                       <td>{NOMBRE_FORMATO[e.formato] ?? e.formato}{e.modoIdioma === 'mismo-paquete' ? ' · ES + EN' : ''}</td>
                       <td>v{e.versionCurso}</td>
-                      <td>{e.formato === 'HTML' ? '—' : (PERFILES.find((p) => p.id === e.perfilLms)?.nombre ?? e.perfilLms)}</td>
+                      <td>{e.formato === 'HTML' || e.formato === 'VIDEO' ? '—' : (PERFILES.find((p) => p.id === e.perfilLms)?.nombre ?? e.perfilLms)}</td>
                       <td>
                         <span role={ACTIVAS.has(e.estado) ? 'status' : undefined}>{NOMBRE_ESTADO[e.estado]}</span>
                         {e.estado === 'ERROR' && e.motivo ? <div className="sec">{e.motivo}</div> : null}

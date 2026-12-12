@@ -77,6 +77,8 @@ jobs:
         run: pnpm almacen:preparar
       - name: ffmpeg para la transcripción de video y audio (HU-0305)
         run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
+      - name: Chromium para capturar las pantallas del video narrado (HU-1816)
+        run: pnpm --filter worker exec playwright-core install --with-deps chromium-headless-shell
       - name: Cliente de PostgreSQL 16 para las copias de seguridad (HU-1403)
         run: test -x /usr/lib/postgresql/16/bin/pg_dump || (sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client-16)
       - name: Pruebas (Vitest)
@@ -162,7 +164,7 @@ jobs:
           cache-to: type=gha,scope=${{ matrix.servicio }},mode=max
       - name: Comprobar las herramientas del worker
         if: matrix.servicio == 'worker'
-        run: docker run --rm aptio-worker:ci sh -c 'test "$(id -u)" = 10001 && ffmpeg -version | head -1 && "$RHUBARB_PATH" --version && "$PG_BIN_DIR/pg_dump" --version && fc-list | grep -q DejaVu'
+        run: docker run --rm aptio-worker:ci sh -c 'test "$(id -u)" = 10001 && ffmpeg -version | head -1 && "$RHUBARB_PATH" --version && "$PG_BIN_DIR/pg_dump" --version && fc-list | grep -q DejaVu && node --input-type=module -e "const { chromium } = await import(\"playwright-core\"); const b = await chromium.launch(); console.log(\"Chromium\", b.version()); await b.close()"'
       - name: Comprobar que la API corre sin privilegios
         if: matrix.servicio == 'api'
         run: docker run --rm aptio-api:ci sh -c 'test "$(id -u)" = 10001 && node --version && pnpm --version'

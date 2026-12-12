@@ -13,3 +13,7 @@ export {
 } from './kit-gamificacion.ts';
 export { CARPETA_FUENTES, fuentesDelKit, type FuentesPaquete, HOJA_FUENTES, pesoFuentes } from './fuentes.ts';
 export { ARCHIVOS_ENVOLTORIO, construirEnvoltorio, type EntradaEnvoltorio, type Envoltorio, ENVOLTORIO_JS, indexEnvoltorio, RUTA_DINAMICO, urlApiPublica, urlServidorDinamico } from './dinamico.ts';
+export {
+  aCuadros, argsTramo, argsUnir, CAPTURA_JS, capturaDe, type DatosVideo, estimarVideo, IDIOMA_PISTA, listaConcat, MIME_VIDEO, paginaCaptura, type PlanVideo, planVideo, type SegmentoVideo,
+  TASA_ESTIMADA_BPS, tiempoVtt, tramoDe, VENTANA_CAPTURA, VIDEO,
+} from './video.ts';

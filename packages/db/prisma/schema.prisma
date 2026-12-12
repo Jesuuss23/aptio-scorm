@@ -664,6 +664,7 @@ enum FormatoExportacion {
   JSON
   KIT_GAMIFICACION
   SCORM12_DINAMICO // HU-1815: envoltorio que trae el contenido del servidor
+  VIDEO // HU-1816: MP4 narrado, una captura por pantalla (ADR-023)
 }
 
 model Exportacion {
