@@ -335,7 +335,10 @@ export function proveedorSimulado(guion: Partial<Record<string, string[]>> = {})
       const forzada = guion[tarea]?.shift();
       const pedido = mensajes[0]?.texto ?? '';
       // IA-14 (HU-1104): «crear» responde el patrón personalizado grabado; «recomendar», la recomendación de LOTO.
-      const grabada = forzada ? undefined : tarea === 'IA-14' && /Tipo de pedido: tipo = "crear"/.test(pedido) ? leerSalidaSimulada(tarea, PATRON_CREADO).datos : leerSalidaSimulada(tarea).datos;
+      // IA-24 (HU-1902): con una plantilla responde el guion grabado de esa plantilla.
+      const plantilla = tarea === 'IA-24' ? /plantilla = "([a-z-]+)"/.exec(pedido)?.[1] : undefined;
+      const grabada = forzada ? undefined : tarea === 'IA-14' && /Tipo de pedido: tipo = "crear"/.test(pedido) ? leerSalidaSimulada(tarea, PATRON_CREADO).datos
+        : plantilla && plantilla !== 'libre' ? leerSalidaSimulada(tarea, `X-IA-24-video-corto-${plantilla}.json`).datos : leerSalidaSimulada(tarea).datos;
       const texto = forzada ?? JSON.stringify(tarea === 'IA-10' ? traduccionSimulada(grabada, pedido, sistema) : tarea === 'IA-20' ? chatbotSimulado(grabada, pedido) : ajustarAlPedido(grabada, pedido));
       return { texto, modelo: 'simulado-loto', consumo: SIN_CONSUMO };
     },

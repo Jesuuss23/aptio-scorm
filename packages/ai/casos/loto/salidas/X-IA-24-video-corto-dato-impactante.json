@@ -1,0 +1,33 @@
+{
+  "titulo": "6 tipos de energía, aunque la máquina esté apagada",
+  "gancho": "6 tipos de energía pueden moverla aunque esté apagada.",
+  "escenas": [
+    {
+      "pantallaId": "p06",
+      "rotulo": "6 tipos de energía",
+      "motivo": "El dato del gancho: seis tipos que el espectador no suele contar."
+    },
+    {
+      "pantallaId": "p04",
+      "rotulo": null,
+      "motivo": "Explica por qué el dato importa: apagado no es energía cero."
+    },
+    {
+      "pantallaId": "p08",
+      "rotulo": "La que queda guardada",
+      "motivo": "La energía residual es la parte del dato que más sorprende."
+    },
+    {
+      "pantallaId": "p19",
+      "rotulo": "Verifica la energía cero",
+      "motivo": "Lleva el dato a la acción que más se omite."
+    },
+    {
+      "pantallaId": "p16",
+      "rotulo": "Tu candado, tu llave",
+      "motivo": "Cierra con la regla personal que protege."
+    }
+  ],
+  "cierre": "Bloquea las 6. Verifica antes de tocar.",
+  "resumen": "Abre con los seis tipos de energía del curso y los lleva a la verificación de energía cero."
+}

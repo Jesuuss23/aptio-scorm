@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.26 · 12 de diciembre de 2026**
+**Versión 1.27 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1134,7 +1134,7 @@ Ten en cuenta:
 
 **Cómo se usa.**
 
-1. En **Entrega**, baja a **Video corto para redes** y elige cuánto debe durar: 30, 45, 60 o 90 segundos.
+1. En **Entrega**, baja a **Video corto para redes** y elige la **plantilla** (ver abajo) y cuánto debe durar: 30, 45, 60 o 90 segundos.
 2. Pulsa **✦ Proponer guion**. En unos segundos aparece el guion: el **gancho** del inicio, las **pantallas** en el orden del video (cada una con su duración, un **rótulo** opcional y, con ✦, por qué la eligió la IA), el **cierre** y el **título de la publicación**.
 3. Ajústalo: cambia los textos, sube o baja una pantalla con ↑ y ↓, quítala con ✕ o agrega otra con **Agregar pantalla**. Debajo ves cuánto dura el video; si queda fuera de 30 a 90 segundos, o si algo no está bien, lo dice y no deja exportar.
 4. En **Formatos**, deja marcados los que necesitas (vienen los tres).
@@ -1147,6 +1147,19 @@ Ten en cuenta:
 - En el formato vertical las pantallas se ven como en un teléfono.
 - Si cambias el curso después de proponer el guion, vuelve a revisarlo: al exportar se comprueba contra la versión actual del curso.
 - **✦ Proponer otro guion** reemplaza el que tienes en pantalla.
+
+**Plantillas.** Le dan al video una estructura probada en redes. Debajo de los botones ves qué hace la que elegiste:
+
+| Plantilla | Cómo es el video |
+| --- | --- |
+| Libre | La IA elige la estructura que mejor cuenta el tema. |
+| Dato impactante | Abre con una cifra del curso que sorprende y la explica. El gancho lleva la cifra en números y la primera pantalla, un rótulo con el dato. |
+| Mito o realidad | Desmiente una creencia común. Cada rótulo empieza con «Mito:» o «Realidad:»; el primero es un mito. |
+| Paso a paso | Enseña un procedimiento en orden, un paso por pantalla, cada una con su rótulo. |
+| Pregunta al espectador | El gancho es una pregunta (termina en «?») y el cierre la responde. |
+| Caso | Cuenta un caso del curso en al menos 3 pantallas, cada una con un rótulo de su parte («El caso», «Por qué pasó», «La lección»). |
+
+Cuando el guion tiene plantilla, arriba lo dice. Si al ajustarlo dejas de cumplir una de sus reglas, el aviso de la duración te dice cuál y no deja exportar hasta corregirla. Si quieres salirte de la plantilla, elige **Libre** y propón otro guion. El gancho del video muestra el nombre de la plantilla junto al título del curso. Revisa siempre que la cifra, el mito o el caso sean del curso: la IA tiene la orden de no inventarlos, pero quien decide eres tú.
 
 ## 17. Empresa: rentabilidad, conexiones y operación
 
@@ -2022,6 +2035,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.27 | 12-12-2026 | Plantillas del video corto: libre, dato impactante, mito o realidad, paso a paso, pregunta al espectador y caso (16.10, HU-1902). |
 | 1.26 | 12-12-2026 | Video corto para redes: proponer el guion con IA, ajustarlo y exportarlo en 9:16, 1:1 y 16:9 (16.10, HU-1901). |
 | 1.25 | 12-12-2026 | Video narrado en movimiento: cada pantalla se ve como en la vista previa, con los gestos y las entradas (16.9, HU-1828). |
 | 1.24 | 12-12-2026 | Personajes base: elegir para el kit a Ana, Luis, Rosa o Mateo, con los colores del cliente (12.3, HU-1826). |

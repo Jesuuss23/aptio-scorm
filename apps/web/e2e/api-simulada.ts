@@ -33,7 +33,7 @@ import { erroresMarcadores } from '@aptio/schema/marcadores';
 import { aplicarPausas, type PropuestaPausas } from '@aptio/schema/pausas';
 import { PERSONAJES_BASE, personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { aplicarGestos, type CambiosGestos, lineaGestos, personajesDe, type SalidaGestos } from '@aptio/schema/gestos';
-import { type CambiosVideoCorto, duracionGuion, guionDe, type SalidaVideoCorto } from '@aptio/schema/video-corto';
+import { type CambiosVideoCorto, duracionGuion, guionDe, NOMBRE_PLANTILLA, type PlantillaCorto, type SalidaVideoCorto } from '@aptio/schema/video-corto';
 import { ajustesAnimacion, aplicarAnimacion, elementosAnimables, marcasDePantalla, type PantallaAnimable, type SalidaAnimacion } from '@aptio/schema/animacion';
 import { rangoPeriodo } from '../src/vistas/costos-periodo.ts';
 import { CLAVES_ETAPA, normalizarParametros, PARAMETROS_EJEMPLO } from '@aptio/schema/rentabilidad';
@@ -745,7 +745,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   // HU-1825 · Los gestos de Ana en p04 propuestos por IA-23 (salida grabada).
   const salidaIA23 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-23-gestos-p04.json', import.meta.url), 'utf8')) as SalidaGestos;
   // HU-1901 · El guion del video corto de LOTO propuesto por IA-24 (salida grabada).
-  const salidaIA24 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-24-video-corto.json', import.meta.url), 'utf8')) as SalidaVideoCorto;
+  // HU-1902 · Con una plantilla, la salida grabada de esa plantilla.
+  const salidaIA24 = (plantilla: PlantillaCorto = 'libre') => JSON.parse(readFileSync(new URL(`../../../packages/ai/casos/loto/salidas/X-IA-24-video-corto${plantilla === 'libre' ? '' : `-${plantilla}`}.json`, import.meta.url), 'utf8')) as SalidaVideoCorto;
   type PropuestaSim = { id: string; tipo: string; pantallaId: string | null; titulo: string; descripcion: string; cambios: unknown[]; vistaPrevia?: unknown[]; pausas?: PropuestaPausas & { bloqueId: string; observaciones: string[] }; animacion?: { transicion: string; elementos: unknown[]; ajustes: ReturnType<typeof ajustesAnimacion> }; gestos?: Omit<CambiosGestos, 'huella'>; videoCorto?: Omit<CambiosVideoCorto, 'huella'>; versionBase: number; estado: string; costoUsd: number; creadoEn: string; huella: string | null };
   const pedidosIA = new Map<string, { tipo: string; pantallaId: string; consultas: number; falla: boolean }>();
   let fallaIA = Boolean(propuestaFalla);
@@ -2416,10 +2417,15 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         });
       } else if (t.consultas === 2 && t.tipo === 'video-corto') {
         // HU-1901 · Como el worker: el guion de IA-24 con sus motivos y lo que dura, del curso entero.
-        const guion = guionDe(salidaIA24);
+        // HU-1902: con la plantilla pedida.
+        const plantilla = (t as { plantilla?: PlantillaCorto }).plantilla ?? 'libre';
+        const salida = salidaIA24(plantilla);
+        const guion = guionDe(salida, plantilla);
+        const duracionS = duracionGuion(guion, docSim());
         propuestasSim.unshift({
-          id: trabajoIA[1]!.replace(/-8000-/, '-9000-'), tipo: t.tipo, pantallaId: null, titulo: 'Video corto: 6 pantallas, 43 s', descripcion: salidaIA24.resumen, cambios: [],
-          videoCorto: { duracionObjetivoS: (t as { duracionObjetivoS?: number }).duracionObjetivoS ?? 45, guion, motivos: Object.fromEntries(salidaIA24.escenas.map((e) => [e.pantallaId, e.motivo])), duracionS: duracionGuion(guion, docSim()) },
+          id: trabajoIA[1]!.replace(/-8000-/, '-9000-'), tipo: t.tipo, pantallaId: null,
+          titulo: `Video corto${plantilla === 'libre' ? '' : ` · ${NOMBRE_PLANTILLA[plantilla]}`}: ${guion.escenas.length} pantallas, ${Math.round(duracionS)} s`, descripcion: salida.resumen, cambios: [],
+          videoCorto: { duracionObjetivoS: (t as { duracionObjetivoS?: number }).duracionObjetivoS ?? 45, plantilla, guion, motivos: Object.fromEntries(salida.escenas.map((e) => [e.pantallaId, e.motivo])), duracionS },
           versionBase: revision.version, estado: 'PENDIENTE', costoUsd: 0.01, creadoEn: new Date().toISOString(), huella: null,
         });
       } else if (t.consultas === 2 && t.tipo === 'pausas-video') {

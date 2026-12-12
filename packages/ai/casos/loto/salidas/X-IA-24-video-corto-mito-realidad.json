@@ -1,0 +1,33 @@
+{
+  "titulo": "¿Apagado es seguro? Mito o realidad",
+  "gancho": "¿Apagado es seguro? Veamos qué es mito y qué es realidad.",
+  "escenas": [
+    {
+      "pantallaId": "p04",
+      "rotulo": "Mito: apagado es seguro",
+      "motivo": "La creencia más común, dicha por Ana."
+    },
+    {
+      "pantallaId": "p08",
+      "rotulo": "Realidad: queda energía guardada",
+      "motivo": "Desmiente el mito con la energía residual."
+    },
+    {
+      "pantallaId": "p21",
+      "rotulo": "Mito: un candado basta para todos",
+      "motivo": "Segunda creencia frecuente en trabajos de equipo."
+    },
+    {
+      "pantallaId": "p16",
+      "rotulo": "Realidad: cada uno, su candado",
+      "motivo": "La regla que la reemplaza."
+    },
+    {
+      "pantallaId": "p19",
+      "rotulo": "Realidad: verifica la energía cero",
+      "motivo": "Cierra con el paso que más se omite."
+    }
+  ],
+  "cierre": "Bloquea, etiqueta y verifica. Siempre.",
+  "resumen": "Dos mitos del bloqueo y la realidad que los reemplaza, con la verificación como cierre."
+}

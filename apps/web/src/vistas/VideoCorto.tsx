@@ -2,9 +2,11 @@
 // gancho, las pantallas del curso en el orden del video con un rótulo cada una y el cierre); el equipo lo ajusta aquí
 // (textos, orden, quitar o agregar pantallas) y lo exporta en uno o varios formatos. Cada formato es una exportación del
 // historial. Las reglas (duración, pantallas que pueden ir) son las mismas que valida la API: `@aptio/schema/video-corto`.
+// HU-1902 · Antes de pedir el guion se elige la plantilla (dato impactante, mito o realidad, paso a paso, pregunta o
+// caso); el guion la guarda y sus reglas se comprueban aquí y al exportar.
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import {
-  DURACIONES_OBJETIVO, duracionEscena, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, LARGO, NOMBRE_RELACION, pantallasElegibles, type Relacion, RELACIONES,
+  DURACIONES_OBJETIVO, duracionEscena, EXPLICA_PLANTILLA, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, LARGO, NOMBRE_RELACION, pantallasElegibles, type Relacion, RELACIONES,
 } from '@aptio/schema/video-corto';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Curso, ErrorApi, type Exportacion, type Propuesta } from '../api';
@@ -21,6 +23,7 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
   const titulos = useMemo(() => new Map(pantallasDe(doc).map((p, i) => [p.id, `${i + 1}. ${p.titulo[idioma] ?? p.titulo.es ?? p.id}`])), [doc, idioma]);
   const elegibles = useMemo(() => pantallasElegibles(doc, idioma), [doc, idioma]);
   const [objetivo, setObjetivo] = useState<number>(45);
+  const [plantilla, setPlantilla] = useState<PlantillaCorto>('libre');
   const [guion, setGuion] = useState<GuionCorto | null>(null);
   const [motivos, setMotivos] = useState<Record<string, string>>({});
   const [relaciones, setRelaciones] = useState<Relacion[]>([...RELACIONES]);
@@ -35,6 +38,7 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
     setGuion(p.videoCorto.guion);
     setMotivos(p.videoCorto.motivos);
     setObjetivo(p.videoCorto.duracionObjetivoS);
+    setPlantilla(p.videoCorto.plantilla ?? p.videoCorto.guion.plantilla ?? 'libre');
     return true;
   };
   // Al entrar, el último guion propuesto (si hay uno pendiente).
@@ -66,7 +70,7 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
   async function proponer() {
     setMensaje(null);
     try {
-      const t = await api.pedirVideoCorto(curso.id, objetivo);
+      const t = await api.pedirVideoCorto(curso.id, objetivo, plantilla);
       setPedido({ trabajoId: t.id, desde: Date.now() });
     } catch (e) {
       setMensaje({ error: true, texto: e instanceof ErrorApi ? e.message : 'No se pudo pedir el guion' });
@@ -108,6 +112,13 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
     <section className="tarjeta kit-bloque video-corto" aria-labelledby="video-corto-titulo">
       <h2 id="video-corto-titulo">Video corto para redes</h2>
       <p className="sec">Un video de 30 a 90 s para historias, reels o el muro, con el kit del cliente. La IA elige las pantallas que mejor cuentan el tema, con su voz y su animación, y escribe el gancho y el cierre; los subtítulos van dibujados en el video. Revísalo antes de exportar.</p>
+      <h3>Plantilla</h3>
+      <div className="opciones" role="group" aria-label="Plantilla del video corto">
+        {PLANTILLAS.map((x) => (
+          <button key={x} type="button" className="opcion" aria-pressed={plantilla === x} onClick={() => setPlantilla(x)}>{NOMBRE_PLANTILLA[x]}</button>
+        ))}
+      </div>
+      <p className="sec" data-plantilla={plantilla}>{EXPLICA_PLANTILLA[plantilla]}</p>
       <h3>Duración</h3>
       <div className="opciones" role="group" aria-label="Duración del video corto">
         {DURACIONES_OBJETIVO.map((s) => (
@@ -123,6 +134,7 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
       {pedido ? <p className="sec" role="status">La IA está leyendo el curso para proponer el guion…</p> : null}
       {guion ? (
         <div className="guion-corto" aria-label="Guion del video corto" role="group">
+          {guion.plantilla && guion.plantilla !== 'libre' ? <p className="nota" data-guion-plantilla={guion.plantilla}>Plantilla <b>{NOMBRE_PLANTILLA[guion.plantilla]}</b>: {EXPLICA_PLANTILLA[guion.plantilla]} Sus reglas se comprueban mientras lo editas y al exportar.</p> : null}
           <label className="campo">
             <span>Gancho (el inicio, 2,5 s)</span>
             <input value={guion.gancho} maxLength={LARGO.gancho} onChange={(e) => cambiar({ gancho: e.target.value })} />

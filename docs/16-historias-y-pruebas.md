@@ -2714,6 +2714,67 @@ Pruebas de lógica: reglas y duración (`packages/schema/test/video-corto.test.t
 
 Subtareas sugeridas: IA, Worker, Exportadores, Backend, Frontend.
 
+### HU-1902 · Plantillas de video corto (IA-24 v2, ADR-023)
+
+Como diseñador instruccional, quiero elegir la estructura del video corto (dato impactante, mito o realidad, paso a paso, pregunta al espectador o caso) antes de pedir el guion, para que la IA siga un formato probado en redes y el equipo no tenga que reescribirlo.
+
+**CP-201 · Cada plantilla tiene su salida de LOTO y sus reglas**
+
+```gherkin
+Dado las salidas grabadas de IA-24 para las 5 plantillas con el curso LOTO
+Cuando se validan contra el esquema y con las reglas de su plantilla
+Entonces todas valen y duran de 30 a 90 s
+Y un gancho sin cifra (dato impactante), un rótulo sin «Mito» o «Realidad», pantallas fuera del orden del curso (paso a paso), un gancho sin «?» o un cierre con «?» (pregunta) y un caso con menos de 3 pantallas o sin rótulo se rechazan con la regla que falta
+Y el mismo guion sin plantilla («libre») no tiene reglas extra
+```
+
+**CP-202 · El worker pide el guion con las reglas de la plantilla**
+
+```gherkin
+Dado un pedido de video corto con la plantilla «mito-realidad»
+Cuando el worker corre IA-24 v2
+Entonces el prompt lleva la plantilla y sus reglas
+Y una salida cuyo primer rótulo no empieza con «Mito» se reintenta con esa regla
+Y la Propuesta se titula «Video corto · Mito o realidad: 5 pantallas, 37 s» y guarda la plantilla en el guion
+Y sin plantilla el prompt dice «libre» y el guion no la guarda
+```
+
+**CP-203 · La API pide y exporta con la plantilla**
+
+```gherkin
+Dado el curso LOTO
+Cuando el productor pide «video-corto» con la plantilla «mito-realidad»
+Entonces se encola IA-24 con la plantilla; sin plantilla, «libre»; una plantilla que no existe, 422
+Y la propuesta se lista con `videoCorto.plantilla`
+Y exportar con la plantilla la guarda en el guion; si el guion ya no la sigue, 422 GUION_NO_VALIDO con la regla; con «libre», el mismo guion vale
+```
+
+**CP-204 · Entrega: elegir la plantilla y revisar sus reglas**
+
+```gherkin
+Dado la vista Entrega del curso LOTO
+Cuando el productor elige «Mito o realidad», lee qué hace y pulsa «✦ Proponer guion»
+Entonces el pedido lleva la plantilla y el guion llega con sus rótulos de mito y realidad y el aviso de la plantilla
+Cuando cambia el primer rótulo por uno sin «Mito»
+Entonces el aviso nombra la regla y no se puede exportar
+Cuando lo corrige y exporta
+Entonces la exportación lleva el guion con la plantilla
+Y la sección no tiene violaciones de axe (WCAG 2.2 A/AA)
+```
+
+**CP-205 · Cada plantilla genera un video válido con LOTO**
+
+```gherkin
+Dado el guion grabado de cada plantilla y el curso LOTO
+Cuando se arma el plan del video corto
+Entonces dura de 30 a 90 s, todas las pantallas tienen su voz y la tarjeta del gancho nombra la plantilla («Pregunta al espectador · Bloqueo y etiquetado»)
+Y con Chromium y ffmpeg reales el video con plantilla sale con el tamaño y la duración del plan y el gancho con el color del kit
+```
+
+Pruebas de lógica: reglas por plantilla (`packages/schema/test/video-corto.test.ts`), el plan con cada plantilla (`packages/exporters/test/video-corto.test.ts`), el worker con PostgreSQL (`apps/worker/test/video-corto-guion.test.ts`) y la API (`apps/api/test/video-corto.e2e.test.ts`). Prueba real con Chromium y ffmpeg: `apps/worker/test/video-corto.test.ts`. Flujo: `apps/web/e2e/video-corto.spec.ts`.
+
+Subtareas sugeridas: IA, Worker, Exportadores, Backend, Frontend.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

@@ -16101,6 +16101,17 @@ components:
           - 90
           default: 45
           description: HU-1901 · Con `tipo` video-corto, cuánto debe durar el video (IA-24). Sin al menos 2 pantallas con voz y sin actividades responde 422 SIN_PANTALLAS_VIDEO
+        plantilla:
+          type: string
+          enum:
+          - libre
+          - dato-impactante
+          - mito-realidad
+          - paso-a-paso
+          - pregunta
+          - caso
+          default: libre
+          description: HU-1902 · Con `tipo` video-corto, la estructura que sigue el guion (IA-24 v2). libre la elige la IA; una plantilla que no existe responde 422
     PatronOpcion:
       type: object
       description: HU-1104 · Un patrón propuesto por IA-14 con su motivo.
@@ -16325,16 +16336,27 @@ components:
                 type: integer
     VideoCortoPropuesto:
       type: object
-      description: HU-1901 · El guion del video corto propuesto por IA-24 v1 (ya validado con `erroresGuionCorto`). Se
-        usa al exportar VIDEO_CORTO; aplicarlo responde 422 NO_APLICABLE.
+      description: HU-1901 · El guion del video corto propuesto por IA-24 (v2 con plantillas, HU-1902; ya validado con
+        `erroresGuionCorto`). Se usa al exportar VIDEO_CORTO; aplicarlo responde 422 NO_APLICABLE.
       required:
       - duracionObjetivoS
+      - plantilla
       - duracionS
       - guion
       - motivos
       properties:
         duracionObjetivoS:
           type: integer
+        plantilla:
+          type: string
+          enum:
+          - libre
+          - dato-impactante
+          - mito-realidad
+          - paso-a-paso
+          - pregunta
+          - caso
+          description: HU-1902 · La plantilla con que se pidió
         duracionS:
           type: number
           description: Lo que dura el guion propuesto, las dos tarjetas más cada pantalla
@@ -16354,6 +16376,16 @@ components:
       - escenas
       - cierre
       properties:
+        plantilla:
+          type: string
+          enum:
+          - libre
+          - dato-impactante
+          - mito-realidad
+          - paso-a-paso
+          - pregunta
+          - caso
+          description: HU-1902 · La plantilla del guion; al exportar se comprueban sus reglas (422 GUION_NO_VALIDO). Sin ella, libre
         titulo:
           type: string
           maxLength: 80

@@ -33,6 +33,50 @@ export const LARGO = { titulo: 80, gancho: 80, rotulo: 50, cierre: 80 } as const
 const TIPOS_SIN_VIDEO = new Set(['interactiva', 'evaluacion', 'video']);
 const BLOQUES_SIN_VIDEO = new Set(['interaccion', 'video']);
 
+/**
+ * HU-1902 · Plantillas del video corto: la estructura que la IA sigue y que se comprueba al validar. «libre» es el guion
+ * sin plantilla de HU-1901.
+ */
+export const PLANTILLAS = ['libre', 'dato-impactante', 'mito-realidad', 'paso-a-paso', 'pregunta', 'caso'] as const;
+export type PlantillaCorto = (typeof PLANTILLAS)[number];
+export const NOMBRE_PLANTILLA: Record<PlantillaCorto, string> = {
+  libre: 'Libre', 'dato-impactante': 'Dato impactante', 'mito-realidad': 'Mito o realidad', 'paso-a-paso': 'Paso a paso', pregunta: 'Pregunta al espectador', caso: 'Caso',
+};
+/** Lo que hace cada plantilla, para la web y para el prompt. */
+export const EXPLICA_PLANTILLA: Record<PlantillaCorto, string> = {
+  libre: 'La IA elige la estructura que mejor cuenta el tema.',
+  'dato-impactante': 'Abre con una cifra del curso que sorprende y la explica.',
+  'mito-realidad': 'Desmiente una creencia común: cada pantalla es un mito o la realidad.',
+  'paso-a-paso': 'Enseña un procedimiento en orden, un paso por pantalla.',
+  pregunta: 'Abre con una pregunta al espectador y la responde al final.',
+  caso: 'Cuenta un caso real del curso: qué pasó, por qué y qué aprender.',
+};
+
+/** HU-1902 · Las reglas de cada plantilla tal como van en el prompt de IA-24 v2 (las comprueba `erroresPlantilla`). */
+export const REGLAS_PLANTILLA: Record<PlantillaCorto, string[]> = {
+  libre: ['Elige tú la estructura que mejor cuente el tema.'],
+  'dato-impactante': [
+    'El gancho lleva una cifra que dice el curso, escrita en números (por ejemplo «6 tipos de energía…»).',
+    'La primera pantalla es la que dice ese dato, con un rótulo que lo repite; las siguientes lo explican y llevan a la acción.',
+  ],
+  'mito-realidad': [
+    'Cada rótulo empieza con «Mito:» o «Realidad:». La primera pantalla es un mito y después de cada mito viene su realidad.',
+    'Los mitos son creencias que el curso desmiente; no inventes mitos que el curso no trate.',
+  ],
+  'paso-a-paso': [
+    'Las pantallas van en el orden del curso y cada una lleva un rótulo con su paso (por ejemplo «Pasos 1 a 3: …»).',
+    'El gancho dice cuántos pasos son y para qué sirven.',
+  ],
+  pregunta: [
+    'El gancho es una pregunta al espectador (termina en «?») y el cierre la responde (no termina en «?»).',
+    'Las pantallas llevan de la duda a la respuesta.',
+  ],
+  caso: [
+    'Cuenta un caso que está en el curso: al menos 3 pantallas, cada una con un rótulo de su parte («El caso», «Por qué pasó», «La lección»…).',
+    'El gancho resume el caso en una frase; el cierre es la lección.',
+  ],
+};
+
 export interface EscenaCorto {
   pantallaId: string;
   /** Texto corto sobre la pantalla (arriba); null: sin rótulo. */
@@ -40,6 +84,8 @@ export interface EscenaCorto {
 }
 /** El guion del video corto: lo que se exporta (después de revisarlo). */
 export interface GuionCorto {
+  /** HU-1902 · La plantilla con que se propuso; sin ella, «libre». */
+  plantilla?: PlantillaCorto;
   titulo: string;
   gancho: string;
   escenas: EscenaCorto[];
@@ -53,6 +99,8 @@ export interface SalidaVideoCorto extends Omit<GuionCorto, 'escenas'> {
 /** Lo que se guarda en `Propuesta.cambios`. */
 export interface CambiosVideoCorto {
   duracionObjetivoS: number;
+  /** HU-1902 · La plantilla pedida (también va en `guion.plantilla` si no es «libre»). */
+  plantilla?: PlantillaCorto;
   guion: GuionCorto;
   motivos: Record<string, string>;
   duracionS: number;
@@ -112,9 +160,43 @@ export function erroresGuionCorto(guion: GuionCorto, doc: CursoDoc, idioma: 'es'
     if (motivo) errores.push(`La pantalla «${e.pantallaId}» no puede ir en el video: ${motivo}`);
     largo(`el rótulo de «${e.pantallaId}»`, e.rotulo, LARGO.rotulo, errores, false);
   }
+  if (!errores.length) errores.push(...erroresPlantilla(guion, doc));
   if (!errores.length) {
     const d = duracionGuion(guion, doc, idioma);
     if (d < DURACION_CORTO.minima || d > DURACION_CORTO.maxima) errores.push(`El video dura ${formatoSegundos(d)}; debe durar de ${DURACION_CORTO.minima} a ${DURACION_CORTO.maxima} s`);
+  }
+  return errores;
+}
+
+const empiezaCon = (t: string | null, palabra: RegExp) => Boolean(t && palabra.test(t.trim()));
+const MITO = /^mito\b/i;
+const REALIDAD = /^realidad\b/i;
+
+/** HU-1902 · Lo que pide cada plantilla, además de las reglas comunes. */
+export function erroresPlantilla(guion: GuionCorto, doc: CursoDoc): string[] {
+  const p = guion.plantilla ?? 'libre';
+  const escenas = guion.escenas;
+  const sinRotulo = escenas.filter((e) => !e.rotulo?.trim()).map((e) => `«${e.pantallaId}»`);
+  const errores: string[] = [];
+  if (p === 'dato-impactante') {
+    if (!/\d/.test(guion.gancho)) errores.push('Dato impactante: el gancho lleva la cifra en números (por ejemplo «6 tipos de energía…»)');
+    if (!escenas[0]?.rotulo?.trim()) errores.push('Dato impactante: la primera pantalla lleva un rótulo con el dato');
+  } else if (p === 'mito-realidad') {
+    if (!empiezaCon(escenas[0]?.rotulo ?? null, MITO)) errores.push('Mito o realidad: el rótulo de la primera pantalla empieza con «Mito»');
+    if (!escenas.some((e) => empiezaCon(e.rotulo, REALIDAD))) errores.push('Mito o realidad: al menos un rótulo empieza con «Realidad»');
+    const otras = escenas.filter((e) => !empiezaCon(e.rotulo, MITO) && !empiezaCon(e.rotulo, REALIDAD)).map((e) => `«${e.pantallaId}»`);
+    if (otras.length) errores.push(`Mito o realidad: cada rótulo empieza con «Mito» o «Realidad» (no lo hacen ${otras.join(', ')})`);
+  } else if (p === 'paso-a-paso') {
+    const orden = new Map(pantallasDe(doc).map((x, i) => [x.id, i]));
+    const posiciones = escenas.map((e) => orden.get(e.pantallaId) ?? -1);
+    if (posiciones.some((x, i) => i > 0 && x < posiciones[i - 1]!)) errores.push('Paso a paso: las pantallas van en el orden del curso');
+    if (sinRotulo.length) errores.push(`Paso a paso: cada pantalla lleva un rótulo con su paso (faltan en ${sinRotulo.join(', ')})`);
+  } else if (p === 'pregunta') {
+    if (!guion.gancho.trim().endsWith('?')) errores.push('Pregunta al espectador: el gancho es una pregunta (termina en «?»)');
+    if (guion.cierre.trim().endsWith('?')) errores.push('Pregunta al espectador: el cierre responde la pregunta, no termina en «?»');
+  } else if (p === 'caso') {
+    if (escenas.length < 3) errores.push('Caso: lleva al menos 3 pantallas (qué pasó, por qué y qué aprender)');
+    if (sinRotulo.length) errores.push(`Caso: cada pantalla lleva un rótulo con su parte del caso (faltan en ${sinRotulo.join(', ')})`);
   }
   return errores;
 }
@@ -126,8 +208,9 @@ export function formatoSegundos(s: number): string {
 }
 
 /** La salida de IA-24 como guion (sin los motivos, que se guardan aparte para el diseñador). */
-export function guionDe(s: SalidaVideoCorto): GuionCorto {
+export function guionDe(s: SalidaVideoCorto, plantilla: PlantillaCorto = 'libre'): GuionCorto {
   return {
+    ...(plantilla !== 'libre' ? { plantilla } : {}),
     titulo: s.titulo.trim(), gancho: s.gancho.trim(), cierre: s.cierre.trim(),
     escenas: s.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })),
   };

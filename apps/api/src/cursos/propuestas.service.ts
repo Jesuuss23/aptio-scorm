@@ -248,7 +248,8 @@ export class PropuestasService {
 
 
   /**
-   * HU-1901 · «✦ Proponer guion» del video corto: encola IA-24 con el curso y la duración pedida (45 s si no se dice). Sin
+   * HU-1901 · «✦ Proponer guion» del video corto: encola IA-24 con el curso y la duración pedida (45 s si no se dice).
+   * HU-1902: también con la plantilla elegida («libre» si no se dice). Sin
    * al menos 2 pantallas con voz y sin actividades no hay video que armar (422 SIN_PANTALLAS_VIDEO).
    */
   private async pedirVideoCorto(u: UsuarioSesion, cursoId: string, dto: PropuestaSolicitudDto): Promise<Trabajo202Dto> {
@@ -260,7 +261,7 @@ export class PropuestasService {
       data: { organizacionId: c.organizacionId, proyectoId: c.proyectoId, tarea: TAREA_VIDEO_CORTO, tipo: 'TEXTO', proveedor: '-', modelo: '-' },
     });
     try {
-      await this.colas.encolar('ia', { trabajoId: t.id, organizacionId: c.organizacionId, tarea: TAREA_VIDEO_CORTO, propuesta: { cursoId: c.id, tipo: TIPO_VIDEO_CORTO, duracionObjetivoS: dto.duracionObjetivoS ?? 45 } });
+      await this.colas.encolar('ia', { trabajoId: t.id, organizacionId: c.organizacionId, tarea: TAREA_VIDEO_CORTO, propuesta: { cursoId: c.id, tipo: TIPO_VIDEO_CORTO, duracionObjetivoS: dto.duracionObjetivoS ?? 45, plantilla: dto.plantilla ?? 'libre' } });
     } catch (e) {
       await this.bd.trabajoIA.update({ where: { id: t.id }, data: { estado: 'ERROR', error: 'No se pudo encolar' } });
       throw e;
@@ -322,7 +323,7 @@ export class PropuestasService {
       const g = p.cambios as unknown as CambiosVideoCorto;
       return {
         id: p.id, tipo: p.tipo, pantallaId: null, titulo: p.titulo, descripcion: p.descripcion, cambios: [],
-        videoCorto: { duracionObjetivoS: g.duracionObjetivoS, duracionS: g.duracionS, guion: g.guion, motivos: g.motivos },
+        videoCorto: { duracionObjetivoS: g.duracionObjetivoS, plantilla: g.plantilla ?? g.guion.plantilla ?? 'libre', duracionS: g.duracionS, guion: g.guion, motivos: g.motivos },
         versionBase: p.versionBase, estado: p.estado, costoUsd, creadoEn: p.creadoEn.toISOString(),
       };
     }

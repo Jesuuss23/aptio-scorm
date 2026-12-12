@@ -1,0 +1,28 @@
+{
+  "titulo": "¿Una máquina apagada puede lastimarte?",
+  "gancho": "¿Una máquina apagada puede lastimarte?",
+  "escenas": [
+    {
+      "pantallaId": "p04",
+      "rotulo": "Apagado no es energía cero",
+      "motivo": "Plantea la duda con Ana."
+    },
+    {
+      "pantallaId": "p05",
+      "rotulo": "Energía peligrosa",
+      "motivo": "Define qué puede lastimar."
+    },
+    {
+      "pantallaId": "p08",
+      "rotulo": "La que queda guardada",
+      "motivo": "Muestra por qué la respuesta es sí."
+    },
+    {
+      "pantallaId": "p19",
+      "rotulo": "Cómo comprobarlo",
+      "motivo": "Lleva la respuesta a una acción concreta."
+    }
+  ],
+  "cierre": "Sí. Por eso se bloquea y se verifica la energía cero.",
+  "resumen": "Una pregunta al espectador que el video responde con la energía residual y la verificación."
+}
