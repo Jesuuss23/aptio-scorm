@@ -1,6 +1,6 @@
 # Prompts de IA · versión 1
 
-Plantillas de las tareas IA-01 a IA-23 (`docs/06-ia.md`). Cada una tiene su esquema de salida en `../esquemas/` y su salida esperada para el caso LOTO en `../casos/loto/salidas/`.
+Plantillas de las tareas IA-01 a IA-24 (`docs/06-ia.md`). Cada una tiene su esquema de salida en `../esquemas/` y su salida esperada para el caso LOTO en `../casos/loto/salidas/`.
 
 Todas empiezan con el bloque común `_comun.md` (reglas, idioma, datos no confiables).
 
@@ -28,6 +28,7 @@ Todas empiezan con el bloque común `_comun.md` (reglas, idioma, datos no confia
 | [IA-21](IA-21.v1.md) | Verificación de las indicaciones del diseñador (ADR-017, fase 2) | Revisión de las etapas 1 a 4 y 10 (al rehacer) | `ANTHROPIC_MODEL_TEXTO` | 0.1 |
 | [IA-22](IA-22.v1.md) | Animación con intención (HU-1819) | Editor (bajo pedido) | `ANTHROPIC_MODEL_PANTALLAS` | 0.4 |
 | [IA-23](IA-23.v1.md) | Gestos según el contenido (HU-1825) | Editor (bajo pedido) | `ANTHROPIC_MODEL_PANTALLAS` | 0.4 |
+| [IA-24](IA-24.v1.md) | Guion de video corto (HU-1901) | Entrega (bajo pedido) | `ANTHROPIC_MODEL_TEXTO` | 0.5 |
 
 ## Cómo se usan
 

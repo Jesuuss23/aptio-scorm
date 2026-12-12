@@ -1,11 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { DURACIONES_OBJETIVO } from '@aptio/schema/video-corto';
+import { GuionCortoDto } from '../exportaciones/exportacion.dto.js';
 
 const recortar = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /** Tipos del contrato; en el S5 se calculan mas-visual, menos-texto, actividad, variantes y libre (SUP-39). */
-export const TIPOS_CONTRATO = ['mas-visual', 'menos-texto', 'actividad', 'variantes', 'otra-ilustracion', 'libre', 'alineacion', 'patron', 'pausas-video', 'kit-extraer', 'animacion', 'gestos'] as const;
+export const TIPOS_CONTRATO = ['mas-visual', 'menos-texto', 'actividad', 'variantes', 'otra-ilustracion', 'libre', 'alineacion', 'patron', 'pausas-video', 'kit-extraer', 'animacion', 'gestos', 'video-corto'] as const;
 /** HU-1104 · Pedidos del tipo `patron` (IA-14). */
 export const MODOS_PATRON_DTO = ['recomendar', 'crear'] as const;
 
@@ -16,6 +18,7 @@ export class PropuestaSolicitudDto {
   @ApiPropertyOptional({ maxLength: 500, description: 'Texto del pedido libre' }) @IsOptional() @Transform(recortar) @IsString() @MaxLength(500) pedido?: string;
   @ApiPropertyOptional({ enum: MODOS_PATRON_DTO, description: 'HU-1104 · Con `tipo: patron`: recomendar uno del catálogo o crear un personalizado' }) @IsOptional() @IsIn(MODOS_PATRON_DTO) modo?: string;
   @ApiPropertyOptional({ maxLength: 300, description: 'HU-1104 · Con `modo: crear`: cómo debe ser el patrón (obligatoria)' }) @IsOptional() @Transform(recortar) @IsString() @MaxLength(300) descripcion?: string;
+  @ApiPropertyOptional({ enum: DURACIONES_OBJETIVO, default: 45, description: 'HU-1901 · Con `tipo: video-corto`: cuánto debe durar el video, en segundos' }) @IsOptional() @IsIn(DURACIONES_OBJETIVO) duracionObjetivoS?: number;
 }
 
 export class FiltroPropuestasDto {
@@ -119,6 +122,14 @@ export class GestosPropuestosDto {
   @ApiProperty({ type: [PasoGestoDto] }) linea: PasoGestoDto[];
 }
 
+/** HU-1901 · El guion de video corto propuesto (salida de IA-24 ya validada) y lo que dura. */
+export class VideoCortoPropuestoDto {
+  @ApiProperty() duracionObjetivoS: number;
+  @ApiProperty({ description: 'Lo que dura el guion propuesto: las dos tarjetas más cada pantalla' }) duracionS: number;
+  @ApiProperty({ type: GuionCortoDto }) guion: GuionCortoDto;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, description: 'Por pantalla: por qué la eligió la IA' }) motivos: Record<string, string>;
+}
+
 export class PropuestaDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty() tipo: string;
@@ -132,6 +143,7 @@ export class PropuestaDto {
   @ApiPropertyOptional({ type: PausasPropuestasDto, description: 'HU-0903 · Las pausas propuestas (tipo `pausas-video`)' }) pausas?: PausasPropuestasDto;
   @ApiPropertyOptional({ type: AnimacionPropuestaDto, description: 'HU-1819 · La animación propuesta (tipo `animacion`)' }) animacion?: AnimacionPropuestaDto;
   @ApiPropertyOptional({ type: GestosPropuestosDto, description: 'HU-1825 · La línea de gestos propuesta (tipo `gestos`)' }) gestos?: GestosPropuestosDto;
+  @ApiPropertyOptional({ type: VideoCortoPropuestoDto, description: 'HU-1901 · El guion del video corto (tipo `video-corto`); se usa al exportar, no se aplica al curso' }) videoCorto?: VideoCortoPropuestoDto;
   @ApiProperty() versionBase: number;
   @ApiProperty({ enum: ['PENDIENTE', 'APLICADA', 'DESCARTADA', 'VENCIDA'] }) estado: string;
   @ApiProperty() costoUsd: number;

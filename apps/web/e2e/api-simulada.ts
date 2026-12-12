@@ -33,6 +33,7 @@ import { erroresMarcadores } from '@aptio/schema/marcadores';
 import { aplicarPausas, type PropuestaPausas } from '@aptio/schema/pausas';
 import { PERSONAJES_BASE, personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { aplicarGestos, type CambiosGestos, lineaGestos, personajesDe, type SalidaGestos } from '@aptio/schema/gestos';
+import { type CambiosVideoCorto, duracionGuion, guionDe, type SalidaVideoCorto } from '@aptio/schema/video-corto';
 import { ajustesAnimacion, aplicarAnimacion, elementosAnimables, marcasDePantalla, type PantallaAnimable, type SalidaAnimacion } from '@aptio/schema/animacion';
 import { rangoPeriodo } from '../src/vistas/costos-periodo.ts';
 import { CLAVES_ETAPA, normalizarParametros, PARAMETROS_EJEMPLO } from '@aptio/schema/rentabilidad';
@@ -743,7 +744,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const salidaIA22 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-22-animacion-p05.json', import.meta.url), 'utf8')) as SalidaAnimacion;
   // HU-1825 · Los gestos de Ana en p04 propuestos por IA-23 (salida grabada).
   const salidaIA23 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-23-gestos-p04.json', import.meta.url), 'utf8')) as SalidaGestos;
-  type PropuestaSim = { id: string; tipo: string; pantallaId: string; titulo: string; descripcion: string; cambios: unknown[]; vistaPrevia?: unknown[]; pausas?: PropuestaPausas & { bloqueId: string; observaciones: string[] }; animacion?: { transicion: string; elementos: unknown[]; ajustes: ReturnType<typeof ajustesAnimacion> }; gestos?: Omit<CambiosGestos, 'huella'>; versionBase: number; estado: string; costoUsd: number; creadoEn: string; huella: string | null };
+  // HU-1901 · El guion del video corto de LOTO propuesto por IA-24 (salida grabada).
+  const salidaIA24 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-24-video-corto.json', import.meta.url), 'utf8')) as SalidaVideoCorto;
+  type PropuestaSim = { id: string; tipo: string; pantallaId: string | null; titulo: string; descripcion: string; cambios: unknown[]; vistaPrevia?: unknown[]; pausas?: PropuestaPausas & { bloqueId: string; observaciones: string[] }; animacion?: { transicion: string; elementos: unknown[]; ajustes: ReturnType<typeof ajustesAnimacion> }; gestos?: Omit<CambiosGestos, 'huella'>; videoCorto?: Omit<CambiosVideoCorto, 'huella'>; versionBase: number; estado: string; costoUsd: number; creadoEn: string; huella: string | null };
   const pedidosIA = new Map<string, { tipo: string; pantallaId: string; consultas: number; falla: boolean }>();
   let fallaIA = Boolean(propuestaFalla);
   const propuestasSim: PropuestaSim[] = [];
@@ -2411,6 +2414,14 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
           gestos: { personajeId: salidaIA23.personajeId, gestos: salidaIA23.gestos, linea: lineaGestos(salidaIA23, marcasDePantalla(pantalla)) },
           versionBase: revision.version, estado: 'PENDIENTE', costoUsd: 0.01, creadoEn: new Date().toISOString(), huella: huellaPantalla(docSim(), t.pantallaId),
         });
+      } else if (t.consultas === 2 && t.tipo === 'video-corto') {
+        // HU-1901 · Como el worker: el guion de IA-24 con sus motivos y lo que dura, del curso entero.
+        const guion = guionDe(salidaIA24);
+        propuestasSim.unshift({
+          id: trabajoIA[1]!.replace(/-8000-/, '-9000-'), tipo: t.tipo, pantallaId: null, titulo: 'Video corto: 6 pantallas, 43 s', descripcion: salidaIA24.resumen, cambios: [],
+          videoCorto: { duracionObjetivoS: (t as { duracionObjetivoS?: number }).duracionObjetivoS ?? 45, guion, motivos: Object.fromEntries(salidaIA24.escenas.map((e) => [e.pantallaId, e.motivo])), duracionS: duracionGuion(guion, docSim()) },
+          versionBase: revision.version, estado: 'PENDIENTE', costoUsd: 0.01, creadoEn: new Date().toISOString(), huella: null,
+        });
       } else if (t.consultas === 2 && t.tipo === 'pausas-video') {
         // HU-0903 · IA-09 sobre el video de prueba de 60 s: 2 cambios de tema y 5 marcadores; el punto de 0:21 queda a
         // menos de 2 s del punto que ya tiene el video en 0:20.
@@ -2430,7 +2441,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       return responder(200, { id: trabajoIA[1], estado: 'COMPLETADO', error: null });
     }
     if (ruta === `/cursos/${CURSO_ID}/propuestas`) {
-      for (const p of propuestasSim) if (p.estado === 'PENDIENTE' && huellaPantalla(docSim(), p.pantallaId) !== p.huella) p.estado = 'VENCIDA';
+      for (const p of propuestasSim) if (p.estado === 'PENDIENTE' && p.pantallaId && huellaPantalla(docSim(), p.pantallaId) !== p.huella) p.estado = 'VENCIDA';
       return responder(200, propuestasSim.map(({ huella: _h, ...p }) => p));
     }
     const dePropuesta = ruta.match(/^\/propuestas\/([0-9a-f-]+)\/(aplicar|descartar)$/);
@@ -2441,6 +2452,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         p.estado = 'DESCARTADA';
         return responder(204);
       }
+      // HU-1901 · El guion del video corto no se aplica al curso.
+      if (!p.pantallaId) return responder(422, { codigo: 'NO_APLICABLE', mensaje: 'El guion del video corto no cambia el curso: ajústalo y expórtalo en Entrega' });
       if (huellaPantalla(docSim(), p.pantallaId) !== p.huella) {
         p.estado = 'VENCIDA';
         return responder(409, { codigo: 'PROPUESTA_VENCIDA', mensaje: 'La pantalla cambió desde que se calculó esta propuesta. Recalcular propuesta.' });

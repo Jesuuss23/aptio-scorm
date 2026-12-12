@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.25 · 12 de diciembre de 2026**
+**Versión 1.26 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -962,7 +962,7 @@ Comentar no cambia el estado de la pantalla: una pantalla aprobada sigue aprobad
 
 **Cómo se usa.**
 
-Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **formato**: **SCORM 1.2** (el de siempre, para subir al LMS), **SCORM 1.2 dinámico**, que se sube una vez y recibe las correcciones sin volver a subirlo (ver 16.8), **HTML autocontenido**, para presentar sin LMS (ver 16.3), o **Video narrado · MP4** (ver 16.9). Debajo del formato, una línea explica la diferencia entre el paquete de siempre y el dinámico. Con SCORM 1.2 eliges el **LMS destino** (Genérico, Moodle 4.5+, Blackboard, Chamilo o Canvas). El paquete es el mismo para todos: el LMS solo cambia la recomendación que ves debajo.
+Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **formato**: **SCORM 1.2** (el de siempre, para subir al LMS), **SCORM 1.2 dinámico**, que se sube una vez y recibe las correcciones sin volver a subirlo (ver 16.8), **HTML autocontenido**, para presentar sin LMS (ver 16.3), o **Video narrado · MP4** (ver 16.9). El video corto para redes se pide en su propia sección, más abajo (ver 16.10). Debajo del formato, una línea explica la diferencia entre el paquete de siempre y el dinámico. Con SCORM 1.2 eliges el **LMS destino** (Genérico, Moodle 4.5+, Blackboard, Chamilo o Canvas). El paquete es el mismo para todos: el LMS solo cambia la recomendación que ves debajo.
 
 **Verificación automática.** Antes de exportar, Entrega revisa el curso para ese LMS y lo vuelve a revisar si cambias de LMS:
 - **Peso estimado** frente al límite de subida del destino. El límite sale de la ficha de compatibilidad del cliente; si no la tiene, se usa un valor de referencia de 100 MB, que el LMS del cliente puede superar. Si el paquete pesa más, ves las alternativas (pedir al administrador que amplíe el límite, comprimir, dividir el curso, alojar el video fuera o el paquete de distribución) y los recursos que más pesan. **Puedes exportar igual**: el peso nunca bloquea.
@@ -1125,6 +1125,28 @@ Ten en cuenta:
 - Los subtítulos van dentro del archivo como una pista que se activa en el reproductor de video (CC o Subtítulos); algunos reproductores no los muestran hasta activarlos.
 - El video no lleva actividades, evaluación ni seguimiento: para medir el avance y la nota, entrega el SCORM.
 - Si una pantalla tiene más contenido del que cabe en una pantalla de computadora, lo que sobra no se ve en el video.
+
+### 16.10 Video corto para redes
+
+**Qué es.** Un video de 30 a 90 segundos del curso para historias, reels o el muro de una red social, en vertical (9:16), cuadrado (1:1) u horizontal (16:9). Empieza con una frase que engancha, sigue con algunas pantallas del curso en movimiento, con su voz y sus subtítulos escritos en la imagen, y termina con una frase de cierre. Las dos frases van sobre los colores y las letras del kit del cliente.
+
+**Por qué.** Para que el tema del curso circule fuera del LMS sin producir otra pieza. La IA elige las pantallas que mejor lo cuentan y escribe las frases; tú decides qué sale. No se genera voz nueva: cada pantalla lleva la narración que ya tiene.
+
+**Cómo se usa.**
+
+1. En **Entrega**, baja a **Video corto para redes** y elige cuánto debe durar: 30, 45, 60 o 90 segundos.
+2. Pulsa **✦ Proponer guion**. En unos segundos aparece el guion: el **gancho** del inicio, las **pantallas** en el orden del video (cada una con su duración, un **rótulo** opcional y, con ✦, por qué la eligió la IA), el **cierre** y el **título de la publicación**.
+3. Ajústalo: cambia los textos, sube o baja una pantalla con ↑ y ↓, quítala con ✕ o agrega otra con **Agregar pantalla**. Debajo ves cuánto dura el video; si queda fuera de 30 a 90 segundos, o si algo no está bien, lo dice y no deja exportar.
+4. En **Formatos**, deja marcados los que necesitas (vienen los tres).
+5. Pulsa **Exportar video corto**. Cada formato aparece en el historial como **Video corto · 9:16**, **· 1:1** o **· 16:9**; cuando diga **Listo**, descarga `<proyecto>-corto-9x16-v<versión>.mp4` (o el formato que corresponda).
+
+Ten en cuenta:
+
+- Solo se ofrecen pantallas con narración y sin actividades ni videos: en un video no se pueden responder.
+- El gancho dura 2,5 segundos y el cierre 3; cada pantalla dura lo que dura su voz más un segundo.
+- En el formato vertical las pantallas se ven como en un teléfono.
+- Si cambias el curso después de proponer el guion, vuelve a revisarlo: al exportar se comprueba contra la versión actual del curso.
+- **✦ Proponer otro guion** reemplaza el que tienes en pantalla.
 
 ## 17. Empresa: rentabilidad, conexiones y operación
 
@@ -2000,6 +2022,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.26 | 12-12-2026 | Video corto para redes: proponer el guion con IA, ajustarlo y exportarlo en 9:16, 1:1 y 16:9 (16.10, HU-1901). |
 | 1.25 | 12-12-2026 | Video narrado en movimiento: cada pantalla se ve como en la vista previa, con los gestos y las entradas (16.9, HU-1828). |
 | 1.24 | 12-12-2026 | Personajes base: elegir para el kit a Ana, Luis, Rosa o Mateo, con los colores del cliente (12.3, HU-1826). |
 | 1.23 | 12-12-2026 | Diálogo con el personaje: el participante conversa con Ana, que reacciona con texto y gestos; en el editor se edita y una decisión se convierte en diálogo (15.3, HU-1829). |

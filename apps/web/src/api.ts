@@ -1,4 +1,5 @@
 // Cliente de la API (docs/api/openapi.yaml). Mismo origen: la cookie httpOnly `sesion` viaja sola.
+import type { GuionCorto, Relacion } from '@aptio/schema/video-corto';
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
@@ -434,7 +435,7 @@ export interface AnimacionPropuesta {
 /** HU-0504 · Propuesta de la IA sobre una pantalla. `cambios` es el JSON Patch; las variantes van en `vistaPrevia`. */
 export interface Propuesta {
   id: string;
-  tipo: 'mas-visual' | 'menos-texto' | 'actividad' | 'variantes' | 'libre' | 'alineacion' | 'patron' | 'pausas-video' | 'animacion' | 'gestos';
+  tipo: 'mas-visual' | 'menos-texto' | 'actividad' | 'variantes' | 'libre' | 'alineacion' | 'patron' | 'pausas-video' | 'animacion' | 'gestos' | 'video-corto';
   pantallaId: string | null;
   titulo: string;
   descripcion: string;
@@ -450,6 +451,8 @@ export interface Propuesta {
   animacion?: AnimacionPropuesta;
   /** HU-1825 · La línea de gestos propuesta por IA-23 (tipo `gestos`, de una pantalla con personaje). */
   gestos?: GestosPropuestos;
+  /** HU-1901 · El guion del video corto propuesto por IA-24 (tipo `video-corto`, del curso entero; no se aplica). */
+  videoCorto?: { duracionObjetivoS: number; duracionS: number; guion: GuionCorto; motivos: Record<string, string> };
   versionBase: number;
   estado: 'PENDIENTE' | 'APLICADA' | 'DESCARTADA' | 'VENCIDA';
   costoUsd: number;
@@ -540,7 +543,9 @@ export interface Exportacion {
   versionCurso: number;
   estado: 'EN_COLA' | 'EN_CURSO' | 'COMPLETADO' | 'ERROR' | 'CANCELADO';
   bytes: number | null;
-  informe: { errores: string[]; advertencias: string[]; recursosFaltantes?: string[]; idioma?: string; idiomas?: string[]; archivos?: number; lms?: string; insignias?: number } | null;
+  informe: { errores: string[]; advertencias: string[]; recursosFaltantes?: string[]; idioma?: string; idiomas?: string[]; archivos?: number; lms?: string; insignias?: number; duracionS?: number; relacion?: string } | null;
+  /** HU-1901 · Con VIDEO_CORTO: el formato del video. */
+  relacion?: Relacion;
   motivo: string | null;
   nombreArchivo: string | null;
   /** Solo al pedir una exportación terminada: descarga firmada por 15 minutos. */
@@ -561,7 +566,7 @@ export interface PublicacionDinamica {
   actualizadoEn: string;
 }
 /** HU-1205 · El kit de gamificación se exporta pero no se valida antes. */
-export type FormatoPedido = FormatoExportacion | 'KIT_GAMIFICACION';
+export type FormatoPedido = FormatoExportacion | 'KIT_GAMIFICACION' | 'VIDEO_CORTO';
 /** HU-0804 · Un idioma (el primero del curso) o español e inglés en el mismo paquete. */
 export type ModoIdiomaExportacion = 'unico' | 'mismo-paquete';
 export interface Validacion {
@@ -1364,6 +1369,8 @@ export const api = {
   /** HU-0903 · «✦ Proponer pausas desde la transcripción» (IA-09, de la pantalla con video) y aplicar las elegidas. */
   /** HU-1819 · «✦ Animar con intención»: encola IA-22 sobre la pantalla (necesita voz en español). */
   /** HU-1825 · «✦ Gestos según la narración»: encola IA-23 sobre la pantalla (necesita personaje y voz en español). */
+  /** HU-1901 · «✦ Proponer guion» del video corto para redes: encola IA-24 con la duración pedida. */
+  pedirVideoCorto: (cursoId: string, duracionObjetivoS: number) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'video-corto', duracionObjetivoS })),
   pedirGestos: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'gestos', pantallaId })),
   pedirAnimacion: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'animacion', pantallaId })),
   pedirPausas: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'pausas-video', pantallaId })),
@@ -1377,7 +1384,7 @@ export const api = {
   traducciones: (cursoId: string, estado?: EstadoTraduccion) => pedir<Traduccion[]>(`/cursos/${cursoId}/traducciones${estado ? `?estado=${estado}` : ''}`),
   traducir: (cursoId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/traducciones/traducir`, { method: 'POST' }),
   cambiarTraduccion: (id: string, datos: { en?: string; estado?: 'REVISADA' }) => pedir<Traduccion>(`/traducciones/${id}`, json(datos, 'PATCH')),
-  exportar: (cursoId: string, datos: { formato: FormatoPedido; perfilLms: PerfilExportacion; modoIdioma?: ModoIdiomaExportacion }) => pedir<Exportacion>(`/cursos/${cursoId}/exportaciones`, json(datos)),
+  exportar: (cursoId: string, datos: { formato: FormatoPedido; perfilLms: PerfilExportacion; modoIdioma?: ModoIdiomaExportacion; videoCorto?: { relacion: Relacion; guion: GuionCorto } }) => pedir<Exportacion>(`/cursos/${cursoId}/exportaciones`, json(datos)),
   validar: (cursoId: string, datos: { formato: FormatoExportacion; perfilLms: PerfilExportacion; modoIdioma?: ModoIdiomaExportacion }) => pedir<Validacion>(`/cursos/${cursoId}/validar`, json(datos)),
   exportaciones: (cursoId: string) => pedir<Exportacion[]>(`/cursos/${cursoId}/exportaciones`),
   exportacion: (id: string) => pedir<Exportacion>(`/exportaciones/${id}`),

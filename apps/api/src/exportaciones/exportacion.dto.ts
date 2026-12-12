@@ -1,14 +1,34 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ESTADOS_TRABAJO } from '@aptio/schema/generacion';
-import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
+import { LARGO, RELACIONES } from '@aptio/schema/video-corto';
 
-export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JSON', 'KIT_GAMIFICACION', 'VIDEO'] as const;
+export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JSON', 'KIT_GAMIFICACION', 'VIDEO', 'VIDEO_CORTO'] as const;
+
+/** HU-1901 · Una pantalla del video corto. */
+export class EscenaCortoDto {
+  @ApiProperty() @IsString() @MaxLength(100) pantallaId: string;
+  @ApiProperty({ type: String, nullable: true, maxLength: LARGO.rotulo, description: 'Texto corto sobre la pantalla; null: sin rótulo' }) @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(LARGO.rotulo) rotulo: string | null;
+}
+/** HU-1901 · El guion revisado del video corto (el que propone IA-24, con los cambios del equipo). */
+export class GuionCortoDto {
+  @ApiProperty({ maxLength: LARGO.titulo }) @IsString() @MaxLength(LARGO.titulo) titulo: string;
+  @ApiProperty({ maxLength: LARGO.gancho, description: 'La frase del inicio, sola en pantalla 2,5 s' }) @IsString() @MaxLength(LARGO.gancho) gancho: string;
+  @ApiProperty({ type: [EscenaCortoDto], description: 'De 2 a 8 pantallas del curso, en el orden del video' }) @IsArray() @ArrayMaxSize(8) @ValidateNested({ each: true }) @Type(() => EscenaCortoDto) escenas: EscenaCortoDto[];
+  @ApiProperty({ maxLength: LARGO.cierre, description: 'La frase final, sola en pantalla 3 s' }) @IsString() @MaxLength(LARGO.cierre) cierre: string;
+}
+/** HU-1901 · Con VIDEO_CORTO: el formato y el guion. */
+export class VideoCortoEntradaDto {
+  @ApiProperty({ enum: RELACIONES }) @IsIn(RELACIONES) relacion: (typeof RELACIONES)[number];
+  @ApiProperty({ type: GuionCortoDto }) @ValidateNested() @Type(() => GuionCortoDto) guion: GuionCortoDto;
+}
 export const PERFILES_LMS = ['generico', 'moodle', 'blackboard', 'chamilo', 'canvas'] as const;
 export const MODOS_IDIOMA = ['unico', 'separados', 'mismo-paquete'] as const;
 
 /** HU-1202 · SCORM12 o HTML (HU-1203) en un idioma (SUP-49) o en los dos (HU-0804); el perfil no cambia el paquete (RN-12-1). */
 export class ExportacionEntradaDto {
-  @ApiProperty({ enum: FORMATOS, description: 'SCORM12, SCORM12_DINAMICO (HU-1815: envoltorio que trae el curso publicado del servidor), HTML (HU-1203, sin LMS ni seguimiento), VIDEO (HU-1816: MP4 narrado en un solo idioma; HU-1828: cada pantalla grabada con el reproductor en marcha) o KIT_GAMIFICACION (HU-1205: insignias, plan y guía del LMS de perfilLms; solo al exportar, no se valida); los demás responden 422 FORMATO_NO_DISPONIBLE' })
+  @ApiProperty({ enum: FORMATOS, description: 'SCORM12, SCORM12_DINAMICO (HU-1815: envoltorio que trae el curso publicado del servidor), HTML (HU-1203, sin LMS ni seguimiento), VIDEO (HU-1816: MP4 narrado en un solo idioma; HU-1828: cada pantalla grabada con el reproductor en marcha) KIT_GAMIFICACION (HU-1205: insignias, plan y guía del LMS de perfilLms; solo al exportar, no se valida) o VIDEO_CORTO (HU-1901: video de 30 a 90 s para redes desde el guion de `videoCorto`, en un solo idioma; solo al exportar); los demás responden 422 FORMATO_NO_DISPONIBLE' })
   @IsIn(FORMATOS) formato: (typeof FORMATOS)[number];
   @ApiPropertyOptional({ enum: PERFILES_LMS, default: 'generico', description: 'Solo agrega recomendaciones; el paquete es el mismo. En HTML se ignora y se guarda generico. En KIT_GAMIFICACION es el LMS de la guía; sin él, el LMS del cliente en los datos técnicos del proyecto' })
   @IsOptional() @IsIn(PERFILES_LMS) perfilLms?: (typeof PERFILES_LMS)[number];
@@ -18,6 +38,8 @@ export class ExportacionEntradaDto {
   @IsOptional() @IsBoolean() incluirDiagnostico?: boolean;
   @ApiPropertyOptional({ default: true, description: 'Informe para el cliente; todavía no cambia nada' })
   @IsOptional() @IsBoolean() incluirInforme?: boolean;
+  @ApiPropertyOptional({ type: VideoCortoEntradaDto, description: 'HU-1901 · Obligatorio con VIDEO_CORTO: el formato (9:16, 1:1 o 16:9) y el guion revisado' })
+  @IsOptional() @ValidateNested() @Type(() => VideoCortoEntradaDto) videoCorto?: VideoCortoEntradaDto;
 }
 
 export class InformeExportacionDto {
@@ -29,6 +51,9 @@ export class InformeExportacionDto {
   @ApiPropertyOptional({ enum: PERFILES_LMS, description: 'HU-1205 · LMS de la guía del kit de gamificación' }) lms?: string;
   @ApiPropertyOptional({ description: 'HU-1205 · Insignias del kit de gamificación' }) insignias?: number;
   @ApiPropertyOptional({ format: 'uri', description: 'HU-1815 · Carpeta del servidor que lee el envoltorio del SCORM dinámico' }) servidor?: string;
+  @ApiPropertyOptional({ description: 'HU-1816 y HU-1901 · Lo que dura el video, en segundos' }) duracionS?: number;
+  @ApiPropertyOptional({ description: 'HU-1816 y HU-1901 · Pantallas del curso que salen en el video' }) pantallas?: number;
+  @ApiPropertyOptional({ enum: RELACIONES, description: 'HU-1901 · Formato del video corto' }) relacion?: string;
 }
 
 export class ExportacionDto {
@@ -42,6 +67,7 @@ export class ExportacionDto {
   @ApiProperty({ nullable: true, description: 'Peso del ZIP' }) bytes: number | null;
   @ApiProperty({ type: InformeExportacionDto, nullable: true }) informe: InformeExportacionDto | null;
   @ApiProperty({ nullable: true, description: 'Por qué terminó en ERROR' }) motivo: string | null;
+  @ApiPropertyOptional({ enum: RELACIONES, description: 'HU-1901 · Solo con VIDEO_CORTO: el formato del video' }) relacion?: string;
   @ApiProperty({ nullable: true, description: 'Nombre del archivo: <proyecto>-scorm12-v<versión>.zip' }) nombreArchivo: string | null;
   @ApiProperty({ nullable: true, format: 'uri', description: 'Solo en COMPLETADO y en GET /exportaciones/{id}: descarga firmada por 15 minutos' }) descargaUrl: string | null;
   @ApiProperty() creadoEn: string;

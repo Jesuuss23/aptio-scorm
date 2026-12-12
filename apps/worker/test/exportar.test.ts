@@ -8,6 +8,8 @@
 // HU-1815 · SCORM12_DINAMICO: publica el curso con un token que no cambia y guarda el envoltorio; no lee audio ni imágenes.
 // HU-1816 · CP-180 · VIDEO: el MP4 sale de los archivos del paquete HTML y se guarda como PAQUETE `video/mp4` (el armado
 // real con Chromium y ffmpeg está en video.test.ts).
+// HU-1901 · CP-198 · VIDEO_CORTO: el guion revisado y el formato pasan al armado, el archivo se llama
+// -corto-<formato>-v<n>.mp4 y un guion que ya no vale para la versión exportada deja la exportación en error.
 // PostgreSQL real; el almacenamiento es un mapa en memoria (la API e2e usa S3 de LocalStack).
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -300,6 +302,35 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
     expect(guardada.informe).toMatchObject({ errores: [], idioma: 'es', archivos: 1, duracionS: 162.4, pantallas: 0, advertencias: expect.arrayContaining(['Las pantallas 7, 10 tienen una actividad o un video: en el video se ven quietas, sin responder.']) });
   }, 60_000);
 
+  it('CP-198 · VIDEO_CORTO arma el video con el guion y el formato, y lo guarda como -corto-<formato>-v<n>.mp4', async () => {
+    const guion = JSON.parse(readFileSync(`${AI}/casos/loto/salidas/X-IA-24-video-corto.json`, 'utf8'));
+    const opciones = { relacion: '1:1', guion: { titulo: guion.titulo, gancho: guion.gancho, cierre: guion.cierre, escenas: guion.escenas.map((x: { pantallaId: string; rotulo: string | null }) => ({ pantallaId: x.pantallaId, rotulo: x.rotulo })) } };
+    const exp = await prisma.exportacion.create({ data: { organizacionId: e.ids.orgId, cursoId, versionCurso: 3, formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', creadoPorId: e.ids.usuarioId, opciones } });
+    const recibido: unknown[] = [];
+    const mp4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+    const segmento = { pantallaId: 'p04', numero: 2, titulo: 'p04', duracionS: 7, inicioS: 2.52, audio: null, fundido: true };
+    const { recursoId } = await crearExportador({
+      bd: prisma, redis, leer, subir,
+      video: async (_contenido, _progreso, corto) => {
+        recibido.push(corto);
+        return { mp4, plan: { segmentos: [{ ...segmento, numero: 1, tarjeta: { tipo: 'gancho', texto: 'g', pie: '' } }, segmento], duracionS: 42.9, subtitulos: 'WEBVTT\n\n', advertencias: [] }, advertencias: [] };
+      },
+    })({ data: { trabajoId: exp.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined });
+    expect(recibido).toEqual([opciones]);
+    const r = await prisma.recurso.findUniqueOrThrow({ where: { id: recursoId } });
+    expect(r).toMatchObject({ tipo: 'PAQUETE', mime: 'video/mp4', nombre: 'bloqueo-y-etiquetado-corto-1x1-v3.mp4', modelo: 'video-corto v1' });
+    const guardada = await prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } });
+    expect(guardada).toMatchObject({ estado: 'COMPLETADO', formato: 'VIDEO_CORTO', recursoId });
+    expect(guardada.informe).toMatchObject({ errores: [], duracionS: 42.9, pantallas: 1, relacion: '1:1' });
+
+    // Un guion con una actividad (el curso pudo cambiar desde que se revisó) no se arma: la exportación queda en error.
+    const mala = await prisma.exportacion.create({ data: { organizacionId: e.ids.orgId, cursoId, versionCurso: 3, formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', creadoPorId: e.ids.usuarioId, opciones: { ...opciones, guion: { ...opciones.guion, escenas: [...opciones.guion.escenas.slice(0, 5), { pantallaId: 'p07', rotulo: null }] } } } });
+    await expect(crearExportador({ bd: prisma, redis, leer, subir, video: async () => { throw new Error('no debía armarse'); } })({
+      data: { trabajoId: mala.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined,
+    })).rejects.toThrow('El guion del video corto no vale para esta versión del curso: La pantalla «p07» no puede ir en el video');
+    expect(await prisma.exportacion.findUniqueOrThrow({ where: { id: mala.id } })).toMatchObject({ estado: 'ERROR' });
+  }, 60_000);
+
   it('una exportación de otra organización no se procesa', async () => {
     const exp = await exportacion(3);
     await expect(crearExportador({ bd: prisma, redis, leer, subir })({
@@ -315,5 +346,6 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
     expect(nombrePaquete('Inducción · Seguridad', 2, 'KIT_GAMIFICACION', 'canvas')).toBe('induccion-seguridad-kit-canvas-v2.zip');
     expect(nombrePaquete('Inducción · Seguridad', 2, 'SCORM12_DINAMICO')).toBe('induccion-seguridad-scorm12-dinamico-v2.zip');
     expect(nombrePaquete('Inducción · Seguridad', 2, 'VIDEO')).toBe('induccion-seguridad-video-v2.mp4');
+    expect(nombrePaquete('Inducción · Seguridad', 2, 'VIDEO_CORTO', 'generico', '9:16')).toBe('induccion-seguridad-corto-9x16-v2.mp4');
   });
 });

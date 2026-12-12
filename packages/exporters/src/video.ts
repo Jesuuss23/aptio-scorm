@@ -30,7 +30,16 @@ export interface SegmentoVideo {
   audio: string | null;
   /** Con «ninguna» la pantalla entra y sale sin fundido. */
   fundido: boolean;
+  /** HU-1901 · Video corto: una tarjeta con texto y los colores del kit en lugar de una pantalla (el gancho o el cierre). */
+  tarjeta?: { tipo: 'gancho' | 'cierre'; texto: string; pie: string };
+  /** HU-1901 · Video corto: el texto corto sobre la pantalla. */
+  rotulo?: string | null;
+  /** HU-1901 · Video corto: los subtítulos de la pantalla, dibujados en el video (segundos desde que empieza). */
+  frases?: FraseVideo[];
 }
+
+/** HU-1901 · Una frase de los subtítulos dibujada en el video. */
+export interface FraseVideo { desdeS: number; hastaS: number; texto: string }
 
 export interface PlanVideo {
   segmentos: SegmentoVideo[];
@@ -126,10 +135,24 @@ export function paginaCaptura(idioma: Idioma): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Captura</title>
-<style>html,body{margin:0;padding:0;overflow:hidden;background:#fff}#curso{width:100vw;height:100vh;overflow:hidden}</style>
+<style>html,body{margin:0;padding:0;overflow:hidden;background:#fff}#curso{width:100vw;height:100vh;overflow:hidden}
+#tarjeta,#rotulo,#frase{position:fixed;box-sizing:border-box;display:none;font-family:var(--cap-titulos);z-index:10}
+#tarjeta{inset:0;align-items:center;justify-content:center;flex-direction:column;gap:4vmin;padding:9vmin;background:var(--cap-primario);color:var(--cap-blanco);text-align:center}
+#tarjeta.ver{display:flex}
+#tarjeta p{margin:0;font-weight:800;line-height:1.15;font-size:8.5vmin;max-width:24ch;animation:cap-entra .6s ease-out both}
+#tarjeta small{font-size:3.6vmin;font-family:var(--cap-textos);opacity:.85;animation:cap-entra .6s .25s ease-out both}
+#tarjeta::before{content:'';width:14vmin;height:1.6vmin;border-radius:1vmin;background:var(--cap-acento);animation:cap-entra .6s ease-out both}
+#rotulo{bottom:17vmin;left:4vmin;max-width:calc(100% - 8vmin);padding:1.6vmin 3vmin;border-radius:1.6vmin;background:var(--cap-acento);color:var(--cap-texto);font-weight:800;font-size:4.6vmin;line-height:1.2;animation:cap-entra .5s .2s ease-out both}
+#frase{left:50%;bottom:6vmin;transform:translateX(-50%);max-width:calc(100% - 10vmin);padding:1.4vmin 2.6vmin;border-radius:1.4vmin;background:rgba(0,0,0,.72);color:#fff;font-family:var(--cap-textos);font-weight:700;font-size:4.2vmin;line-height:1.3;text-align:center}
+#rotulo.ver,#frase.ver{display:block}
+@keyframes cap-entra{from{opacity:0;transform:translateY(3vmin)}to{opacity:1;transform:none}}
+</style>
 </head>
 <body>
 <div id="curso"></div>
+<div id="tarjeta" aria-hidden="true"><p></p><small></small></div>
+<div id="rotulo" aria-hidden="true"></div>
+<div id="frase" aria-hidden="true"></div>
 <script src="aptio-reproductor.js"></script>
 <script src="datos.js"></script>
 <script src="captura.js"></script>
@@ -153,6 +176,44 @@ export const CAPTURA_JS = `(function () {
   var cambio = true;
   var observador = new MutationObserver(function () { cambio = true; });
   var AUDIO = /\\.(mp3|wav|ogg|m4a|aac|opus)$/i;
+  // HU-1901 · Las capas del video corto (tarjeta, rótulo y subtítulos dibujados) con los colores y letras del kit.
+  var tarjeta = document.getElementById('tarjeta');
+  var rotulo = document.getElementById('rotulo');
+  var frase = document.getElementById('frase');
+  var frases = [];
+  var t0 = 0;
+  var paleta = (datos.kit && datos.kit.paleta) || {};
+  var letras = (datos.kit && datos.kit.tipografias) || {};
+  var raiz = document.documentElement.style;
+  raiz.setProperty('--cap-primario', paleta.primario || '#1f3a5f');
+  raiz.setProperty('--cap-acento', paleta.acento || '#f2b134');
+  raiz.setProperty('--cap-blanco', paleta.blanco || '#ffffff');
+  raiz.setProperty('--cap-texto', paleta.texto || '#1a1a1a');
+  raiz.setProperty('--cap-titulos', (letras.titulos ? '"' + letras.titulos + '", ' : '') + 'system-ui, sans-serif');
+  raiz.setProperty('--cap-textos', (letras.textos ? '"' + letras.textos + '", ' : '') + 'system-ui, sans-serif');
+  function capas(t, r, f) {
+    tarjeta.classList.toggle('ver', Boolean(t));
+    rotulo.textContent = r || '';
+    rotulo.classList.toggle('ver', Boolean(r));
+    frases = f || [];
+    frase.textContent = '';
+    frase.classList.remove('ver');
+  }
+  window.tarjeta = function (texto, pie) {
+    if (actual) { actual.destruir(); actual = null; }
+    observador.disconnect();
+    inicios = new Map();
+    tarjeta.querySelector('p').textContent = texto;
+    tarjeta.querySelector('small').textContent = pie || '';
+    capas(true, null, null);
+    // Las animaciones de entrada vuelven a empezar.
+    tarjeta.style.display = 'none'; void tarjeta.offsetWidth; tarjeta.style.display = '';
+    return Promise.resolve(document.fonts ? document.fonts.ready : null).then(function () { return 'tarjeta'; });
+  };
+  window.rotular = function (texto, lista) {
+    capas(false, texto, lista);
+    rotulo.style.display = 'none'; void rotulo.offsetWidth; rotulo.style.display = '';
+  };
   function esperarImagenes(raiz) {
     var imgs = Array.prototype.slice.call(raiz.querySelectorAll('img'));
     return Promise.all(imgs.map(function (img) {
@@ -165,6 +226,7 @@ export const CAPTURA_JS = `(function () {
     return document.getAnimations().concat(sombra && sombra.getAnimations ? sombra.getAnimations() : []);
   }
   window.preparar = function (id) {
+    capas(false, null, null);
     if (actual) actual.destruir();
     observador.disconnect();
     inicios = new Map();
@@ -187,6 +249,8 @@ export const CAPTURA_JS = `(function () {
       .then(function () { return actual.estado().pantallaId; });
   };
   window.empezar = function () {
+    t0 = performance.now();
+    if (!actual) { cambio = true; return; }
     actual.reproducir(0);
     var sombra = contenedor.shadowRoot;
     if (sombra) observador.observe(sombra, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -202,6 +266,12 @@ export const CAPTURA_JS = `(function () {
       if (!(Number(fin) <= a.currentTime)) activas = true;
     });
     observador.takeRecords();
+    if (frases.length) {
+      var s = (ahora - t0) / 1000;
+      var texto = '';
+      for (var i = 0; i < frases.length; i++) if (s >= frases[i].desdeS && s < frases[i].hastaS) { texto = frases[i].texto; break; }
+      if (frase.textContent !== texto) { frase.textContent = texto; frase.classList.toggle('ver', Boolean(texto)); cambio = true; }
+    }
     var hubo = cambio || activas;
     cambio = false;
     return hubo;
