@@ -157,6 +157,18 @@ button:disabled{cursor:not-allowed}
 .ap-acciones{display:flex;gap:8px;flex-wrap:wrap}
 .ap-acciones:empty{display:none}
 .ap-opciones{display:grid;gap:8px}
+.ap-conversacion{margin:0 0 12px;display:flex;flex-direction:column;gap:8px}
+.ap-burbuja{max-width:85%;padding:8px 12px;border-radius:14px;line-height:1.4}
+.ap-burbuja:focus-visible{outline:3px solid var(--ap-acento);outline-offset:2px}
+.ap-quien{display:block;font-size:13px;font-weight:700;opacity:.85}
+.ap-de-personaje{align-self:flex-start;background:var(--ap-blanco);color:var(--ap-texto);border:2px solid color-mix(in srgb,var(--ap-primario) 35%,transparent);border-bottom-left-radius:4px}
+.ap-de-alumno{align-self:flex-end;background:var(--ap-primario);color:var(--ap-blanco);border-bottom-right-radius:4px}
+.ap-reaccion.ap-buena{border-color:var(--ap-secundario)}
+.ap-reaccion.ap-floja{border-color:var(--ap-alerta,var(--ap-acento))}
+.ap-burbuja{animation:ap-burbuja .25s ease-out both}
+@keyframes ap-burbuja{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ap-sin-movimiento .ap-burbuja{animation:none}
+@media (prefers-reduced-motion:reduce){.ap-burbuja{animation:none}}
 .ap-opciones.ap-dos{grid-template-columns:1fr 1fr}
 .ap-opcion{min-height:44px;text-align:left;border:2px solid color-mix(in srgb,var(--ap-primario) 35%,transparent);background:var(--ap-blanco);color:var(--ap-texto);border-radius:10px;padding:8px 12px}
 .ap-opcion[aria-pressed=true],.ap-opcion.ap-elegida{border-color:var(--ap-primario);background:color-mix(in srgb,var(--ap-acento) 18%,var(--ap-blanco))}

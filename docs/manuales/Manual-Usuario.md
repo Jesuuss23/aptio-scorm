@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.22 · 12 de diciembre de 2026**
+**Versión 1.23 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -766,10 +766,13 @@ El disparador nuevo propone «a los 3 s → mostrar» el primer elemento oculto.
 
 En el editor quieto ves todos los elementos; con **▶ Reproducir** los disparadores actúan como en la cápsula, y un «ir a» no te saca del editor: aparece el aviso «◆ Aquí la cápsula iría a la pantalla N». En la vista previa y en el paquete funcionan igual. «Ir a» respeta la regla de avance de Navegación: si la regla no deja ir a esa pantalla, no salta y muestra el motivo. Al volver a la pantalla, todo empieza de nuevo. Si quitas un elemento agregado, se borran los disparadores que lo usaban. La IA no cambia los disparadores al regenerar la pantalla.
 
-**Editar la actividad.** En una pantalla con quiz, verdadero o falso o decisión con consecuencias, pulsa **Editar la actividad** en la barra de arriba. Debajo de la pantalla se abre el formulario **Actividad** (también aparece en Revisión, debajo de **Textos**):
+**Editar la actividad.** En una pantalla con quiz, verdadero o falso, decisión con consecuencias o diálogo con el personaje, pulsa **Editar la actividad** en la barra de arriba. Debajo de la pantalla se abre el formulario **Actividad** (también aparece en Revisión, debajo de **Textos**):
 - **Quiz** (también la evaluación con nota): por cada pregunta, el **Enunciado**, las opciones (marca la correcta con el círculo; con **Varias respuestas correctas** puedes marcar más de una), la **Retroalimentación al acertar** y **al fallar**. Puedes agregar o quitar opciones (de 2 a 6) y preguntas (de 3 a 15).
 - **Verdadero o falso:** cada **Afirmación**, si es **Verdadera** o **Falsa**, y su **Retroalimentación**; de 4 a 12 afirmaciones.
-- **Decisión:** cada **Situación**, lo que elige el participante, su **Consecuencia** y el **Puntaje** (0 a 100).
+- **Decisión:** cada **Situación**, lo que elige el participante, su **Consecuencia** y el **Puntaje** (0 a 100). Si la pantalla tiene un personaje (como Ana), aparece **Convertir en diálogo**: la decisión pasa a ser una conversación con él. Cada situación queda como lo que dice el personaje y cada consecuencia, como su reacción. Guarda para aplicarlo o pulsa **Descartar cambios** para volver a la decisión.
+- **Diálogo con el personaje:** por cada **Turno**, **Lo que dice** el personaje y su **Gesto al decirlo**. Por cada respuesta, **Lo que responde el participante**, **Cómo reacciona** el personaje, el **Gesto de la reacción** y el **Puntaje** (0 a 100). Con el gesto en **Automático**, el personaje asiente si la respuesta vale 70 o más y niega si vale menos.
+
+**Cómo lo vive el participante.** El personaje le habla en una burbuja y el participante elige qué responderle. Su respuesta aparece como «Tú» y el personaje reacciona: la reacción se marca como buena o floja, con texto y con su gesto. Al terminar ve el resultado (el promedio de sus respuestas): si le fue bien, el personaje celebra; si no, se encoge de hombros, y puede intentarlo de nuevo. Funciona con el dedo, el ratón y el teclado, y con un lector de pantalla.
 
 Pulsa **Guardar la actividad**. Si falta un texto o una pregunta no tiene respuesta correcta, verás qué falta y no se guarda. Al guardar, la pantalla vuelve a **Borrador** para que alguien la revise y apruebe, y el cambio queda registrado. **Descartar cambios** vuelve a lo guardado. Las demás actividades (memoria, clasificar, ordenar, tarjetas y exploración) se cambian todavía en Revisión con **Ajustar con IA**. La narración se cambia en Revisión.
 
@@ -1995,6 +1998,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.23 | 12-12-2026 | Diálogo con el personaje: el participante conversa con Ana, que reacciona con texto y gestos; en el editor se edita y una decisión se convierte en diálogo (15.3, HU-1829). |
 | 1.22 | 12-12-2026 | «✦ Gestos según la narración»: la IA propone los gestos de Ana en la línea de tiempo y la pista «Gestos de Ana» permite ajustarlos (15, HU-1825). |
 | 1.21 | 12-12-2026 | Personaje con gestos: con su esqueleto, Ana saluda, señala, enumera y pasa de un gesto a otro; «Gesto» en Propiedades del editor (12.3, HU-1824). |
 | 1.20 | 12-12-2026 | Video narrado: exportar el curso como MP4 con cada pantalla, su voz y sus subtítulos, desde Entrega (16.9, HU-1816). |

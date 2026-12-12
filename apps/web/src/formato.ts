@@ -19,7 +19,7 @@ export const NOMBRE_TIPO_PANTALLA: Record<string, string> = {
 /** Catálogo cerrado de interacciones (docs/05-interacciones.md). */
 export const NOMBRE_INTERACCION: Record<string, string> = {
   'INT-01': 'Memoria', 'INT-02': 'Clasificar', 'INT-03': 'Ordenar pasos', 'INT-04': 'Tarjetas', 'INT-05': 'Quiz',
-  'INT-06': 'Exploración', 'INT-07': 'Deslizar', 'INT-08': 'Decisión',
+  'INT-06': 'Exploración', 'INT-07': 'Deslizar', 'INT-08': 'Decisión', 'INT-09': 'Diálogo',
 };
 
 /** Marca de tiempo de un video o audio: 150 → «2:30», 3725 → «1:02:05». */
@@ -71,6 +71,7 @@ export function resumenActividad(tipo: string, datos: Record<string, unknown>): 
     case 'INT-06': return cuenta('puntos', 'punto', 'puntos');
     case 'INT-07': return cuenta('afirmaciones', 'afirmación', 'afirmaciones');
     case 'INT-08': return cuenta('nodos', 'situación', 'situaciones');
+    case 'INT-09': return cuenta('nodos', 'turno', 'turnos');
     default: return 'con datos';
   }
 }

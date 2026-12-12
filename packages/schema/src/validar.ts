@@ -133,6 +133,7 @@ export function erroresCurso(documento: unknown): string[] {
               }
             }
           }
+          if (tipo === 'INT-09') errores.push(...erroresDialogo(datos as unknown as DatosDialogoRevisar, p as unknown as PantallaConPersonajes, ruta));
         }
         // 5. Narración: el bloque de personaje referido debe existir en la pantalla
         const ref = p.narracion?.personajeBloqueId;
@@ -193,4 +194,44 @@ export function validarCurso(documento: unknown): ResultadoValidacion {
 /** Comprobación de tipo: true si el documento es un curso válido. */
 export function esCursoValido(documento: unknown): documento is Curso {
   return erroresCurso(documento).length === 0;
+}
+
+/** HU-1829 · Lo que se revisa de un diálogo (INT-09). */
+export type DatosDialogoRevisar = { personajeId?: string; inicioId: string; nodos: { id: string; respuestas: { id: string; siguienteId?: string }[] }[] };
+type PantallaConPersonajes = { bloques: { id: string; tipo: string }[]; extras?: { id: string; tipo: string }[] };
+/** Un diálogo corto: como mucho 8 situaciones y 4 de profundidad. */
+export const MAX_NODOS_DIALOGO = 8;
+export const MAX_PROFUNDIDAD_DIALOGO = 4;
+
+/**
+ * HU-1829 · Reglas del diálogo con el personaje (INT-09): la pantalla tiene el personaje que conversa, el inicio y cada
+ * `siguienteId` existen, no hay vueltas a una situación ya dicha, y cabe en 8 situaciones y 4 de profundidad.
+ */
+export function erroresDialogo(d: DatosDialogoRevisar, p: PantallaConPersonajes, ruta: string): string[] {
+  const errores: string[] = [];
+  const personajes = [...p.bloques, ...(p.extras ?? [])].filter((b) => b.tipo === 'personaje').map((b) => b.id);
+  if (!personajes.length) errores.push(`el diálogo necesita un personaje en la pantalla en ${ruta}`);
+  else if (d.personajeId && !personajes.includes(d.personajeId)) errores.push(`personajeId "${d.personajeId}" no es un personaje de la pantalla en ${ruta}`);
+  const nodos = new Map(d.nodos.map((n) => [n.id, n]));
+  if (d.nodos.length > MAX_NODOS_DIALOGO) errores.push(`el diálogo tiene ${d.nodos.length} situaciones; como mucho ${MAX_NODOS_DIALOGO} en ${ruta}`);
+  if (!nodos.has(d.inicioId)) errores.push(`inicioId inexistente en ${ruta}`);
+  for (const n of d.nodos) {
+    for (const r of n.respuestas) {
+      if (r.siguienteId && !nodos.has(r.siguienteId)) errores.push(`siguienteId inexistente "${r.siguienteId}" en ${ruta}`);
+    }
+  }
+  if (errores.length || !nodos.has(d.inicioId)) return errores;
+  // Profundidad y vueltas: un camino no pasa dos veces por la misma situación.
+  let profundidad = 0;
+  let vuelta: string | null = null;
+  const recorrer = (id: string, camino: string[]) => {
+    if (camino.includes(id)) { vuelta ??= id; return; }
+    const sigue = [...camino, id];
+    profundidad = Math.max(profundidad, sigue.length);
+    for (const r of nodos.get(id)!.respuestas) if (r.siguienteId) recorrer(r.siguienteId, sigue);
+  };
+  recorrer(d.inicioId, []);
+  if (vuelta) errores.push(`el diálogo vuelve a la situación "${vuelta}" en ${ruta}`);
+  if (profundidad > MAX_PROFUNDIDAD_DIALOGO) errores.push(`el diálogo tiene ${profundidad} de profundidad; como mucho ${MAX_PROFUNDIDAD_DIALOGO} en ${ruta}`);
+  return errores;
 }

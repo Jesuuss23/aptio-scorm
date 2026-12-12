@@ -4,7 +4,7 @@
 //   pantalla. En cada parada el foco está dentro del curso, se ve (contorno de 2 px o más) y nada lo tapa; después de
 //   cada acción el foco sigue en el curso (nunca en el body).
 // - axe-core con las reglas WCAG 2.2 A y AA en cada pantalla, al entrar y al terminar su actividad: cero violaciones.
-// - Un curso sintético con las 8 interacciones (LOTO no trae Tarjetas) y un kit de poco contraste, de punta a punta.
+// - Un curso sintético con las 9 interacciones (LOTO no trae Tarjetas ni el diálogo con el personaje) y un kit de poco contraste, de punta a punta.
 // HU-1406 · CP-107 · El diálogo «Créditos» del paquete, solo con teclado y con axe: la frase, la tabla y Escape.
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -183,6 +183,20 @@ async function decision(page: Page, d: Datos) {
   }
 }
 
+/** HU-1829 · Diálogo con el personaje: elige la mejor respuesta de cada turno hasta el resultado. */
+async function dialogo(page: Page, d: Datos) {
+  const puntos = new Map((d.nodos as { respuestas: { id: string; puntaje: number }[] }[]).flatMap((n) => n.respuestas.map((r) => [r.id, r.puntaje])));
+  for (;;) {
+    const visibles = await page.locator('#curso .ap-dialogo .ap-opcion').evaluateAll((b) => b.map((x) => x.getAttribute('data-respuesta')!));
+    if (!visibles.length) break;
+    const mejor = visibles.sort((a, b) => (puntos.get(b) ?? 0) - (puntos.get(a) ?? 0))[0]!;
+    await usar(page, `.ap-dialogo [data-respuesta="${mejor}"]`);
+    const fin = (await texto(page, '.ap-dialogo .ap-acciones .ap-primario')) !== 'Continuar';
+    await usar(page, '.ap-dialogo .ap-acciones .ap-primario');
+    if (fin) break;
+  }
+}
+
 async function exploracion(page: Page) {
   const ids = await page.locator('#curso .ap-punto').evaluateAll((b) => b.map((x) => x.getAttribute('data-punto')!));
   for (const id of ids) await usar(page, `.ap-punto[data-punto="${id}"]`);
@@ -228,6 +242,7 @@ async function resolver(page: Page, tipo: string, d: Datos, opciones: { quitarLi
   else if (tipo === 'INT-06') await exploracion(page);
   else if (tipo === 'INT-07') await deslizar(page, d);
   else if (tipo === 'INT-08') await decision(page, d);
+  else if (tipo === 'INT-09') await dialogo(page, d);
   else throw new Error(`Sin estrategia para ${tipo}`);
   // Al terminar, el foco quedó en el curso (en el resultado o en el último control usado), no en el vacío.
   await focoEnCurso(page, `terminar ${tipo}`);
@@ -320,11 +335,11 @@ test('CP-101 · LOTO solo con teclado: de p01 a p30, las 9 actividades, con el f
   expect(atras, 'también se usó Mayús+Tab').toBeGreaterThan(0);
 });
 
-test('CP-101 · las 8 interacciones del catálogo solo con teclado, con un kit de poco contraste y el reto sin límite de tiempo', async ({ page }) => {
+test('CP-101 · las 9 interacciones del catálogo solo con teclado, con un kit de poco contraste y el reto sin límite de tiempo', async ({ page }) => {
   test.setTimeout(180_000);
   const pantallas = pantallasDe(catalogo);
   const tipos = pantallas.map((p) => actividad(p)?.tipo).filter(Boolean);
-  expect(tipos).toEqual(['INT-01', 'INT-02', 'INT-03', 'INT-04', 'INT-05', 'INT-06', 'INT-07', 'INT-08']);
+  expect(tipos).toEqual(['INT-01', 'INT-02', 'INT-03', 'INT-04', 'INT-05', 'INT-06', 'INT-07', 'INT-08', 'INT-09']);
   const hallazgos: string[] = [];
   await recorrer(page, urlCatalogo, pantallas, { axe: hallazgos, quitarLimite: true });
   const final = await estado(page);

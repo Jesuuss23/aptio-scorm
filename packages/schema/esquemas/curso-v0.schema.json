@@ -811,7 +811,8 @@
             "INT-05",
             "INT-06",
             "INT-07",
-            "INT-08"
+            "INT-08",
+            "INT-09"
           ]
         },
         "modo": {
@@ -962,6 +963,22 @@
             "properties": {
               "datos": {
                 "$ref": "#/$defs/datosDecision"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "INT-09"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "datos": {
+                "$ref": "#/$defs/datosDialogo"
               }
             }
           }
@@ -1252,6 +1269,97 @@
               },
               "retroalimentacion": {
                 "$ref": "#/$defs/textoI18n"
+              }
+            }
+          }
+        }
+      }
+    },
+    "datosDialogo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inicioId",
+        "nodos"
+      ],
+      "description": "HU-1829 · INT-09 Diálogo con el personaje: el personaje dice algo, el participante elige qué responder y el personaje reacciona con un gesto. Puntaje = promedio del camino",
+      "properties": {
+        "personajeId": {
+          "$ref": "#/$defs/id",
+          "description": "El bloque personaje de la pantalla que conversa; sin él, el primero"
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "El nombre del personaje en la conversación (el del kit); sin él, «Personaje»"
+        },
+        "inicioId": {
+          "$ref": "#/$defs/id"
+        },
+        "nodos": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Como mucho 8 situaciones y 4 de profundidad (lo revisa validarCurso)",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "dice",
+              "respuestas"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "dice": {
+                "$ref": "#/$defs/textoI18n",
+                "description": "Lo que dice el personaje"
+              },
+              "gesto": {
+                "$ref": "#/$defs/gesto",
+                "description": "El gesto con que lo dice"
+              },
+              "respuestas": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "texto",
+                    "reaccion",
+                    "puntaje"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "texto": {
+                      "$ref": "#/$defs/textoI18n",
+                      "description": "Lo que responde el participante"
+                    },
+                    "reaccion": {
+                      "$ref": "#/$defs/textoI18n",
+                      "description": "Lo que contesta el personaje a esa respuesta: por qué está bien o mal"
+                    },
+                    "gesto": {
+                      "$ref": "#/$defs/gesto",
+                      "description": "El gesto con que reacciona"
+                    },
+                    "puntaje": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "siguienteId": {
+                      "$ref": "#/$defs/id"
+                    }
+                  }
+                }
               }
             }
           }

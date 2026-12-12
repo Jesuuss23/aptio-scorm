@@ -24,6 +24,7 @@ Cada interacción es un componente de `packages/interactions` que recibe datos v
 | INT-06 | Exploración con puntos interactivos | Recorrer una imagen o escenario | MVP |
 | INT-07 | Deslizar verdadero/falso | Repaso rápido de mitos y realidades | MVP |
 | INT-08 | Decisión con consecuencias | Situaciones de conducta y trabajo | MVP |
+| INT-09 | Diálogo con el personaje | Practicar una conversación difícil (corregir, persuadir, atender) | HU-1829 |
 
 ## INT-01 Memoria
 
@@ -83,3 +84,16 @@ Cada interacción es un componente de `packages/interactions` que recibe datos v
 - **Reglas:** el participante elige y ve la consecuencia; puntaje = promedio del camino recorrido.
 - **Estado:** camino recorrido (ids).
 - **La IA genera:** situación realista del contexto del cliente, opciones plausibles y consecuencias que expliquen por qué.
+
+## INT-09 Diálogo con el personaje
+
+HU-1829. Conversación ramificada: el personaje de la pantalla dice algo, el participante elige qué responderle y el personaje reacciona con texto y gesto.
+
+- **Datos:** `personajeId` (opcional; el personaje de la pantalla con el que se conversa), `nombre` (opcional, hasta 40 caracteres; si falta, «Personaje»), `inicioId` y `nodos[]`. Cada nodo tiene `dice` `{es,en}`, `gesto` opcional del catálogo de gestos y `respuestas[]` (2–3) con `texto`, `reaccion`, `puntaje` (0–100), `gesto` opcional y `siguienteId` opcional (sin él, termina).
+- **Reglas del esquema:** solo en pantallas con personaje; como mucho 8 nodos y 4 de profundidad; `inicioId` y cada `siguienteId` existen; no se vuelve a un nodo ya dicho (`erroresDialogo` en `@aptio/schema`).
+- **Reglas:** la conversación se muestra como burbujas (`role="log"`): lo que dice el personaje, lo que responde el participante y la reacción, marcada como buena (puntaje 70 o más) o floja con texto, no solo con color. Puntaje = promedio del camino recorrido.
+- **Gestos:** el personaje (si es articulado) hace el gesto del nodo (por omisión, explicar); al reaccionar, el de la respuesta o, si no trae, asiente (70 o más) o niega; al final celebra (70 o más) o se encoge de hombros. Con «reducir movimiento» cambia de postura sin animar. Sin personaje articulado, el diálogo funciona igual.
+- **Teclado y foco:** las respuestas son botones; tras responder, el foco va a «Continuar» o «Ver resultado»; al continuar, a lo que dice el personaje; al final, al resultado (HU-1401).
+- **Estado:** camino recorrido (puntajes).
+- **Edición:** formulario en el editor y en Revisión (lo que dice, respuestas, reacciones, gestos y puntaje). Una decisión (INT-08) en una pantalla con personaje se convierte en diálogo con «Convertir en diálogo»: la situación pasa a ser lo que dice el personaje y la consecuencia, su reacción.
+- **La IA genera (IA-07):** la ficha pide turnos cortos, respuestas plausibles y reacciones que expliquen por qué. Que la estructura (IA-04, IA-05) proponga INT-09 por sí sola queda para después (SUP-406).

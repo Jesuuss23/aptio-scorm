@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// HU-1401 · CP-101 · El foco nunca se pierde en las 8 interacciones: cuando el control que se usó se quita o se
+// HU-1401 · CP-101 · El foco nunca se pierde en las 9 interacciones: cuando el control que se usó se quita o se
 // desactiva, el foco pasa al resultado, a la pregunta siguiente o a la otra flecha. El quiz con tiempo deja quitar el
 // límite (WCAG 2.2.1) sin tocar vidas ni puntaje.
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -201,5 +201,21 @@ describe('foco en las interacciones (HU-1401)', () => {
     // Reintentar lleva el foco a la primera situación, para que el lector la lea.
     await pulsar(boton(juego, 'Intentar de nuevo'));
     expect(activo()?.classList.contains('ap-situacion')).toBe(true);
+  });
+
+  it('INT-09 · tras responder, el foco va a «Continuar»; luego, a lo que dice el personaje; al final, al resultado', async () => {
+    const { juego } = montar('INT-09');
+    for (;;) {
+      await pulsar(juego.querySelector('.ap-opcion'));
+      const seguir = juego.querySelector<HTMLButtonElement>('.ap-acciones .ap-primario')!;
+      expect(activo()).toBe(seguir);
+      const fin = seguir.textContent !== 'Continuar';
+      await pulsar(seguir);
+      if (fin) break;
+      expect(activo()?.matches('.ap-de-personaje[data-nodo]')).toBe(true);
+    }
+    expect(activo()?.classList.contains('ap-resultado-texto')).toBe(true);
+    await pulsar(boton(juego, 'Intentar de nuevo'));
+    expect(activo()?.matches('.ap-de-personaje[data-nodo]')).toBe(true);
   });
 });

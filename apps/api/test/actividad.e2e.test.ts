@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hashearClave, prisma, Rol } from '@aptio/db';
+import { type DatosDecision, decisionADialogo } from '@aptio/schema/actividad';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configurarApp } from '../src/app.js';
@@ -115,5 +116,26 @@ describe.skipIf(!hayBase && !process.env.CI)('editar la evaluación (HU-1814)', 
     expect(actividad((await curso()).documento as unknown as Doc, 'p26').interaccion!.datos.afirmaciones![0]!.texto).toEqual({ es: 'El candado se comparte entre turnos' });
     expect(await prisma.auditoria.findFirst({ where: { entidadId: cursoId, accion: 'ACTIVIDAD_EDITADA', datos: { path: ['rol'], equals: 'REVISOR_CLIENTE' } } })).toMatchObject({ datos: { pantallaId: 'p26', tipo: 'INT-07' } });
     expect((await put('revisor-otro', ruta, { version: c.version + 1, bloqueId: 'p26-actividad', datos })).status).toBe(404);
+  });
+
+  it('HU-1829 · la decisión se convierte en diálogo solo en una pantalla con personaje', async () => {
+    let c = await curso();
+    const ruta = `/cursos/${cursoId}/pantallas/p17/actividad`;
+    const decision = actividad(c.documento as unknown as Doc, 'p17').interaccion!.datos as unknown as DatosDecision;
+    const sinAna = await put('instruccional', ruta, { version: c.version, bloqueId: 'p17-actividad', tipo: 'INT-09', datos: decisionADialogo(decision) });
+    expect(sinAna.status).toBe(422);
+    expect(sinAna.body.codigo).toBe('SIN_PERSONAJE');
+    const quiz = actividad(c.documento as unknown as Doc, 'p28').interaccion!.datos;
+    expect((await put('instruccional', `/cursos/${cursoId}/pantallas/p28/actividad`, { version: c.version, bloqueId: 'p28-actividad', tipo: 'INT-09', datos: quiz })).body.codigo).toBe('CONVERSION_NO_PERMITIDA');
+    // Ana entra en la pantalla de la decisión.
+    const doc = structuredClone(c.documento) as unknown as Doc;
+    pantalla(doc, 'p17').bloques.push({ ...structuredClone(pantalla(doc, 'p09').bloques.find((b) => b.tipo === 'personaje')!), id: 'p17-ana' });
+    await prisma.curso.update({ where: { id: cursoId }, data: { documento: doc as object } });
+    c = await curso();
+    const r = await put('instruccional', ruta, { version: c.version, bloqueId: 'p17-actividad', tipo: 'INT-09', datos: decisionADialogo(decision, 'p17-ana') });
+    expect(r.status).toBe(200);
+    const b = actividad((await curso()).documento as unknown as Doc, 'p17');
+    expect(b.interaccion).toMatchObject({ tipo: 'INT-09', modo: 'formativa', datos: { personajeId: 'p17-ana', inicioId: decision.inicioId } });
+    expect(await prisma.auditoria.findFirst({ where: { entidadId: cursoId, accion: 'ACTIVIDAD_EDITADA', datos: { path: ['tipo'], equals: 'INT-09' } } })).toMatchObject({ datos: { pantallaId: 'p17' } });
   });
 });

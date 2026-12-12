@@ -28,7 +28,7 @@ export interface MarcadorVideo {
 export type BloqueVideo = { id: string; tipo: 'video'; recursoId: string; marcadores?: MarcadorVideo[]; reglas?: { impedirAdelantar: boolean; porcentajeMinimo: number } };
 export type Bloque = BloqueTexto | BloqueImagen | BloquePersonaje | BloqueInteraccion | BloqueVideo;
 
-export type TipoInteraccion = 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08';
+export type TipoInteraccion = 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08' | 'INT-09';
 export interface Interaccion {
   tipo: TipoInteraccion;
   modo: 'formativa' | 'sumativa';

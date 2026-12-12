@@ -13,6 +13,7 @@ export const FICHAS_INTERACCION: Record<string, { nombre: string; ficha: string 
   'INT-06': { nombre: 'Exploración', ficha: 'imagenId, alt de la imagen y puntos (1–10) con x e y en %, título, contenido y obligatorio. Siempre formativa; la posición la ajusta el diseñador.' },
   'INT-07': { nombre: 'Deslizar verdadero/falso', ficha: 'afirmaciones (4–12) con texto, verdadera y retroalimentación, equilibradas entre verdaderas y falsas.' },
   'INT-08': { nombre: 'Decisión', ficha: 'inicioId y nodos con situacion y opciones (2–3) con texto, consecuencia, puntaje (0–100) y siguienteId opcional. Profundidad máxima 3.' },
+  'INT-09': { nombre: 'Diálogo', ficha: 'inicioId y nodos (máx. 8) donde el personaje dice algo (dice, gesto opcional) y el alumno elige entre respuestas (2–3) con texto, reaccion del personaje, puntaje (0–100), gesto opcional y siguienteId opcional. Sin volver a un nodo ya dicho; profundidad máxima 4. Solo en pantallas con personaje.' },
 };
 
 /** Interacciones que el esquema del curso solo admite formativas. */
@@ -77,6 +78,12 @@ export function revisarActividad(p: { pantallaId: string; tipo: string; modo: 'f
       if (!nodos.includes(d.inicioId as string)) errores.push(`inicioId "${String(d.inicioId)}" no es un nodo`);
       const rotos = lista(d.nodos).flatMap((n) => lista(n.opciones)).filter((o) => o.siguienteId !== undefined && !nodos.includes(o.siguienteId as string)).map((o) => o.id);
       if (rotos.length) errores.push(`Opciones que llevan a un nodo que no existe: ${rotos.join(', ')}`);
+    }
+    if (s.tipo === 'INT-09') {
+      const nodos = lista(d.nodos).map((n) => n.id as string);
+      if (!nodos.includes(d.inicioId as string)) errores.push(`inicioId "${String(d.inicioId)}" no es un nodo`);
+      const rotas = lista(d.nodos).flatMap((n) => lista(n.respuestas)).filter((r) => r.siguienteId !== undefined && !nodos.includes(r.siguienteId as string)).map((r) => r.id);
+      if (rotas.length) errores.push(`Respuestas que llevan a un nodo que no existe: ${rotas.join(', ')}`);
     }
     return errores;
   };

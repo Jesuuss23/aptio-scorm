@@ -1,5 +1,5 @@
-// HU-1401 · Curso sintético con las 8 interacciones del catálogo, una por pantalla, armado con las del caso LOTO
-// (que no trae Tarjetas, INT-04): portada, INT-01 a INT-08 y cierre. Lo usan Vitest y Playwright (CP-101).
+// HU-1401 · Curso sintético con las 9 interacciones del catálogo, una por pantalla, armado con las del caso LOTO
+// (que no trae Tarjetas, INT-04, ni Diálogo, INT-09): portada, INT-01 a INT-09 y cierre. Lo usan Vitest y Playwright (CP-101).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +39,53 @@ function tarjetas(base: Pantalla): Pantalla {
   return copia;
 }
 
-/** El curso del catálogo: 10 pantallas (portada, las 8 interacciones en orden y cierre). */
+/**
+ * HU-1829 · Diálogo con Ana (INT-09) sobre la pantalla de Ana de LOTO (p09): Ana cuenta que encontró a un compañero por
+ * intervenir sin bloquear; según lo que responde el participante, reacciona y sigue o termina.
+ */
+export function dialogoLoto(base: Pantalla): Pantalla {
+  const copia = structuredClone(base);
+  copia.id = 'p-dialogo';
+  copia.titulo = texto('Conversa con Ana', 'Talk to Ana');
+  delete copia.narracion;
+  const ana = copia.bloques.find((b) => b.tipo === 'personaje')!;
+  ana.id = 'p-dialogo-ana';
+  copia.bloques = [
+    ...copia.bloques.filter((b) => b.tipo === 'texto' && (b as { rol?: string }).rol === 'titulo'),
+    ana,
+    {
+      id: 'p-dialogo-int', tipo: 'interaccion',
+      interaccion: {
+        tipo: 'INT-09', modo: 'formativa',
+        instruccion: texto('Responde a Ana.', 'Answer Ana.'),
+        datos: {
+          personajeId: 'p-dialogo-ana', nombre: 'Ana', inicioId: 'dl-1',
+          nodos: [
+            {
+              id: 'dl-1', gesto: 'advertir',
+              dice: texto('Vi a Luis a punto de cambiar la faja sin bloquear: dice que solo serán dos minutos. ¿Qué le dirías?', 'I saw Luis about to change the belt without locking out: he says it will only take two minutes. What would you tell him?'),
+              respuestas: [
+                { id: 'dl-1a', texto: texto('Que si es rápido, no pasa nada.', 'If it is quick, it is fine.'), reaccion: texto('No: la faja puede moverse en un segundo. El tiempo no cambia el riesgo.', 'No: the belt can move in a second. Time does not change the risk.'), puntaje: 0, siguienteId: 'dl-2' },
+                { id: 'dl-1b', texto: texto('Que pare y bloquee primero.', 'To stop and lock out first.'), reaccion: texto('Exacto: sin bloqueo no se interviene, aunque sea un minuto.', 'Exactly: no lockout, no work, even for a minute.'), gesto: 'asentir', puntaje: 100, siguienteId: 'dl-2' },
+              ],
+            },
+            {
+              id: 'dl-2', gesto: 'pensar',
+              dice: texto('Ya bloqueó. ¿Qué tiene que hacer antes de tocar la faja?', 'He has locked out. What must he do before touching the belt?'),
+              respuestas: [
+                { id: 'dl-2a', texto: texto('Verificar la energía cero.', 'Verify zero energy.'), reaccion: texto('Así es: intenta arrancarla y comprueba que no se mueve.', 'Right: he tries to start it and checks it does not move.'), gesto: 'celebrar', puntaje: 100 },
+                { id: 'dl-2b', texto: texto('Nada más: ya está bloqueada.', 'Nothing else: it is locked out.'), reaccion: texto('Falta un paso: puede quedar presión guardada. Siempre se verifica.', 'One step is missing: stored pressure may remain. Always verify.'), puntaje: 30 },
+              ],
+            },
+          ],
+        },
+      },
+    } as unknown as Pantalla['bloques'][number],
+  ];
+  return copia;
+}
+
+/** El curso del catálogo: 11 pantallas (portada, las 9 interacciones en orden y cierre). */
 export function cursoCatalogo(): CursoReproductor {
   const curso = cursoLotoBase();
   const todas = curso.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
@@ -47,7 +93,7 @@ export function cursoCatalogo(): CursoReproductor {
   const pantallas = [
     de('p01'),
     de(DE_LOTO['INT-01']), de(DE_LOTO['INT-02']), de(DE_LOTO['INT-03']), tarjetas(de(DE_LOTO['INT-01'])),
-    de(DE_LOTO['INT-05']), de(DE_LOTO['INT-06']), de(DE_LOTO['INT-07']), de(DE_LOTO['INT-08']),
+    de(DE_LOTO['INT-05']), de(DE_LOTO['INT-06']), de(DE_LOTO['INT-07']), de(DE_LOTO['INT-08']), dialogoLoto(de('p09')),
     de('p30'),
   ];
   const [modulo] = curso.modulos;

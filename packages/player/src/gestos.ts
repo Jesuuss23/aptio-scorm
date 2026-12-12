@@ -202,6 +202,8 @@ export function ponerGesto(svg: SVGElement | Element, gesto: Gesto, opciones: Op
         duration: def.vaiven.ms, delay: anterior === null ? 0 : duracion, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out',
       }));
     }
+    // Cancelar una animación rechaza su `finished`; no es un error.
+    for (const x of propias) x.finished?.catch(() => undefined);
     animaciones.set(el, propias);
   }
 }
