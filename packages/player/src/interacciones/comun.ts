@@ -1,5 +1,8 @@
 // Lo común a las 8 interacciones del catálogo cerrado (docs/05-interacciones.md): se usan con dedo, ratón y teclado
 // (todo son botones), anuncian el resultado con aria-live y no dependen solo del color (✓ y ✗ además del tono).
+// HU-1820 · Microinteracciones: el acierto y el error responden con una animación corta (CSS en estilos.ts, sobre las
+// mismas clases que ya marcan el resultado), los contadores laten al cambiar y el resultado cuenta hasta su cifra. Con
+// «reducir movimiento» (del sistema o del panel de accesibilidad) todo queda quieto y la cifra aparece de una vez.
 import { h } from '../dom.ts';
 import { t, type Textos } from '../textos.ts';
 import type { Idioma, ResultadoActividad, Visual } from '../tipos.ts';
@@ -41,6 +44,45 @@ export function visual(v: Visual | undefined, ctx: Pick<ContextoActividad, 'idio
   return h('span', { class: 'ap-visual-texto' }, t(v?.texto, ctx.idioma));
 }
 
+/** HU-1820 · true si el participante pidió reducir el movimiento (en el sistema o en el panel de accesibilidad). */
+export function sinMovimiento(el?: Element | null): boolean {
+  if (el?.closest('.ap-sin-movimiento')) return true;
+  const raiz = (el?.getRootNode() as ShadowRoot | Document | undefined);
+  if (raiz && 'host' in raiz && raiz.host.closest('.ap-sin-movimiento')) return true;
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** HU-1820 · Vuelve a lanzar la animación de una clase (un contador que late, una carta que gira) aunque ya la tenga. */
+export function latir(el: HTMLElement, clase = 'ap-latido'): void {
+  el.classList.remove(clase);
+  void el.offsetWidth;
+  el.classList.add(clase);
+}
+
+/** Milisegundos que tarda la cifra del resultado en contar hasta su valor. */
+export const DURACION_CIFRA_MS = 700;
+
+/**
+ * HU-1820 · Cuenta de 0 a `final` en el texto de `el` (con salida suave). Sin movimiento, sin `requestAnimationFrame`
+ * o fuera de la página, pone el valor final de una vez. Es decorativo: el texto que lee el lector ya dice la cifra.
+ */
+export function contarHasta(el: HTMLElement, final: number, formato: (n: number) => string = String, duracion = DURACION_CIFRA_MS): void {
+  el.textContent = formato(final);
+  if (final <= 0 || typeof requestAnimationFrame !== 'function') return;
+  queueMicrotask(() => {
+    if (!el.isConnected || sinMovimiento(el)) return;
+    const inicio = performance.now();
+    const paso = (ahora: number) => {
+      if (!el.isConnected) return;
+      const x = Math.min(1, (ahora - inicio) / duracion);
+      el.textContent = formato(Math.round(final * (1 - (1 - x) ** 3)));
+      if (x < 1) requestAnimationFrame(paso);
+    };
+    el.textContent = formato(0);
+    requestAnimationFrame(paso);
+  });
+}
+
 /** Cuántos intentos van y si se puede repetir. */
 export function intentos(ctx: ContextoActividad) {
   let hechos = ctx.intentosPrevios ?? 0;
@@ -76,9 +118,13 @@ export const inicioDe = (raiz: Element | null | undefined): HTMLElement | null =
 export function pieResultado(ctx: ContextoActividad, puntaje: number | null, puedeRepetir: boolean, repetir: () => void, enfocarlo = true): HTMLElement {
   const texto = puntaje === null ? ctx.tx.completada : ctx.tx.resultado(puntaje);
   ctx.anunciar(texto);
-  const resultado = h('p', { class: 'ap-resultado-texto', tabindex: -1 }, h('span', { 'aria-hidden': 'true' }, '★ '), texto);
+  const resultado = h('p', { class: 'ap-resultado-texto', tabindex: -1 }, h('span', { class: 'ap-estrella', 'aria-hidden': 'true' }, '★ '), texto);
   if (enfocarlo) enfocar(resultado);
-  return h('div', { class: 'ap-resultado' },
+  // HU-1820 · La cifra grande cuenta hasta el puntaje; es decorativa (aria-hidden): el texto de arriba ya lo dice.
+  const cifra = puntaje === null ? null : h('p', { class: puntaje >= 70 ? 'ap-cifra ap-cifra-alta' : 'ap-cifra', 'aria-hidden': 'true' });
+  if (cifra && puntaje !== null) contarHasta(cifra, puntaje, (n) => `${n} %`);
+  return h('div', { class: puntaje === null ? 'ap-resultado' : 'ap-resultado ap-con-cifra' },
+    cifra,
     resultado,
     puedeRepetir
       ? h('button', {

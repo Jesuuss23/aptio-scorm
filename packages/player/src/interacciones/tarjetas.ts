@@ -1,7 +1,7 @@
 // INT-04 · Tarjetas que se voltean: completada al voltear todas; sin puntaje (siempre formativa).
 import { h, vaciar } from '../dom.ts';
 import type { Visual } from '../tipos.ts';
-import { type Actividad, lista, textoVisual, visual } from './comun.ts';
+import { type Actividad, latir, lista, textoVisual, visual } from './comun.ts';
 
 type Tarjeta = { id: string; frente: Visual; reverso: Visual };
 
@@ -20,6 +20,8 @@ export const tarjetas: Actividad = (datos, ctx) => {
     b.addEventListener('click', () => {
       const volteada = b.getAttribute('aria-pressed') !== 'true';
       pintar(volteada);
+      // HU-1820 · La tarjeta gira al voltearse.
+      latir(b, 'ap-girando');
       vistas.add(x.id);
       if (!fin && vistas.size === todas.length) {
         fin = true;

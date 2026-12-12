@@ -2,7 +2,7 @@
 // voltear la siguiente (sin relojes: cada quien mira el tiempo que necesita).
 import { barajar, h, vaciar } from '../dom.ts';
 import type { Visual } from '../tipos.ts';
-import { type Actividad, intentos, lista, pieResultado, puntajeMemoria, textoVisual, visual } from './comun.ts';
+import { type Actividad, intentos, latir, lista, pieResultado, puntajeMemoria, textoVisual, visual } from './comun.ts';
 
 type Par = { id: string; a: Visual; b: Visual };
 
@@ -62,6 +62,9 @@ export const memoria: Actividad = (datos, ctx) => {
       } else {
         errores++;
         marcador.textContent = ctx.tx.errores(errores);
+        // HU-1820 · Las dos cartas tiemblan y el contador de errores late.
+        for (const j of [x, y]) latir(botones[j]!, 'ap-sacudir');
+        latir(marcador);
         ctx.anunciar(ctx.tx.noPareja);
         if (maximo !== null && errores >= maximo) terminar();
       }

@@ -2323,6 +2323,30 @@ Y el revisor del cliente no ve las publicaciones (403)
 
 Subtareas sugeridas: Backend, Worker, Reproductor, Frontend. Falta: probarlo en Moodle 4.5 y SCORM Cloud (SUP-399).
 
+### HU-1820 · Microinteracciones
+
+Como participante, quiero que la actividad responda con movimiento cuando acierto o fallo, para notar el resultado al instante sin leer todo el texto.
+
+**CP-171 · Respuesta animada que pasa axe**
+
+```gherkin
+Dado la clasificación de LOTO (p10) con aciertos y errores
+Cuando el participante pulsa «Comprobar»
+Entonces las filas acertadas crecen y brillan, las erradas tiemblan, y ninguna animación dura más de 0,6 s
+Y la cifra grande cuenta hasta el mismo puntaje que dice «Resultado: N %», sin que cambie el texto que se anuncia
+Y la actividad respondida pasa axe WCAG 2.2 AA
+```
+
+**CP-172 · Reducir movimiento**
+
+```gherkin
+Dado un participante con «reducir movimiento» en su sistema o en el panel de accesibilidad
+Cuando responde una actividad
+Entonces no corre ninguna animación y la cifra aparece completa de una vez
+```
+
+Subtareas sugeridas: Reproductor.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

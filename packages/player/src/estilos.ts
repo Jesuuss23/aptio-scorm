@@ -277,6 +277,24 @@ button:disabled{cursor:not-allowed}
 @keyframes ap-deslizar{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes ap-zoom{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
 @keyframes ap-rebotar{0%{opacity:0;transform:translateY(-24px)}60%{opacity:1;transform:translateY(6px)}100%{transform:none}}
+/* HU-1820 · Microinteracciones: respuesta animada al acertar o fallar, contadores que laten y la cifra del resultado.
+   Cortas (menos de medio segundo), sin destellos, y quietas con «reducir movimiento» (la regla de abajo y .ap-sin-movimiento). */
+.ap-opcion.ap-correcta,.ap-marca.ap-bien,.ap-acierto,.ap-carta.ap-pareja,.ap-punto.ap-visto{animation:ap-pop .38s cubic-bezier(.3,1.5,.5,1)}
+.ap-opcion.ap-correcta,.ap-carta.ap-pareja{animation:ap-pop .38s cubic-bezier(.3,1.5,.5,1),ap-brillo .6s ease-out}
+.ap-opcion.ap-incorrecta,.ap-marca.ap-mal,.ap-error,.ap-carta.ap-sacudir{animation:ap-sacudir .4s ease-in-out}
+.ap-opcion.ap-elegida{animation:ap-pop .3s ease-out}
+.ap-tarjeta.ap-girando{animation:ap-girar .35s ease-out}
+.ap-latido{animation:ap-latir .35s ease-out}
+.ap-decision .ap-retro>p,.ap-panel-punto>*{animation:ap-deslizar .35s ease-out both}
+.ap-resultado{animation:ap-deslizar .4s ease-out both}
+.ap-cifra{margin:0;font-size:40px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ap-primario)}
+.ap-cifra-alta{color:var(--ap-bien-texto,var(--ap-secundario))}
+.ap-con-cifra .ap-estrella{display:inline-block;animation:ap-latir .5s .5s ease-out both}
+@keyframes ap-pop{0%{transform:scale(.94)}55%{transform:scale(1.05)}100%{transform:none}}
+@keyframes ap-sacudir{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes ap-girar{from{transform:perspective(600px) rotateY(80deg)}to{transform:none}}
+@keyframes ap-latir{0%{transform:none}40%{transform:scale(1.15)}100%{transform:none}}
+@keyframes ap-brillo{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--ap-secundario) 50%,transparent)}to{box-shadow:0 0 0 12px transparent}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* HU-1103 · Patrones de navegación. */
