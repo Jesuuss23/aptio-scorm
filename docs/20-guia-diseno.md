@@ -67,6 +67,10 @@ Con un esqueleto, el reproductor anima al personaje con gestos (reposo con respi
 - Los ojos (`ojos_abiertos`, `ojos_cerrados`) y las `cejas` solo se desplazan un poco: no necesitan punto de giro.
 - La plantilla `plantilla-ana.svg` trae el esqueleto completo; úsala de modelo.
 
+### Catálogo de personajes base (HU-1826, ADR-024)
+
+Aptio trae 4 personajes propios para el cliente que no tiene uno: **Ana** y **Luis** en estilo plano, y **Rosa** y **Mateo** en estilo ilustrado (contorno oscuro y mejillas). Están en `docs/diseno/personaje/catalogo/` y salen de la plantilla de Ana con `node packages/schema/scripts/generar-personajes.mjs`: las mismas capas, bocas y esqueleto, otra piel y otro peinado o tocado, y los colores marcadores del kit. Pasan `validar-personaje.mjs` sin errores ni avisos. Es arte provisional (SUP-407): cuando el equipo gráfico entregue el definitivo, reemplaza la definición de cada uno en el script, con las mismas capas, y vuelve a generarlos.
+
 ### Las 9 bocas
 
 | id | Forma | Sonidos (ejemplo en español) |

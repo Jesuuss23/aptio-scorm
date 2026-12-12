@@ -2594,6 +2594,36 @@ Pruebas de lógica: el esquema del curso acepta el diálogo en una pantalla con 
 
 Subtareas sugeridas: Esquema, Reproductor, Frontend (editor), Backend, IA (ficha de IA-07).
 
+### HU-1826 · Catálogo de personajes (ADR-024)
+
+Como diseñador gráfico, quiero elegir para el kit del cliente uno de los personajes base de Aptio, o subir uno propio que se valide capa por capa, para que todo curso tenga un personaje que hable y haga gestos aunque el cliente no traiga el suyo.
+
+**CP-192 · Elegir un personaje base en el kit**
+
+```gherkin
+Dado el kit de Minera Andina, abierto por el diseñador gráfico
+Entonces «Personajes base» muestra 4 personajes: Ana y Luis (planos) y Rosa y Mateo (ilustrados), con los colores del kit en edición
+Y el grupo pasa axe WCAG 2.2 A/AA sin violaciones
+Cuando cambia el color primario sin guardar
+Entonces los personajes se ven con el color nuevo
+Cuando elige a Rosa
+Entonces queda marcada, el personaje del kit es «Rosa · personaje base» con las 9 bocas y el kit sube de versión sin perder el color que estaba editando
+Y con el teclado se cambia a Mateo
+Y en la API, el personaje base se guarda como copia saneada y cifrada del SVG en los recursos del cliente, pasa la misma revisión de capas y se anima con gestos
+```
+
+**CP-193 · Un personaje propio sin capas obligatorias se rechaza con la lista de lo que falta**
+
+```gherkin
+Dado el kit de Minera Andina
+Cuando el diseñador gráfico sube un SVG sin la cabeza ni las bocas
+Entonces no se guarda y el aviso lista cada capa obligatoria que falta («Falta la capa obligatoria «cabeza»», …)
+```
+
+Pruebas de lógica: los 4 personajes base pasan el validador sin errores ni avisos, están articulados y al día con la plantilla de Ana, y se pintan con los colores del kit (`packages/schema/test/personajes-base.test.ts`); la API con PostgreSQL y el almacenamiento reales (`apps/api/test/personaje.e2e.test.ts`). Flujos: `apps/web/e2e/personajes-base.spec.ts` (CP-192) y `apps/web/e2e/kit.spec.ts` (CP-193).
+
+Subtareas sugeridas: Diseño gráfico (arte definitivo de los 4), Backend, Frontend.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

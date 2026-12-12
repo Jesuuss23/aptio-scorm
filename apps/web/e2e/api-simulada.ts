@@ -31,6 +31,7 @@ import { conservarRetoques } from '@aptio/schema/retoques';
 import { erroresDisparadores, purgarDisparadores } from '@aptio/schema/disparadores';
 import { erroresMarcadores } from '@aptio/schema/marcadores';
 import { aplicarPausas, type PropuestaPausas } from '@aptio/schema/pausas';
+import { PERSONAJES_BASE, personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { aplicarGestos, type CambiosGestos, lineaGestos, personajesDe, type SalidaGestos } from '@aptio/schema/gestos';
 import { ajustesAnimacion, aplicarAnimacion, elementosAnimables, marcasDePantalla, type PantallaAnimable, type SalidaAnimacion } from '@aptio/schema/animacion';
 import { rangoPeriodo } from '../src/vistas/costos-periodo.ts';
@@ -2727,8 +2728,19 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     const personaje = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje$/);
     if (personaje) {
       const actual = kits.get(personaje[1]!)!;
-      const datos = req.postDataJSON() as { recursoId: string; nombre: string; version: number };
-      if (subidas.get(datos.recursoId)?.nombre.includes('boceto')) {
+      const datos = req.postDataJSON() as { recursoId?: string; baseId?: string; nombre: string; version: number };
+      // HU-1826 · Un personaje base del catálogo: completo y articulado.
+      const base = datos.baseId ? personajeBase(datos.baseId) : undefined;
+      if (base) {
+        actual.version = (actual.version as number) + 1;
+        actual.personaje = {
+          recursoId: `00000000-0000-4000-8000-0000000018${String(PERSONAJES_BASE.indexOf(base)).padStart(2, '0')}`, nombre: base.nombre, baseId: base.id,
+          bocasDisponibles: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'X'], bocasFaltantes: [], reemplazos: {}, poses: ['neutral', 'explicando', 'celebrando', 'advirtiendo', 'pensando'],
+          articulado: true, avisos: [], eliminadosAlSanear: [], url: `data:image/svg+xml,${encodeURIComponent(svgPersonajeBase(base.id)!)}`,
+        };
+        return responder(200, actual);
+      }
+      if (subidas.get(datos.recursoId!)?.nombre.includes('boceto')) {
         return responder(422, {
           codigo: 'PERSONAJE_INCOMPLETO', mensaje: 'Al personaje le faltan capas obligatorias. Revísalo con docs/diseno/personaje/validar-personaje.mjs',
           detalles: [{ error: 'Falta la capa obligatoria «cabeza»' }],
@@ -2736,7 +2748,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       }
       actual.version = (actual.version as number) + 1;
       actual.personaje = {
-        recursoId: datos.recursoId, nombre: datos.nombre, bocasDisponibles: ['A', 'B', 'C', 'D', 'E', 'F', 'H', 'X'], bocasFaltantes: ['G'],
+        recursoId: datos.recursoId!, nombre: datos.nombre, bocasDisponibles: ['A', 'B', 'C', 'D', 'E', 'F', 'H', 'X'], bocasFaltantes: ['G'],
         reemplazos: { G: 'B' }, poses: ['neutral', 'explicando'], avisos: ['G falta: se usa la B hasta que se agregue'], eliminadosAlSanear: [],
         url: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#12355B"/></svg>')}`,
       };

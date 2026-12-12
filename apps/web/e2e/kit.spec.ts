@@ -94,7 +94,7 @@ test('CP-023 · al subir el personaje sin la boca G se marca «G falta» y se re
   await expect(page.getByText('Versión 4')).toBeVisible();
 });
 
-test('un personaje sin capas obligatorias muestra qué falta', async ({ page }) => {
+test('CP-193 · un personaje propio sin capas obligatorias muestra qué falta', async ({ page }) => {
   await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
   await page.goto(`/clientes/${CLIENTE_ID}`);
   const personaje = page.getByRole('group', { name: 'Personaje' });
