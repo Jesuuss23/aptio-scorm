@@ -29,6 +29,7 @@ import { crearPropuestas } from './propuesta.js';
 import { crearCorrecciones } from './alineacion.js';
 import { crearPatrones } from './patron.js';
 import { crearPausas } from './pausas.js';
+import { crearAnimacion } from './animacion.js';
 import { crearTraductor } from './traducir.js';
 import { controlCalidad, crearRevisorCalidad } from './calidad.js';
 import { TAREA_CALIDAD } from '@aptio/schema/calidad';
@@ -37,6 +38,7 @@ import { TAREA_PROPUESTA } from '@aptio/schema/propuesta';
 import { TAREA_CORRECCION } from '@aptio/schema/alineacion';
 import { TAREA_PATRON } from '@aptio/schema/navegacion';
 import { TAREA_PAUSAS } from '@aptio/schema/pausas';
+import { TAREA_ANIMACION, TIPO_ANIMACION } from '@aptio/schema/animacion';
 import { EJECUTORES } from './etapas/index.js';
 import { crearEtapaIlustraciones } from './etapas/ilustraciones.js';
 import { crearEtapaVoz } from './etapas/voz.js';
@@ -98,6 +100,8 @@ const corregir = crearCorrecciones({ bd: prisma, redis, proveedor: proveedorDesd
 const proponerPatron = crearPatrones({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 // Las pausas del video propuestas desde la transcripción (HU-0903, IA-09 v2).
 const proponerPausas = crearPausas({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
+// La animación con intención de una pantalla (HU-1819, IA-22).
+const proponerAnimacion = crearAnimacion({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 const traducir = crearTraductor({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 // El control de calidad (HU-0505): reglas e IA-12 por lotes, con «✦ Revisar con IA» y en la etapa 10.
 const revisarCalidad = crearRevisorCalidad({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
@@ -121,6 +125,7 @@ const despachar = (trabajo: TrabajoEnCola) => {
   if (trabajo.data.tarea === TAREA_CORRECCION && trabajo.data.propuesta) return corregir(trabajo);
   if (trabajo.data.tarea === TAREA_PATRON && trabajo.data.propuesta) return proponerPatron(trabajo);
   if (trabajo.data.tarea === TAREA_PAUSAS && trabajo.data.propuesta?.tipo === 'pausas-video') return proponerPausas(trabajo);
+  if (trabajo.data.tarea === TAREA_ANIMACION && trabajo.data.propuesta?.tipo === TIPO_ANIMACION) return proponerAnimacion(trabajo);
   if (trabajo.data.tarea === TAREA_TRADUCIR && trabajo.data.traduccion) return traducir(trabajo);
   if (trabajo.data.tarea === TAREA_CALIDAD && trabajo.data.calidad) return revisarCalidad(trabajo);
   return procesar(trabajo);

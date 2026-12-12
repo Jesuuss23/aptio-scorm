@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.18 · 12 de diciembre de 2026**
+**Versión 1.19 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -743,6 +743,7 @@ La posición se guarda en proporción al ancho de la pantalla, así que se ve en
 - **▶ Reproducir** (o la barra espaciadora) reproduce la pantalla con la voz; **❚❚ Pausa** la detiene, y **■** vuelve al inicio y muestra todo para seguir editando. El reloj dice dónde estás y cuánto dura la pantalla.
 - Con **−**, **Ajustar** y **+** cambias el zoom. La marca «Termina la voz → se habilita Siguiente» muestra cuándo el participante puede avanzar. **Ocultar** pliega la línea de tiempo.
 - **✦ Sincronizar con la voz** propone que cada elemento aparezca cuando Ana lo nombra: el título y el personaje entran al inicio, y los demás se pegan a la primera palabra suya que Ana dice. Lo que Ana no nombra conserva su tiempo. La propuesta aparece en una franja y las barras muestran dónde quedarían; **Aplicar** la guarda y **Descartar** la quita sin guardar. Si no te convence, **↶ Deshacer** (o Ctrl+Z) la deshace entera.
+- **✦ Animar con intención** le pide a la IA que piense el movimiento de la pantalla: qué entra primero, con qué palabra de Ana aparece cada elemento, cuál se resalta cuando Ana lo nombra (como mucho tres) y cómo entra la pantalla (fundido, deslizar o zoom). Necesita la voz de la pantalla ya generada. Mientras la IA trabaja el botón dice «Animando…»; luego la propuesta aparece en una franja con cada elemento y su motivo, las barras muestran dónde quedarían y una ★ marca cuándo se resalta cada uno. **Aplicar** la guarda sin tocar el tamaño, el color ni la posición, y **Descartar** la quita. Ctrl+Z vuelve los tiempos de antes. El elemento resaltado se ve con un aro del color de acento durante un instante; con «reducir movimiento» el aro aparece quieto. Cada pedido tiene un costo de IA, que se ve en Rentabilidad.
 - **Si cambias la narración**, los elementos pegados a una palabra la siguen aunque se mueva, y cuando se regenera la voz aparecen justo cuando Ana la dice. Si borraste esa palabra, el elemento se queda en su segundo y su barra muestra **⚠ revisar tiempo**; la misma observación aparece en Revisión. Desaparece cuando mueves ese elemento o lo vuelves a pegar a una palabra.
 Cada cambio se guarda solo y se puede deshacer. La vista previa y el paquete muestran los elementos en los mismos segundos.
 
@@ -1971,6 +1972,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.19 | 12-12-2026 | «✦ Animar con intención» en la línea de tiempo: la IA propone qué entra primero, qué se resalta cuando Ana lo nombra y la transición (15, HU-1819). |
 | 1.18 | 12-12-2026 | Las pantallas de portada, contenido y cierre se ven por capas, con fondo y formas que entran con movimiento suave; con «reducir movimiento» quedan quietas (16.5, HU-1817). |
 | 1.17 | 12-12-2026 | Las actividades responden con una animación al acertar o fallar y el resultado cuenta hasta su cifra; con «reducir movimiento» quedan quietas (16.5, HU-1820). |
 | 1.16 | 12-12-2026 | SCORM dinámico: se sube una vez al LMS y cada corrección exportada se ve sin volver a subirlo; desactivarlo y volver a activarlo (16.8, HU-1815). |

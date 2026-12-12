@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aulaseducativas.local/esquemas/ia/IA-22.json",
+  "title": "IA-22 · Animación con intención (salida, v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pantallaId",
+    "transicion",
+    "resumen",
+    "elementos"
+  ],
+  "properties": {
+    "pantallaId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "transicion": {
+      "description": "Cómo entra la pantalla al llegar a ella.",
+      "enum": [
+        "ninguna",
+        "fundido",
+        "deslizar",
+        "zoom"
+      ]
+    },
+    "resumen": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "En una o dos frases, la intención de la animación para el diseñador."
+    },
+    "elementos": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "elementoId",
+          "orden",
+          "entrada",
+          "aparece",
+          "resaltar",
+          "motivo"
+        ],
+        "properties": {
+          "elementoId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "orden": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "entrada": {
+            "enum": [
+              "aparecer",
+              "deslizar",
+              "zoom",
+              "rebotar",
+              "ninguna"
+            ]
+          },
+          "aparece": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "indice",
+              "palabra"
+            ],
+            "properties": {
+              "indice": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "palabra": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            "description": "La palabra de la narración con la que aparece (índice y cómo se escribe), o null para que entre al empezar la pantalla."
+          },
+          "resaltar": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "indice",
+              "palabra"
+            ],
+            "properties": {
+              "indice": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "palabra": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            "description": "La palabra con la que se resalta un instante porque la voz lo nombra, o null. Como mucho 3 por pantalla."
+          },
+          "motivo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      }
+    }
+  }
+}

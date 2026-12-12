@@ -30,7 +30,8 @@ import { elementoRevisarTiempo, marcasPalabra, ORIGEN_REVISAR_TIEMPO, sincroniza
 import { type PiezaKit, posicionSoltada } from '@aptio/schema/biblioteca';
 import { type CursoDoc, type PantallaDoc, pantallasDe } from '@aptio/schema/revision';
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, type Curso, EDITAN_PANTALLAS, ErrorApi, type Kit, type Recurso, type Rol } from '../api';
+import { api, type Curso, EDITAN_PANTALLAS, ErrorApi, type Kit, type Propuesta, type Recurso, type Rol } from '../api';
+import type { EstadoTrabajo } from '@aptio/schema/generacion';
 import { navegar } from '../ruta';
 import {
   ajusteCon, cambioDesplazamiento, controlesDe, desplazado, escalaSiguiente, FLECHAS, nombreElemento, PASO_FLECHA, pxAPorcentaje, seRetoca,
@@ -39,7 +40,7 @@ import {
 import { type CambioTexto, edicionDe, esEditable } from './edicion-texto';
 import { capasDe, extraNuevo, nombreExtra, type PantallaConExtras, sinExtra, TIPOS_EXTRA, type TipoExtra } from './extras';
 import { cambioHacia, conFoto, type Foto, fotoDe, type Historial, HISTORIAL_VACIO, mover as moverHistorial, registrar } from './historial';
-import { LineaTiempo } from './LineaTiempo';
+import { type AnimacionVista, LineaTiempo } from './LineaTiempo';
 import { type CambioTiempo, tramosBoca, tramosSubtitulos } from './linea-tiempo';
 import { altPorRevisar, ANCHO_IMAGEN, extraImagen, motivoImagen } from './imagenes';
 import { PanelImagenes } from './panel-imagenes';
@@ -55,6 +56,13 @@ import './fuentes-kit';
 
 const NOMBRE_ESTADO: Record<string, string> = { borrador: 'Borrador', 'propuesta-ia': 'Propuesta de la IA', aprobado: 'Aprobada' };
 const mensajeDe = (e: unknown, otro: string) => (e instanceof ErrorApi ? e.message : otro);
+/** HU-1819 · Cada cuánto se pregunta por el trabajo de la IA y hasta cuándo se espera. */
+const CADA_MS = 1500;
+const LIMITE_MS = 120_000;
+const NOMBRE_ENTRADA: Record<string, string> = { aparecer: 'aparece', deslizar: 'se desliza', zoom: 'con zoom', rebotar: 'rebota', ninguna: 'sin movimiento' };
+const TERMINADOS: EstadoTrabajo[] = ['ERROR', 'CANCELADO'];
+/** HU-1819 · La animación propuesta que espera aplicarse en la pantalla, si hay una. */
+const animacionDe = (l: Propuesta[], pantallaId: string) => l.find((x) => x.tipo === 'animacion' && x.estado === 'PENDIENTE' && x.pantallaId === pantallaId) ?? null;
 
 /** Estilos del lienzo editable: van dentro del reproductor, que dibuja en su propia sombra. */
 const ESTILOS_EDICION = `
@@ -126,6 +134,9 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   // HU-0608 PR 2 · La propuesta de «Sincronizar con la voz» (de una pantalla) y los elementos con «Revisar tiempo».
   const [sincro, setSincro] = useState<{ pantallaId: string; tiempos: Record<string, TiempoSincronizado>; encontrados: number; total: number } | null>(null);
   const [revisar, setRevisar] = useState<Set<string>>(new Set());
+  // HU-1819 · La animación propuesta por la IA (IA-22) que espera aplicarse, y el pedido mientras la IA trabaja.
+  const [animacionIa, setAnimacionIa] = useState<Propuesta | null>(null);
+  const [pedidoAnimacion, setPedidoAnimacion] = useState<{ trabajoId: string; pantallaId: string; desde: number } | null>(null);
   const reproductor = useRef<Reproductor | null>(null);
   const lienzo = useRef<HTMLDivElement>(null);
   /** Texto que recupera el foco cuando el lienzo se redibuja tras guardar con Enter (teclado). */
@@ -175,6 +186,36 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   }, [curso, pendientes]);
   const pantallas = documento ? pantallasDe(documento) : [];
   const actual = pantallas.find((p) => p.id === pantallaId) ?? pantallas[0];
+
+  // HU-1819 · La animación propuesta vigente de la pantalla, al abrirla y al terminar el trabajo de la IA.
+  const cursoId = curso?.id;
+  const pantallaActualId = actual?.id;
+  useEffect(() => {
+    if (!cursoId || !pantallaActualId || !editan) return;
+    let vigente = true;
+    api.propuestas(cursoId).then((l) => { if (vigente) setAnimacionIa(animacionDe(l, pantallaActualId)); }, () => undefined);
+    return () => { vigente = false; };
+  }, [cursoId, pantallaActualId, editan]);
+  useEffect(() => {
+    if (!pedidoAnimacion || !cursoId) return;
+    const t = setTimeout(async () => {
+      try {
+        const trabajo = await api.trabajo(pedidoAnimacion.trabajoId);
+        if (trabajo.estado === 'COMPLETADO') {
+          setPedidoAnimacion(null);
+          setAviso('La IA propuso la animación: revísala en la línea de tiempo y aplícala si te sirve.');
+          setAnimacionIa(animacionDe(await api.propuestas(cursoId).catch(() => [] as Propuesta[]), pedidoAnimacion.pantallaId));
+        } else if (TERMINADOS.includes(trabajo.estado) || Date.now() - pedidoAnimacion.desde > LIMITE_MS) {
+          setPedidoAnimacion(null);
+          setAviso('');
+          setError(trabajo.estado === 'ERROR' ? 'La IA no pudo proponer la animación. Intenta de nuevo.' : 'La propuesta tarda más de lo normal; vuelve a pedirla más tarde.');
+        } else setPedidoAnimacion((x) => (x ? { ...x } : x));
+      } catch {
+        setPedidoAnimacion((x) => (x ? { ...x } : x));
+      }
+    }, CADA_MS);
+    return () => clearTimeout(t);
+  }, [pedidoAnimacion, cursoId]);
 
   /** Si otra persona guardó antes (409), se trae la última versión y el historial se vacía: sus fotos ya no valen. */
   const fallo = async (e: unknown, otro: string) => {
@@ -628,17 +669,71 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   const opcionesPantalla = pantallas.flatMap((p, i) => (p.id === actual.id ? [] : [{ id: p.id, nombre: `${i + 1}. ${p.titulo.es ?? p.titulo.en ?? p.id}` }]));
   const tiempos = new Map(tiemposDe(actual as unknown as Pantalla).map((x) => [x.id, x]));
   const propuesta = sincro?.pantallaId === actual.id ? sincro : null;
+  const animacionVigente = animacionIa?.pantallaId === actual.id && animacionIa.animacion ? animacionIa : null;
   const barras = capas.map((c) => {
     const t = tiempos.get(c.id);
-    const nuevo = propuesta?.tiempos[c.id];
+    const ia = animacionVigente?.animacion!.ajustes[c.id];
+    const nuevo = propuesta?.tiempos[c.id] ?? (ia ? { retardoS: ia.retardoS } : undefined);
     const largoBarra = t?.finS != null ? t.finS - t.inicioS : null;
     // Con la propuesta a la vista, la barra se ve donde quedaría (la salida se corre con la entrada, como al arrastrar).
     const inicioS = nuevo ? nuevo.retardoS : (t?.inicioS ?? 0);
     return {
       id: c.id, nombre: c.nombre, inicioS, finS: nuevo && largoBarra !== null ? Math.round((inicioS + largoBarra) * 100) / 100 : (t?.finS ?? null), oculto: c.oculto,
       revisar: revisar.has(`${actual.id}:${c.id}`), propuesta: Boolean(nuevo),
+      resaltarS: animacionVigente ? ia?.resaltarS : (actual as PantallaConAjustes).ajustes?.[c.id]?.resaltarS,
     };
   });
+  // HU-1819 · La propuesta en palabras, en el orden en que aparecen los elementos.
+  const nombreCapa = (id: string) => capas.find((c) => c.id === id)?.nombre ?? id;
+  const animacionVista: AnimacionVista | null = animacionVigente ? {
+    resumen: animacionVigente.descripcion,
+    transicion: animacionVigente.animacion!.transicion,
+    filas: [...animacionVigente.animacion!.elementos].sort((a, b) => a.orden - b.orden).map((e) => ({
+      id: e.elementoId,
+      texto: `${nombreCapa(e.elementoId)}: ${e.aparece ? `entra con «${e.aparece.palabra}»` : 'entra al inicio'}${e.resaltar ? `, ★ se resalta con «${e.resaltar.palabra}»` : ''} · ${NOMBRE_ENTRADA[e.entrada] ?? e.entrada}`,
+      motivo: e.motivo,
+    })),
+  } : null;
+  /** HU-1819 · «✦ Animar con intención»: encola IA-22; la propuesta llega a la franja cuando termina. */
+  const animar = async () => {
+    detenerTiempo();
+    setError('');
+    try {
+      const t = await api.pedirAnimacion(curso.id, actual.id);
+      setAnimacionIa(null);
+      setPedidoAnimacion({ trabajoId: t.id, pantallaId: actual.id, desde: Date.now() });
+      setAviso('La IA está leyendo la narración para animar la pantalla…');
+    } catch (e) {
+      setError(mensajeDe(e, 'No se pudo pedir la animación'));
+    }
+  };
+  /** Aplica la animación propuesta en un cambio: queda en el historial y Ctrl+Z vuelve los tiempos de antes. */
+  const aplicarAnimacionIa = async () => {
+    if (!animacionVigente || !(await guardarPendientes())) return;
+    setError('');
+    setAviso('');
+    setOcupado(true);
+    try {
+      const antes = fotoDe(actual);
+      const r = await api.aplicarPropuesta(animacionVigente.id);
+      await recargar();
+      ponerHistorial(registrar(historialRef.current, { pantallaId: actual.id, foto: antes }));
+      setAnimacionIa(null);
+      setAviso(`Animación aplicada · revisa con ▶ Reproducir.${r.observaciones?.length ? ` ${r.observaciones.join(' ')}` : ''}`);
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 409) {
+        setAnimacionIa(null);
+        setError('La pantalla cambió desde que se calculó la animación: vuelve a pedirla.');
+      } else setError(mensajeDe(e, 'No se pudo aplicar la animación'));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const descartarAnimacionIa = async () => {
+    if (!animacionVigente) return;
+    setAnimacionIa(null);
+    await api.descartarPropuesta(animacionVigente.id).catch(() => undefined);
+  };
   const duracion = duracionDe(actual as unknown as Pantalla, 'es');
   const cambiarTiempo = (id: string, c: CambioTiempo) => {
     const previo = (actual as PantallaConAjustes).ajustes?.[id];
@@ -883,7 +978,9 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
           alIr={irTiempo} alReproducir={reproducirTiempo} alPausar={pausarTiempo} alDetener={detenerTiempo} alCambiar={cambiarTiempo}
           alElegir={elegirCapa} alAlternarOculto={alternarOculto} alOcultar={() => { detenerTiempo(); setConLinea(false); }}
           sincronizacion={propuesta ? { encontrados: propuesta.encontrados, total: propuesta.total } : null}
-          alSincronizar={sincronizar} alAplicarSincronizacion={() => void aplicarSincronizacion()} alDescartarSincronizacion={() => setSincro(null)} />
+          alSincronizar={sincronizar} alAplicarSincronizacion={() => void aplicarSincronizacion()} alDescartarSincronizacion={() => setSincro(null)}
+          animacion={animacionVista} animando={pedidoAnimacion?.pantallaId === actual.id}
+          alAnimar={editan ? () => void animar() : undefined} alAplicarAnimacion={() => void aplicarAnimacionIa()} alDescartarAnimacion={() => void descartarAnimacionIa()} />
       ) : (
         <section className="tarjeta linea-tiempo linea-tiempo-plegada" aria-label="Línea de tiempo">
           <b>Línea de tiempo</b>

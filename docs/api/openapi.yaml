@@ -5722,6 +5722,11 @@ paths:
         del cliente del mismo recurso, ya transcrito (HU-0305). Sin ella, 422 SIN_TRANSCRIPCION («Transcribe el video en
         Material del cliente»). La propuesta trae en `pausas` los cambios de tema, los marcadores propuestos (al menos uno
         por cambio de tema, ninguno en mitad de una frase) y las observaciones. Piden los editores de pantallas.
+        HU-1819 · `animacion` es de una pantalla con voz en español (`pantallaId` obligatorio, 422 PANTALLA_REQUERIDA; 422
+        SIN_VOZ si la pantalla no tiene narración generada) y encola IA-22 v1 en la cola ia con los elementos de la
+        pantalla y la narración con las palabras numeradas. La propuesta trae en `animacion` el orden, la entrada, la
+        palabra con que aparece y la palabra con que se resalta cada elemento, la transición y los ajustes que resultan,
+        con los segundos tomados de las marcas de la voz. Piden los editores de pantallas.
       parameters:
       - name: cursoId
         in: path
@@ -5815,7 +5820,12 @@ paths:
         elegidos se suman a los marcadores del video sin reemplazar ninguno, con ids nuevos y marcados como de la IA sin
         revisar; uno a menos de 2 s de otro del mismo tipo se omite y lo dice `observaciones`. Vence como las de pantalla
         (409 PROPUESTA_VENCIDA si la pantalla cambió); versión nueva con motivo «propuesta», la pantalla vuelve a borrador
-        y la respuesta trae `agregados`. Se deshace mandando la lista anterior de marcadores con `motivo: deshacer`.'
+        y la respuesta trae `agregados`. Se deshace mandando la lista anterior de marcadores con `motivo: deshacer`.
+        HU-1819 · Una propuesta `animacion` vence como las de pantalla (409 PROPUESTA_VENCIDA si la pantalla cambió). Al
+        aplicarla cambian, en el ajuste de cada elemento propuesto, `animacion`, `retardoS`, `anclaPalabra`, `resaltarS` y
+        `resaltarPalabra` (lo demás del ajuste se conserva; una salida que quedaría antes de la entrada se quita) y la
+        `transicion` de la pantalla. Es un retoque de diseño: el estado de la pantalla no cambia. Versión nueva con motivo
+        «propuesta»; un elemento que ya no está se omite y lo dice `observaciones`.'
       parameters:
       - name: propuestaId
         in: path
@@ -15795,6 +15805,15 @@ components:
         anclaPalabra:
           type: integer
           minimum: 0
+        resaltarS:
+          type: number
+          minimum: 0
+          maximum: 600
+          description: HU-1819 · Segundo en que el elemento se resalta un instante (cuando la narración lo nombra)
+        resaltarPalabra:
+          type: integer
+          minimum: 0
+          description: HU-1819 · Palabra de la narración con la que se resalta; sigue a su palabra como `anclaPalabra`
         oculto:
           type: boolean
     PantallaCambio:
@@ -15961,6 +15980,7 @@ components:
           - patron
           - pausas-video
           - kit-extraer
+          - animacion
         pantallaId:
           type: string
         pedido:
@@ -16100,6 +16120,8 @@ components:
           $ref: '#/components/schemas/PatronPropuesto'
         pausas:
           $ref: '#/components/schemas/PausasPropuestas'
+        animacion:
+          $ref: '#/components/schemas/AnimacionPropuesta'
         versionBase:
           type: integer
         estado:
@@ -16128,6 +16150,84 @@ components:
             type: string
           description: HU-0903 · Con `pausas-video`, los ids de los marcadores propuestos que se aplican (al menos uno); los
             demás quedan descartados
+    AnimacionPropuesta:
+      type: object
+      description: HU-1819 · La animación propuesta por IA-22 v1 (ya validada con `erroresAnimacion`) y los ajustes que
+        resultan, con los segundos tomados de las marcas de palabra de la voz en español.
+      required:
+      - transicion
+      - elementos
+      - ajustes
+      properties:
+        transicion:
+          type: string
+          enum:
+          - ninguna
+          - fundido
+          - deslizar
+          - zoom
+        elementos:
+          type: array
+          items:
+            type: object
+            required:
+            - elementoId
+            - orden
+            - entrada
+            - aparece
+            - resaltar
+            - motivo
+            properties:
+              elementoId:
+                type: string
+              orden:
+                type: integer
+              entrada:
+                type: string
+                enum:
+                - aparecer
+                - deslizar
+                - zoom
+                - rebotar
+                - ninguna
+              aparece:
+                $ref: '#/components/schemas/PalabraElegida'
+              resaltar:
+                $ref: '#/components/schemas/PalabraElegida'
+              motivo:
+                type: string
+        ajustes:
+          type: object
+          description: Por id de elemento, lo que cambia en su ajuste al aplicar
+          additionalProperties:
+            type: object
+            required:
+            - animacion
+            - retardoS
+            properties:
+              animacion:
+                type: string
+              retardoS:
+                type: number
+              anclaPalabra:
+                type: integer
+              resaltarS:
+                type: number
+              resaltarPalabra:
+                type: integer
+    PalabraElegida:
+      type: object
+      nullable: true
+      description: HU-1819 · Una palabra de la narración en español (índice desde 0); null si no hay
+      required:
+      - indice
+      - palabra
+      properties:
+        indice:
+          type: integer
+          minimum: 0
+        palabra:
+          type: string
     PausasPropuestas:
       type: object
       description: HU-0903 · Las pausas propuestas desde la transcripción (salida de IA-09 v2, ya validada con

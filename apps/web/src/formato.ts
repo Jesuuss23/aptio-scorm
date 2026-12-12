@@ -81,7 +81,7 @@ export const NOMBRE_TAREA: Record<string, string> = {
   'IA-06': 'Sugerir interacción', 'IA-07': 'Datos de interacción', 'IA-08': 'Banco de preguntas', 'IA-09': 'Pausas de video',
   'IA-10': 'Traducción', 'IA-11': 'Prompt de imagen', 'IA-12': 'Revisión de calidad', 'IA-13': 'Acta de omitidos',
   'IA-14': 'Patrón de navegación', 'IA-15': 'Componer pantalla', 'IA-16': 'Propuesta de retoque', 'IA-17': 'Corrección de alineación',
-  'IA-18': 'Extracción de kit', VOZ: 'Narración', MUESTRA_VOZ: 'Muestra de voz', TRANSCRIPCION: 'Transcripción',
+  'IA-18': 'Extracción de kit', 'IA-22': 'Animación con intención', VOZ: 'Narración', MUESTRA_VOZ: 'Muestra de voz', TRANSCRIPCION: 'Transcripción',
 };
 
 /** HU-1303 · Montos en soles como en el prototipo: S/ 3,641 (o con decimales: S/ 26.25). */

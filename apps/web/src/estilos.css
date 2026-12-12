@@ -2116,6 +2116,13 @@ ul.fila-chips {
   position: absolute; top: 1px; z-index: 2; transform: translateX(-50%); color: var(--color-naranja-texto);
   font-size: var(--texto-sm); line-height: 1; cursor: default;
 }
+/* HU-1819 · Animación con intención: ★ donde se resalta el elemento, y la lista de lo propuesto en la franja. */
+.lt-resalte {
+  position: absolute; top: 50%; z-index: 2; transform: translate(-50%, -50%); color: var(--color-naranja-texto);
+  font-size: var(--texto-sm); line-height: 1; pointer-events: none;
+}
+.lt-animacion { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 2px; font-size: var(--texto-sm); }
+.lt-animacion .sec { font-size: var(--texto-xs); }
 
 /* HU-0901 · Video interactivo (PNT-10): video grande con su línea de marcadores y, a la derecha, el panel. */
 .video-selector { max-width: 420px; margin-bottom: 16px; }

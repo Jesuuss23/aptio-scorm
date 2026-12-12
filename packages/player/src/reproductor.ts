@@ -32,7 +32,7 @@ import { type Cue, cueEn, leerVtt } from './subtitulos.ts';
 import { type EstadoSeguimiento, seguimiento } from './seguimiento.ts';
 import { ESTILOS } from './estilos.ts';
 import { estadoReanudado, type Reanudacion } from './reanudacion.ts';
-import { activoEn, duracionDe, tiemposDe, ultimoCambio } from './tiempos.ts';
+import { activoEn, DURACION_RESALTE_S, duracionDe, resaltadoEn, resaltesDe, tiemposDe, ultimoCambio } from './tiempos.ts';
 import { cumplidos, elementosConDisparador, ultimoSegundo, visibilidad } from './disparadores.ts';
 import { t, textos } from './textos.ts';
 import { videoInteractivo } from './video.ts';
@@ -519,6 +519,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     const p = pantallas[actual]?.pantalla;
     if (!p) return;
     for (const x of tiemposDe(p)) if (todos || x.definido) elementoDe(x.id)?.classList.toggle('ap-fuera', !activoEn(x, s));
+    // HU-1819 · El elemento se resalta un instante cuando la voz lo nombra.
+    for (const r of resaltesDe(p)) elementoDe(r.id)?.classList.toggle('ap-resaltado', resaltadoEn(r, s));
   };
   /** El segundo de la pantalla: el del audio si está sonando o ya sonó; si no, desde que se mostró. */
   /** El audio manda solo si de verdad suena (o ya sonó): si no carga, el reloj sigue igual. */
@@ -532,8 +534,9 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     if (!vivo || opciones.sinTiempos || fijo !== null || !p) return;
     const tiempos = tiemposDe(p);
     const conDisparadores = Boolean(p.disparadores?.length) && !enMapa;
-    if (!tiempos.some((x) => x.definido) && !conDisparadores) return;
-    const hasta = Math.max(ultimoCambio(tiempos), conDisparadores ? ultimoSegundo(p.disparadores) : 0);
+    const resaltes = resaltesDe(p);
+    if (!tiempos.some((x) => x.definido) && !conDisparadores && !resaltes.length) return;
+    const hasta = Math.max(ultimoCambio(tiempos), conDisparadores ? ultimoSegundo(p.disparadores) : 0, ...resaltes.map((r) => r.s + DURACION_RESALTE_S));
     const paso = () => {
       if (!vivo || fijo !== null) return;
       const s = relojS();
@@ -748,6 +751,17 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     if (enfocar) escena.querySelector<HTMLElement>('.ap-mapa-titulo')?.focus();
   }
 
+  /**
+   * HU-1819 · La transición de la pantalla al llegar a ella (fundido, deslizar o zoom), cada vez que se llega. En el editor
+   * no corre; «reducir movimiento» la quita con la regla de los estilos.
+   */
+  function transicionar(el: HTMLElement, p: Pantalla) {
+    for (const c of [...el.classList]) if (c.startsWith('ap-trans-')) el.classList.remove(c);
+    if (!p.transicion || p.transicion === 'ninguna' || opciones.sinTiempos) return;
+    void el.offsetWidth;
+    el.classList.add(`ap-trans-${p.transicion}`);
+  }
+
   function irA(destino: number, enfocar: boolean, desdeMapa = false): boolean {
     if (!vivo || (destino === actual && !(enMapa && desdeMapa)) || motivoBloqueo(pantallas, avance(), modo, destino) !== null) {
       if (destino === actual) refrescar();
@@ -757,7 +771,9 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     actual = destino;
     maxima = Math.max(maxima, destino);
     vistas.add(pantallas[destino]!.pantalla.id);
-    vaciar(escena, pantallaDe(destino));
+    const el = pantallaDe(destino);
+    vaciar(escena, el);
+    transicionar(el, pantallas[destino]!.pantalla);
     cargarNarracion();
     empezarReloj();
     refrescar();

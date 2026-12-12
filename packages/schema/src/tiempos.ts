@@ -169,7 +169,7 @@ export const mensajeRevisarTiempo = (id: string) => `Revisar tiempo: la palabra 
 /** El id del elemento de una observación «Revisar tiempo». */
 export const elementoRevisarTiempo = (mensaje: string) => /^Revisar tiempo: .*\(([^()]+)\)\.$/.exec(mensaje)?.[1];
 
-type AjusteTiempo = { retardoS?: number; anclaPalabra?: number };
+type AjusteTiempo = { retardoS?: number; anclaPalabra?: number; resaltarS?: number; resaltarPalabra?: number };
 
 /**
  * RN-06-8 · La narración cambió de `textoViejo` a `textoNuevo`: cada elemento anclado pasa a la misma palabra en el
@@ -179,12 +179,24 @@ type AjusteTiempo = { retardoS?: number; anclaPalabra?: number };
 export function reanclarAjustes(ajustes: Record<string, AjusteTiempo | undefined> | undefined, textoViejo: string, textoNuevo: string): string[] {
   const perdidos: string[] = [];
   for (const [id, a] of Object.entries(ajustes ?? {})) {
-    if (typeof a?.anclaPalabra !== 'number') continue;
-    const nuevo = reanclar(textoViejo, textoNuevo, a.anclaPalabra);
-    if (nuevo === undefined) {
-      delete a.anclaPalabra;
-      perdidos.push(id);
-    } else a.anclaPalabra = nuevo;
+    if (!a) continue;
+    let perdido = false;
+    if (typeof a.anclaPalabra === 'number') {
+      const nuevo = reanclar(textoViejo, textoNuevo, a.anclaPalabra);
+      if (nuevo === undefined) {
+        delete a.anclaPalabra;
+        perdido = true;
+      } else a.anclaPalabra = nuevo;
+    }
+    // HU-1819 · El resalte sigue a su palabra igual que la entrada.
+    if (typeof a.resaltarPalabra === 'number') {
+      const nuevo = reanclar(textoViejo, textoNuevo, a.resaltarPalabra);
+      if (nuevo === undefined) {
+        delete a.resaltarPalabra;
+        perdido = true;
+      } else a.resaltarPalabra = nuevo;
+    }
+    if (perdido) perdidos.push(id);
   }
   return perdidos;
 }
@@ -196,12 +208,23 @@ export function reanclarAjustes(ajustes: Record<string, AjusteTiempo | undefined
 export function recalcularAnclas(ajustes: Record<string, AjusteTiempo | undefined> | undefined, marcas: MarcaPalabra[]): string[] {
   const perdidos: string[] = [];
   for (const [id, a] of Object.entries(ajustes ?? {})) {
-    if (typeof a?.anclaPalabra !== 'number') continue;
-    const s = retardoDeAncla(marcas, a.anclaPalabra);
-    if (s === undefined) {
-      delete a.anclaPalabra;
-      perdidos.push(id);
-    } else a.retardoS = s;
+    if (!a) continue;
+    let perdido = false;
+    if (typeof a.anclaPalabra === 'number') {
+      const s = retardoDeAncla(marcas, a.anclaPalabra);
+      if (s === undefined) {
+        delete a.anclaPalabra;
+        perdido = true;
+      } else a.retardoS = s;
+    }
+    if (typeof a.resaltarPalabra === 'number') {
+      const s = retardoDeAncla(marcas, a.resaltarPalabra);
+      if (s === undefined) {
+        delete a.resaltarPalabra;
+        perdido = true;
+      } else a.resaltarS = s;
+    }
+    if (perdido) perdidos.push(id);
   }
   return perdidos;
 }

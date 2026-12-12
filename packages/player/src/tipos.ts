@@ -53,6 +53,8 @@ export interface Pantalla {
   extras?: ElementoExtra[];
   /** HU-0610 · Disparadores simples: cuando llega un segundo o termina la voz, mostrar, ocultar o ir a otra pantalla. */
   disparadores?: Disparador[];
+  /** HU-1819 · Cómo entra la pantalla al llegar a ella. Sin valor, la entrada de siempre. */
+  transicion?: 'ninguna' | 'fundido' | 'deslizar' | 'zoom';
 }
 
 /** HU-0610 · Un disparador simple (curso-v0 `disparador`). */
@@ -89,6 +91,9 @@ export interface AjusteElemento {
   retardoS?: number;
   finS?: number;
   anclaPalabra?: number;
+  /** HU-1819 · Segundo en que se resalta un instante, porque la narración lo nombra (y la palabra con que se ancla). */
+  resaltarS?: number;
+  resaltarPalabra?: number;
   oculto?: boolean;
   desplazamiento?: { x: number; y: number; dispositivo?: 'todos' | 'escritorio' | 'celular' };
 }
