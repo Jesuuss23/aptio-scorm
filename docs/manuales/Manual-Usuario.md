@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.24 · 12 de diciembre de 2026**
+**Versión 1.25 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1109,7 +1109,7 @@ Ten en cuenta:
 
 ### 16.9 Video narrado
 
-**Qué es.** Un video MP4 del curso: cada pantalla aparece en orden, con su narración y sus subtítulos, un acercamiento suave y un fundido entre una y otra.
+**Qué es.** Un video MP4 del curso: cada pantalla aparece en orden y en movimiento, como en la vista previa (el personaje habla y hace sus gestos, y los elementos entran en su momento), con su narración, sus subtítulos y un fundido entre una y otra.
 
 **Por qué.** Hay clientes que piden un video corto antes que un SCORM, para compartirlo o proyectarlo. Sale del mismo curso, con la misma voz, el mismo personaje y los mismos colores, y no se paga ninguna generación nueva.
 
@@ -2000,6 +2000,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.25 | 12-12-2026 | Video narrado en movimiento: cada pantalla se ve como en la vista previa, con los gestos y las entradas (16.9, HU-1828). |
 | 1.24 | 12-12-2026 | Personajes base: elegir para el kit a Ana, Luis, Rosa o Mateo, con los colores del cliente (12.3, HU-1826). |
 | 1.23 | 12-12-2026 | Diálogo con el personaje: el participante conversa con Ana, que reacciona con texto y gestos; en el editor se edita y una decisión se convierte en diálogo (15.3, HU-1829). |
 | 1.22 | 12-12-2026 | «✦ Gestos según la narración»: la IA propone los gestos de Ana en la línea de tiempo y la pista «Gestos de Ana» permite ajustarlos (15, HU-1825). |

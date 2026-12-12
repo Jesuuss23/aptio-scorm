@@ -2,7 +2,7 @@
 // subtítulos de todo el video corridos al segundo de cada pantalla, lo que se ve distinto y los argumentos de ffmpeg.
 import type { CursoReproductor } from '@aptio/player';
 import { describe, expect, it } from 'vitest';
-import { aCuadros, argsTramo, argsUnir, CAPTURA_JS, estimarVideo, listaConcat, paginaCaptura, planVideo, tiempoVtt } from '../src/video.ts';
+import { aCuadros, argsTramo, argsUnir, CAPTURA_JS, cuadroDe, cuadrosDe, cuadrosEn, estimarVideo, listaConcat, paginaCaptura, planVideo, tiempoVtt } from '../src/video.ts';
 import { cursoLoto } from './loto.ts';
 
 const rutasDe = (curso: CursoReproductor) => Object.fromEntries(curso.recursos.map((r) => [r.id, `recursos/${r.id}.x`]));
@@ -48,17 +48,21 @@ describe('video narrado (HU-1816)', () => {
     ]);
   });
 
-  it('ffmpeg: cada tramo con acercamiento suave, fundido y el mismo formato; la unión copia y agrega la pista de subtítulos', () => {
+  it('ffmpeg: cada tramo con los cuadros grabados, fundido y el mismo formato; la unión copia y agrega la pista de subtítulos', () => {
     expect(aCuadros(5.485)).toBe(5.48);
     expect(tiempoVtt(3725.5)).toBe('01:02:05.500');
-    const con = argsTramo({ duracionS: 4, audio: 'a.mp3', fundido: true }, 'c.png', 'a.mp3', 't.mp4');
+    expect(cuadrosEn(4)).toBe(100);
+    expect(cuadrosDe({ numero: 7 })).toBe('cuadros-007');
+    expect(cuadroDe(12)).toBe('c-00012.jpg');
+    const con = argsTramo({ duracionS: 4, audio: 'a.mp3', fundido: true }, 'cuadros-001', 'a.mp3', 't.mp4');
+    expect(con).toEqual(expect.arrayContaining(['-framerate', '25', '-start_number', '0', '-i', 'cuadros-001/c-%05d.jpg']));
     const filtro = con[con.indexOf('-filter_complex') + 1]!;
-    expect(filtro).toContain("zoompan=z='1+0.05*on/99'");
-    expect(filtro).toContain('s=1920x1080:fps=25');
+    expect(filtro).not.toContain('zoompan');
+    expect(filtro).toContain('scale=1920:1080:flags=lanczos');
     expect(filtro).toContain('fade=t=out:st=3.7:d=0.3');
     expect(filtro).toContain('apad,atrim=0:4');
     expect(con).toEqual(expect.arrayContaining(['-frames:v', '100', '-c:v', 'libx264', '-c:a', 'aac', '-ar', '44100']));
-    const silencio = argsTramo({ duracionS: 3, audio: null, fundido: false }, 'c.png', null, 't.mp4', { ancho: 640, alto: 360, fps: 25 });
+    const silencio = argsTramo({ duracionS: 3, audio: null, fundido: false }, 'cuadros-002', null, 't.mp4', { ancho: 640, alto: 360, fps: 25 });
     expect(silencio).toEqual(expect.arrayContaining(['-f', 'lavfi', 'anullsrc=r=44100:cl=stereo']));
     expect(silencio[silencio.indexOf('-filter_complex') + 1]).not.toContain('fade');
     expect(listaConcat([{ numero: 1 }, { numero: 12 }])).toBe("file 'tramo-001.mp4'\nfile 'tramo-012.mp4'\n");
@@ -67,10 +71,16 @@ describe('video narrado (HU-1816)', () => {
     expect(argsUnir('l.txt', null, 'v.mp4', 'es', 'LOTO')).not.toContain('mov_text');
   });
 
-  it('la página de captura carga el reproductor, los datos y el guion fijo, que monta sin tiempos ni botones', () => {
+  it('la página de captura carga el reproductor, los datos y el guion fijo, que monta sin botones y corre la pantalla sin audio', () => {
     expect(paginaCaptura('es')).toMatch(/<script src="aptio-reproductor.js"><\/script>\n<script src="datos.js"><\/script>\n<script src="captura.js"><\/script>/);
-    expect(CAPTURA_JS).toContain('sinTiempos: true');
     expect(CAPTURA_JS).toContain('sinAcciones: true');
     expect(CAPTURA_JS).toContain('marco: false');
+    // HU-1828 · Corre la pantalla con el reloj de la página y pone cada animación en su instante.
+    expect(CAPTURA_JS).toContain('actual.reproducir(0)');
+    expect(CAPTURA_JS).toContain('a.currentTime = ahora - inicios.get(a)');
+    // La voz la pone ffmpeg: en la página no hay audio, así el reloj falso manda.
+    const AUDIO = new RegExp(/var AUDIO = \/(.+)\/i;/.exec(CAPTURA_JS)![1]!, 'i');
+    expect(AUDIO.test('recursos/aud-p01-es.mp3')).toBe(true);
+    expect(AUDIO.test('recursos/ana.svg')).toBe(false);
   });
 });

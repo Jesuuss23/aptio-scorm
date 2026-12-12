@@ -1,6 +1,7 @@
-// HU-1816 · CP-178 · El video narrado de LOTO con Chromium y ffmpeg reales: una captura por pantalla con el reproductor
+// HU-1816 · CP-178 · El video narrado de LOTO con Chromium y ffmpeg reales: cada pantalla grabada con el reproductor
 // único, la voz de cada pantalla, los subtítulos corridos a su segundo y la duración que dice el plan. Sin IA.
 // CP-179 · Un audio que ffmpeg no puede leer no detiene el video: esa pantalla queda en silencio y se avisa.
+// HU-1828 · CP-194 · El reproductor se graba en marcha: un elemento entra en su segundo y el personaje cambia de gesto.
 // El video es chico (640 × 360) para que la prueba tarde segundos; el tamaño real (1920 × 1080) solo cambia la escala.
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -78,7 +79,7 @@ describe.skipIf(!hayFfmpeg && !process.env.CI)('video narrado del curso (HU-1816
   }, 120_000);
   afterAll(async () => { if (carpeta) await rm(carpeta, { recursive: true, force: true }); });
 
-  it('CP-178 · LOTO sale en MP4 con una captura por pantalla, su voz y los subtítulos en su segundo', async () => {
+  it('CP-178 · LOTO sale en MP4 con cada pantalla grabada, su voz y los subtítulos en su segundo', async () => {
     const curso = await loto(['p01', 'p03', 'p07']);
     const { mp4, plan, advertencias } = await construirVideo(await contenido(curso), { video: TAMANO });
     const archivo = join(carpeta, 'loto.mp4');
@@ -109,6 +110,33 @@ describe.skipIf(!hayFfmpeg && !process.env.CI)('video narrado del curso (HU-1816
     expect(await volumen(archivo, 4.7, 0.4)).toBeLessThan(-60);
     // Cada captura tiene contenido (no es un cuadro de un solo color).
     for (const s of [2, 9, 15]) expect(new Set(await cuadro(archivo, s)).size).toBeGreaterThan(8);
+  }, 180_000);
+
+  it('CP-194 · HU-1828 · el video graba el reproductor en marcha: el dato entra en su segundo y Ana cambia de gesto', async () => {
+    const curso = await loto(['p04']);
+    const p04 = curso.modulos[0]!.capsulas[0]!.pantallas[0]! as unknown as { ajustes?: Record<string, Record<string, unknown>> };
+    p04.ajustes = { ...p04.ajustes, 'p04-dato-grande': { ...p04.ajustes?.['p04-dato-grande'], retardoS: 2 }, 'p04-ana': { ...p04.ajustes?.['p04-ana'], gestos: [{ gesto: 'explicar', s: 0 }, { gesto: 'celebrar', s: 3.5 }] } };
+    const inicio = Date.now();
+    const { mp4, plan } = await construirVideo(await contenido(curso), { video: TAMANO });
+    const archivo = join(carpeta, 'animado.mp4');
+    await writeFile(archivo, mp4);
+    const tarda = Date.now() - inicio;
+    expect(plan.segmentos).toHaveLength(1);
+    expect(Math.abs(Number((await sonda(archivo)).format.duration) - plan.duracionS)).toBeLessThan(0.15);
+    /** Cuántos puntos de 64 × 36 cambian (más de 24 niveles de gris) entre dos segundos del video. */
+    const cambian = async (a: number, b: number) => {
+      const [x, y] = [await cuadro(archivo, a), await cuadro(archivo, b)];
+      return x.filter((v, i) => Math.abs(v - y[i]!) > 24).length;
+    };
+    // Hasta el cuadro anterior a su segundo (1,96 s) el dato no está: casi nada cambia (la boca o la respiración de Ana).
+    const antes = await cambian(1.0, 1.96);
+    const entrada = await cambian(1.96, 2.6);
+    const antesDelGesto = await cambian(2.8, 3.46);
+    const gesto = await cambian(3.46, 4.4);
+    const detalle = `antes ${antes} · entrada ${entrada} · antes del gesto ${antesDelGesto} · gesto ${gesto} · ${tarda} ms`;
+    // A los 2 s entra el dato y a los 3,5 s Ana pasa de explicar a celebrar: la imagen cambia de verdad en ese segundo.
+    expect({ quietoAntes: antes < 5 && antesDelGesto < 5, entra: entrada > 60, cambiaElGesto: gesto > 8, detalle })
+      .toEqual({ quietoAntes: true, entra: true, cambiaElGesto: true, detalle });
   }, 180_000);
 
   it('CP-179 · un audio que no se puede leer deja esa pantalla en silencio y avisa', async () => {

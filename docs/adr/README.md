@@ -260,6 +260,7 @@
 - **Alternativas:** construir el motor propio ahora (descartado: meses de trabajo para llegar a lo que ya se obtiene a mano); apoyarse en la API de una herramienta de diseño externa (descartado: el cliente final usa Aptio dentro de la plataforma y no puede necesitar una cuenta de otra herramienta).
 - **Consecuencias:** el video del curso no iguala a una pieza con movimiento continuo y transformación de elementos; es un video narrado con buena imagen. Se acepta esa diferencia a cambio de entregarlo sin costo extra de IA. Si más adelante hace falta movimiento real, el escalón siguiente es capturar la animación de cada pantalla, no escribir otro sistema.
 - **Implementado (2026-12-12):** HU-1816 exporta el formato `VIDEO`: Chromium sin ventana en el worker para las capturas y ffmpeg para los tramos, la unión y los subtítulos (SUP-403).
+- **Escalón siguiente aplicado (2026-12-12):** HU-1828 captura la animación de cada pantalla, como preveían las consecuencias: el worker graba el reproductor en marcha cuadro a cuadro con un reloj controlado, en lugar de una captura fija con acercamiento. Sigue sin haber motor de render propio (SUP-408).
 - **Numeración aplicada (2026-12-11):** el plan de evolución aprobado usa HU-1901 y HU-1902 para el módulo de videos cortos y reserva IA-22 (animación con intención), IA-23 (gestos del personaje) e IA-24 (guion de video corto). El escalón de «capturar la animación de cada pantalla» es HU-1828.
 
 ## ADR-022 · Entorno del piloto interno en VPS

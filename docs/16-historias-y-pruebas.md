@@ -2624,6 +2624,25 @@ Pruebas de lógica: los 4 personajes base pasan el validador sin errores ni avis
 
 Subtareas sugeridas: Diseño gráfico (arte definitivo de los 4), Backend, Frontend.
 
+### HU-1828 · Video con animación real (ADR-023)
+
+Como productor, quiero que el video narrado muestre la pantalla en movimiento (el personaje con sus gestos y la boca, las entradas y los resaltes) y no una imagen fija con acercamiento, para que el video se vea como la vista previa del curso.
+
+**CP-194 · El video graba el reproductor en marcha, cada cosa en su segundo**
+
+```gherkin
+Dado p04 de LOTO con el dato grande que entra a los 2 s y Ana que explica y a los 3,5 s celebra
+Cuando se exporta el video narrado
+Entonces hasta el cuadro anterior a los 2 s el dato no está, y en el segundo 2 entra
+Y hasta el cuadro anterior a los 3,5 s Ana explica, y en el segundo 3,5 pasa a celebrar
+Y el video dura lo que dice el plan, con la voz y los subtítulos de antes (CP-178 y CP-179 siguen pasando)
+Y la grabación no depende de la velocidad de la máquina: el reloj de la página avanza exactamente un cuadro entre una foto y la siguiente
+```
+
+Pruebas de lógica: los argumentos de ffmpeg toman los cuadros grabados (sin acercamiento) y la página de captura corre la pantalla sin audio y pone cada animación en su instante (`packages/exporters/test/video.test.ts`). Prueba real con Chromium y ffmpeg: `apps/worker/test/video.test.ts` (640 × 360).
+
+Subtareas sugeridas: Worker, Exportadores.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

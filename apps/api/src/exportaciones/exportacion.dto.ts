@@ -8,7 +8,7 @@ export const MODOS_IDIOMA = ['unico', 'separados', 'mismo-paquete'] as const;
 
 /** HU-1202 · SCORM12 o HTML (HU-1203) en un idioma (SUP-49) o en los dos (HU-0804); el perfil no cambia el paquete (RN-12-1). */
 export class ExportacionEntradaDto {
-  @ApiProperty({ enum: FORMATOS, description: 'SCORM12, SCORM12_DINAMICO (HU-1815: envoltorio que trae el curso publicado del servidor), HTML (HU-1203, sin LMS ni seguimiento), VIDEO (HU-1816: MP4 narrado, una captura por pantalla, en un solo idioma) o KIT_GAMIFICACION (HU-1205: insignias, plan y guía del LMS de perfilLms; solo al exportar, no se valida); los demás responden 422 FORMATO_NO_DISPONIBLE' })
+  @ApiProperty({ enum: FORMATOS, description: 'SCORM12, SCORM12_DINAMICO (HU-1815: envoltorio que trae el curso publicado del servidor), HTML (HU-1203, sin LMS ni seguimiento), VIDEO (HU-1816: MP4 narrado en un solo idioma; HU-1828: cada pantalla grabada con el reproductor en marcha) o KIT_GAMIFICACION (HU-1205: insignias, plan y guía del LMS de perfilLms; solo al exportar, no se valida); los demás responden 422 FORMATO_NO_DISPONIBLE' })
   @IsIn(FORMATOS) formato: (typeof FORMATOS)[number];
   @ApiPropertyOptional({ enum: PERFILES_LMS, default: 'generico', description: 'Solo agrega recomendaciones; el paquete es el mismo. En HTML se ignora y se guarda generico. En KIT_GAMIFICACION es el LMS de la guía; sin él, el LMS del cliente en los datos técnicos del proyecto' })
   @IsOptional() @IsIn(PERFILES_LMS) perfilLms?: (typeof PERFILES_LMS)[number];

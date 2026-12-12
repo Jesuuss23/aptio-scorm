@@ -74,7 +74,7 @@ test('CP-182 · el video narrado se explica, se exporta en un idioma y se descar
   await expect(verificacion.locator('[data-duracion]')).toHaveText('2:42');
   await expect(verificacion.getByText(AVISO)).toBeVisible();
   await expect(verificacion.getByText(QUIETAS)).toBeVisible();
-  await expect(verificacion.getByText(/Video MP4 con una captura por pantalla, su voz y sus subtítulos/)).toBeVisible();
+  await expect(verificacion.getByText(/Video MP4 con cada pantalla en movimiento, su voz y sus subtítulos/)).toBeVisible();
   await expect(verificacion.getByText(/suspend_data/)).toHaveCount(0);
   expect(validaciones.at(-1)).toEqual({ formato: 'VIDEO', perfilLms: 'generico', modoIdioma: 'unico' });
 

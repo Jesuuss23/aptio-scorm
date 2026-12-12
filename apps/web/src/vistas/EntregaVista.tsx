@@ -289,7 +289,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                     <Comprobacion ok={!erroresEsquema.length} grave>
                       {erroresEsquema.length ? (
                         <>El curso no cumple el esquema: corrígelo antes de exportar.<ul>{erroresEsquema.slice(0, 5).map((e) => <li key={e}>{e}</li>)}</ul></>
-                      ) : html ? 'Carpeta HTML autocontenida: abre sin internet y sin LMS · el curso cumple el esquema' : video ? 'Video MP4 con una captura por pantalla, su voz y sus subtítulos · el curso cumple el esquema' : dinamico ? 'Envoltorio SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)' : 'Manifiesto SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)'}
+                      ) : html ? 'Carpeta HTML autocontenida: abre sin internet y sin LMS · el curso cumple el esquema' : video ? 'Video MP4 con cada pantalla en movimiento, su voz y sus subtítulos · el curso cumple el esquema' : dinamico ? 'Envoltorio SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)' : 'Manifiesto SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)'}
                     </Comprobacion>
                     {v.limiteMb === null || v.suspendDataCaracteres === null ? null : (
                       <>

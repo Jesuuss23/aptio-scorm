@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.15 · 12 de diciembre de 2026**
+**Versión 1.16 · 12 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -350,7 +350,7 @@ sudo npm i -g pm2
 
 Rhubarb Lip Sync 1.13.0 (boca del personaje): instala el binario de Linux de su página de versiones en GitHub, verifica su SHA-256 contra el que usa `docker/worker.Dockerfile` y apunta `RHUBARB_PATH` a él.
 
-Chromium sin ventana (video narrado, HU-1816): el worker captura cada pantalla con el Chromium de playwright-core. Instálalo con sus bibliotecas después de `pnpm install`, con la misma versión del lockfile: `pnpm --filter worker exec playwright-core install --with-deps chromium-headless-shell`. Si prefieres otro binario de Chromium, apunta `CHROMIUM_PATH` a él. La imagen Docker del worker ya lo trae (en `/opt/pw-browsers`) y CI comprueba que abre. El video de LOTO (30 pantallas, 2:40) tarda alrededor de 100 s y usa un núcleo durante ese tiempo.
+Chromium sin ventana (video narrado, HU-1816 y HU-1828): el worker graba cada pantalla, cuadro a cuadro, con el Chromium de playwright-core. Instálalo con sus bibliotecas después de `pnpm install`, con la misma versión del lockfile: `pnpm --filter worker exec playwright-core install --with-deps chromium-headless-shell`. Si prefieres otro binario de Chromium, apunta `CHROMIUM_PATH` a él. La imagen Docker del worker ya lo trae (en `/opt/pw-browsers`) y CI comprueba que abre. El video de LOTO (30 pantallas, 2:40) tarda alrededor de 100 s y usa un núcleo durante ese tiempo (medido en el contenedor de desarrollo, a 1920 × 1080). Mientras graba, los cuadros JPEG de una pantalla ocupan algunos MB en la carpeta temporal y se borran al terminar cada tramo.
 
 ### A.3 PostgreSQL
 
@@ -1153,6 +1153,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.16 | 12-12-2026 | Video con animación real (HU-1828): el worker graba cada pantalla cuadro a cuadro; tiempo y disco del video de LOTO. |
 | 1.15 | 12-12-2026 | Gestos según el contenido (HU-1825): tarea IA-23 en la cola ia (tipo de conexión Pantallas), propuestas de tipo `gestos` y los campos `hacia` y `palabra` de la línea de gestos. Sin migración. |
 | 1.14 | 12-12-2026 | Video narrado (HU-1816): migración `20261212140000_video_narrado` (formato `VIDEO`), Chromium sin ventana en el worker (imagen Docker, VPS con `playwright-core install` y `CHROMIUM_PATH` opcional) y su comprobación en CI. |
 | 1.13 | 12-12-2026 | Animación con intención (HU-1819): tarea IA-22 en la cola ia (tipo de conexión Pantallas), propuestas de tipo `animacion` y los campos `resaltarS`, `resaltarPalabra` y `transicion` del curso. Sin migración. |
