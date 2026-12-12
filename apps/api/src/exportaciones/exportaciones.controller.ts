@@ -1,10 +1,10 @@
 // HU-1202 · Rutas de la entrega (M12): exportar, historial y descarga. HU-1201: validar antes de exportar.
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiAcceptedResponse, ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { EQUIPO } from '../comun/organizacion.js';
 import { PermitidoSuspendida, Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
-import { ExportacionDto, ExportacionEntradaDto, ValidacionDto } from './exportacion.dto.js';
+import { ExportacionDto, ExportacionEntradaDto, PublicacionCambioDto, PublicacionDinamicaDto, ValidacionDto } from './exportacion.dto.js';
 import { ExportacionesService } from './exportaciones.service.js';
 
 /** Exportan administración, diseño instruccional y producción; el revisor del cliente no (403). */
@@ -44,5 +44,20 @@ export class ExportacionesController {
   @ApiOkResponse({ type: ExportacionDto, description: 'descargaUrl firmada por 15 minutos, solo en COMPLETADO' })
   ver(@UsuarioActual() u: UsuarioSesion, @Param('exportacionId', ParseUUIDPipe) id: string): Promise<ExportacionDto> {
     return this.exportaciones.ver(u, id);
+  }
+
+  /** HU-1815 · Publicaciones del SCORM dinámico del curso. */
+  @Get('cursos/:cursoId/publicaciones')
+  @ApiOkResponse({ type: PublicacionDinamicaDto, isArray: true, description: 'Una por modo de idioma; vacío si el curso nunca se exportó como SCORM dinámico' })
+  publicaciones(@UsuarioActual() u: UsuarioSesion, @Param('cursoId', ParseUUIDPipe) id: string): Promise<PublicacionDinamicaDto[]> {
+    return this.exportaciones.publicaciones(u, id);
+  }
+
+  /** HU-1815 · Desactivar o volver a activar el SCORM dinámico (los que exportan). */
+  @Patch('publicaciones/:publicacionId')
+  @Roles(...EXPORTAN)
+  @ApiOkResponse({ type: PublicacionDinamicaDto, description: 'Desactivada, el envoltorio en el LMS dice que el curso no está disponible' })
+  cambiarPublicacion(@UsuarioActual() u: UsuarioSesion, @Param('publicacionId', ParseUUIDPipe) id: string, @Body() dto: PublicacionCambioDto): Promise<PublicacionDinamicaDto> {
+    return this.exportaciones.cambiarPublicacion(u, id, dto);
   }
 }

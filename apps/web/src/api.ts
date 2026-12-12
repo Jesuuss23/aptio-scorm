@@ -524,8 +524,17 @@ export interface Exportacion {
 }
 export type PerfilExportacion = 'generico' | 'moodle' | 'blackboard' | 'chamilo' | 'canvas';
 /** HU-1201 · Validar antes de exportar: solo `errores` impiden exportar; el peso nunca bloquea (RN-12-2). */
-/** HU-1203 · Formatos que se exportan hoy: SCORM 1.2 y HTML autocontenido. */
-export type FormatoExportacion = 'SCORM12' | 'HTML';
+/** HU-1203 · Formatos que se exportan hoy: SCORM 1.2 y HTML autocontenido. HU-1815: SCORM 1.2 dinámico. */
+export type FormatoExportacion = 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML';
+/** HU-1815 · La publicación del SCORM dinámico de un curso, por modo de idioma. */
+export interface PublicacionDinamica {
+  id: string;
+  modoIdioma: ModoIdiomaExportacion;
+  versionCurso: number;
+  activa: boolean;
+  servidor: string;
+  actualizadoEn: string;
+}
 /** HU-1205 · El kit de gamificación se exporta pero no se valida antes. */
 export type FormatoPedido = FormatoExportacion | 'KIT_GAMIFICACION';
 /** HU-0804 · Un idioma (el primero del curso) o español e inglés en el mismo paquete. */
@@ -1341,6 +1350,9 @@ export const api = {
   validar: (cursoId: string, datos: { formato: FormatoExportacion; perfilLms: PerfilExportacion; modoIdioma?: ModoIdiomaExportacion }) => pedir<Validacion>(`/cursos/${cursoId}/validar`, json(datos)),
   exportaciones: (cursoId: string) => pedir<Exportacion[]>(`/cursos/${cursoId}/exportaciones`),
   exportacion: (id: string) => pedir<Exportacion>(`/exportaciones/${id}`),
+  // HU-1815 · Publicaciones del SCORM dinámico.
+  publicaciones: (cursoId: string) => pedir<PublicacionDinamica[]>(`/cursos/${cursoId}/publicaciones`),
+  cambiarPublicacion: (id: string, activa: boolean) => pedir<PublicacionDinamica>(`/publicaciones/${id}`, json({ activa }, 'PATCH')),
   kit: (clienteId: string) => pedir<Kit>(`/clientes/${clienteId}/kit`),
   guardarKit: (clienteId: string, datos: KitEntrada) => pedir<Kit>(`/clientes/${clienteId}/kit`, json(datos, 'PUT')),
   guardarDireccionArte: (clienteId: string, direccion: DireccionArte | null, version: number) =>

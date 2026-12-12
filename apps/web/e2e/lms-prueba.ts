@@ -3,7 +3,7 @@
 // los valores en `window.valores`, que sobreviven al cerrar y volver a abrir el paquete (como en un LMS real).
 import { expect, type FrameLocator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
-import { codigoReproductor, construirScorm12 } from '@aptio/exporters';
+import { armarContenido, codigoReproductor, construirEnvoltorio, construirScorm12, urlServidorDinamico } from '@aptio/exporters';
 import type { RecursoPaquete } from '../../../packages/exporters/src/scorm12.ts';
 import { cursoLoto, recursosLoto } from '../../../packages/exporters/test/loto.ts';
 
@@ -91,4 +91,58 @@ export async function reingresar(page: Page, cambios: Record<string, string> = {
     w.registro = [];
     (document.getElementById('sco') as HTMLIFrameElement).src = `paquete/index.html?${marca}`;
   }, { cambios, marca });
+}
+
+/** HU-1815 · El servidor de Aptio que lee el envoltorio del SCORM dinámico (otro dominio que el LMS). */
+export const SERVIDOR_DINAMICO = 'https://aptio.prueba/api/v1';
+export const TOKEN_DINAMICO = 'T'.repeat(43);
+
+export interface ServidorDinamico {
+  /** Cambia el curso publicado, como una nueva exportación dinámica. */
+  publicar: (curso: Curso) => void;
+  /** false: el servidor no responde (todas las rutas fallan). */
+  disponible: (si: boolean) => void;
+  /** Rutas pedidas al servidor, en orden. */
+  pedidos: string[];
+}
+
+/**
+ * HU-1815 · Abre en el LMS de prueba el envoltorio del SCORM dinámico (el ZIP real de @aptio/exporters) y simula el
+ * servidor de Aptio en otro dominio: reproductor, datos del curso publicado y recursos, con CORS abierto.
+ */
+export async function abrirDinamicoEnLms(page: Page, curso: Curso): Promise<{ sco: FrameLocator; servidor: ServidorDinamico; envoltorio: Uint8Array }> {
+  const servidorUrl = urlServidorDinamico(TOKEN_DINAMICO, SERVIDOR_DINAMICO);
+  const { zip } = await construirEnvoltorio({ cursoId: curso.id, titulo: curso.metadatos.titulo.es ?? curso.id, idioma: 'es', masteryscore: null, servidor: servidorUrl });
+  const reproductor = await codigoReproductor();
+  const recursos = recursosLoto({ sinAudio: true });
+  let publicado = armarContenido({ curso, recursos, reproductor: '' });
+  let disponible = true;
+  const pedidos: string[] = [];
+  const archivos = await JSZip.loadAsync(zip);
+  await page.route(`${LMS}/**`, async (ruta) => {
+    const camino = new URL(ruta.request().url()).pathname;
+    if (camino === '/lms.html') return ruta.fulfill({ contentType: 'text/html; charset=utf-8', body: LMS_HTML });
+    const archivo = archivos.file(camino.replace(/^\/paquete\//, ''));
+    if (!archivo) return ruta.fulfill({ status: 404, body: '' });
+    return ruta.fulfill({ contentType: camino.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript', body: Buffer.from(await archivo.async('uint8array')) });
+  });
+  await page.route(`${servidorUrl}**`, async (ruta) => {
+    const url = new URL(ruta.request().url());
+    const resto = url.pathname.slice(new URL(servidorUrl).pathname.length);
+    pedidos.push(`${resto}${url.search}`);
+    const cabeceras = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' };
+    if (!disponible) return ruta.abort('connectionrefused');
+    if (resto === 'reproductor.js') return ruta.fulfill({ headers: cabeceras, contentType: 'text/javascript', body: reproductor });
+    if (resto === 'datos.js') return ruta.fulfill({ headers: cabeceras, contentType: 'text/javascript', body: `window.APTIO_DATOS = ${JSON.stringify(publicado.datos)};\n` });
+    const dato = publicado.contenido.get(resto);
+    if (dato === undefined) return ruta.fulfill({ status: 404, headers: cabeceras, body: '' });
+    return ruta.fulfill({ headers: cabeceras, contentType: resto.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream', body: typeof dato === 'string' ? dato : Buffer.from(dato) });
+  });
+  await page.goto(`${LMS}/lms.html`);
+  const servidor: ServidorDinamico = {
+    publicar: (c) => { publicado = armarContenido({ curso: c, recursos, reproductor: '' }); },
+    disponible: (si) => { disponible = si; },
+    pedidos,
+  };
+  return { sco: page.frameLocator('#sco'), servidor, envoltorio: zip };
 }

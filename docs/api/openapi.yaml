@@ -6748,6 +6748,102 @@ paths:
           $ref: '#/components/responses/SinPermiso'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+  /cursos/{cursoId}/publicaciones:
+    get:
+      tags:
+      - Entrega
+      summary: Publicaciones del SCORM dinámico del curso (HU-1815)
+      operationId: get_cursos_cursoId_publicaciones
+      description: Una por modo de idioma; vacío si el curso nunca se exportó como SCORM12_DINAMICO. Lo ve el equipo; el revisor del cliente no (403).
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicacionDinamica'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /publicaciones/{publicacionId}:
+    patch:
+      tags:
+      - Entrega
+      summary: Desactivar o volver a activar el SCORM dinámico (HU-1815)
+      operationId: patch_publicaciones_publicacionId
+      description: Administración, diseño instruccional y producción. Desactivada, las rutas del envoltorio responden 404 y el envoltorio dice que el curso no está disponible; activarla de nuevo sirve la misma versión. Queda en auditoría (`PUBLICACION_DESACTIVADA`, `PUBLICACION_ACTIVADA`).
+      parameters:
+      - name: publicacionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicacionCambio'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicacionDinamica'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /scorm-dinamico/{token}/{archivo}:
+    get:
+      tags:
+      - Entrega
+      summary: Lo que trae el envoltorio del SCORM dinámico desde el LMS (HU-1815)
+      operationId: get_scorm_dinamico_token_archivo
+      security: []
+      description: 'Sin sesión y fuera del límite de `/publico/*`: el token de 32 bytes (43 caracteres base64url) es el único acceso. `datos.js` (los datos de la versión publicada, `Cache-Control: no-store`), `reproductor.js`, `fuentes/<archivo>` (las tipografías del kit) y `recursos/<archivo>` (302 a la descarga firmada de 15 minutos, solo los recursos que publicó el curso). Todo con `Access-Control-Allow-Origin: *` y `Cross-Origin-Resource-Policy: cross-origin`. 404 si el token no existe o la publicación está desactivada.'
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+      - name: archivo
+        in: path
+        required: true
+        description: datos.js, reproductor.js, fuentes/<archivo> o recursos/<archivo>
+        schema:
+          type: string
+      responses:
+        '200':
+          description: El archivo (JavaScript, CSS o WOFF2)
+          content:
+            text/javascript:
+              schema:
+                type: string
+        '302':
+          description: Recurso del curso; `Location` es la descarga firmada
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
   /exportaciones/{exportacionId}:
     get:
       tags:
@@ -16917,11 +17013,12 @@ components:
           type: string
           enum:
           - SCORM12
+          - SCORM12_DINAMICO
           - SCORM2004
           - HTML
           - JSON
           - KIT_GAMIFICACION
-          description: SCORM12, HTML (HU-1203, carpeta autocontenida sin LMS ni seguimiento, `<proyecto>-html-v<n>.zip`) o KIT_GAMIFICACION (HU-1205, solo al exportar; `validar` responde 422); los demás responden 422 FORMATO_NO_DISPONIBLE
+          description: SCORM12, SCORM12_DINAMICO (HU-1815, el envoltorio que se sube una vez al LMS y trae del servidor la versión publicada; cada exportación publica la versión actual con el mismo token, `<proyecto>-scorm12-dinamico-v<n>.zip`), HTML (HU-1203, carpeta autocontenida sin LMS ni seguimiento, `<proyecto>-html-v<n>.zip`) o KIT_GAMIFICACION (HU-1205, solo al exportar; `validar` responde 422); los demás responden 422 FORMATO_NO_DISPONIBLE
         perfilLms:
           type: string
           enum:
@@ -16971,7 +17068,9 @@ components:
           type: string
           enum:
           - SCORM12
+          - SCORM12_DINAMICO
           - HTML
+          description: HU-1815 · SCORM12_DINAMICO se valida como SCORM 1.2 pero el peso es el del envoltorio (sin `superaLimite` ni alternativas) y la primera advertencia dice que el curso depende del servidor
         errores:
           type: array
           description: Impiden exportar (el curso no cumple el esquema)
@@ -17147,6 +17246,45 @@ components:
         creadoEn:
           type: string
           format: date-time
+    PublicacionDinamica:
+      type: object
+      description: HU-1815 · La publicación del SCORM dinámico de un curso, por modo de idioma
+      required:
+      - id
+      - modoIdioma
+      - versionCurso
+      - activa
+      - servidor
+      - actualizadoEn
+      properties:
+        id:
+          type: string
+          format: uuid
+        modoIdioma:
+          type: string
+          enum:
+          - unico
+          - mismo-paquete
+        versionCurso:
+          type: integer
+          description: Versión del curso que ven los participantes
+        activa:
+          type: boolean
+        servidor:
+          type: string
+          format: uri
+          description: Carpeta del servidor que lee el envoltorio
+        actualizadoEn:
+          type: string
+          format: date-time
+    PublicacionCambio:
+      type: object
+      required:
+      - activa
+      properties:
+        activa:
+          type: boolean
+          description: false la desactiva sin borrarla; true la vuelve a activar con la misma versión
     InformeExportacion:
       type: object
       nullable: true
@@ -17183,6 +17321,10 @@ components:
         insignias:
           type: integer
           description: HU-1205 · Insignias del kit de gamificación
+        servidor:
+          type: string
+          format: uri
+          description: HU-1815 · Carpeta del servidor que lee el envoltorio del SCORM dinámico
     ConexionIA:
       type: object
       description: 'HU-1304 · Una tarea de la lista cerrada con su conexión. Nunca lleva claves (RN-13-3).'

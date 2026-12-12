@@ -15,7 +15,7 @@ export const PROCEDENCIA_SUBTITULOS: Procedencia = { proveedor: PROVEEDOR_APTIO,
 /** El paquete que arma @aptio/exporters (HU-1202, HU-1203, HU-1205: el kit de gamificación, sin IA). */
 export const procedenciaPaquete = (formato: string): Procedencia => ({
   proveedor: PROVEEDOR_APTIO,
-  modelo: formato === 'HTML' ? 'exportador-html v1' : formato === 'KIT_GAMIFICACION' ? 'kit-gamificacion v1' : 'exportador-scorm12 v1',
+  modelo: formato === 'HTML' ? 'exportador-html v1' : formato === 'KIT_GAMIFICACION' ? 'kit-gamificacion v1' : formato === 'SCORM12_DINAMICO' ? 'envoltorio-scorm12 v1' : 'exportador-scorm12 v1',
   licencia: 'Paquete generado por Aptio SCORM',
 });
 

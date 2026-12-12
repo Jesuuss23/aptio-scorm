@@ -9,10 +9,15 @@
 // los recursos de los dos idiomas.
 // HU-1205 · Con formato KIT_GAMIFICACION arma el kit para el LMS del cliente (insignias SVG y PNG, plan y guía del LMS de
 // `perfilLms`) con la paleta, la tipografía y el logo del kit de marca, y lo nombra `<proyecto>-kit-<lms>-v<n>.zip`.
-import { createHash, randomUUID } from 'node:crypto';
+// HU-1815 · Con formato SCORM12_DINAMICO publica el curso en el servidor (PublicacionDinamica, mismo token en cada
+// publicación) y guarda el envoltorio que se sube al LMS: `<proyecto>-scorm12-dinamico-v<n>.zip`.
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { type EventoTrabajo, publicarEvento } from '@aptio/colas';
 import type { Prisma, PrismaClient } from '@aptio/db';
-import { armarCreditos, codigoReproductor, construirHtml, construirKitGamificacion, construirScorm12, LMS_KIT, type LmsKit } from '@aptio/exporters';
+import {
+  armarContenido, armarCreditos, codigoReproductor, construirEnvoltorio, construirHtml, construirKitGamificacion, construirScorm12, type EntradaScorm12, fuentesDelKit, LMS_KIT, type LmsKit,
+  urlApiPublica, urlServidorDinamico,
+} from '@aptio/exporters';
 import type { CursoReproductor, KitReproductor } from '@aptio/player';
 import type { Redis } from 'ioredis';
 import { pngDesdeSvg } from './insignias.js';
@@ -31,7 +36,13 @@ export interface DependenciasExportar {
   reproductor?: () => Promise<string>;
   /** HU-1205 · SVG → PNG de las insignias; por defecto, @resvg/resvg-js. */
   png?: (svg: string, lado: number) => Uint8Array | Promise<Uint8Array>;
+  /** HU-1815 · La URL pública de la API que el envoltorio del SCORM dinámico llama; por defecto, `urlApiPublica()`. */
+  api?: string;
 }
+
+/** HU-1815 · Los recursos que el reproductor recibe como texto dentro de los datos: SVG del personaje y WebVTT. */
+const esTextoEnDatos = (f: { tipo: string; mime: string; nombre: string }) =>
+  f.mime === 'image/svg+xml' || f.mime === 'text/vtt' || f.tipo === 'SUBTITULO' || /\.(svg|vtt)$/i.test(f.nombre);
 
 /**
  * Nombre del archivo que se descarga, sin tildes ni espacios: `<proyecto>-scorm12-v<versión>.zip`,
@@ -39,13 +50,13 @@ export interface DependenciasExportar {
  */
 export function nombrePaquete(proyecto: string, version: number, formato: string = 'SCORM12', lms = 'generico'): string {
   const base = proyecto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'curso';
-  const tipo = formato === 'HTML' ? 'html' : formato === 'KIT_GAMIFICACION' ? `kit-${lms}` : 'scorm12';
+  const tipo = formato === 'HTML' ? 'html' : formato === 'KIT_GAMIFICACION' ? `kit-${lms}` : formato === 'SCORM12_DINAMICO' ? 'scorm12-dinamico' : 'scorm12';
   return `${base}-${tipo}-v${version}.zip`;
 }
 
 const esLmsKit = (x: string): x is LmsKit => (LMS_KIT as readonly string[]).includes(x);
 
-export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg }: DependenciasExportar) {
+export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica() }: DependenciasExportar) {
   return async function exportar(trabajo: TrabajoEnCola): Promise<{ recursoId: string }> {
     const { trabajoId: exportacionId, organizacionId, tarea } = trabajo.data;
     const emitir = (estado: EventoTrabajo['estado'], progreso: number, mensaje?: string) =>
@@ -100,11 +111,64 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
         return { recursoId };
       }
 
+      /**
+       * HU-1815 · Publica el curso para el SCORM dinámico (una publicación por curso y modo de idioma, con el mismo token
+       * en cada publicación) y guarda el envoltorio como recurso PAQUETE. El envoltorio no cambia al volver a publicar.
+       */
+      const publicarDinamico = async (comun: EntradaScorm12, filas: { id: string; claveS3: string }[]) => {
+        const proyecto = exp.curso.proyecto;
+        const contenido = armarContenido({ ...comun, incluirDiagnostico: exp.incluirDiagnostico }, { fuentes: fuentesDelKit(comun.kit).familias.length > 0 });
+        const claves = new Map(filas.map((f) => [f.id, f.claveS3]));
+        const rutas = contenido.datos.rutas as Record<string, string>;
+        const recursosPublicados = Object.fromEntries(Object.entries(rutas).map(([id, ruta]) => [ruta, claves.get(id)!]));
+        const previa = await bd.publicacionDinamica.findUnique({ where: { cursoId_modoIdioma: { cursoId: exp.cursoId, modoIdioma: exp.modoIdioma } } });
+        const token = previa?.token ?? randomBytes(32).toString('base64url');
+        const sumativa = curso.seguimiento.criterioCompletado === 'sumativa';
+        const envoltorio = await construirEnvoltorio({
+          cursoId: curso.id, titulo: contenido.titulo, idioma: contenido.idioma, masteryscore: sumativa ? curso.seguimiento.notaMinima : null, servidor: urlServidorDinamico(token, api),
+        });
+        const recursoId = randomUUID();
+        const claveS3 = `org/${organizacionId}/${proyecto.clienteId}/${recursoId}`;
+        await subir(claveS3, envoltorio.zip, MIME_ZIP);
+        const nombres = new Map(curso.recursos.map((r) => [r.id, r.nombre]));
+        const informe = {
+          errores: [] as string[],
+          advertencias: contenido.faltantes.map((id) => `Falta el archivo de «${nombres.get(id) ?? id}»: el curso muestra su texto alternativo.`),
+          recursosFaltantes: contenido.faltantes,
+          idioma: contenido.idioma,
+          idiomas: contenido.idiomas,
+          archivos: envoltorio.archivos.length,
+          servidor: urlServidorDinamico(token, api),
+        };
+        const publicacion = { versionCurso: exp.versionCurso, exportacionId: exp.id, datos: contenido.datos as Prisma.InputJsonValue, recursos: recursosPublicados, activa: true };
+        await bd.$transaction([
+          bd.publicacionDinamica.upsert({
+            where: { cursoId_modoIdioma: { cursoId: exp.cursoId, modoIdioma: exp.modoIdioma } },
+            create: { organizacionId, cursoId: exp.cursoId, modoIdioma: exp.modoIdioma, token, ...publicacion },
+            update: publicacion,
+          }),
+          bd.recurso.create({
+            data: conProcedencia({
+              id: recursoId, organizacionId, clienteId: proyecto.clienteId, proyectoId: proyecto.id, tipo: 'PAQUETE', origen: 'GENERADO',
+              claveS3, mime: MIME_ZIP, bytes: BigInt(envoltorio.zip.byteLength), hash: createHash('sha256').update(envoltorio.zip).digest('hex'),
+              nombre: nombrePaquete(proyecto.nombre, exp.versionCurso, exp.formato), ...procedenciaPaquete(exp.formato),
+            }),
+          }),
+          bd.exportacion.update({ where: { id: exp.id }, data: { estado: 'COMPLETADO', bytes: BigInt(envoltorio.zip.byteLength), informe: informe as Prisma.InputJsonValue, recursoId, motivo: null } }),
+        ]);
+        await emitir('COMPLETADO', 100);
+        return { recursoId };
+      };
+
       // Los recursos del curso son filas de Recurso (uuid); el material del cliente (documento) nunca va en el paquete.
       const ids = curso.recursos.filter((r) => r.tipo !== 'documento' && UUID.test(r.id)).map((r) => r.id);
-      const filas = await bd.recurso.findMany({ where: { id: { in: ids }, organizacionId }, select: { id: true, nombre: true, claveS3: true, tipo: true, proveedor: true, modelo: true, licencia: true } });
+      const filas = await bd.recurso.findMany({ where: { id: { in: ids }, organizacionId }, select: { id: true, nombre: true, claveS3: true, tipo: true, mime: true, proveedor: true, modelo: true, licencia: true } });
+      // HU-1815 · El SCORM dinámico solo lee los SVG y los WebVTT, que van como texto en los datos; el resto lo sirve el
+      // servidor desde el almacenamiento.
+      const dinamico = exp.formato === 'SCORM12_DINAMICO';
       const recursos = await Promise.all(filas.map(async (f) => {
         try {
+          if (dinamico && !esTextoEnDatos(f)) return { id: f.id, nombre: f.nombre, datos: new Uint8Array() };
           return { id: f.id, nombre: f.nombre, datos: await leer(f.claveS3) };
         } catch (e) {
           throw new Error(`No se pudo leer el recurso «${f.nombre}»: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
@@ -124,9 +188,10 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const organizacion = await bd.organizacion.findUnique({ where: { id: organizacionId }, select: { nombre: true } });
       const creditos = armarCreditos(filas.filter((f) => delIdioma.has(f.id)), organizacion?.nombre ?? '', idioma);
       const comun = { curso, recursos, reproductor: await reproductor(), creditos, modoIdioma: bilingue ? 'mismo-paquete' as const : 'unico' as const, ...(kit ? { kit } : {}) };
+      const proyecto = exp.curso.proyecto;
+      if (dinamico) return await publicarDinamico(comun, filas);
       const paquete = exp.formato === 'HTML' ? await construirHtml(comun) : await construirScorm12({ ...comun, incluirDiagnostico: exp.incluirDiagnostico });
 
-      const proyecto = exp.curso.proyecto;
       const recursoId = randomUUID();
       const claveS3 = `org/${organizacionId}/${proyecto.clienteId}/${recursoId}`;
       await subir(claveS3, paquete.zip, MIME_ZIP);

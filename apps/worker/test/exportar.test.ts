@@ -5,6 +5,7 @@
 // HU-0804 · ES + EN en el mismo paquete: entran los recursos de los dos idiomas y los créditos van en español.
 // HU-1205 · KIT_GAMIFICACION: insignias PNG reales de 512 px con @resvg/resvg-js, la paleta y el logo del kit, el plan
 // y la guía del LMS de la exportación.
+// HU-1815 · SCORM12_DINAMICO: publica el curso con un token que no cambia y guarda el envoltorio; no lee audio ni imágenes.
 // PostgreSQL real; el almacenamiento es un mapa en memoria (la API e2e usa S3 de LocalStack).
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -51,7 +52,7 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
   };
 
   /** Lo que hace la API al exportar: la Exportacion en cola, ligada a la versión del curso. */
-  const exportacion = (versionCurso: number, formato: 'SCORM12' | 'HTML' | 'KIT_GAMIFICACION' = 'SCORM12', modoIdioma = 'unico') => prisma.exportacion.create({
+  const exportacion = (versionCurso: number, formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'KIT_GAMIFICACION' = 'SCORM12', modoIdioma = 'unico') => prisma.exportacion.create({
     data: { organizacionId: e.ids.orgId, cursoId, versionCurso, formato, perfilLms: formato === 'HTML' ? 'generico' : 'moodle', modoIdioma, creadoPorId: e.ids.usuarioId },
   });
   const correr = (id: string, r: Redis = redis) => crearExportador({ bd: prisma, redis: r, leer, subir })({
@@ -226,6 +227,51 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
     expect(await prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } })).toMatchObject({ estado: 'ERROR', motivo: 'No se pudo leer el recurso «perdido.svg»: NoSuchKey', recursoId: null });
   }, 60_000);
 
+  it('HU-1815 · el SCORM dinámico publica el curso con el mismo token y el envoltorio no cambia al volver a publicar', async () => {
+    const leidas: string[] = [];
+    const leerContando = async (clave: string) => (leidas.push(clave), leer(clave));
+    const correrDinamico = (id: string) => crearExportador({ bd: prisma, redis, leer: leerContando, subir, api: 'https://app.aptio.pe/api/v1' })({
+      data: { trabajoId: id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined,
+    });
+    const primera = await exportacion(3, 'SCORM12_DINAMICO');
+    const r1 = await correrDinamico(primera.id);
+    // Solo se leen el SVG del personaje y el WebVTT (van como texto en los datos); la voz y la imagen las sirve el servidor.
+    expect(leidas.sort()).toEqual([`org/${e.ids.orgId}/${e.ids.clienteId}/${ids.ana}`, `org/${e.ids.orgId}/${e.ids.clienteId}/${ids.vtt}`].sort());
+    const pub1 = await prisma.publicacionDinamica.findUniqueOrThrow({ where: { cursoId_modoIdioma: { cursoId, modoIdioma: 'unico' } } });
+    expect(pub1).toMatchObject({ organizacionId: e.ids.orgId, versionCurso: 3, exportacionId: primera.id, activa: true });
+    expect(pub1.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const datos1 = pub1.datos as { curso: { metadatos: { titulo: { es: string } } }; rutas: Record<string, string>; svgs: Record<string, string>; fuentes: boolean };
+    expect(datos1.curso.metadatos.titulo.es).toBe('Bloqueo y etiquetado');
+    expect(datos1.fuentes).toBe(true);
+    expect(datos1.svgs[ids.ana]).toContain('<svg');
+    expect((pub1.recursos as Record<string, string>)[datos1.rutas[ids.voz]!]).toBe(`org/${e.ids.orgId}/${e.ids.clienteId}/${ids.voz}`);
+
+    const paquete1 = await prisma.recurso.findUniqueOrThrow({ where: { id: r1.recursoId } });
+    expect(paquete1).toMatchObject({ tipo: 'PAQUETE', nombre: 'bloqueo-y-etiquetado-scorm12-dinamico-v3.zip', modelo: 'envoltorio-scorm12 v1' });
+    const zip1 = almacen.get(paquete1.claveS3)!;
+    const contenido = await JSZip.loadAsync(zip1);
+    expect(Object.keys(contenido.files).sort()).toEqual(['aptio-envoltorio.js', 'imsmanifest.xml', 'index.html']);
+    expect(await contenido.file('index.html')!.async('string')).toContain(`data-servidor="https://app.aptio.pe/api/v1/scorm-dinamico/${pub1.token}/"`);
+    const informe = (await prisma.exportacion.findUniqueOrThrow({ where: { id: primera.id } })).informe as { servidor: string; archivos: number };
+    expect(informe).toMatchObject({ servidor: `https://app.aptio.pe/api/v1/scorm-dinamico/${pub1.token}/`, archivos: 3 });
+
+    // Una corrección: nueva versión del curso y otra exportación dinámica. Mismo token, mismo envoltorio, datos nuevos.
+    const corregido = documento();
+    corregido.metadatos.titulo.es = 'Bloqueo y etiquetado (corregido)';
+    await prisma.cursoVersion.create({ data: { cursoId, version: 8, documento: corregido, motivo: 'corrección' } });
+    const segunda = await exportacion(8, 'SCORM12_DINAMICO');
+    const r2 = await correrDinamico(segunda.id);
+    const pub2 = await prisma.publicacionDinamica.findUniqueOrThrow({ where: { id: pub1.id } });
+    expect(pub2).toMatchObject({ token: pub1.token, versionCurso: 8, exportacionId: segunda.id });
+    expect((pub2.datos as typeof datos1).curso.metadatos.titulo.es).toBe('Bloqueo y etiquetado (corregido)');
+    const zip2 = almacen.get((await prisma.recurso.findUniqueOrThrow({ where: { id: r2.recursoId } })).claveS3)!;
+    // No hace falta subir el segundo envoltorio: apunta al mismo servidor que el que ya está en el LMS.
+    const index2 = await (await JSZip.loadAsync(zip2)).file('index.html')!.async('string');
+    expect(index2).toContain(`data-servidor="https://app.aptio.pe/api/v1/scorm-dinamico/${pub1.token}/"`);
+    expect(await prisma.publicacionDinamica.count({ where: { cursoId } })).toBe(1);
+    await prisma.publicacionDinamica.deleteMany({ where: { cursoId } });
+  }, 60_000);
+
   it('una exportación de otra organización no se procesa', async () => {
     const exp = await exportacion(3);
     await expect(crearExportador({ bd: prisma, redis, leer, subir })({
@@ -239,5 +285,6 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
     expect(nombrePaquete('¡¿?!', 1)).toBe('curso-scorm12-v1.zip');
     expect(nombrePaquete('Inducción · Seguridad', 2, 'HTML')).toBe('induccion-seguridad-html-v2.zip');
     expect(nombrePaquete('Inducción · Seguridad', 2, 'KIT_GAMIFICACION', 'canvas')).toBe('induccion-seguridad-kit-canvas-v2.zip');
+    expect(nombrePaquete('Inducción · Seguridad', 2, 'SCORM12_DINAMICO')).toBe('induccion-seguridad-scorm12-dinamico-v2.zip');
   });
 });

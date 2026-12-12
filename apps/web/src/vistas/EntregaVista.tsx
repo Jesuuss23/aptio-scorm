@@ -9,16 +9,19 @@
 // HU-0804 · «Idioma»: español o ES + EN en el mismo paquete. En el bilingüe la verificación cuenta los textos en inglés
 // (sin todos, no se exporta) y avisa de los desbordes y de la falta de voz en inglés, que no bloquean.
 // HU-1205 · «Kit de gamificación para el LMS» (PNT-16): se pide aparte y aparece en el mismo historial.
+// HU-1815 (ADR-021) · «SCORM 1.2 dinámico»: el envoltorio se sube una vez y cada exportación publica la versión actual en
+// el servidor. Una línea explica la diferencia con el autocontenido; «SCORM dinámico publicado» lista lo que ven los
+// participantes y permite desactivarlo o volver a activarlo.
 // ADR-009 · «Entrega al cliente»: con un paquete listo, «Marcar como entregado» cierra el proyecto y programa el borrado de
 // los documentos que subió el cliente según su retención; el curso y los paquetes se conservan.
 import { Cabecera } from '@aptio/ui';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Curso, ErrorApi, EXPORTAN, type Exportacion, type FormatoExportacion, type ModoIdiomaExportacion, type PerfilExportacion, type Proyecto, type Rol, type Validacion } from '../api';
+import { api, type Curso, ErrorApi, EXPORTAN, type Exportacion, type FormatoExportacion, type ModoIdiomaExportacion, type PerfilExportacion, type Proyecto, type PublicacionDinamica, type Rol, type Validacion } from '../api';
 import { navegar } from '../ruta';
 import { CreditosLicencias } from './CreditosLicencias';
 import { KitGamificacion } from './KitGamificacion';
-import { esAvisoIngles, esFaltaIngles, FORMATOS, LIMITE_SUSPEND, mb, megas, MODOS_IDIOMA, NOMBRE_FORMATO, PERFILES } from './entrega';
+import { esAvisoIngles, esFaltaIngles, EXPLICA_FORMATO, FORMATOS, LIMITE_SUSPEND, mb, megas, MODOS_IDIOMA, NOMBRE_FORMATO, PERFILES } from './entrega';
 
 const CONSULTA_MS = 2000;
 const ACTIVAS = new Set<Exportacion['estado']>(['EN_COLA', 'EN_CURSO']);
@@ -34,6 +37,8 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   const [curso, setCurso] = useState<Curso | null>(null);
   const [sinCurso, setSinCurso] = useState(false);
   const [lista, setLista] = useState<Exportacion[]>([]);
+  const [publicaciones, setPublicaciones] = useState<PublicacionDinamica[]>([]);
+  const [cambiando, setCambiando] = useState('');
   const [perfil, setPerfil] = useState<PerfilExportacion>('generico');
   const [formato, setFormato] = useState<FormatoExportacion>('SCORM12');
   const [modoIdioma, setModoIdioma] = useState<ModoIdiomaExportacion>('unico');
@@ -50,8 +55,9 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   const veHistorial = rol !== 'REVISOR_CLIENTE';
   const cursoId = curso?.id;
   const html = formato === 'HTML';
+  const dinamico = formato === 'SCORM12_DINAMICO';
   // En HTML el LMS no cambia nada: la validación es la misma para cualquier perfil.
-  const clave = `${html ? 'HTML' : `SCORM12|${perfil}`}|${modoIdioma}`;
+  const clave = `${html ? 'HTML' : `${formato}|${perfil}`}|${modoIdioma}`;
   const validacion = validada?.clave === clave ? validada.v : null;
   const validando = validada?.clave !== clave;
 
@@ -71,18 +77,26 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   useEffect(() => {
     if (!cursoId || !veHistorial) return;
     let vigente = true;
-    api.validar(cursoId, { formato: html ? 'HTML' : 'SCORM12', perfilLms: html ? 'generico' : perfil, modoIdioma }).then(
+    api.validar(cursoId, { formato, perfilLms: html ? 'generico' : perfil, modoIdioma }).then(
       (v) => { if (vigente) setValidada({ clave, v }); },
       (e: unknown) => { if (vigente) setError(e instanceof ErrorApi ? e.message : 'No se pudo validar el curso'); },
     );
     return () => { vigente = false; };
-  }, [cursoId, perfil, html, modoIdioma, clave, veHistorial]);
+  }, [cursoId, perfil, html, formato, modoIdioma, clave, veHistorial]);
 
   const recargar = useCallback(() => {
     if (!cursoId || !veHistorial) return;
     api.exportaciones(cursoId).then(setLista, (e: unknown) => setError(e instanceof ErrorApi ? e.message : 'No se pudo cargar el historial'));
   }, [cursoId, veHistorial]);
   useEffect(recargar, [recargar]);
+
+  // HU-1815 · Lo publicado del SCORM dinámico; se vuelve a pedir cuando termina una exportación dinámica.
+  const dinamicasListas = lista.filter((e) => e.formato === 'SCORM12_DINAMICO' && e.estado === 'COMPLETADO').length;
+  useEffect(() => {
+    if (!cursoId || !veHistorial) return;
+    // Sin publicaciones (o si no se pudieron leer) la sección no aparece: no impide exportar.
+    api.publicaciones(cursoId).then(setPublicaciones, () => setPublicaciones([]));
+  }, [cursoId, veHistorial, dinamicasListas]);
 
   // En vivo: un evento de una exportación de la lista la vuelve a pedir; la consulta cada 2 s cubre un SSE caído.
   const activa = lista.some((e) => ACTIVAS.has(e.estado));
@@ -127,7 +141,9 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
     try {
       const nueva = await api.exportar(cursoId, { formato, perfilLms: html ? 'generico' : perfil, modoIdioma });
       setLista((l) => [nueva, ...l]);
-      setAviso(`Exportación pedida: se arma ${html ? 'la carpeta HTML' : 'el paquete'} con la versión ${nueva.versionCurso} del curso.`);
+      setAviso(dinamico
+        ? `Exportación pedida: se publica la versión ${nueva.versionCurso} del curso. Si el SCORM dinámico ya está en el LMS, no hace falta volver a subirlo.`
+        : `Exportación pedida: se arma ${html ? 'la carpeta HTML' : 'el paquete'} con la versión ${nueva.versionCurso} del curso.`);
     } catch (e) {
       setError(e instanceof ErrorApi ? e.message : 'No se pudo exportar');
     } finally {
@@ -151,6 +167,22 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
       setError(e instanceof ErrorApi ? e.message : 'No se pudo marcar el proyecto como entregado');
     } finally {
       setEntregando(false);
+    }
+  }
+
+  /** HU-1815 · Desactivar (el envoltorio dice que el curso no está disponible) o volver a activar una publicación. */
+  async function cambiarPublicacion(p: PublicacionDinamica) {
+    setCambiando(p.id);
+    setError('');
+    setAviso('');
+    try {
+      const nueva = await api.cambiarPublicacion(p.id, !p.activa);
+      setPublicaciones((l) => l.map((x) => (x.id === nueva.id ? nueva : x)));
+      setAviso(nueva.activa ? 'SCORM dinámico activado: los participantes vuelven a ver el curso.' : 'SCORM dinámico desactivado: el curso ya no abre desde el LMS hasta que lo actives.');
+    } catch (e) {
+      setError(e instanceof ErrorApi ? e.message : 'No se pudo cambiar la publicación');
+    } finally {
+      setCambiando('');
     }
   }
 
@@ -214,6 +246,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
               <button key={m.id} type="button" className="opcion" aria-pressed={modoIdioma === m.id} onClick={() => setModoIdioma(m.id)}>{m.nombre}</button>
             ))}
           </div>
+          {EXPLICA_FORMATO[formato] ? <p className="nota" aria-live="polite" data-formato={formato}>{EXPLICA_FORMATO[formato]}</p> : null}
           <p className="sec">{modoIdioma === 'mismo-paquete' ? 'El paquete abre en español y lleva un botón EN / ES para cambiar sin perder el avance.' : 'SCORM 2004 y un paquete separado por idioma llegan en las próximas entregas.'}</p>
           {html ? (
             <p className="nota" aria-live="polite" data-formato="HTML">Una carpeta que abre con doble clic en <span className="num">index.html</span>, sin internet y sin LMS. No guarda el avance ni la nota: para el seguimiento, exporta SCORM 1.2.</p>
@@ -250,7 +283,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                     <Comprobacion ok={!erroresEsquema.length} grave>
                       {erroresEsquema.length ? (
                         <>El curso no cumple el esquema: corrígelo antes de exportar.<ul>{erroresEsquema.slice(0, 5).map((e) => <li key={e}>{e}</li>)}</ul></>
-                      ) : html ? 'Carpeta HTML autocontenida: abre sin internet y sin LMS · el curso cumple el esquema' : 'Manifiesto SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)'}
+                      ) : html ? 'Carpeta HTML autocontenida: abre sin internet y sin LMS · el curso cumple el esquema' : dinamico ? 'Envoltorio SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)' : 'Manifiesto SCORM 1.2 de un solo SCO · el curso cumple el esquema (perfil estricto)'}
                     </Comprobacion>
                     {v.limiteMb === null || v.suspendDataCaracteres === null ? null : (
                       <>
@@ -286,7 +319,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
           ) : null}
           {puedeExportar ? (
             <div className="acciones-form">
-              <button className="boton primario" type="button" disabled={ocupado || conErrores || !v} onClick={pedirExportar}>{ocupado ? 'Exportando…' : html ? 'Exportar HTML' : 'Exportar SCORM 1.2'}</button>
+              <button className="boton primario" type="button" disabled={ocupado || conErrores || !v} onClick={pedirExportar}>{ocupado ? 'Exportando…' : html ? 'Exportar HTML' : dinamico ? 'Exportar SCORM dinámico' : 'Exportar SCORM 1.2'}</button>
             </div>
           ) : <p className="sec">Solo administración, diseño instruccional y producción exportan.</p>}
           <dialog ref={confirmar} className="confirmar-exportar" aria-labelledby="confirmar-exportar-titulo" aria-describedby="confirmar-exportar-detalle">
@@ -338,6 +371,35 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
           ) : <p className="sec">Todavía no hay exportaciones de este curso.</p>}
         </section>
       </div>
+      {veHistorial && publicaciones.length ? (
+        <section className="tarjeta kit-bloque" aria-label="SCORM dinámico publicado">
+          <h2>SCORM dinámico publicado</h2>
+          <p className="sec">Lo que ven hoy los participantes desde el LMS. Para publicar una corrección, exporta de nuevo el SCORM dinámico: el envoltorio que ya está en el LMS no cambia.</p>
+          <div className="tabla-entrega">
+            <table>
+              <thead><tr><th scope="col">Idioma</th><th scope="col">Versión publicada</th><th scope="col">Actualizada</th><th scope="col">Estado</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
+              <tbody>
+                {publicaciones.map((p) => {
+                  const idioma = MODOS_IDIOMA.find((m) => m.id === p.modoIdioma)?.nombre ?? p.modoIdioma;
+                  return (
+                    <tr key={p.id} data-publicacion={p.id}>
+                      <td>{idioma}</td>
+                      <td>v{p.versionCurso}</td>
+                      <td>{fecha(p.actualizadoEn)}</td>
+                      <td>{p.activa ? 'Activa' : 'Desactivada'}</td>
+                      <td>
+                        {puedeExportar ? (
+                          <button className="boton" type="button" disabled={cambiando === p.id} onClick={() => void cambiarPublicacion(p)} aria-label={`${p.activa ? 'Desactivar' : 'Activar'} el SCORM dinámico en ${idioma}`}>{p.activa ? 'Desactivar' : 'Activar'}</button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
       {veHistorial ? (
         <section className="tarjeta kit-bloque" aria-label="Entrega al cliente">
           <h2>Entrega al cliente</h2>

@@ -7,6 +7,7 @@
 // modo diagnóstico. El curso funciona completo, sin seguimiento.
 // HU-0804 · Paquete bilingüe: abre en el idioma que el participante eligió la última vez (guardado en suspend_data) o en
 // el del paquete; cambiar de idioma lo guarda en suspend_data y hace LMSCommit enseguida.
+// HU-1815 · En el SCORM dinámico las rutas de los recursos son relativas a `base`, la carpeta del servidor de Aptio.
 import { informeDiagnostico, type InformeDiagnostico, RegistroDiagnostico } from './diagnostico.ts';
 import { aplanar } from './navegacion.ts';
 import { abrirPanelDiagnostico } from './panel-diagnostico.ts';
@@ -32,6 +33,10 @@ export interface DatosPaquete {
   creditos?: Creditos | null;
   /** HU-1203 · 'html': la carpeta se abre sin LMS (no se busca la API de SCORM). Por defecto, 'scorm12'. */
   modo?: 'scorm12' | 'html';
+  /** HU-1815 · SCORM dinámico: la carpeta del servidor de donde salen los recursos (con barra al final). */
+  base?: string;
+  /** HU-1815 · El servidor sirve `fuentes/fuentes.css` con las tipografías del kit. */
+  fuentes?: boolean;
 }
 
 export interface Paquete {
@@ -76,7 +81,7 @@ export function iniciarPaquete(contenedor: HTMLElement, datos: DatosPaquete, ven
   const reproductor = montar(contenedor, datos.curso, {
     idioma,
     ...(datos.kit ? { kit: datos.kit } : {}),
-    urlRecurso: (id) => datos.rutas[id],
+    urlRecurso: (id) => (datos.rutas[id] === undefined ? undefined : `${datos.base ?? ''}${datos.rutas[id]}`),
     cargarSvg: async (id) => datos.svgs?.[id],
     cargarSubtitulos: async (id) => datos.subtitulos?.[id],
     ...(datos.creditos ? { creditos: datos.creditos } : {}),

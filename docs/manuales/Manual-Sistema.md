@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.11 · 11 de diciembre de 2026**
+**Versión 1.12 · 12 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -178,7 +178,7 @@ El modelo completo está en `packages/db/prisma/schema.prisma` y en `docs/12-mod
 | Sitio y captación | Páginas y versiones del sitio, `Lead` (con origen y UTM), envíos al CRM, popups, `AgendaCita`, asesores y conversaciones del chatbot |
 | Ventas | `Plan`, `PlanesAjustes`, `Suscripcion`, `SolicitudSuscripcion`, cobros, cupones y convenios, comprobantes electrónicos con su PDF, XML y CDR |
 
-Las migraciones están en `packages/db/prisma/migrations` y se aplican con `prisma migrate deploy` (en la nube, con la tarea de migración; ver §8). La última, `20261211150000_revisor_edita_actividad`, agrega `Cliente.revisorEditaActividad` (falso por defecto, HU-1814); cada actividad editada a mano queda en la auditoría como `ACTIVIDAD_EDITADA`. El documento de cada curso es un JSON que valida contra `packages/schema/esquemas/curso-v0.schema.json` y es la fuente de verdad del curso.
+Las migraciones están en `packages/db/prisma/migrations` y se aplican con `prisma migrate deploy` (en la nube, con la tarea de migración; ver §8). `20261211150000_revisor_edita_actividad` agrega `Cliente.revisorEditaActividad` (falso por defecto, HU-1814); cada actividad editada a mano queda en la auditoría como `ACTIVIDAD_EDITADA`. La última, `20261212042651_scorm_dinamico`, agrega el formato `SCORM12_DINAMICO` y la tabla `PublicacionDinamica` (HU-1815): una por curso y modo de idioma, con el token del envoltorio, la versión publicada, los datos que sirve y la clave de cada recurso; se borra con el curso. Desactivarla o activarla queda en la auditoría (`PUBLICACION_DESACTIVADA`, `PUBLICACION_ACTIVADA`). El documento de cada curso es un JSON que valida contra `packages/schema/esquemas/curso-v0.schema.json` y es la fuente de verdad del curso.
 
 ### 4.2 Redis y BullMQ
 
@@ -393,6 +393,7 @@ Valores clave de los `.env` (las llaves de proveedores están en `Manual-APIs.md
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | `localhost`, `6379`, la clave de A.4 |
 | `API_PORT` | `3000` |
 | `WEB_URL` | `https://pruebas.<tu-dominio>` |
+| `API_URL_PUBLICA` (API y worker) | `https://pruebas.<tu-dominio>/api/v1`. Va dentro de cada envoltorio del SCORM dinámico (HU-1815): si el dominio cambia, los envoltorios ya subidos dejan de cargar y hay que volver a subirlos |
 | `SITIO_ENTORNO` | `pruebas` |
 | `TRUST_PROXY` | `1` (Nginx es el único proxy delante de la API) |
 | `NODE_ENV` | `production` |
@@ -450,6 +451,7 @@ La API lee `apps/api/.env` y el worker `apps/worker/.env` al arrancar. Tras camb
 ```nginx
 limit_req_zone $binary_remote_addr zone=auth:10m rate=20r/m;
 limit_req_zone $binary_remote_addr zone=general:10m rate=600r/m;
+limit_req_zone $binary_remote_addr zone=scorm:10m rate=6000r/m;   # HU-1815: un aula detrás de una IP carga el SCORM dinámico a la vez
 
 server {
   listen 80;
@@ -459,6 +461,7 @@ server {
   client_max_body_size 25m;          # los archivos grandes van directo a S3 con URL firmada
 
   location /api/v1/auth/ { limit_req zone=auth burst=10 nodelay; proxy_pass http://127.0.0.1:3000; include /etc/nginx/aptio-proxy.conf; }
+  location /api/v1/scorm-dinamico/ { limit_req zone=scorm burst=1000 nodelay; proxy_pass http://127.0.0.1:3000; include /etc/nginx/aptio-proxy.conf; }
   location /api/ { limit_req zone=general burst=100 nodelay; proxy_pass http://127.0.0.1:3000; include /etc/nginx/aptio-proxy.conf;
                    proxy_buffering off; proxy_read_timeout 3600s; }   # SSE del avance en vivo
   location /s { limit_req zone=general burst=100 nodelay; proxy_pass http://127.0.0.1:3000; include /etc/nginx/aptio-proxy.conf; }
@@ -1148,6 +1151,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.12 | 12-12-2026 | SCORM dinámico (HU-1815): migración `20261212042651_scorm_dinamico` (`PublicacionDinamica`), rutas sin sesión `/api/v1/scorm-dinamico/…` con su zona de Nginx, `API_URL_PUBLICA` y la auditoría `PUBLICACION_DESACTIVADA` y `PUBLICACION_ACTIVADA`. |
 | 1.11 | 11-12-2026 | Migración `20261211150000_revisor_edita_actividad` (`Cliente.revisorEditaActividad`, HU-1814) y la acción de auditoría `ACTIVIDAD_EDITADA`. |
 | 1.10 | 11-12-2026 | `RECRAFT_API_KEY` para la etapa de ilustraciones (HU-1805) y la migración `20261211120000_direccion_arte` (`KitMarca.direccionArte`). |
 | 1.09 | 11-12-2026 | Piloto interno en VPS (ADR-022, SUP-387): anexo A.0 con el compose sin claves escritas (`.env.vps` fuera de git), Redis con clave, Backblaze B2 con `sse` en lugar de LocalStack, Mailpit solo con perfil, SMTP con SPF, DKIM y DMARC, y PM2 con `TRUST_PROXY=1` y `WORKER_CONCURRENCIA=2`. |
