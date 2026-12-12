@@ -3,7 +3,7 @@
 import { h, vaciar } from '../dom.ts';
 import { t } from '../textos.ts';
 import type { TextoI18n } from '../tipos.ts';
-import { type Actividad, lista } from './comun.ts';
+import { type Actividad, latir, lista } from './comun.ts';
 
 type Punto = { id: string; x: number; y: number; titulo: TextoI18n; contenido: TextoI18n; obligatorio: boolean };
 
@@ -32,6 +32,7 @@ export const exploracion: Actividad = (datos, ctx) => {
         (ev.currentTarget as HTMLElement).classList.add('ap-visto');
         vaciar(panel, h('p', { class: 'ap-punto-titulo' }, t(p.titulo, ctx.idioma)), h('p', {}, t(p.contenido, ctx.idioma)));
         contador.textContent = ctx.tx.abiertos(abiertos.size, puntos.length);
+        latir(contador);
         revisar();
       },
     }, String(i + 1)),

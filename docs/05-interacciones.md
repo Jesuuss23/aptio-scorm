@@ -10,7 +10,7 @@ Cada interacción es un componente de `packages/interactions` que recibe datos v
 - **Puntaje:** 0–100 normalizado por interacción. `modo: formativa` no suma a la nota; `modo: sumativa` sí.
 - **Estado mínimo:** pensado para el límite de 4096 caracteres de `suspend_data` en SCORM 1.2: solo índices y resultados, nunca textos.
 - **Idiomas:** todos los textos son objetos `{es, en}`; los identificadores de opciones son los mismos en ambos idiomas.
-- **Animación:** entrada, acierto, error y cierre vienen incluidas; respetan `prefers-reduced-motion`.
+- **Animación:** entrada, acierto, error y cierre vienen incluidas; respetan `prefers-reduced-motion`. HU-1820: el acierto crece y brilla, el error tiembla, las tarjetas giran, los contadores laten y el resultado cuenta hasta su cifra (decorativa, `aria-hidden`), todo en menos de 0,6 s y sin destellos. Con «reducir movimiento» del sistema o del panel de accesibilidad no se anima nada y la cifra aparece de una vez.
 
 ## Resumen
 
