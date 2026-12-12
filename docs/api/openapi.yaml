@@ -3965,6 +3965,9 @@ paths:
         Asigna al kit un SVG ya subido y saneado (HU-0203). Revisa las capas de docs/20-guia-diseno.md: guarda
         qué bocas tiene, cuáles faltan y con cuál se reemplazan (G por B, H por C; CP-023). Sin las capas
         obligatorias o con más de 200 KB responde 422 PERSONAJE_INCOMPLETO. Usa la versión del kit (409 si cambió).
+        HU-1826 · Con `baseId` en lugar de `recursoId` usa un personaje base del catálogo (ana, luis, rosa o mateo).
+        Se guarda una copia saneada como recurso del cliente y pasa la misma revisión. Sin ninguno de los dos, o con
+        los dos, responde 422 PERSONAJE_NO_VALIDO.
       parameters:
       - name: clienteId
         in: path
@@ -3979,16 +3982,25 @@ paths:
             schema:
               type: object
               required:
-              - recursoId
               - nombre
               - version
               properties:
                 recursoId:
                   type: string
                   format: uuid
+                  description: SVG subido y saneado para este cliente. Va este o `baseId`.
+                baseId:
+                  type: string
+                  enum:
+                  - ana
+                  - luis
+                  - rosa
+                  - mateo
+                  description: HU-1826 · Un personaje base del catálogo. Va este o `recursoId`.
                 nombre:
                   type: string
                   example: Ana
+                  description: Vacío con `baseId` toma el nombre del personaje base.
                 version:
                   type: integer
                   minimum: 1
@@ -13801,6 +13813,9 @@ components:
               type: string
               format: uri
               description: URL firmada de 15 minutos del SVG saneado
+            baseId:
+              type: string
+              description: HU-1826 · El personaje base del catálogo del que salió, si no es propio del cliente
         voces:
           type: object
           properties:

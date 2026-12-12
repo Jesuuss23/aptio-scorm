@@ -125,4 +125,24 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('personaje del kit (HU-
     const bien = await como('grafico').put(`/clientes/${clienteId}/kit/personaje`, { recursoId: ana.body.id, nombre: 'Ana', version: actual.version });
     expect(bien.body.personaje).toMatchObject({ bocasFaltantes: [], avisos: [] });
   });
+
+  it('HU-1826 · se elige un personaje base del catálogo: queda como recurso saneado del cliente y se anima con gestos', async () => {
+    const actual = (await como('grafico').get(`/clientes/${clienteId}/kit`)).body;
+    const ruta = `/clientes/${clienteId}/kit/personaje`;
+    expect((await como('grafico').put(ruta, { baseId: 'nadie', nombre: '', version: actual.version })).status).toBe(422);
+    expect((await como('grafico').put(ruta, { nombre: 'x', version: actual.version })).body.codigo).toBe('PERSONAJE_NO_VALIDO');
+    expect((await como('grafico').put(ruta, { baseId: 'rosa', recursoId: actual.personaje.recursoId, nombre: 'x', version: actual.version })).body.codigo).toBe('PERSONAJE_NO_VALIDO');
+    expect((await como('grafico').put(ruta, { baseId: 'rosa', nombre: '', version: actual.version - 1 })).status).toBe(409);
+    const r = await como('grafico').put(ruta, { baseId: 'rosa', nombre: '', version: actual.version });
+    expect(r.status).toBe(200);
+    expect(r.body.personaje).toMatchObject({ nombre: 'Rosa', baseId: 'rosa', articulado: true, bocasFaltantes: [], avisos: [], eliminadosAlSanear: [] });
+    const fila = await prisma.recurso.findUniqueOrThrow({ where: { id: r.body.personaje.recursoId } });
+    expect(fila).toMatchObject({ clienteId, tipo: 'SVG', origen: 'BIBLIOTECA', mime: 'image/svg+xml' });
+    const guardado = await (await fetch(r.body.personaje.url)).text();
+    expect(guardado).toContain('id="rosa"');
+    expect(guardado).toContain('id="art_mano_der"');
+    expect(Number(fila.bytes)).toBe(Buffer.byteLength(guardado));
+    expect((await almacen.info(fila.claveS3))?.cifrado).toBe('aws:kms');
+    expect(await prisma.auditoria.findFirst({ where: { organizacionId: orgId, accion: 'PERSONAJE_GUARDADO', datos: { path: ['baseId'], equals: 'rosa' } } })).not.toBeNull();
+  });
 });

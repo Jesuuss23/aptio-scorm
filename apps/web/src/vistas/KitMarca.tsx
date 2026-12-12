@@ -1,6 +1,7 @@
 // HU-0202 · Kit de marca con vista previa en vivo (CP-020) y advertencia de contraste que no bloquea (CP-021).
 import './fuentes-kit';
 import { type CSSProperties, useEffect, useState } from 'react';
+import { NOMBRE_ESTILO_PERSONAJE, PERSONAJES_BASE, svgConColores, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { BOCAS, ESTILOS_KIT, FUENTES_KIT, KIT_INICIAL, type Paleta, revisarPaleta, type RolColor } from '@aptio/schema/marca';
 import { DireccionArteKit } from './DireccionArteKit';
 import { PantallasModelo } from './PantallasModelo';
@@ -199,6 +200,7 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
           <PersonajeKit
             clienteId={clienteId}
             kit={kit}
+            paleta={datos.paleta}
             alGuardar={(k) => {
               // Solo cambia el personaje y la versión: lo demás que estés editando se conserva.
               setKit(k);
@@ -252,8 +254,11 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
   );
 }
 
-/** Personaje SVG del kit (HU-0203): se sanea al subirlo y se revisa qué bocas tiene (CP-023, CP-024). */
-function PersonajeKit({ clienteId, kit, alGuardar, alConflicto }: { clienteId: string; kit: Kit | null; alGuardar: (k: Kit) => void; alConflicto: () => void }) {
+/**
+ * Personaje SVG del kit (HU-0203): se sanea al subirlo y se revisa qué bocas tiene (CP-023, CP-024). HU-1826 · O se
+ * elige uno de los 4 personajes base del catálogo, que se ven con los colores del kit en edición.
+ */
+function PersonajeKit({ clienteId, kit, paleta, alGuardar, alConflicto }: { clienteId: string; kit: Kit | null; paleta: Paleta; alGuardar: (k: Kit) => void; alConflicto: () => void }) {
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState('');
   const [errores, setErrores] = useState<string[]>([]);
@@ -279,6 +284,21 @@ function PersonajeKit({ clienteId, kit, alGuardar, alConflicto }: { clienteId: s
     setSubiendo(false);
   }
 
+  async function elegirBase(baseId: string) {
+    if (!kit) return;
+    setSubiendo(true);
+    setError('');
+    setErrores([]);
+    setSaneado([]);
+    try {
+      alGuardar(await api.guardarPersonaje(clienteId, { baseId, nombre: '', version: kit.version }));
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 409) alConflicto();
+      else setError(e instanceof ErrorApi ? e.message : 'No se pudo elegir el personaje');
+    }
+    setSubiendo(false);
+  }
+
   return (
     <div className="kit-bloque" aria-label="Personaje" role="group">
       <h3>Personaje</h3>
@@ -292,7 +312,7 @@ function PersonajeKit({ clienteId, kit, alGuardar, alConflicto }: { clienteId: s
       <div className="kit-personaje">
         {p?.url ? <img src={p.url} alt={`Personaje ${p.nombre}`} /> : null}
         <div className="kit-bloque">
-          {p ? <b>{p.nombre}</b> : <span className="sec">{kit ? 'Sin personaje' : 'Guarda el kit antes de subir el personaje'}</span>}
+          {p ? <b>{p.nombre}{p.baseId ? ' · personaje base' : ''}</b> : <span className="sec">{kit ? 'Sin personaje' : 'Guarda el kit antes de subir el personaje'}</span>}
           {p ? (
             <ul className="fila-chips" aria-label="Bocas">
               {BOCAS.map((b) => (
@@ -310,6 +330,20 @@ function PersonajeKit({ clienteId, kit, alGuardar, alConflicto }: { clienteId: s
         </div>
       </div>
       <p className="sec">SVG con las capas de la guía de diseño: bocas A–F y X obligatorias; G y H recomendadas.</p>
+      <h4>Personajes base</h4>
+      <p className="sec">Si el cliente no tiene personaje propio, elige uno del catálogo: se anima con gestos y toma los colores del kit.</p>
+      <ul className="kit-personajes-base" aria-label="Personajes base">
+        {PERSONAJES_BASE.map((b) => (
+          <li key={b.id}>
+            <button type="button" className="kit-personaje-base" aria-pressed={p?.baseId === b.id} disabled={!kit || subiendo} onClick={() => void elegirBase(b.id)}>
+              <img src={`data:image/svg+xml,${encodeURIComponent(svgConColores(svgPersonajeBase(b.id)!, paleta))}`} alt="" />
+              <b>{b.nombre}</b>
+              <span className="chip">{NOMBRE_ESTILO_PERSONAJE[b.estilo]}</span>
+              <span className="sec">{b.papel}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

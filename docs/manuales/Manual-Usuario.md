@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.23 · 12 de diciembre de 2026**
+**Versión 1.24 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -354,7 +354,9 @@ El personaje es quien narra la cápsula (por ejemplo, «Ana, supervisora de segu
 
 1. Guarda el kit primero.
 2. Pulsa **Subir personaje SVG** y elige el archivo.
-3. Aptio SCORM revisa que el dibujo tenga todas sus partes y muestra las bocas disponibles. Si falta alguna, te dice cuál y con cuál se reemplaza.
+3. Aptio SCORM revisa que el dibujo tenga todas sus partes y muestra las bocas disponibles. Si falta alguna, te dice cuál y con cuál se reemplaza. Si faltan partes obligatorias (la cabeza, los ojos o alguna boca), no se guarda y ves la lista de lo que falta.
+
+**Personajes base.** Si el cliente no tiene un personaje propio, elige uno de los 4 de Aptio en **Personajes base**: **Ana** y **Luis** en estilo plano, y **Rosa** y **Mateo** en estilo ilustrado. Se ven con los colores del kit que estás editando y se eligen con un clic (o con Enter). El elegido queda marcado y aparece como «Rosa · personaje base», con todas sus bocas y sus gestos. Puedes cambiarlo por otro o subir uno propio cuando quieras.
 
 **Personaje con gestos.** Si el dibujo trae su esqueleto (brazos, antebrazos, manos y cabeza que giran), el personaje no cambia de postura de golpe: hace gestos (saludar, señalar, enumerar, pensar, advertir, celebrar, asentir, negar, encogerse de hombros, mirar la pantalla o respirar en reposo) y pasa de uno a otro con suavidad mientras la boca sigue la voz. La plantilla de Ana ya lo trae. Un dibujo sin esqueleto funciona igual que siempre, con sus posturas fijas. Si alguien pide «reducir movimiento», el personaje cambia de postura sin animarse y solo mueve la boca y los ojos.
 
@@ -1998,6 +2000,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.24 | 12-12-2026 | Personajes base: elegir para el kit a Ana, Luis, Rosa o Mateo, con los colores del cliente (12.3, HU-1826). |
 | 1.23 | 12-12-2026 | Diálogo con el personaje: el participante conversa con Ana, que reacciona con texto y gestos; en el editor se edita y una decisión se convierte en diálogo (15.3, HU-1829). |
 | 1.22 | 12-12-2026 | «✦ Gestos según la narración»: la IA propone los gestos de Ana en la línea de tiempo y la pista «Gestos de Ana» permite ajustarlos (15, HU-1825). |
 | 1.21 | 12-12-2026 | Personaje con gestos: con su esqueleto, Ana saluda, señala, enumera y pasa de un gesto a otro; «Gesto» en Propiedades del editor (12.3, HU-1824). |

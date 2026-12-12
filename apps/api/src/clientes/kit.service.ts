@@ -2,6 +2,9 @@ import { ConflictException, Injectable, NotFoundException, UnprocessableEntityEx
 import { type KitMarca, Prisma } from '@aptio/db';
 import { type DireccionArte, direccionDesdeKit, erroresDireccion, normalizarDireccion } from '@aptio/schema/ilustraciones';
 import { type Paleta, revisarPaleta, revisarPersonaje } from '@aptio/schema/marca';
+import { createHash, randomUUID } from 'node:crypto';
+import { sanearSvg } from '@aptio/almacen';
+import { personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
@@ -70,13 +73,20 @@ export class KitService {
 
   /**
    * Personaje del kit (HU-0203): revisa las capas del SVG ya saneado y guarda qué bocas tiene, cuáles faltan
-   * y con cuál se reemplazan (CP-023). Sin las capas obligatorias no se puede usar.
+   * y con cuál se reemplazan (CP-023). Sin las capas obligatorias no se puede usar. HU-1826 · Con `baseId` usa un
+   * personaje del catálogo de Aptio: se guarda una copia saneada como recurso del cliente y pasa la misma revisión.
    */
   async guardarPersonaje(u: UsuarioSesion, clienteId: string, dto: PersonajeEntradaDto): Promise<KitDto> {
     const organizacionId = await this.cliente(u, clienteId);
+    if (Boolean(dto.recursoId) === Boolean(dto.baseId)) {
+      throw new UnprocessableEntityException({ codigo: 'PERSONAJE_NO_VALIDO', mensaje: 'Indica el SVG subido o un personaje base, uno de los dos' });
+    }
     const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true } });
     if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de subir el personaje' });
-    const recurso = await this.bd.recurso.findFirst({ where: { id: dto.recursoId, organizacionId, clienteId } });
+    if (actual.version !== dto.version) throw this.conflicto(actual.version);
+    const base = dto.baseId ? personajeBase(dto.baseId) : undefined;
+    const recursoId = base ? await this.recursoBase(u, organizacionId, clienteId, base.id) : dto.recursoId!;
+    const recurso = await this.bd.recurso.findFirst({ where: { id: recursoId, organizacionId, clienteId } });
     const svg = (recurso?.metadatos as { svg?: { ids: string[]; viewBox: string | null; eliminados: string[] } } | null)?.svg;
     if (!recurso || recurso.tipo !== 'SVG' || !svg) {
       throw new UnprocessableEntityException({ codigo: 'PERSONAJE_NO_VALIDO', mensaje: 'El personaje debe ser un SVG subido para este cliente' });
@@ -91,7 +101,8 @@ export class KitService {
     }
     const personaje: Omit<PersonajeDto, 'url'> = {
       recursoId: recurso.id,
-      nombre: dto.nombre.trim() || 'Personaje',
+      nombre: dto.nombre.trim() || base?.nombre || 'Personaje',
+      ...(base ? { baseId: base.id } : {}),
       bocasDisponibles: revision.bocasDisponibles,
       bocasFaltantes: revision.bocasFaltantes,
       reemplazos: revision.reemplazos as Record<string, string>,
@@ -109,7 +120,7 @@ export class KitService {
     await this.bd.auditoria.create({
       data: {
         organizacionId, usuarioId: u.id, accion: 'PERSONAJE_GUARDADO', entidad: 'KitMarca', entidadId: kit.id,
-        datos: { clienteId, recursoId: recurso.id, bocasFaltantes: revision.bocasFaltantes, eliminadosAlSanear: svg.eliminados },
+        datos: { clienteId, recursoId: recurso.id, bocasFaltantes: revision.bocasFaltantes, eliminadosAlSanear: svg.eliminados, ...(base ? { baseId: base.id } : {}) },
       },
     });
     return this.aDto(kit);
@@ -156,6 +167,25 @@ export class KitService {
     const c = await this.bd.cliente.findFirst({ where: { id: clienteId, organizacionId }, select: { id: true } });
     if (!c) throw new NotFoundException('Cliente no encontrado');
     return organizacionId;
+  }
+
+  /** HU-1826 · Copia saneada del personaje base como recurso del cliente (el mismo camino que un SVG subido). */
+  private async recursoBase(u: UsuarioSesion, organizacionId: string, clienteId: string, baseId: string): Promise<string> {
+    const saneado = sanearSvg(svgPersonajeBase(baseId)!);
+    const id = randomUUID();
+    const claveS3 = `org/${organizacionId}/${clienteId}/${id}`;
+    await this.almacenes.almacen.subir(claveS3, saneado.svg, 'image/svg+xml');
+    const r = await this.bd.recurso.create({
+      data: {
+        id, organizacionId, clienteId, tipo: 'SVG', origen: 'BIBLIOTECA', claveS3, mime: 'image/svg+xml',
+        bytes: BigInt(Buffer.byteLength(saneado.svg)), hash: createHash('sha256').update(saneado.svg).digest('hex'), nombre: `${baseId}.svg`,
+        metadatos: { svg: { eliminados: saneado.eliminados, ids: saneado.ids, viewBox: saneado.viewBox }, personajeBase: baseId },
+      },
+    });
+    await this.bd.auditoria.create({
+      data: { organizacionId, usuarioId: u.id, accion: 'RECURSO_SUBIDO', entidad: 'Recurso', entidadId: r.id, datos: { nombre: r.nombre, mime: r.mime, origen: r.origen } },
+    });
+    return r.id;
   }
 
   private async logoValido(organizacionId: string, clienteId: string, recursoId: string): Promise<void> {

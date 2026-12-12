@@ -111,6 +111,8 @@ export interface Personaje {
   avisos: string[];
   eliminadosAlSanear: string[];
   url?: string;
+  /** HU-1826 · El personaje base del catálogo del que salió. */
+  baseId?: string;
 }
 export interface Kit extends KitEntrada {
   id: string;
@@ -1433,7 +1435,8 @@ export const api = {
   guardarPronunciacion: (clienteId: string, terminos: TerminoPronunciacion[]) =>
     pedir<TerminoPronunciacion[]>(`/clientes/${clienteId}/pronunciacion`, json(terminos, 'PUT')),
   muestraVoz: (datos: { texto: string; idioma: 'es' | 'en'; clienteId?: string }) => pedir<MuestraVoz>('/voz/muestra', json(datos)),
-  guardarPersonaje: (clienteId: string, datos: { recursoId: string; nombre: string; version: number }) =>
+  /** HU-0203 · Personaje propio (`recursoId`) o, HU-1826, uno base del catálogo (`baseId`). */
+  guardarPersonaje: (clienteId: string, datos: ({ recursoId: string } | { baseId: string }) & { nombre: string; version: number }) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/personaje`, json(datos, 'PUT')),
   /** HU-1406 · Recursos generados de un proyecto, con su procedencia. */
   recursosGenerados: (proyectoId: string) => pedir<Recurso[]>(`/recursos?${new URLSearchParams({ proyectoId, origen: 'GENERADO' })}`),
