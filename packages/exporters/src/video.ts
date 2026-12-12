@@ -1,14 +1,17 @@
-// HU-1816 · Video narrado del curso (ADR-023, SUP-385). Lo que no necesita navegador ni ffmpeg: el plan del video (una
-// captura por pantalla, en el orden del curso, con su duración y su narración), los subtítulos de todo el video en un
-// solo WebVTT, la página que el worker abre para capturar cada pantalla y los argumentos de ffmpeg. No llama a ninguna IA:
-// reutiliza la voz, los subtítulos y los tiempos que ya tiene el curso.
+// HU-1816 · Video narrado del curso (ADR-023, SUP-385). Lo que no necesita navegador ni ffmpeg: el plan del video (las
+// pantallas en el orden del curso, con su duración y su narración), los subtítulos de todo el video en un solo WebVTT,
+// la página que el worker abre para grabar cada pantalla y los argumentos de ffmpeg. No llama a ninguna IA: reutiliza la
+// voz, los subtítulos y los tiempos que ya tiene el curso. HU-1828 · Cada pantalla se graba cuadro a cuadro con el
+// reproductor en marcha (gestos, entradas, resaltes y boca), con un reloj falso que avanza un cuadro a la vez.
 import { aplanar, duracionDe, leerVtt, type CursoReproductor, type Idioma } from '@aptio/player';
 
 /** Cómo sale el video: 16:9 en 1920 × 1080 a 25 cuadros por segundo. */
-export const VIDEO = { ancho: 1920, alto: 1080, fps: 25, fundidoS: 0.3, acercamiento: 0.05, audioHz: 44100 } as const;
-/** El tamaño de la ventana donde se dibuja cada pantalla; la captura se escala al tamaño del video. */
+export const VIDEO = { ancho: 1920, alto: 1080, fps: 25, fundidoS: 0.3, audioHz: 44100 } as const;
+/** Calidad JPEG de cada cuadro grabado (se vuelve a codificar en H.264). */
+export const CALIDAD_CUADRO = 90;
+/** El tamaño de la ventana donde se dibuja cada pantalla; cada cuadro se escala al tamaño del video. */
 export const VENTANA_CAPTURA = { ancho: 1280, alto: 720 } as const;
-/** Bits por segundo con que se estima el peso del video (imagen casi quieta en H.264 más AAC de 128 kbps). */
+/** Bits por segundo con que se estima el peso del video (H.264 más AAC de 128 kbps); queda por encima del real. */
 export const TASA_ESTIMADA_BPS = 1_000_000;
 export const MIME_VIDEO = 'video/mp4';
 /** Idioma de los subtítulos en el MP4 (ISO 639-2). */
@@ -103,13 +106,18 @@ export function tiempoVtt(s: number): string {
 
 const escaparVtt = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/-->/g, '--&gt;');
 
-/** Nombre del archivo de captura de cada pantalla. */
-export const capturaDe = (s: Pick<SegmentoVideo, 'numero'>) => `captura-${String(s.numero).padStart(3, '0')}.png`;
+/** HU-1828 · La carpeta con los cuadros grabados de cada pantalla y el patrón de sus archivos (para ffmpeg). */
+export const cuadrosDe = (s: Pick<SegmentoVideo, 'numero'>) => `cuadros-${String(s.numero).padStart(3, '0')}`;
+export const PATRON_CUADRO = 'c-%05d.jpg';
+export const cuadroDe = (n: number) => `c-${String(n).padStart(5, '0')}.jpg`;
+/** Cuántos cuadros tiene una pantalla en el video. */
+export const cuadrosEn = (duracionS: number, fps: number = VIDEO.fps) => Math.max(1, Math.round(duracionS * fps));
 export const tramoDe = (s: Pick<SegmentoVideo, 'numero'>) => `tramo-${String(s.numero).padStart(3, '0')}.mp4`;
 
 /**
- * La página que abre el navegador del worker junto a los archivos del paquete HTML. `window.capturar(id)` dibuja esa
- * pantalla con todo a la vista (como en el editor: sin tiempos, sin botones ni marco) y espera fuentes e imágenes.
+ * La página que abre el navegador del worker junto a los archivos del paquete HTML. `window.preparar(id)` dibuja esa
+ * pantalla (sin botones ni marco) y espera fuentes e imágenes; `window.empezar()` corre la pantalla desde el segundo 0;
+ * `window.sincronizar()` deja cada animación en el instante del reloj falso y dice si algo cambió desde el cuadro anterior.
  */
 export function paginaCaptura(idioma: Idioma): string {
   return `<!doctype html>
@@ -130,12 +138,21 @@ export function paginaCaptura(idioma: Idioma): string {
 `;
 }
 
-/** El guion de la página de captura (texto fijo: nunca lleva contenido del curso). */
+/**
+ * El guion de la página de captura (texto fijo: nunca lleva contenido del curso). HU-1828: el worker instala un reloj
+ * falso (performance.now, requestAnimationFrame y temporizadores) y lo avanza un cuadro a la vez. Las animaciones Web y
+ * CSS no siguen ese reloj: `sincronizar` las pausa y las pone en su instante. Sin audio en la página (la voz la pone
+ * ffmpeg), el reproductor mueve la boca, los gestos y las entradas con ese mismo reloj, así que todo queda en su segundo.
+ */
 export const CAPTURA_JS = `(function () {
   var datos = window.APTIO_DATOS;
   var curso = Object.assign({}, datos.curso, { navegacion: Object.assign({}, datos.curso.navegacion, { patron: 'clasico' }) });
   var contenedor = document.getElementById('curso');
   var actual = null;
+  var inicios = new Map();
+  var cambio = true;
+  var observador = new MutationObserver(function () { cambio = true; });
+  var AUDIO = /\\.(mp3|wav|ogg|m4a|aac|opus)$/i;
   function esperarImagenes(raiz) {
     var imgs = Array.prototype.slice.call(raiz.querySelectorAll('img'));
     return Promise.all(imgs.map(function (img) {
@@ -143,11 +160,17 @@ export const CAPTURA_JS = `(function () {
       return new Promise(function (listo) { img.addEventListener('load', listo, { once: true }); img.addEventListener('error', listo, { once: true }); });
     }));
   }
-  window.capturar = function (id) {
+  function animaciones() {
+    var sombra = contenedor.shadowRoot;
+    return document.getAnimations().concat(sombra && sombra.getAnimations ? sombra.getAnimations() : []);
+  }
+  window.preparar = function (id) {
     if (actual) actual.destruir();
+    observador.disconnect();
+    inicios = new Map();
     actual = window.AptioReproductor.montar(contenedor, curso, {
       idioma: datos.idioma, kit: datos.kit || {}, revision: true, marco: false, inicio: id, sinAcciones: true, sinTiempos: true,
-      urlRecurso: function (r) { return datos.rutas[r]; },
+      urlRecurso: function (r) { var ruta = datos.rutas[r]; return ruta && AUDIO.test(ruta) ? undefined : ruta; },
       cargarSvg: function (r) { return Promise.resolve(datos.svgs[r]); },
       cargarSubtitulos: function (r) { return Promise.resolve(datos.subtitulos[r]); }
     });
@@ -158,11 +181,30 @@ export const CAPTURA_JS = `(function () {
       estilo.textContent = '.ap-id{display:none!important}';
       sombra.append(estilo);
     }
-    return new Promise(function (listo) { setTimeout(listo, 150); })
+    return Promise.resolve()
       .then(function () { return document.fonts ? document.fonts.ready : null; })
       .then(function () { return esperarImagenes(sombra || contenedor); })
-      .then(function () { return new Promise(function (listo) { requestAnimationFrame(function () { requestAnimationFrame(listo); }); }); })
       .then(function () { return actual.estado().pantallaId; });
+  };
+  window.empezar = function () {
+    actual.reproducir(0);
+    var sombra = contenedor.shadowRoot;
+    if (sombra) observador.observe(sombra, { subtree: true, childList: true, attributes: true, characterData: true });
+    cambio = true;
+  };
+  window.sincronizar = function () {
+    var ahora = performance.now();
+    var activas = false;
+    animaciones().forEach(function (a) {
+      if (!inicios.has(a)) { inicios.set(a, ahora); a.pause(); }
+      a.currentTime = ahora - inicios.get(a);
+      var fin = a.effect && a.effect.getComputedTiming().endTime;
+      if (!(Number(fin) <= a.currentTime)) activas = true;
+    });
+    observador.takeRecords();
+    var hubo = cambio || activas;
+    cambio = false;
+    return hubo;
   };
 })();
 `;
@@ -170,18 +212,16 @@ export const CAPTURA_JS = `(function () {
 const n = (x: number) => String(Math.round(x * 1000) / 1000);
 
 /**
- * ffmpeg de un tramo: la captura con un acercamiento suave (de 1 a 1 + `acercamiento` a lo largo de la pantalla), la
+ * ffmpeg de un tramo (HU-1828): los cuadros grabados de la pantalla (`carpeta/c-00000.jpg`…) al tamaño del video, la
  * narración (o silencio) completada hasta la duración, y fundido de entrada y salida. Todos los tramos salen con el mismo
  * códec, tamaño, cuadros y audio, para unirlos sin volver a codificar.
  */
-export function argsTramo(s: Pick<SegmentoVideo, 'duracionS' | 'audio' | 'fundido'>, captura: string, audio: string | null, salida: string, video: { ancho: number; alto: number; fps: number } = VIDEO): string[] {
+export function argsTramo(s: Pick<SegmentoVideo, 'duracionS' | 'audio' | 'fundido'>, cuadros: string, audio: string | null, salida: string, video: { ancho: number; alto: number; fps: number } = VIDEO): string[] {
   const { ancho, alto, fps } = video;
-  const cuadros = Math.max(1, Math.round(s.duracionS * fps));
-  const zoom = `1+${VIDEO.acercamiento}*on/${Math.max(1, cuadros - 1)}`;
+  const total = cuadrosEn(s.duracionS, fps);
   const fundido = s.fundido ? Math.min(VIDEO.fundidoS, s.duracionS / 4) : 0;
   const filtrosVideo = [
-    `scale=${ancho * 2}:${alto * 2}:flags=lanczos`,
-    `zoompan=z='${zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${ancho}x${alto}:fps=${fps}`,
+    `scale=${ancho}:${alto}:flags=lanczos`,
     ...(fundido ? [`fade=t=in:st=0:d=${n(fundido)}`, `fade=t=out:st=${n(s.duracionS - fundido)}:d=${n(fundido)}`] : []),
     'format=yuv420p',
   ].join(',');
@@ -191,11 +231,11 @@ export function argsTramo(s: Pick<SegmentoVideo, 'duracionS' | 'audio' | 'fundid
   ].join(',');
   return [
     '-y', '-v', 'error',
-    '-loop', '1', '-framerate', String(fps), '-t', n(s.duracionS), '-i', captura,
+    '-framerate', String(fps), '-start_number', '0', '-i', `${cuadros}/${PATRON_CUADRO}`,
     ...(audio ? ['-i', audio] : ['-f', 'lavfi', '-t', n(s.duracionS), '-i', `anullsrc=r=${VIDEO.audioHz}:cl=stereo`]),
     '-filter_complex', `[0:v]${filtrosVideo}[v];[1:a]${filtrosAudio}[a]`,
     '-map', '[v]', '-map', '[a]',
-    '-frames:v', String(cuadros),
+    '-frames:v', String(total),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-r', String(fps), '-g', String(fps * 2),
     '-c:a', 'aac', '-b:a', '128k', '-ar', String(VIDEO.audioHz), '-ac', '2',
     '-t', n(s.duracionS),
