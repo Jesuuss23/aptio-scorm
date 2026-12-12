@@ -3,9 +3,10 @@
 import { accionBoton, aplicarAjuste, posicionExtra } from './ajustes.ts';
 import { mostrarBoca, mostrarPose, svgEnLinea } from './boca.ts';
 import { h } from './dom.ts';
+import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepararEsqueleto } from './gestos.ts';
 import { t, type Textos } from './textos.ts';
 import { esPieza, piezaSvg } from './biblioteca.ts';
-import type { Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, Idioma, Pantalla, RolColor } from './tipos.ts';
+import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, Idioma, Pantalla, RolColor } from './tipos.ts';
 
 export interface ContextoPantalla {
   idioma: Idioma;
@@ -23,6 +24,16 @@ export interface ContextoPantalla {
   alSiguiente?: (() => void) | undefined;
   /** HU-1817 · Capas de la escena sin movimiento (el editor las muestra quietas para poder elegir y mover). */
   capasQuietas?: boolean;
+}
+
+/**
+ * HU-1824 · Pone al personaje recién cargado en su gesto (si tiene esqueleto) o en su pose fija. En el editor y con
+ * «reducir movimiento» queda quieto en la postura del gesto.
+ */
+function posar(svg: SVGSVGElement, figura: HTMLElement, ajuste: AjusteElemento | undefined, pose: string | undefined, quieto: boolean) {
+  if (!esArticulado(svg)) { mostrarPose(svg, pose ?? 'neutral'); return; }
+  prepararEsqueleto(svg);
+  ponerGesto(svg, gestoEn(gestoBase(ajuste, pose), ajuste?.gestos, 0), { quieto: quieto || movimientoReducido(figura) });
 }
 
 /** HU-1817 · Tipos de pantalla que se arman como escena por capas: las que cuentan, no las que piden una respuesta. */
@@ -134,9 +145,9 @@ function dibujarExtra(e: ElementoExtra, p: Pantalla, ctx: ContextoPantalla): HTM
       void ctx.cargarSvg(e.recursoId).then((marcado) => {
         const svg = marcado ? svgEnLinea(marcado, document, { primario: ctx.paleta.primario, secundario: ctx.paleta.secundario, acento: ctx.paleta.acento }) : null;
         if (!svg) return;
-        mostrarPose(svg, 'neutral');
         mostrarBoca(svg, 'X');
         figura.replaceChildren(svg);
+        posar(svg, figura, p.ajustes?.[e.id], 'neutral', ctx.capasQuietas === true);
       }, () => undefined);
     }
     el = figura;
@@ -190,10 +201,11 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
         void ctx.cargarSvg(b.recursoId).then((marcado) => {
           const svg = marcado ? svgEnLinea(marcado, document, { primario: ctx.paleta.primario, secundario: ctx.paleta.secundario, acento: ctx.paleta.acento }) : null;
           if (!svg) return;
-          mostrarPose(svg, b.pose ?? 'neutral');
           // En reposo hasta que suene la narración: sin esto se verían todas las bocas encimadas.
           mostrarBoca(svg, 'X');
           figura.replaceChildren(svg);
+          // HU-1824 · Ya en la figura, para saber si el panel pidió «reducir movimiento».
+          posar(svg, figura, p.ajustes?.[b.id], b.pose, ctx.capasQuietas === true);
         }, () => undefined);
       }
       medios.push(figura);

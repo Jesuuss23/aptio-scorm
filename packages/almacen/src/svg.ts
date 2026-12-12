@@ -23,6 +23,8 @@ const ATRIBUTOS = new Set([
   'gradientTransform', 'spreadMethod', 'patternUnits', 'patternContentUnits', 'patternTransform',
   'clipPathUnits', 'maskUnits', 'maskContentUnits', 'href', 'xlink:href', 'xmlns', 'xmlns:xlink',
   'data-name', 'enable-background', 'xml:space', 'overflow', 'mix-blend-mode', 'isolation',
+  // HU-1824 · Punto de giro de cada articulación del personaje (dos números); el reproductor descarta lo que no lo sea.
+  'data-pivote',
 ]);
 
 /** url(...) o un href solo pueden apuntar a un elemento del mismo SVG. */

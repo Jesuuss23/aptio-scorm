@@ -32,6 +32,7 @@ import { type Cue, cueEn, leerVtt } from './subtitulos.ts';
 import { type EstadoSeguimiento, seguimiento } from './seguimiento.ts';
 import { ESTILOS } from './estilos.ts';
 import { estadoReanudado, type Reanudacion } from './reanudacion.ts';
+import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto } from './gestos.ts';
 import { activoEn, DURACION_RESALTE_S, duracionDe, resaltadoEn, resaltesDe, tiemposDe, ultimoCambio } from './tiempos.ts';
 import { cumplidos, elementosConDisparador, ultimoSegundo, visibilidad } from './disparadores.ts';
 import { t, textos } from './textos.ts';
@@ -514,6 +515,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       nodo.style.animationDelay = `${x.inicioS}s`;
     }
   }
+  /** HU-1824 · Los personajes de la pantalla que tienen línea de gestos. */
+  const lineasGestos = (p: Pantalla) => Object.entries(p.ajustes ?? {}).flatMap(([id, ajuste]) => (ajuste.gestos?.length ? [{ id, ajuste }] : []));
   /** Muestra lo activo en el segundo `s`: todos los elementos (editor) o solo los que tienen tiempo (el reloj). */
   const aplicarTiempo = (s: number, todos: boolean) => {
     const p = pantallas[actual]?.pantalla;
@@ -521,6 +524,13 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     for (const x of tiemposDe(p)) if (todos || x.definido) elementoDe(x.id)?.classList.toggle('ap-fuera', !activoEn(x, s));
     // HU-1819 · El elemento se resalta un instante cuando la voz lo nombra.
     for (const r of resaltesDe(p)) elementoDe(r.id)?.classList.toggle('ap-resaltado', resaltadoEn(r, s));
+    // HU-1824 · El personaje cambia de gesto según su línea; con la aguja quieta del editor, sin animar.
+    for (const { id, ajuste } of lineasGestos(p)) {
+      const svg = elementoDe(id)?.querySelector('svg:not(.ap-silueta)');
+      if (!svg || !esArticulado(svg)) continue;
+      const pose = (p.bloques.find((b) => b.id === id) as { pose?: string } | undefined)?.pose;
+      ponerGesto(svg, gestoEn(gestoBase(ajuste, pose), ajuste.gestos, s), { quieto: (fijo !== null && !enReproduccion) || movimientoReducido(svg) });
+    }
   };
   /** El segundo de la pantalla: el del audio si está sonando o ya sonó; si no, desde que se mostró. */
   /** El audio manda solo si de verdad suena (o ya sonó): si no carga, el reloj sigue igual. */
@@ -535,8 +545,9 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     const tiempos = tiemposDe(p);
     const conDisparadores = Boolean(p.disparadores?.length) && !enMapa;
     const resaltes = resaltesDe(p);
-    if (!tiempos.some((x) => x.definido) && !conDisparadores && !resaltes.length) return;
-    const hasta = Math.max(ultimoCambio(tiempos), conDisparadores ? ultimoSegundo(p.disparadores) : 0, ...resaltes.map((r) => r.s + DURACION_RESALTE_S));
+    const gestos = lineasGestos(p).flatMap((x) => x.ajuste.gestos ?? []);
+    if (!tiempos.some((x) => x.definido) && !conDisparadores && !resaltes.length && !gestos.length) return;
+    const hasta = Math.max(ultimoCambio(tiempos), conDisparadores ? ultimoSegundo(p.disparadores) : 0, ...resaltes.map((r) => r.s + DURACION_RESALTE_S), ...gestos.map((g) => g.s));
     const paso = () => {
       if (!vivo || fijo !== null) return;
       const s = relojS();

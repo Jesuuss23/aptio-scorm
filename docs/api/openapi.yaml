@@ -13769,6 +13769,9 @@ components:
               type: array
               items:
                 type: string
+            articulado:
+              type: boolean
+              description: HU-1824 · Tiene el esqueleto completo (`esqueleto` y las 7 articulaciones de brazos y torso) y se anima con gestos; si no, con las poses fijas
             avisos:
               type: array
               items:
@@ -15814,6 +15817,53 @@ components:
           type: integer
           minimum: 0
           description: HU-1819 · Palabra de la narración con la que se resalta; sigue a su palabra como `anclaPalabra`
+        gesto:
+          type: string
+          enum:
+          - reposo
+          - explicar
+          - celebrar
+          - pensar
+          - advertir
+          - saludar
+          - senalar_izquierda
+          - senalar_derecha
+          - enumerar
+          - asentir
+          - negar
+          - encogerse
+          - mirar_pantalla
+          description: HU-1824 · Gesto del personaje con esqueleto; sin él, el de su pose (neutral reposo, explicando explicar, celebrando celebrar, pensando pensar, advirtiendo advertir)
+        gestos:
+          type: array
+          maxItems: 40
+          description: HU-1824 · Línea de gestos del personaje; desde el segundo `s` hace ese gesto y el paso de uno a otro se anima
+          items:
+            type: object
+            required:
+            - gesto
+            - s
+            properties:
+              gesto:
+                type: string
+                enum:
+                - reposo
+                - explicar
+                - celebrar
+                - pensar
+                - advertir
+                - saludar
+                - senalar_izquierda
+                - senalar_derecha
+                - enumerar
+                - asentir
+                - negar
+                - encogerse
+                - mirar_pantalla
+              s:
+                type: number
+                minimum: 0
+                maximum: 600
         oculto:
           type: boolean
     PantallaCambio:

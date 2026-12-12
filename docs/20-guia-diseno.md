@@ -49,6 +49,24 @@ Archivos de apoyo en `docs/diseno/personaje/`:
 | Bocas | `boca_A` … `boca_F`, `boca_X` | Sí | Dentro de un grupo `bocas`. Todas en el **mismo punto y tamaño**. Solo `boca_X` visible al abrir |
 | | `boca_G`, `boca_H` | Recomendadas | Si faltan, el reproductor usa B y C |
 
+### Personaje articulado (HU-1824, ADR-024)
+
+Con un esqueleto, el reproductor anima al personaje con gestos (reposo con respiración, explicar, celebrar, pensar, advertir, saludar, señalar a cada lado, enumerar, asentir, negar, encogerse de hombros y mirar la pantalla) y pasa de uno a otro sin saltos. Sin esqueleto, o con uno incompleto, sigue con las poses fijas: el esqueleto es recomendado, no obligatorio, y las poses se mantienen para los paquetes ya exportados.
+
+| Capa | id | Punto de giro (`data-pivote="x y"`) |
+| --- | --- | --- |
+| Esqueleto | `esqueleto` | Grupo hermano de las poses, **oculto al abrir** (`display="none"`); el reproductor lo muestra y oculta las poses |
+| Torso | `art_torso` | La cadera, abajo al centro. Dentro van el cuerpo y los dos brazos |
+| Brazo | `art_brazo_izq`, `art_brazo_der` | El hombro. Dentro va el antebrazo |
+| Antebrazo | `art_antebrazo_izq`, `art_antebrazo_der` | El codo. Dentro va la mano |
+| Mano | `art_mano_izq`, `art_mano_der` | La muñeca |
+| Cabeza | `cabeza` (la misma de siempre) | El cuello; la cabeza sigue al torso cuando este se mueve |
+
+- El punto de giro va en las unidades del grupo `personaje` (en la plantilla de Ana, 72 × 96). Sin `data-pivote`, gira sobre el punto de la plantilla de Ana.
+- Cada parte se dibuja **en reposo**: brazos caídos y cabeza derecha. El gesto la gira desde ahí.
+- Los ojos (`ojos_abiertos`, `ojos_cerrados`) y las `cejas` solo se desplazan un poco: no necesitan punto de giro.
+- La plantilla `plantilla-ana.svg` trae el esqueleto completo; úsala de modelo.
+
 ### Las 9 bocas
 
 | id | Forma | Sonidos (ejemplo en español) |
@@ -83,7 +101,7 @@ Piel, cabello, ojos y boca van con sus colores reales (no cambian).
 node docs/diseno/personaje/validar-personaje.mjs ruta/ana.svg
 ```
 
-Revisa las capas obligatorias, la proporción, los elementos prohibidos, el peso, los colores del kit y que al abrir se vea solo `boca_X`. Además, el sistema revisa las bocas al cargar el personaje en el kit (M02) y avisa cuáles faltan.
+Revisa las capas obligatorias, el esqueleto y sus puntos de giro (si lo tiene), la proporción, los elementos prohibidos, el peso, los colores del kit y que al abrir se vea solo `boca_X`. Además, el sistema revisa las bocas al cargar el personaje en el kit (M02) y avisa cuáles faltan.
 
 ## 2. Estilos de ilustración base
 

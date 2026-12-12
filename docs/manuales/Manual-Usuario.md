@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.20 · 12 de diciembre de 2026**
+**Versión 1.21 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -355,6 +355,8 @@ El personaje es quien narra la cápsula (por ejemplo, «Ana, supervisora de segu
 1. Guarda el kit primero.
 2. Pulsa **Subir personaje SVG** y elige el archivo.
 3. Aptio SCORM revisa que el dibujo tenga todas sus partes y muestra las bocas disponibles. Si falta alguna, te dice cuál y con cuál se reemplaza.
+
+**Personaje con gestos.** Si el dibujo trae su esqueleto (brazos, antebrazos, manos y cabeza que giran), el personaje no cambia de postura de golpe: hace gestos (saludar, señalar, enumerar, pensar, advertir, celebrar, asentir, negar, encogerse de hombros, mirar la pantalla o respirar en reposo) y pasa de uno a otro con suavidad mientras la boca sigue la voz. La plantilla de Ana ya lo trae. Un dibujo sin esqueleto funciona igual que siempre, con sus posturas fijas. Si alguien pide «reducir movimiento», el personaje cambia de postura sin animarse y solo mueve la boca y los ojos.
 
 ### 12.4 Pantallas modelo
 
@@ -739,6 +741,7 @@ La posición se guarda en proporción al ancho de la pantalla, así que se ve en
 **Línea de tiempo.** Debajo del lienzo está la línea de tiempo de la pantalla. Arriba va la regla en segundos; debajo, lo que dice Ana palabra por palabra, los subtítulos, la boca (si la pantalla tiene personaje) y una barra por cada elemento, que va desde que aparece hasta que sale. La línea vertical (la aguja) marca el segundo que muestra el lienzo: haz clic en la regla o en una palabra para llevarla ahí, y el lienzo muestra solo lo que se ve en ese momento, con la boca y el subtítulo de ese segundo.
 - **Cuándo aparece:** arrastra la barra (o su borde izquierdo). Si la sueltas cerca de una palabra, se pega a ella y el elemento aparece cuando Ana la dice; si no, va a décimas de segundo. Mantén **Alt** para que no se pegue. Con la barra elegida, las flechas la mueven 0,1 s (con Shift, 1 s).
 - **Cuándo sale:** arrastra el borde derecho. Si la llevas más allá del final, la pantalla dura hasta ahí.
+- **Gesto del personaje.** Elige a Ana y, en **Propiedades**, usa **Gesto** para escoger qué hace en esa pantalla (por ejemplo **Saludar** o **Señalar a la derecha**). **Según la pose** deja el gesto que propuso el generador. En el lienzo Ana queda quieta en ese gesto; en la vista previa y en el paquete pasa a él con movimiento.
 - En **Propiedades** también puedes escribir **Aparece** y **Sale** en segundos, o elegir en «Que aparezca cuando Ana dice…» la palabra exacta.
 - **▶ Reproducir** (o la barra espaciadora) reproduce la pantalla con la voz; **❚❚ Pausa** la detiene, y **■** vuelve al inicio y muestra todo para seguir editando. El reloj dice dónde estás y cuánto dura la pantalla.
 - Con **−**, **Ajustar** y **+** cambias el zoom. La marca «Termina la voz → se habilita Siguiente» muestra cuándo el participante puede avanzar. **Ocultar** pliega la línea de tiempo.
@@ -1991,6 +1994,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.21 | 12-12-2026 | Personaje con gestos: con su esqueleto, Ana saluda, señala, enumera y pasa de un gesto a otro; «Gesto» en Propiedades del editor (12.3, HU-1824). |
 | 1.20 | 12-12-2026 | Video narrado: exportar el curso como MP4 con cada pantalla, su voz y sus subtítulos, desde Entrega (16.9, HU-1816). |
 | 1.19 | 12-12-2026 | «✦ Animar con intención» en la línea de tiempo: la IA propone qué entra primero, qué se resalta cuando Ana lo nombra y la transición (15, HU-1819). |
 | 1.18 | 12-12-2026 | Las pantallas de portada, contenido y cierre se ven por capas, con fondo y formas que entran con movimiento suave; con «reducir movimiento» quedan quietas (16.5, HU-1817). |

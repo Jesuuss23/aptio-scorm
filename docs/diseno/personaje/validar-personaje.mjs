@@ -20,6 +20,16 @@ const kit = ["#0000FE", "#00FE00", "#FE0000"].filter((c) => svg.toUpperCase().in
 if (!kit.length) avisos.push("no usa los colores marcadores del kit: el personaje no cambiará con la marca del cliente");
 const visibles = "ABCDEFGHX".split("").filter((b) => ids.has(`boca_${b}`) && !new RegExp(`id="boca_${b}"[^>]*display="none"`).test(svg));
 if (visibles.length !== 1 || visibles[0] !== "X") avisos.push(`al abrir debe verse solo boca_X (se ven: ${visibles.join(", ") || "ninguna"})`);
+// HU-1824 · Esqueleto (ADR-024): con «esqueleto» y las 7 articulaciones, cada una con data-pivote="x y", se anima con gestos.
+const articulaciones = ["art_torso", "art_brazo_izq", "art_antebrazo_izq", "art_mano_izq", "art_brazo_der", "art_antebrazo_der", "art_mano_der"];
+if (!ids.has("esqueleto")) avisos.push("sin esqueleto: se anima con las poses fijas (ver la guía, «Personaje articulado»)");
+else {
+  for (const id of articulaciones) if (!ids.has(id)) avisos.push(`al esqueleto le falta "${id}": se anima con las poses fijas`);
+  for (const id of [...articulaciones, "cabeza"]) {
+    const m = svg.match(new RegExp(`id="${id}"[^>]*`));
+    if (m && !/data-pivote="\s*-?[\d.]+[\s,]+-?[\d.]+\s*"/.test(m[0])) avisos.push(`"${id}" no tiene data-pivote="x y": gira sobre el punto de la plantilla de Ana`);
+  }
+}
 console.log(`Personaje: ${ruta}\nCapas encontradas: ${ids.size} · ${kb.toFixed(1)} KB · colores del kit: ${kit.join(", ") || "ninguno"}`);
 for (const e of errores) console.log("✗ " + e);
 for (const a of avisos) console.log("! " + a);

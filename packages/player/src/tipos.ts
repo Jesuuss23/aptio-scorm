@@ -94,6 +94,10 @@ export interface AjusteElemento {
   /** HU-1819 · Segundo en que se resalta un instante, porque la narración lo nombra (y la palabra con que se ancla). */
   resaltarS?: number;
   resaltarPalabra?: number;
+  /** HU-1824 · Gesto del personaje (catálogo de gestos.ts); sin él, el de su pose. */
+  gesto?: string;
+  /** HU-1824 · Línea de gestos: desde el segundo `s`, el personaje hace `gesto`. */
+  gestos?: { gesto: string; s: number }[];
   oculto?: boolean;
   desplazamiento?: { x: number; y: number; dispositivo?: 'todos' | 'escritorio' | 'celular' };
 }

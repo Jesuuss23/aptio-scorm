@@ -54,6 +54,7 @@ export class PersonajeDto {
   @ApiProperty({ type: [String], example: ['G'] }) bocasFaltantes: string[];
   @ApiProperty({ example: { G: 'B' }, description: 'Boca que reemplaza a la que falta (RN-07-3)' }) reemplazos: Record<string, string>;
   @ApiProperty({ type: [String] }) poses: string[];
+  @ApiPropertyOptional({ description: 'HU-1824 · Tiene el esqueleto completo y se anima con gestos; si no, con las poses fijas' }) articulado?: boolean;
   @ApiProperty({ type: [String] }) avisos: string[];
   @ApiProperty({ type: [String], description: 'Lo que se quitó al sanear el SVG' }) eliminadosAlSanear: string[];
   @ApiPropertyOptional({ format: 'uri', description: 'URL firmada de 15 minutos del SVG saneado' }) url?: string;

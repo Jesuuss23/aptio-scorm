@@ -46,6 +46,13 @@ export function escalaSiguiente(actual: number | undefined, paso: 1 | -1): numbe
  * El ajuste con el cambio aplicado. Una clave en `undefined` se quita; «auto» es la animación por defecto y no se guarda.
  * Devuelve null si no queda nada (el elemento vuelve a como lo dibujó la disposición).
  */
+/** HU-1824 · Nombre de cada gesto del personaje articulado, en el orden del catálogo. */
+export const NOMBRE_GESTO: Record<string, string> = {
+  reposo: 'Reposo', explicar: 'Explicar', celebrar: 'Celebrar', pensar: 'Pensar', advertir: 'Advertir', saludar: 'Saludar',
+  senalar_izquierda: 'Señalar a la izquierda', senalar_derecha: 'Señalar a la derecha', enumerar: 'Enumerar', asentir: 'Asentir',
+  negar: 'Negar', encogerse: 'Encogerse de hombros', mirar_pantalla: 'Mirar la pantalla',
+};
+
 export function ajusteCon(actual: AjusteElemento | undefined, cambio: Partial<Record<keyof AjusteElemento, unknown>>): AjusteElemento | null {
   const r: Record<string, unknown> = { ...actual, ...cambio };
   if (r.animacion === 'auto') delete r.animacion;

@@ -100,6 +100,9 @@ export const CAPAS_OBLIGATORIAS = [
 ] as const;
 export const CAPAS_RECOMENDADAS = ['boca_G', 'boca_H', 'pose_celebrando', 'pose_advirtiendo', 'pose_pensando', 'cejas'] as const;
 
+/** HU-1824 (ADR-024) · Con `esqueleto` y estas capas el personaje se anima con gestos; si falta alguna, usa las poses. */
+export const CAPAS_ESQUELETO = ['art_torso', 'art_brazo_izq', 'art_antebrazo_izq', 'art_mano_izq', 'art_brazo_der', 'art_antebrazo_der', 'art_mano_der'] as const;
+
 /** Si falta una boca recomendada, el reproductor usa la más parecida (RN-07-3). */
 export const REEMPLAZO_BOCA: Partial<Record<Boca, Boca>> = { G: 'B', H: 'C' };
 
@@ -113,6 +116,8 @@ export interface RevisionPersonaje {
   /** Boca que la reemplaza mientras el diseñador la agrega: { G: 'B' }. */
   reemplazos: Partial<Record<Boca, Boca>>;
   poses: string[];
+  /** HU-1824 · Tiene el esqueleto completo: el reproductor lo anima con gestos. */
+  articulado: boolean;
   /** Bloquean: el personaje no se puede usar. */
   errores: string[];
   /** No bloquean. */
@@ -140,7 +145,11 @@ export function revisarPersonaje({ ids, viewBox, bytes }: { ids: readonly string
     if (ancho && alto && Math.abs(ancho / alto - 0.75) > 0.02) avisos.push(`Proporción ${ancho}:${alto}; se espera 3:4 (por ejemplo 300 × 400)`);
   }
   if (bytes > BYTES_IDEALES_PERSONAJE && bytes <= MAX_BYTES_PERSONAJE) avisos.push(`Pesa ${Math.round(bytes / 1024)} KB; lo ideal es menos de 120 KB`);
-  return { bocasDisponibles, bocasFaltantes, reemplazos, poses: ids.filter((i) => i.startsWith('pose_')).map((i) => i.slice(5)), errores, avisos };
+  // HU-1824 · Un esqueleto a medias no rompe nada (se usan las poses), pero se avisa qué le falta.
+  const faltanArticulaciones = hay.has('esqueleto') ? CAPAS_ESQUELETO.filter((c) => !hay.has(c)) : [];
+  if (faltanArticulaciones.length) avisos.push(`Al esqueleto le faltan ${faltanArticulaciones.map((c) => `«${c}»`).join(', ')}: se anima con las poses fijas`);
+  const articulado = hay.has('esqueleto') && !faltanArticulaciones.length;
+  return { bocasDisponibles, bocasFaltantes, reemplazos, poses: ids.filter((i) => i.startsWith('pose_')).map((i) => i.slice(5)), articulado, errores, avisos };
 }
 
 // ---------- Pantallas modelo (HU-0204, docs/20-guia-diseno.md §4) ----------

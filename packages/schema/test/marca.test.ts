@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  contraste, DISENOS_CONTENIDO, disenoPermitido, disenosPara, DISPOSICIONES, esDisenoContenido, NOMBRE_DISENO, plantillaPara, erroresDefinicion, FAMILIAS_KIT, FUENTES_KIT, KIT_INICIAL, modeloBase, modelosParaGenerar, revisarPaleta, revisarPersonaje,
+  CAPAS_ESQUELETO, contraste, DISENOS_CONTENIDO, disenoPermitido, disenosPara, DISPOSICIONES, esDisenoContenido, NOMBRE_DISENO, plantillaPara, erroresDefinicion, FAMILIAS_KIT, FUENTES_KIT, KIT_INICIAL, modeloBase, modelosParaGenerar, revisarPaleta, revisarPersonaje,
 } from '../src/marca.js';
 
 describe('marca del kit', () => {
@@ -46,6 +46,16 @@ describe('personaje', () => {
     const sinA = revisarPersonaje({ ids: completo.filter((i) => i !== 'boca_A'), viewBox: '0 0 300 400', bytes: 300 * 1024 });
     expect(sinA.errores).toEqual(['Falta la capa obligatoria «boca_A»', 'Pesa 300 KB; el máximo es 200 KB']);
     expect(revisarPersonaje({ ids: completo, viewBox: '0 0 400 400', bytes: 150 * 1024 }).avisos).toHaveLength(2);
+  });
+
+  it('HU-1824 · con el esqueleto completo es articulado; a medias avisa qué falta y sigue con las poses', () => {
+    const esqueleto = ['esqueleto', ...CAPAS_ESQUELETO];
+    expect(revisarPersonaje({ ids: [...completo, ...esqueleto], viewBox: '0 0 300 400', bytes: 6000 })).toMatchObject({ articulado: true, errores: [], avisos: [] });
+    expect(revisarPersonaje({ ids: completo, viewBox: '0 0 300 400', bytes: 6000 })).toMatchObject({ articulado: false, avisos: [] });
+    const aMedias = revisarPersonaje({ ids: [...completo, 'esqueleto', 'art_torso', 'art_brazo_izq'], viewBox: '0 0 300 400', bytes: 6000 });
+    expect(aMedias.articulado).toBe(false);
+    expect(aMedias.errores).toEqual([]);
+    expect(aMedias.avisos).toEqual(['Al esqueleto le faltan «art_antebrazo_izq», «art_mano_izq», «art_brazo_der», «art_antebrazo_der», «art_mano_der»: se anima con las poses fijas']);
   });
 });
 
