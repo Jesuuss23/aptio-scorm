@@ -25,7 +25,9 @@ import type { Redis } from 'ioredis';
 import { pngDesdeSvg } from './insignias.js';
 import { conProcedencia, procedenciaPaquete } from './procedencia.js';
 import type { TrabajoEnCola } from './procesar.js';
-import { construirVideo, type VideoArmado } from './video.js';
+import { construirVideo, type OpcionesVideo, type VideoArmado } from './video.js';
+import { type CursoDoc } from '@aptio/schema/revision';
+import { erroresGuionCorto, type Relacion, relacionEnNombre } from '@aptio/schema/video-corto';
 
 export const MIME_ZIP = 'application/zip';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +44,7 @@ export interface DependenciasExportar {
   /** HU-1815 · La URL pública de la API que el envoltorio del SCORM dinámico llama; por defecto, `urlApiPublica()`. */
   api?: string;
   /** HU-1816 · Arma el MP4 desde el contenido del paquete HTML; por defecto, Chromium y ffmpeg (`construirVideo`). */
-  video?: (contenido: ContenidoPaquete, progreso: (fraccion: number) => Promise<void>) => Promise<VideoArmado>;
+  video?: (contenido: ContenidoPaquete, progreso: (fraccion: number) => Promise<void>, corto?: OpcionesVideo['corto']) => Promise<VideoArmado>;
 }
 
 /** HU-1815 · Los recursos que el reproductor recibe como texto dentro de los datos: SVG del personaje y WebVTT. */
@@ -52,18 +54,19 @@ const esTextoEnDatos = (f: { tipo: string; mime: string; nombre: string }) =>
 /**
  * Nombre del archivo que se descarga, sin tildes ni espacios: `<proyecto>-scorm12-v<versión>.zip`,
  * `<proyecto>-html-v<versión>.zip` o, con el kit de gamificación, `<proyecto>-kit-<lms>-v<versión>.zip`. El video narrado
- * (HU-1816) no es un ZIP: `<proyecto>-video-v<versión>.mp4`.
+ * (HU-1816) no es un ZIP: `<proyecto>-video-v<versión>.mp4`; el video corto (HU-1901) lleva su formato: `<proyecto>-corto-9x16-v<versión>.mp4`.
  */
-export function nombrePaquete(proyecto: string, version: number, formato: string = 'SCORM12', lms = 'generico'): string {
+export function nombrePaquete(proyecto: string, version: number, formato: string = 'SCORM12', lms = 'generico', relacion?: Relacion): string {
   const base = proyecto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'curso';
   if (formato === 'VIDEO') return `${base}-video-v${version}.mp4`;
+  if (formato === 'VIDEO_CORTO') return `${base}-corto-${relacionEnNombre(relacion ?? '9:16')}-v${version}.mp4`;
   const tipo = formato === 'HTML' ? 'html' : formato === 'KIT_GAMIFICACION' ? `kit-${lms}` : formato === 'SCORM12_DINAMICO' ? 'scorm12-dinamico' : 'scorm12';
   return `${base}-${tipo}-v${version}.zip`;
 }
 
 const esLmsKit = (x: string): x is LmsKit => (LMS_KIT as readonly string[]).includes(x);
 
-const videoPorDefecto: NonNullable<DependenciasExportar['video']> = (contenido, progreso) => construirVideo(contenido, { progreso });
+const videoPorDefecto: NonNullable<DependenciasExportar['video']> = (contenido, progreso, corto) => construirVideo(contenido, { progreso, ...(corto ? { corto } : {}) });
 
 export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica(), video = videoPorDefecto }: DependenciasExportar) {
   return async function exportar(trabajo: TrabajoEnCola): Promise<{ recursoId: string }> {
@@ -176,7 +179,14 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const guardarVideo = async (comun: EntradaScorm12) => {
         const proyecto = exp.curso.proyecto;
         const contenido = armarContenido({ ...comun, incluirDiagnostico: false });
-        const armado = await video(contenido, (f) => emitir('EN_CURSO', 50 + Math.round(f * 45)));
+        // HU-1901 · El video corto: el guion revisado se vuelve a validar contra la versión exportada del curso.
+        const corto = exp.formato === 'VIDEO_CORTO' ? exp.opciones as unknown as NonNullable<OpcionesVideo['corto']> | null : undefined;
+        if (corto === null) throw new Error('La exportación no trae el guion del video corto');
+        if (corto) {
+          const errores = erroresGuionCorto(corto.guion, documento as unknown as CursoDoc, contenido.idioma === 'en' ? 'en' : 'es');
+          if (errores.length) throw new Error(`El guion del video corto no vale para esta versión del curso: ${errores[0]}`);
+        }
+        const armado = await video(contenido, (f) => emitir('EN_CURSO', 50 + Math.round(f * 45)), corto);
         const recursoId = randomUUID();
         const claveS3 = `org/${organizacionId}/${proyecto.clienteId}/${recursoId}`;
         await subir(claveS3, armado.mp4, MIME_VIDEO);
@@ -189,14 +199,15 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
           idiomas: contenido.idiomas,
           archivos: 1,
           duracionS: armado.plan.duracionS,
-          pantallas: armado.plan.segmentos.length,
+          pantallas: armado.plan.segmentos.filter((s) => !s.tarjeta).length,
+          ...(corto ? { relacion: corto.relacion } : {}),
         };
         await bd.$transaction([
           bd.recurso.create({
             data: conProcedencia({
               id: recursoId, organizacionId, clienteId: proyecto.clienteId, proyectoId: proyecto.id, tipo: 'PAQUETE', origen: 'GENERADO',
               claveS3, mime: MIME_VIDEO, bytes: BigInt(armado.mp4.byteLength), hash: createHash('sha256').update(armado.mp4).digest('hex'),
-              nombre: nombrePaquete(proyecto.nombre, exp.versionCurso, exp.formato), ...procedenciaPaquete(exp.formato),
+              nombre: nombrePaquete(proyecto.nombre, exp.versionCurso, exp.formato, 'generico', corto?.relacion), ...procedenciaPaquete(exp.formato),
             }),
           }),
           bd.exportacion.update({ where: { id: exp.id }, data: { estado: 'COMPLETADO', bytes: BigInt(armado.mp4.byteLength), informe: informe as Prisma.InputJsonValue, recursoId, motivo: null } }),
@@ -235,7 +246,7 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const comun = { curso, recursos, reproductor: await reproductor(), creditos, modoIdioma: bilingue ? 'mismo-paquete' as const : 'unico' as const, ...(kit ? { kit } : {}) };
       const proyecto = exp.curso.proyecto;
       if (dinamico) return await publicarDinamico(comun, filas);
-      if (exp.formato === 'VIDEO') return await guardarVideo(comun);
+      if (exp.formato === 'VIDEO' || exp.formato === 'VIDEO_CORTO') return await guardarVideo(comun);
       const paquete = exp.formato === 'HTML' ? await construirHtml(comun) : await construirScorm12({ ...comun, incluirDiagnostico: exp.incluirDiagnostico });
 
       const recursoId = randomUUID();

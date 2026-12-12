@@ -665,6 +665,7 @@ enum FormatoExportacion {
   KIT_GAMIFICACION
   SCORM12_DINAMICO // HU-1815: envoltorio que trae el contenido del servidor
   VIDEO // HU-1816: MP4 narrado, una captura por pantalla (ADR-023)
+  VIDEO_CORTO // HU-1901: video corto para redes desde un guion revisado (IA-24)
 }
 
 model Exportacion {
@@ -680,6 +681,7 @@ model Exportacion {
   informe            Json? // validaciones, advertencias, suspend_data estimado
   motivo             String? // HU-1202: por qué terminó en ERROR
   incluirDiagnostico Boolean            @default(true) // HU-1204: modo diagnóstico dentro del paquete
+  opciones           Json? // HU-1901: con VIDEO_CORTO, { relacion, guion }
   recursoId          String?            @db.Uuid // ZIP en S3
   creadoPorId        String             @db.Uuid
   creadoEn           DateTime           @default(now())

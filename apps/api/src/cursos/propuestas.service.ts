@@ -9,6 +9,8 @@
 // resalte de los elementos propuestos (sus demás retoques se conservan) y la transición de la pantalla.
 // HU-1825 · El tipo `gestos` (IA-23) es de una pantalla con voz y personaje: al aplicarlo cambia la línea de gestos del
 // personaje (lo demás de su ajuste se conserva).
+// HU-1901 · El tipo `video-corto` (IA-24) es del curso entero: guarda el guion del video corto para redes. No se aplica
+// al curso (422 NO_APLICABLE): el equipo lo ajusta y lo exporta en Entrega, donde se vuelve a validar.
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma, Propuesta } from '@aptio/db';
 import { aplicarCorreccion, type CambioCorreccion, informeAlineacion, type PantallaAfectada, TAREA_CORRECCION } from '@aptio/schema/alineacion';
@@ -20,6 +22,7 @@ import { aplicarAnimacion, type CambiosAnimacion, elementosAnimables, marcasDePa
 import type { OperacionPatch } from '@aptio/schema/patch';
 import { aplicarEnPantalla, type CambiosPropuesta, huellaPantalla, patchDe, TAREA_PROPUESTA, TIPOS_PROPUESTA, type Variante } from '@aptio/schema/propuesta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
+import { type CambiosVideoCorto, ESCENAS, pantallasElegibles, TAREA_VIDEO_CORTO, TIPO_VIDEO_CORTO } from '@aptio/schema/video-corto';
 import { conservarRetoques } from '@aptio/schema/retoques';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
@@ -94,6 +97,7 @@ export class PropuestasService {
     if (dto.tipo === PAUSAS) return this.pedirPausas(u, cursoId, dto);
     if (dto.tipo === TIPO_ANIMACION) return this.pedirAnimacion(u, cursoId, dto);
     if (dto.tipo === TIPO_GESTOS) return this.pedirGestos(u, cursoId, dto);
+    if (dto.tipo === TIPO_VIDEO_CORTO) return this.pedirVideoCorto(u, cursoId, dto);
     const c = await this.cursos.buscar(u, cursoId);
     if (!(TIPOS_PROPUESTA as readonly string[]).includes(dto.tipo)) {
       throw new UnprocessableEntityException({
@@ -243,6 +247,27 @@ export class PropuestasService {
   }
 
 
+  /**
+   * HU-1901 · «✦ Proponer guion» del video corto: encola IA-24 con el curso y la duración pedida (45 s si no se dice). Sin
+   * al menos 2 pantallas con voz y sin actividades no hay video que armar (422 SIN_PANTALLAS_VIDEO).
+   */
+  private async pedirVideoCorto(u: UsuarioSesion, cursoId: string, dto: PropuestaSolicitudDto): Promise<Trabajo202Dto> {
+    const c = await this.cursos.buscar(u, cursoId);
+    if (pantallasElegibles(c.documento as unknown as CursoDoc).length < ESCENAS.minimas) {
+      throw new UnprocessableEntityException({ codigo: 'SIN_PANTALLAS_VIDEO', mensaje: 'El curso necesita al menos 2 pantallas con narración y sin actividades: genera la voz primero' });
+    }
+    const t = await this.bd.trabajoIA.create({
+      data: { organizacionId: c.organizacionId, proyectoId: c.proyectoId, tarea: TAREA_VIDEO_CORTO, tipo: 'TEXTO', proveedor: '-', modelo: '-' },
+    });
+    try {
+      await this.colas.encolar('ia', { trabajoId: t.id, organizacionId: c.organizacionId, tarea: TAREA_VIDEO_CORTO, propuesta: { cursoId: c.id, tipo: TIPO_VIDEO_CORTO, duracionObjetivoS: dto.duracionObjetivoS ?? 45 } });
+    } catch (e) {
+      await this.bd.trabajoIA.update({ where: { id: t.id }, data: { estado: 'ERROR', error: 'No se pudo encolar' } });
+      throw e;
+    }
+    return { id: t.id, estado: 'EN_COLA', eventos: '/api/v1/eventos' };
+  }
+
   /** RN-05-4: al listar, una pendiente cuya pantalla cambió pasa a VENCIDA. */
   async listar(u: UsuarioSesion, cursoId: string, f: FiltroPropuestasDto): Promise<PropuestaDto[]> {
     const c = await this.cursos.buscar(u, cursoId);
@@ -293,6 +318,14 @@ export class PropuestasService {
         versionBase: p.versionBase, estado: p.estado, costoUsd, creadoEn: p.creadoEn.toISOString(),
       };
     }
+    if (p.tipo === TIPO_VIDEO_CORTO) {
+      const g = p.cambios as unknown as CambiosVideoCorto;
+      return {
+        id: p.id, tipo: p.tipo, pantallaId: null, titulo: p.titulo, descripcion: p.descripcion, cambios: [],
+        videoCorto: { duracionObjetivoS: g.duracionObjetivoS, duracionS: g.duracionS, guion: g.guion, motivos: g.motivos },
+        versionBase: p.versionBase, estado: p.estado, costoUsd, creadoEn: p.creadoEn.toISOString(),
+      };
+    }
     const cambios = p.cambios as unknown as Guardado;
     return {
       id: p.id, tipo: p.tipo, pantallaId: p.pantallaId, titulo: p.titulo, descripcion: p.descripcion,
@@ -314,6 +347,7 @@ export class PropuestasService {
     const p = await this.buscar(u, propuestaId);
     if (p.tipo === ALINEACION) return this.aplicarCorreccion(u, p);
     if (p.tipo === PATRON) return this.aplicarPatronPropuesto(u, p);
+    if (p.tipo === TIPO_VIDEO_CORTO) throw new UnprocessableEntityException({ codigo: 'NO_APLICABLE', mensaje: 'El guion del video corto no cambia el curso: ajústalo y expórtalo en Entrega' });
     if (p.estado === 'VENCIDA') throw new ConflictException(VENCIDA);
     if (p.tipo === PAUSAS && p.estado === 'PENDIENTE') return this.aplicarPausasPropuestas(u, p, dto.marcadorIds ?? []);
     if (p.tipo === TIPO_ANIMACION && p.estado === 'PENDIENTE') return this.aplicarAnimacionPropuesta(u, p);

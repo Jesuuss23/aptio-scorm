@@ -31,6 +31,7 @@ import { crearPatrones } from './patron.js';
 import { crearPausas } from './pausas.js';
 import { crearAnimacion } from './animacion.js';
 import { crearGestos } from './gestos.js';
+import { crearVideoCorto } from './video-corto.js';
 import { crearTraductor } from './traducir.js';
 import { controlCalidad, crearRevisorCalidad } from './calidad.js';
 import { TAREA_CALIDAD } from '@aptio/schema/calidad';
@@ -41,6 +42,7 @@ import { TAREA_PATRON } from '@aptio/schema/navegacion';
 import { TAREA_PAUSAS } from '@aptio/schema/pausas';
 import { TAREA_ANIMACION, TIPO_ANIMACION } from '@aptio/schema/animacion';
 import { TAREA_GESTOS, TIPO_GESTOS } from '@aptio/schema/gestos';
+import { TAREA_VIDEO_CORTO, TIPO_VIDEO_CORTO } from '@aptio/schema/video-corto';
 import { EJECUTORES } from './etapas/index.js';
 import { crearEtapaIlustraciones } from './etapas/ilustraciones.js';
 import { crearEtapaVoz } from './etapas/voz.js';
@@ -106,6 +108,8 @@ const proponerPausas = crearPausas({ bd: prisma, redis, proveedor: proveedorDesd
 const proponerAnimacion = crearAnimacion({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 // Los gestos del personaje según la narración (HU-1825, IA-23).
 const proponerGestos = crearGestos({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
+// El guion del video corto para redes (HU-1901, IA-24).
+const proponerVideoCorto = crearVideoCorto({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 const traducir = crearTraductor({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 // El control de calidad (HU-0505): reglas e IA-12 por lotes, con «✦ Revisar con IA» y en la etapa 10.
 const revisarCalidad = crearRevisorCalidad({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
@@ -131,6 +135,7 @@ const despachar = (trabajo: TrabajoEnCola) => {
   if (trabajo.data.tarea === TAREA_PAUSAS && trabajo.data.propuesta?.tipo === 'pausas-video') return proponerPausas(trabajo);
   if (trabajo.data.tarea === TAREA_ANIMACION && trabajo.data.propuesta?.tipo === TIPO_ANIMACION) return proponerAnimacion(trabajo);
   if (trabajo.data.tarea === TAREA_GESTOS && trabajo.data.propuesta?.tipo === TIPO_GESTOS) return proponerGestos(trabajo);
+  if (trabajo.data.tarea === TAREA_VIDEO_CORTO && trabajo.data.propuesta?.tipo === TIPO_VIDEO_CORTO) return proponerVideoCorto(trabajo);
   if (trabajo.data.tarea === TAREA_TRADUCIR && trabajo.data.traduccion) return traducir(trabajo);
   if (trabajo.data.tarea === TAREA_CALIDAD && trabajo.data.calidad) return revisarCalidad(trabajo);
   return procesar(trabajo);

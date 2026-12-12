@@ -362,7 +362,7 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('exportar SCORM 1.2 (HU
     expect(v.status).toBe(200);
     expect(v.body).toMatchObject({ formato: 'VIDEO', limiteMb: null, origenLimite: null, superaLimite: false, suspendDataCaracteres: null, errores: [] });
     expect(v.body.advertencias.slice(0, 2)).toEqual([
-      'El video muestra cada pantalla quieta con su narración y sus subtítulos, en orden: las actividades y la evaluación no se responden y no hay seguimiento ni nota.',
+      'El video muestra cada pantalla en movimiento con su narración y sus subtítulos, en orden: las actividades y la evaluación no se responden y no hay seguimiento ni nota.',
       'Las pantallas 7, 10, 15, 17, 18, 20, 22, 25, 26, 28 tienen una actividad o un video: en el video se ven quietas, sin responder.',
     ]);
     expect(v.body.duracionS).toBeGreaterThan(100);

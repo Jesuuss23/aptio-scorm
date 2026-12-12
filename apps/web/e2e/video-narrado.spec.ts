@@ -14,7 +14,7 @@ const BASE = {
   errores: [], pesoEstimadoMb: 14.8, pesoEstimadoBytes: 15_518_924, limiteMb: 100, origenLimite: 'referencia', superaLimite: false, alternativas: [], recursosPesados: [],
   suspendDataCaracteres: 162, pantallasTotal: 30, pantallasSinAprobar: 0, recursosFaltantes: [], modoIdioma: 'unico', textosIngles: null,
 };
-const AVISO = 'El video muestra cada pantalla quieta con su narración y sus subtítulos, en orden: las actividades y la evaluación no se responden y no hay seguimiento ni nota.';
+const AVISO = 'El video muestra cada pantalla en movimiento con su narración y sus subtítulos, en orden: las actividades y la evaluación no se responden y no hay seguimiento ni nota.';
 const QUIETAS = 'Las pantallas 7, 10, 15, 17, 18, 20, 22, 25, 26, 28 tienen una actividad o un video: en el video se ven quietas, sin responder.';
 const VIDEO = {
   ...BASE, formato: 'VIDEO', limiteMb: null, origenLimite: null, suspendDataCaracteres: null, duracionS: 162.4, pesoEstimadoBytes: 20_300_000, pesoEstimadoMb: 19.36,

@@ -12,12 +12,16 @@
 // servidor con el mismo token (PublicacionDinamica). Se valida como SCORM 1.2, sin límite de peso, con el aviso de ADR-021.
 // HU-1816 · VIDEO: el MP4 narrado (ADR-023). Se valida como HTML (sin LMS), con la duración y el peso estimados y lo que se
 // ve distinto en el video; se arma en un solo idioma (con `mismo-paquete`, 422 IDIOMA_NO_DISPONIBLE).
+// HU-1901 · VIDEO_CORTO: el video para redes desde el guion revisado (`videoCorto`), en un solo idioma y solo al exportar.
+// El guion se valida contra el curso actual (GUION_NO_VALIDO) y se guarda en `opciones` para el worker.
 import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { TAREA_EXPORTAR } from '@aptio/colas';
 import type { Exportacion, PublicacionDinamica } from '@aptio/db';
 import { armarCreditos, codigoReproductor, cursoBilingue, estimarVideo, MB, planVideo, urlServidorDinamico, type ModoIdioma, textosEnIngles, validarExportacion } from '@aptio/exporters';
 import { erroresCurso } from '@aptio/schema';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
+import type { CursoDoc } from '@aptio/schema/revision';
+import { erroresGuionCorto } from '@aptio/schema/video-corto';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
@@ -32,7 +36,7 @@ const PESO_ENVOLTORIO = 5_000;
 /** HU-1815 (ADR-021) · Lo que hay que decir al elegir el SCORM dinámico. */
 export const AVISO_DINAMICO = 'El curso se carga desde el servidor de Aptio en cada lanzamiento: si el servidor no está disponible, los participantes no pueden abrirlo.';
 /** HU-1816 (ADR-023) · Lo que hay que saber al elegir el video narrado. */
-export const AVISO_VIDEO = 'El video muestra cada pantalla quieta con su narración y sus subtítulos, en orden: las actividades y la evaluación no se responden y no hay seguimiento ni nota.';
+export const AVISO_VIDEO = 'El video muestra cada pantalla en movimiento con su narración y sus subtítulos, en orden: las actividades y la evaluación no se responden y no hay seguimiento ni nota.';
 /** Peso del reproductor si no se pudo empaquetar para medirlo (hoy pesa menos que esto). */
 const REPRODUCTOR_ESTIMADO = 200_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,13 +63,14 @@ export class ExportacionesService {
     return c;
   }
 
-  private formatoDisponible(dto: ExportacionEntradaDto, conKit = false): { formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'VIDEO' | 'KIT_GAMIFICACION'; modoIdioma: ModoIdioma } {
-    if (dto.formato !== 'SCORM12' && dto.formato !== 'SCORM12_DINAMICO' && dto.formato !== 'HTML' && dto.formato !== 'VIDEO' && !(conKit && dto.formato === 'KIT_GAMIFICACION')) {
-      throw new UnprocessableEntityException({ codigo: 'FORMATO_NO_DISPONIBLE', mensaje: `El formato ${dto.formato} todavía no está disponible: por ahora se exporta SCORM 1.2 (autocontenido o dinámico), HTML, video narrado o el kit de gamificación` });
+  /** `alExportar`: el kit de gamificación y el video corto no se validan antes, solo se exportan. */
+  private formatoDisponible(dto: ExportacionEntradaDto, alExportar = false): { formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'VIDEO' | 'VIDEO_CORTO' | 'KIT_GAMIFICACION'; modoIdioma: ModoIdioma } {
+    if (dto.formato !== 'SCORM12' && dto.formato !== 'SCORM12_DINAMICO' && dto.formato !== 'HTML' && dto.formato !== 'VIDEO' && !(alExportar && (dto.formato === 'KIT_GAMIFICACION' || dto.formato === 'VIDEO_CORTO'))) {
+      throw new UnprocessableEntityException({ codigo: 'FORMATO_NO_DISPONIBLE', mensaje: `El formato ${dto.formato} todavía no está disponible: por ahora se exporta SCORM 1.2 (autocontenido o dinámico), HTML, video narrado, video corto o el kit de gamificación` });
     }
     const modoIdioma = dto.modoIdioma ?? 'unico';
-    if (dto.formato === 'VIDEO' && modoIdioma !== 'unico') {
-      throw new UnprocessableEntityException({ codigo: 'IDIOMA_NO_DISPONIBLE', mensaje: 'El video narrado se arma en un solo idioma: elige el idioma del curso' });
+    if ((dto.formato === 'VIDEO' || dto.formato === 'VIDEO_CORTO') && modoIdioma !== 'unico') {
+      throw new UnprocessableEntityException({ codigo: 'IDIOMA_NO_DISPONIBLE', mensaje: `El ${dto.formato === 'VIDEO' ? 'video narrado' : 'video corto'} se arma en un solo idioma: elige el idioma del curso` });
     }
     if (modoIdioma === 'separados') {
       throw new UnprocessableEntityException({ codigo: 'IDIOMA_NO_DISPONIBLE', mensaje: 'Los paquetes separados por idioma todavía no están disponibles: exporta un idioma o los dos en el mismo paquete' });
@@ -144,10 +149,19 @@ export class ExportacionesService {
     const { formato, modoIdioma } = this.formatoDisponible(dto, true);
     const html = formato === 'HTML';
     const kit = formato === 'KIT_GAMIFICACION';
-    const sinLms = html || formato === 'VIDEO';
+    const corto = formato === 'VIDEO_CORTO';
+    const sinLms = html || formato === 'VIDEO' || corto;
     const errores = erroresCurso(c.documento);
     if (errores.length) {
       throw new UnprocessableEntityException({ codigo: 'ESQUEMA_NO_VALIDO', mensaje: 'El curso no cumple el esquema: corrígelo antes de exportar', detalles: errores.slice(0, 10).map((e) => ({ mensaje: e })) });
+    }
+    if (corto) {
+      if (!dto.videoCorto) throw new UnprocessableEntityException({ codigo: 'GUION_REQUERIDO', mensaje: 'Propón o escribe el guion del video corto antes de exportarlo' });
+      const idioma = (c.documento as { idiomas?: string[] }).idiomas?.[0] === 'en' ? 'en' : 'es';
+      const enGuion = erroresGuionCorto(dto.videoCorto.guion, c.documento as unknown as CursoDoc, idioma);
+      if (enGuion.length) {
+        throw new UnprocessableEntityException({ codigo: 'GUION_NO_VALIDO', mensaje: enGuion[0], detalles: enGuion.slice(0, 10).map((e) => ({ mensaje: e })) });
+      }
     }
     if (modoIdioma === 'mismo-paquete' && !kit) {
       const { traducidos, total } = textosEnIngles(c.documento);
@@ -165,7 +179,10 @@ export class ExportacionesService {
       perfilLms = perfilPropuesto(p?.datosTecnicos as Parameters<typeof perfilPropuesto>[0]).toLowerCase();
     }
     const exp = await this.bd.exportacion.create({
-      data: { organizacionId: c.organizacionId, cursoId: c.id, versionCurso: c.version, formato, perfilLms, modoIdioma, incluirDiagnostico: sinLms || kit ? false : (dto.incluirDiagnostico ?? true), creadoPorId: u.id },
+      data: {
+        organizacionId: c.organizacionId, cursoId: c.id, versionCurso: c.version, formato, perfilLms, modoIdioma, incluirDiagnostico: sinLms || kit ? false : (dto.incluirDiagnostico ?? true), creadoPorId: u.id,
+        ...(corto && dto.videoCorto ? { opciones: { relacion: dto.videoCorto.relacion, guion: { titulo: dto.videoCorto.guion.titulo.trim(), gancho: dto.videoCorto.guion.gancho.trim(), cierre: dto.videoCorto.guion.cierre.trim(), escenas: dto.videoCorto.guion.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })) } } } : {}),
+      },
     });
     await this.colas.encolar('export', { trabajoId: exp.id, organizacionId: c.organizacionId, tarea: TAREA_EXPORTAR });
     return this.dto(exp, null, null);
@@ -221,6 +238,7 @@ export class ExportacionesService {
       id: e.id, cursoId: e.cursoId, formato: e.formato, perfilLms: e.perfilLms, modoIdioma: e.modoIdioma, versionCurso: e.versionCurso, estado: e.estado,
       bytes: e.bytes === null ? null : Number(e.bytes), informe: (e.informe as InformeExportacionDto | null) ?? null, motivo: e.motivo,
       nombreArchivo, descargaUrl, creadoEn: e.creadoEn.toISOString(),
+      ...(e.formato === 'VIDEO_CORTO' && (e.opciones as { relacion?: string } | null)?.relacion ? { relacion: (e.opciones as { relacion: string }).relacion } : {}),
     };
   }
 }

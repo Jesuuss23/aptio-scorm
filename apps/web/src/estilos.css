@@ -4219,3 +4219,20 @@ ul.fila-chips {
 .fila-opcion { align-items: center; display: grid; gap: 8px; grid-template-columns: auto 1fr auto; }
 .fila-opcion input[type='radio'],
 .fila-opcion input[type='checkbox'] { height: 24px; width: 24px; }
+
+/* HU-1901 · Guion del video corto para redes en Entrega. */
+.guion-corto { display: grid; gap: 16px; margin-top: 16px; }
+.escenas-corto { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: escena; }
+.escenas-corto > li {
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 8px 16px 16px;
+}
+.escena-cabecera { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.escena-cabecera b { flex: 1 1 auto; }
+.acciones-escena { display: flex; gap: 4px; }
+.acciones-escena .boton { min-height: 32px; min-width: 32px; padding: 0 8px; }
+.agregar-escena { align-items: end; display: flex; flex-wrap: wrap; gap: 8px; }
+.agregar-escena .campo { flex: 1 1 240px; }

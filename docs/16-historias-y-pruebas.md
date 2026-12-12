@@ -2643,6 +2643,77 @@ Pruebas de lógica: los argumentos de ffmpeg toman los cuadros grabados (sin ace
 
 Subtareas sugeridas: Worker, Exportadores.
 
+### HU-1901 · Videos cortos para redes (IA-24, ADR-023)
+
+Como diseñador instruccional, quiero un video de 30 a 90 s del curso para historias, reels o el muro, en vertical, cuadrado u horizontal y con el kit del cliente, para que el tema circule fuera del LMS sin producir otra pieza aparte.
+
+**CP-195 · El guion de LOTO cumple las reglas y dura cerca de lo pedido**
+
+```gherkin
+Dado el curso LOTO y la salida grabada de IA-24 para 45 s
+Cuando se valida el guion
+Entonces pasa el esquema y las reglas: de 2 a 8 pantallas del curso sin repetir, sin actividades ni videos, con voz en el idioma
+Y dura entre 40 y 50 s: el gancho (2,5 s), cada pantalla (su voz + 1 s) y el cierre (3 s)
+Y un guion con una pantalla que no existe, repetida, con actividad, con un texto largo o de menos de 30 s se rechaza con un error que se puede corregir
+```
+
+**CP-196 · El worker guarda el guion propuesto sin tocar el curso**
+
+```gherkin
+Dado el curso LOTO y un pedido de video corto de 45 s
+Cuando el worker corre IA-24
+Entonces el prompt lleva solo las pantallas que pueden ir en un video, dentro de <material_cliente>, y los segundos que quedan para ellas
+Y guarda una Propuesta «video-corto» del curso con el guion, los motivos y la duración, y el curso no cambia
+Y una salida con una actividad se reintenta con el error
+```
+
+**CP-197 · El video corto sale en 9:16, 1:1 y 16:9 con el kit**
+
+```gherkin
+Dado un guion con el gancho, p05 con rótulo, p04 y el cierre
+Cuando se arma en cada formato
+Entonces el video tiene el tamaño del formato y dura lo que dice el plan
+Y el gancho y el cierre son tarjetas sin voz con el color primario del kit
+Y cada pantalla se graba con su voz y sus subtítulos dibujados en el video, sin pista de subtítulos aparte
+```
+
+**CP-198 · La exportación usa el guion revisado y su formato**
+
+```gherkin
+Dado una exportación VIDEO_CORTO con el guion y el formato 1:1
+Cuando el worker la procesa
+Entonces el MP4 se guarda como «<proyecto>-corto-1x1-v<n>.mp4», con la duración, las pantallas y el formato en el informe
+Y si el guion ya no vale para la versión exportada (una pantalla con actividad) la exportación queda en error sin armar nada
+```
+
+**CP-199 · La API pide el guion y exporta el video corto**
+
+```gherkin
+Dado el curso LOTO
+Cuando el productor pide «video-corto» con 60 s
+Entonces se encola IA-24 con la duración; sin duración, 45 s; una duración que no se ofrece, 422
+Y sin al menos 2 pantallas con voz y sin actividades, 422 SIN_PANTALLAS_VIDEO; el revisor del cliente no puede (403)
+Y la propuesta se lista con el guion y los motivos, y aplicarla responde 422 NO_APLICABLE
+Y exportar VIDEO_CORTO guarda el guion revisado y el formato; sin guion, 422 GUION_REQUERIDO; con un guion que no vale, 422 GUION_NO_VALIDO; bilingüe, 422 IDIOMA_NO_DISPONIBLE
+```
+
+**CP-200 · Entrega: proponer, ajustar y exportar el video corto**
+
+```gherkin
+Dado la vista Entrega del curso LOTO
+Cuando el productor elige 60 s y pulsa «✦ Proponer guion»
+Entonces aparece el guion con el gancho, las pantallas con su rótulo y el motivo de la IA, el cierre y la duración
+Cuando baja una pantalla, quita otra, agrega una y cambia el gancho
+Entonces la duración se recalcula; con menos de 30 s no se puede exportar
+Cuando quita el formato cuadrado y pulsa «Exportar video corto (2 formatos)»
+Entonces se piden dos exportaciones con el mismo guion revisado y el historial las muestra con su formato
+Y la sección no tiene violaciones de axe (WCAG 2.2 A/AA)
+```
+
+Pruebas de lógica: reglas y duración (`packages/schema/test/video-corto.test.ts`), el plan del video (`packages/exporters/test/video-corto.test.ts`), el guion en el worker con PostgreSQL (`apps/worker/test/video-corto-guion.test.ts`), la exportación (`apps/worker/test/exportar.test.ts`) y la API (`apps/api/test/video-corto.e2e.test.ts`). Prueba real con Chromium y ffmpeg: `apps/worker/test/video-corto.test.ts`. Flujo: `apps/web/e2e/video-corto.spec.ts`.
+
+Subtareas sugeridas: IA, Worker, Exportadores, Backend, Frontend.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

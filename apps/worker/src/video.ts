@@ -3,7 +3,8 @@
 // tramo (cuadros, narración y fundido), los une y agrega los subtítulos como pista seleccionable. No llama a ninguna IA.
 // HU-1828 · Cada pantalla se graba con el reproductor en marcha, cuadro a cuadro con un reloj falso: los gestos, las
 // entradas, los resaltes y la boca quedan en su segundo, igual que en la vista previa, aunque la máquina sea lenta.
-// Todo se hace en una carpeta temporal que se borra al final.
+// HU-1901 · Con `corto`, el video corto para redes: el guion revisado (tarjetas, pantallas con rótulo y subtítulos
+// dibujados) en una ventana del formato pedido (9:16, 1:1 o 16:9). Todo se hace en una carpeta temporal que se borra al final.
 import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,8 +12,10 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import {
-  argsTramo, argsUnir, CALIDAD_CUADRO, CAPTURA_JS, type ContenidoPaquete, cuadroDe, cuadrosDe, cuadrosEn, type DatosVideo, listaConcat, paginaCaptura, type PlanVideo, planVideo, tramoDe, VENTANA_CAPTURA, VIDEO,
+  argsTramo, argsUnir, CALIDAD_CUADRO, CAPTURA_JS, type ContenidoPaquete, cuadroDe, cuadrosDe, cuadrosEn, type DatosVideo, FORMATOS_CORTO, listaConcat, paginaCaptura, type PlanVideo, planVideo,
+  planVideoCorto, tramoDe, VENTANA_CAPTURA, VIDEO,
 } from '@aptio/exporters';
+import type { GuionCorto, Relacion } from '@aptio/schema/video-corto';
 import type { Browser } from 'playwright-core';
 
 const ejecutar = promisify(execFile);
@@ -30,6 +33,8 @@ export interface OpcionesVideo {
   video?: { ancho: number; alto: number; fps: number };
   /** Avisa cuánto lleva (0 a 1). */
   progreso?: (fraccion: number) => void | Promise<void>;
+  /** HU-1901 · El video corto para redes: el guion revisado y el formato. */
+  corto?: { guion: GuionCorto; relacion: Relacion };
 }
 
 /** Chromium sin ventana; con `CHROMIUM_PATH`, ese binario. */
@@ -47,9 +52,11 @@ const conMotivo = (paso: string, e: unknown) => {
 
 /** HU-1816 · El video del curso desde el contenido del paquete HTML (`armarContenido`). */
 export async function construirVideo(contenido: ContenidoPaquete, opciones: OpcionesVideo = {}): Promise<VideoArmado> {
-  const video = opciones.video ?? VIDEO;
+  const formato = opciones.corto ? FORMATOS_CORTO[opciones.corto.relacion] : null;
+  const video = opciones.video ?? formato?.video ?? VIDEO;
+  const ventana = formato?.ventana ?? VENTANA_CAPTURA;
   const datos = contenido.datos as unknown as DatosVideo;
-  const plan = planVideo(datos);
+  const plan = opciones.corto ? planVideoCorto(datos, opciones.corto.guion) : planVideo(datos);
   if (!plan.segmentos.length) throw new Error('El curso no tiene pantallas: no hay nada que poner en el video');
   const carpeta = await mkdtemp(join(tmpdir(), 'aptio-video-'));
   try {
@@ -61,14 +68,14 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
     await writeFile(join(carpeta, 'captura.html'), paginaCaptura(contenido.idioma));
     await writeFile(join(carpeta, 'captura.js'), CAPTURA_JS);
 
-    // 1. Cada pantalla, cuadro a cuadro, en una ventana 16:9 escalada al tamaño del video. El reloj de la página es falso:
+    // 1. Cada pantalla, cuadro a cuadro, en una ventana del formato (16:9 en el video narrado) escalada al tamaño del video. El reloj de la página es falso:
     //    avanza exactamente un cuadro entre una foto y la siguiente. Si nada cambió, se repite el cuadro anterior.
     const totalCuadros = plan.segmentos.reduce((n, s) => n + cuadrosEn(s.duracionS, video.fps), 0);
     let hechos = 0;
     const navegador = await (opciones.navegador ?? abrirChromium)();
     try {
       const pagina = await navegador.newPage({
-        viewport: { width: VENTANA_CAPTURA.ancho, height: VENTANA_CAPTURA.alto }, deviceScaleFactor: video.ancho / VENTANA_CAPTURA.ancho, reducedMotion: 'no-preference',
+        viewport: { width: ventana.ancho, height: ventana.alto }, deviceScaleFactor: video.ancho / ventana.ancho, reducedMotion: 'no-preference',
       });
       const errores: string[] = [];
       pagina.on('pageerror', (e) => errores.push(e.message));
@@ -77,10 +84,18 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
       await pagina.clock.pauseAt(1000);
       await pagina.goto(pathToFileURL(join(carpeta, 'captura.html')).href, { waitUntil: 'load' });
       const msCuadro = 1000 / video.fps;
+      type Captura = { preparar: (id: string) => Promise<string>; tarjeta: (texto: string, pie: string) => Promise<string>; rotular: (texto: string | null, frases: unknown[]) => void };
       for (const s of plan.segmentos) {
-        const vista = await pagina.evaluate((id) => (window as unknown as { preparar: (id: string) => Promise<string> }).preparar(id), s.pantallaId)
-          .catch((e: unknown) => { throw conMotivo(`No se pudo dibujar la pantalla ${s.numero}`, e); });
-        if (vista !== s.pantallaId) throw new Error(`No se pudo dibujar la pantalla ${s.numero}: el reproductor mostró «${vista}»${errores.length ? ` (${errores[0]})` : ''}`);
+        if (s.tarjeta) {
+          // HU-1901 · El gancho o el cierre: una tarjeta con los colores y las letras del kit, sin voz.
+          await pagina.evaluate((t) => (window as unknown as Captura).tarjeta(t.texto, t.pie), s.tarjeta)
+            .catch((e: unknown) => { throw conMotivo(`No se pudo dibujar la tarjeta ${s.numero}`, e); });
+        } else {
+          const vista = await pagina.evaluate((id) => (window as unknown as Captura).preparar(id), s.pantallaId)
+            .catch((e: unknown) => { throw conMotivo(`No se pudo dibujar la pantalla ${s.numero}`, e); });
+          if (vista !== s.pantallaId) throw new Error(`No se pudo dibujar la pantalla ${s.numero}: el reproductor mostró «${vista}»${errores.length ? ` (${errores[0]})` : ''}`);
+          if (opciones.corto) await pagina.evaluate((x) => (window as unknown as Captura).rotular(x.rotulo, x.frases), { rotulo: s.rotulo ?? null, frases: s.frases ?? [] });
+        }
         const dir = join(carpeta, cuadrosDe(s));
         await mkdir(dir, { recursive: true });
         await pagina.evaluate(() => (window as unknown as { empezar: () => void }).empezar());
@@ -126,7 +141,8 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
     const conSubtitulos = plan.subtitulos.includes('-->');
     if (conSubtitulos) await writeFile(join(carpeta, 'subtitulos.vtt'), plan.subtitulos);
     const salida = join(carpeta, 'video.mp4');
-    await ejecutar('ffmpeg', argsUnir(join(carpeta, 'tramos.txt'), conSubtitulos ? join(carpeta, 'subtitulos.vtt') : null, salida, contenido.idioma, contenido.titulo), { cwd: carpeta, maxBuffer: 8 * 1024 * 1024 })
+    const titulo = opciones.corto?.guion.titulo ?? contenido.titulo;
+    await ejecutar('ffmpeg', argsUnir(join(carpeta, 'tramos.txt'), conSubtitulos ? join(carpeta, 'subtitulos.vtt') : null, salida, contenido.idioma, titulo), { cwd: carpeta, maxBuffer: 8 * 1024 * 1024 })
       .catch((e: unknown) => { throw conMotivo('ffmpeg no pudo unir el video', e); });
     return { mp4: new Uint8Array(await readFile(salida)), plan, advertencias };
   } finally {

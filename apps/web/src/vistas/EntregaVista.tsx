@@ -9,6 +9,7 @@
 // HU-0804 · «Idioma»: español o ES + EN en el mismo paquete. En el bilingüe la verificación cuenta los textos en inglés
 // (sin todos, no se exporta) y avisa de los desbordes y de la falta de voz en inglés, que no bloquean.
 // HU-1205 · «Kit de gamificación para el LMS» (PNT-16): se pide aparte y aparece en el mismo historial.
+// HU-1901 · «Video corto para redes»: el guion de IA-24 se revisa y se exporta en 9:16, 1:1 o 16:9; va al mismo historial.
 // HU-1815 (ADR-021) · «SCORM 1.2 dinámico»: el envoltorio se sube una vez y cada exportación publica la versión actual en
 // el servidor. Una línea explica la diferencia con el autocontenido; «SCORM dinámico publicado» lista lo que ven los
 // participantes y permite desactivarlo o volver a activarlo.
@@ -21,6 +22,7 @@ import { api, type Curso, ErrorApi, EXPORTAN, type Exportacion, type FormatoExpo
 import { navegar } from '../ruta';
 import { CreditosLicencias } from './CreditosLicencias';
 import { KitGamificacion } from './KitGamificacion';
+import { VideoCorto } from './VideoCorto';
 import { duracion, esAvisoIngles, esFaltaIngles, EXPLICA_FORMATO, FORMATOS, LIMITE_SUSPEND, mb, megas, MODOS_IDIOMA, NOMBRE_FORMATO, PERFILES } from './entrega';
 
 const CONSULTA_MS = 2000;
@@ -351,9 +353,9 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                   {lista.map((e) => (
                     <tr key={e.id} data-exportacion={e.id}>
                       <td>{fecha(e.creadoEn)}</td>
-                      <td>{NOMBRE_FORMATO[e.formato] ?? e.formato}{e.modoIdioma === 'mismo-paquete' ? ' · ES + EN' : ''}</td>
+                      <td>{NOMBRE_FORMATO[e.formato] ?? e.formato}{e.relacion ? ` · ${e.relacion}` : ''}{e.modoIdioma === 'mismo-paquete' ? ' · ES + EN' : ''}</td>
                       <td>v{e.versionCurso}</td>
-                      <td>{e.formato === 'HTML' || e.formato === 'VIDEO' ? '—' : (PERFILES.find((p) => p.id === e.perfilLms)?.nombre ?? e.perfilLms)}</td>
+                      <td>{e.formato === 'HTML' || e.formato === 'VIDEO' || e.formato === 'VIDEO_CORTO' ? '—' : (PERFILES.find((p) => p.id === e.perfilLms)?.nombre ?? e.perfilLms)}</td>
                       <td>
                         <span role={ACTIVAS.has(e.estado) ? 'status' : undefined}>{NOMBRE_ESTADO[e.estado]}</span>
                         {e.estado === 'ERROR' && e.motivo ? <div className="sec">{e.motivo}</div> : null}
@@ -431,6 +433,9 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
             </div>
           </dialog>
         </section>
+      ) : null}
+      {veHistorial ? (
+        <VideoCorto curso={curso} puedeExportar={puedeExportar} alPedir={(e) => setLista((l) => [e, ...l])} />
       ) : null}
       {veHistorial ? (
         <KitGamificacion cursoId={curso.id} version={curso.version} perfilInicial={perfilPropuesto(proyecto.datosTecnicos).toLowerCase() as PerfilExportacion} puedeExportar={puedeExportar} alPedir={(e) => setLista((l) => [e, ...l])} />

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aulaseducativas.local/esquemas/ia/IA-24.json",
+  "title": "IA-24 · Guion de video corto (salida, v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "titulo",
+    "gancho",
+    "escenas",
+    "cierre",
+    "resumen"
+  ],
+  "properties": {
+    "titulo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Título del video para la publicación."
+    },
+    "gancho": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "La frase del inicio que hace que alguien se quede a mirar; va sola en pantalla 2,5 s."
+    },
+    "escenas": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pantallaId",
+          "rotulo",
+          "motivo"
+        ],
+        "properties": {
+          "pantallaId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Una pantalla del curso de la lista, sin repetir."
+          },
+          "rotulo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "Texto corto sobre la pantalla; null si la pantalla ya se entiende sola."
+          },
+          "motivo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Por qué esta pantalla, para el diseñador."
+          }
+        }
+      }
+    },
+    "cierre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "La frase final: qué hacer o qué recordar; va sola en pantalla 3 s."
+    },
+    "resumen": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "En una o dos frases, la idea del video para el diseñador."
+    }
+  }
+}

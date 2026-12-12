@@ -1,0 +1,38 @@
+{
+  "titulo": "Apagado no es lo mismo que seguro",
+  "gancho": "¿Apagaste la máquina? Todavía puede lastimarte.",
+  "escenas": [
+    {
+      "pantallaId": "p04",
+      "rotulo": null,
+      "motivo": "Abre con el error más común y con Ana advirtiendo: engancha a quien cree que apagar basta."
+    },
+    {
+      "pantallaId": "p05",
+      "rotulo": "Energía peligrosa",
+      "motivo": "Define el concepto central con una imagen."
+    },
+    {
+      "pantallaId": "p08",
+      "rotulo": "La que queda guardada",
+      "motivo": "La energía residual sorprende y explica por qué apagar no basta."
+    },
+    {
+      "pantallaId": "p13",
+      "rotulo": "Pasos 1 a 3",
+      "motivo": "Pasa del problema a la solución con el procedimiento."
+    },
+    {
+      "pantallaId": "p14",
+      "rotulo": "Pasos 4 a 6",
+      "motivo": "Completa el procedimiento hasta la verificación."
+    },
+    {
+      "pantallaId": "p19",
+      "rotulo": "El que más se omite",
+      "motivo": "Cierra con la advertencia que más se recuerda: verificar la energía cero."
+    }
+  ],
+  "cierre": "Bloquea, etiqueta y verifica. Siempre.",
+  "resumen": "De la creencia «apagado es seguro» al procedimiento de 6 pasos, con la energía residual como sorpresa y la verificación como cierre."
+}
