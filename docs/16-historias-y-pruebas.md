@@ -2505,6 +2505,47 @@ Pruebas de lógica: catálogo de 13 gestos, las 5 poses como gestos, la línea d
 
 Subtareas sugeridas: Diseño gráfico (plantilla), Reproductor, Frontend, Backend (kit).
 
+### HU-1825 · Gestos según el contenido (IA-23, ADR-024)
+
+Como diseñador, quiero que la IA arme los gestos del personaje desde la narración de cada pantalla, para que señale lo que la voz nombra y advierta los riesgos sin tener que marcar cada gesto a mano.
+
+**CP-186 · La IA propone la línea de gestos con los segundos de la voz**
+
+```gherkin
+Dado p04 de LOTO («Apagado no es lo mismo que seguro»), con Ana y su narración con voz
+Cuando el productor pide «✦ Gestos según la narración»
+Entonces IA-23 recibe los elementos, el personaje y la narración con cada palabra numerada dentro de <material_cliente>
+Y se guarda una propuesta de tipo gestos: Ana advierte con «Ojo:» (0 s) y señala el dato «Apagado ≠ energía cero» cuando la voz dice «energía» (1,69 s)
+Y el curso no cambia hasta aplicarla
+Y una salida que señala un elemento que no está, corre una palabra o junta dos gestos a menos de 0,8 s se reintenta con el error
+Y en una pantalla sin personaje la API responde 422 SIN_PERSONAJE, y sin voz, 422 SIN_VOZ
+```
+
+**CP-187 · Ver, aplicar y ajustar los gestos en la línea de tiempo**
+
+```gherkin
+Dado el editor en p04
+Cuando la propuesta llega
+Entonces la pista «Gestos de Ana» muestra los 5 gestos propuestos y la franja dice cada uno con su palabra y su motivo
+Cuando el productor pulsa Aplicar
+Entonces la línea queda en `ajustes.p04-ana.gestos` y el resto del ajuste de Ana se conserva
+Y con las flechas un gesto se mueve de a 0,1 s, Supr lo quita, al elegirlo se cambia por otro del catálogo y Ctrl+Z lo vuelve
+Y la pista pasa axe WCAG 2.2 A/AA sin violaciones
+```
+
+**CP-188 · Ana señala el elemento cuando la voz lo nombra, hacia donde quedó**
+
+```gherkin
+Dado p04 con la línea de gestos aplicada
+Cuando el participante escucha la narración en la vista previa
+Entonces Ana advierte desde «Ojo», señala el dato cuando suena «energía» (no antes y a menos de 150 ms) y luego el texto
+Y señala hacia el lado donde quedó cada elemento en ese dispositivo; si queda casi encima o debajo, hacia el centro de la pantalla
+```
+
+Pruebas de lógica: la salida grabada pasa el esquema y las reglas, los segundos salen de las marcas de la voz, las salidas mal formadas dan un error que la IA puede corregir, aplicar conserva el resto del ajuste, y mover (con imán a la palabra), cambiar, agregar y quitar gestos dejan la línea ordenada (`packages/schema/test/gestos.test.ts`); el lado de «señalar» según dónde quedó el elemento (`packages/player/test/gestos.test.ts`).
+
+Subtareas sugeridas: IA (prompt IA-23 y caso LOTO), Worker, Backend, Reproductor, Frontend.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

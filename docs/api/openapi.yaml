@@ -5727,6 +5727,11 @@ paths:
         pantalla y la narración con las palabras numeradas. La propuesta trae en `animacion` el orden, la entrada, la
         palabra con que aparece y la palabra con que se resalta cada elemento, la transición y los ajustes que resultan,
         con los segundos tomados de las marcas de la voz. Piden los editores de pantallas.
+        HU-1825 · `gestos` es de una pantalla con personaje y voz en español (`pantallaId` obligatorio; 422 SIN_PERSONAJE
+        si la pantalla no tiene personaje y 422 SIN_VOZ si no tiene narración generada) y encola IA-23 v1 en la cola ia
+        con los elementos, el personaje y la narración con las palabras numeradas. La propuesta trae en `gestos` lo que
+        eligió la IA y la línea de gestos que resulta, con los segundos tomados de las marcas de la voz. Piden los
+        editores de pantallas.
       parameters:
       - name: cursoId
         in: path
@@ -5825,7 +5830,10 @@ paths:
         aplicarla cambian, en el ajuste de cada elemento propuesto, `animacion`, `retardoS`, `anclaPalabra`, `resaltarS` y
         `resaltarPalabra` (lo demás del ajuste se conserva; una salida que quedaría antes de la entrada se quita) y la
         `transicion` de la pantalla. Es un retoque de diseño: el estado de la pantalla no cambia. Versión nueva con motivo
-        «propuesta»; un elemento que ya no está se omite y lo dice `observaciones`.'
+        «propuesta»; un elemento que ya no está se omite y lo dice `observaciones`.
+        HU-1825 · Una propuesta `gestos` vence igual. Al aplicarla se reemplaza la línea `gestos` del ajuste del personaje
+        (lo demás del ajuste se conserva) y el estado de la pantalla no cambia; si el personaje ya no está, no cambia nada
+        y lo dice `observaciones`.'
       parameters:
       - name: propuestaId
         in: path
@@ -15864,6 +15872,15 @@ components:
                 type: number
                 minimum: 0
                 maximum: 600
+              hacia:
+                type: string
+                minLength: 1
+                maxLength: 80
+                description: HU-1825 · Al señalar, el elemento al que apunta; el reproductor elige el lado según dónde quedó en el dispositivo
+              palabra:
+                type: integer
+                minimum: 0
+                description: HU-1825 · Índice de la palabra de la narración con la que empieza
         oculto:
           type: boolean
     PantallaCambio:
@@ -16031,6 +16048,7 @@ components:
           - pausas-video
           - kit-extraer
           - animacion
+          - gestos
         pantallaId:
           type: string
         pedido:
@@ -16172,6 +16190,8 @@ components:
           $ref: '#/components/schemas/PausasPropuestas'
         animacion:
           $ref: '#/components/schemas/AnimacionPropuesta'
+        gestos:
+          $ref: '#/components/schemas/GestosPropuestos'
         versionBase:
           type: integer
         estado:
@@ -16264,6 +16284,67 @@ components:
               resaltarS:
                 type: number
               resaltarPalabra:
+                type: integer
+    GestosPropuestos:
+      type: object
+      description: HU-1825 · La línea de gestos propuesta por IA-23 v1 (ya validada con `erroresGestos`) y la que resulta,
+        con los segundos tomados de las marcas de palabra de la voz en español.
+      required:
+      - personajeId
+      - gestos
+      - linea
+      properties:
+        personajeId:
+          type: string
+        gestos:
+          type: array
+          items:
+            type: object
+            required:
+            - gesto
+            - palabra
+            - hacia
+            - motivo
+            properties:
+              gesto:
+                type: string
+                enum:
+                - reposo
+                - explicar
+                - celebrar
+                - pensar
+                - advertir
+                - saludar
+                - senalar
+                - enumerar
+                - asentir
+                - negar
+                - encogerse
+                - mirar_pantalla
+              palabra:
+                $ref: '#/components/schemas/PalabraElegida'
+              hacia:
+                type: string
+                nullable: true
+                description: Al señalar, el elemento al que apunta
+              motivo:
+                type: string
+        linea:
+          type: array
+          description: La línea que queda en el ajuste del personaje al aplicar (señalar queda como senalar_derecha con hacia)
+          items:
+            type: object
+            required:
+            - gesto
+            - s
+            properties:
+              gesto:
+                type: string
+              s:
+                type: number
+              hacia:
+                type: string
+              palabra:
                 type: integer
     PalabraElegida:
       type: object

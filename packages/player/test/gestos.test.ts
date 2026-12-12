@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { svgEnLinea } from '../src/boca.ts';
 import {
-  ARTICULACIONES, CATALOGO_GESTOS, esArticulado, GESTO_DE_POSE, gestoBase, gestoEn, GESTOS, pivoteDe, ponerGesto, posturas, prepararEsqueleto, TRANSICION_GESTO_MS, transformacion,
+  ARTICULACIONES, CATALOGO_GESTOS, esArticulado, GESTO_DE_POSE, gestoBase, gestoEn, gestoOrientadoEn, GESTOS, orientar, pasoEn, pivoteDe, ponerGesto, posturas, prepararEsqueleto, TRANSICION_GESTO_MS, transformacion,
 } from '../src/gestos.ts';
 import { type ContextoPantalla, dibujarPantalla } from '../src/pantalla.ts';
 import { textos } from '../src/textos.ts';
@@ -35,6 +35,28 @@ describe('catálogo de gestos (HU-1824)', () => {
     expect(gestoEn('reposo', linea, 3.2)).toBe('senalar_derecha');
     expect(gestoEn('reposo', linea, 9)).toBe('senalar_derecha');
     expect(gestoEn('explicar', undefined, 9)).toBe('explicar');
+  });
+
+  it('HU-1825 · al señalar un elemento, el lado sale de dónde quedó respecto del personaje', () => {
+    const caja = (left: number, width: number, clase = '') => ({ getBoundingClientRect: () => ({ left, width }), classList: { contains: (c: string) => c === clase } }) as unknown as Element;
+    const ana = caja(400, 200);
+    expect(orientar('senalar_derecha', caja(0, 300), ana)).toBe('senalar_izquierda');
+    expect(orientar('senalar_izquierda', caja(700, 100), ana)).toBe('senalar_derecha');
+    // Sin el elemento, o sin medidas (todavía no aparece), queda el lado guardado; los demás gestos no cambian.
+    expect(orientar('senalar_derecha', null, ana)).toBe('senalar_derecha');
+    expect(orientar('senalar_derecha', caja(0, 0), ana)).toBe('senalar_derecha');
+    expect(orientar('explicar', caja(0, 300), ana)).toBe('explicar');
+    // Casi encima o debajo (el celular apila): hacia el centro de la pantalla según el lado del personaje.
+    expect(orientar('senalar_derecha', caja(380, 260), caja(400, 200, 'ap-lado-derecha'))).toBe('senalar_izquierda');
+    expect(orientar('senalar_izquierda', caja(380, 260), caja(400, 200, 'ap-lado-izquierda'))).toBe('senalar_derecha');
+    expect(orientar('senalar_izquierda', caja(380, 260), ana)).toBe('senalar_izquierda');
+    const linea = [{ gesto: 'advertir', s: 0 }, { gesto: 'senalar_derecha', s: 1.69, hacia: 'dato' }];
+    expect(pasoEn(linea, 1)).toEqual({ gesto: 'advertir', s: 0 });
+    const buscar = vi.fn<(id: string) => Element | null>(() => caja(0, 300));
+    expect(gestoOrientadoEn('reposo', linea, 2, ana, buscar)).toBe('senalar_izquierda');
+    expect(buscar).toHaveBeenCalledWith('dato');
+    expect(gestoOrientadoEn('reposo', linea, 0.5, ana, buscar)).toBe('advertir');
+    expect(gestoOrientadoEn('pensar', [], 0.5, ana, buscar)).toBe('pensar');
   });
 
   it('cada articulación gira sobre su pivote con las mismas funciones (así se interpola sin saltos); la cabeza sigue al torso', () => {

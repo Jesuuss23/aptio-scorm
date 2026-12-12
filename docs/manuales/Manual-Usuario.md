@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.21 · 12 de diciembre de 2026**
+**Versión 1.22 · 12 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -747,6 +747,7 @@ La posición se guarda en proporción al ancho de la pantalla, así que se ve en
 - Con **−**, **Ajustar** y **+** cambias el zoom. La marca «Termina la voz → se habilita Siguiente» muestra cuándo el participante puede avanzar. **Ocultar** pliega la línea de tiempo.
 - **✦ Sincronizar con la voz** propone que cada elemento aparezca cuando Ana lo nombra: el título y el personaje entran al inicio, y los demás se pegan a la primera palabra suya que Ana dice. Lo que Ana no nombra conserva su tiempo. La propuesta aparece en una franja y las barras muestran dónde quedarían; **Aplicar** la guarda y **Descartar** la quita sin guardar. Si no te convence, **↶ Deshacer** (o Ctrl+Z) la deshace entera.
 - **✦ Animar con intención** le pide a la IA que piense el movimiento de la pantalla: qué entra primero, con qué palabra de Ana aparece cada elemento, cuál se resalta cuando Ana lo nombra (como mucho tres) y cómo entra la pantalla (fundido, deslizar o zoom). Necesita la voz de la pantalla ya generada. Mientras la IA trabaja el botón dice «Animando…»; luego la propuesta aparece en una franja con cada elemento y su motivo, las barras muestran dónde quedarían y una ★ marca cuándo se resalta cada uno. **Aplicar** la guarda sin tocar el tamaño, el color ni la posición, y **Descartar** la quita. Ctrl+Z vuelve los tiempos de antes. El elemento resaltado se ve con un aro del color de acento durante un instante; con «reducir movimiento» el aro aparece quieto. Cada pedido tiene un costo de IA, que se ve en Rentabilidad.
+- **✦ Gestos según la narración** le pide a la IA los gestos de Ana para la pantalla: con qué palabra empieza cada gesto, qué elemento señala cuando la voz lo nombra y cuándo advierte un riesgo. Necesita a Ana en la pantalla y su voz ya generada. La propuesta aparece en la pista **Gestos de Ana**, con línea punteada, y en una franja con cada gesto y su motivo; **Aplicar** la guarda y **Descartar** la quita. Después puedes ajustarla en la misma pista: arrastra un gesto para cambiar cuándo empieza (se pega a la palabra más cercana; con Alt queda donde lo sueltes), muévelo con las flechas (de a 0,1 s; con Mayús, de a 1 s), quítalo con Supr, o haz clic en él para cambiarlo por otro gesto. **+** agrega un gesto donde está la aguja. Cuando Ana señala un elemento, el lado lo elige el curso según dónde quedó ese elemento en la pantalla del alumno, así que en el celular y en la computadora siempre apunta hacia él. Ctrl+Z deshace cada cambio. Cada pedido tiene un costo de IA, que se ve en Rentabilidad.
 - **Si cambias la narración**, los elementos pegados a una palabra la siguen aunque se mueva, y cuando se regenera la voz aparecen justo cuando Ana la dice. Si borraste esa palabra, el elemento se queda en su segundo y su barra muestra **⚠ revisar tiempo**; la misma observación aparece en Revisión. Desaparece cuando mueves ese elemento o lo vuelves a pegar a una palabra.
 Cada cambio se guarda solo y se puede deshacer. La vista previa y el paquete muestran los elementos en los mismos segundos.
 
@@ -1994,6 +1995,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.22 | 12-12-2026 | «✦ Gestos según la narración»: la IA propone los gestos de Ana en la línea de tiempo y la pista «Gestos de Ana» permite ajustarlos (15, HU-1825). |
 | 1.21 | 12-12-2026 | Personaje con gestos: con su esqueleto, Ana saluda, señala, enumera y pasa de un gesto a otro; «Gesto» en Propiedades del editor (12.3, HU-1824). |
 | 1.20 | 12-12-2026 | Video narrado: exportar el curso como MP4 con cada pantalla, su voz y sus subtítulos, desde Entrega (16.9, HU-1816). |
 | 1.19 | 12-12-2026 | «✦ Animar con intención» en la línea de tiempo: la IA propone qué entra primero, qué se resalta cuando Ana lo nombra y la transición (15, HU-1819). |

@@ -7,6 +7,11 @@
 // «⚠ revisar tiempo» marca el elemento que perdió su palabra al cambiar la narración (CP-067).
 // HU-1819 · «✦ Animar con intención» pide a la IA (IA-22) el orden, la entrada y el resalte de cada elemento; la
 // propuesta se ve en la misma franja, con las barras donde quedarían y ★ donde se resaltaría cada elemento.
+// HU-1825 · Pista «Gestos» del personaje: cada gesto es un tramo desde que empieza hasta el siguiente. Se arrastra (se
+// imanta a la palabra; Alt lo suelta), se mueve con las flechas de a 0,1 s (Mayús: 1 s) y se quita con Supr; al
+// elegirlo, debajo se cambia el gesto. «+» agrega uno donde está la aguja. «✦ Gestos según la narración» pide a la IA
+// (IA-23) la línea entera: se ve en la pista y en la franja antes de aplicarla.
+import { agregarGesto, cambiarGesto, GESTOS_CATALOGO, type GestoCatalogo, moverGesto, NOMBRE_GESTO, type PasoGesto, PASO_GESTO_S, quitarGesto } from '@aptio/schema/gestos';
 import type { MarcaPalabra } from '@aptio/schema/tiempos';
 import { palabraEn } from '@aptio/schema/tiempos';
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
@@ -15,6 +20,10 @@ import { arrastrar, type Borde, type CambioTiempo, formatoS, marcasRegla, pxAS, 
 export type BarraTiempo = { id: string; nombre: string; inicioS: number; finS: number | null; oculto: boolean; revisar?: boolean; propuesta?: boolean; resaltarS?: number | undefined };
 /** HU-1819 · La animación propuesta por la IA, para leerla antes de aplicarla. */
 export type AnimacionVista = { resumen: string; transicion: string; filas: { id: string; texto: string; motivo: string }[] };
+/** HU-1825 · La línea de gestos del personaje de la pantalla; `propuesta` mientras se ve la de la IA (no se edita). */
+export type PistaGestos = { personaje: string; linea: PasoGesto[]; propuesta: boolean; nombreDe: (id: string) => string };
+/** HU-1825 · La línea propuesta por la IA, en palabras, para leerla antes de aplicarla. */
+export type GestosVista = { resumen: string; filas: { texto: string; motivo: string }[] };
 const NOMBRE_TRANSICION: Record<string, string> = { ninguna: 'sin transición', fundido: 'fundido', deslizar: 'deslizar', zoom: 'zoom' };
 type Tramo = { inicioS: number; finS: number };
 
@@ -25,6 +34,7 @@ export function LineaTiempo({
   alIr, alReproducir, alPausar, alDetener, alCambiar, alElegir, alAlternarOculto, alOcultar,
   sincronizacion, alSincronizar, alAplicarSincronizacion, alDescartarSincronizacion,
   animacion = null, animando = false, alAnimar, alAplicarAnimacion, alDescartarAnimacion,
+  gestos = null, alCambiarGestos, gestosIa = null, pidiendoGestos = false, alPedirGestos, alAplicarGestos, alDescartarGestos,
 }: {
   barras: BarraTiempo[];
   /** HU-0610 · Los disparadores por tiempo, como ◆ sobre la regla. */
@@ -39,10 +49,17 @@ export function LineaTiempo({
   /** HU-1819 · La animación propuesta por la IA, si hay una vigente; `animando` mientras la IA trabaja. Sin `alAnimar` no se ofrece. */
   animacion?: AnimacionVista | null; animando?: boolean;
   alAnimar?: () => void; alAplicarAnimacion?: () => void; alDescartarAnimacion?: () => void;
+  /** HU-1825 · La pista de gestos (solo si la pantalla tiene personaje) y la propuesta de IA-23. Sin `alPedirGestos` no se ofrece. */
+  gestos?: PistaGestos | null; alCambiarGestos?: (linea: PasoGesto[]) => void;
+  gestosIa?: GestosVista | null; pidiendoGestos?: boolean;
+  alPedirGestos?: () => void; alAplicarGestos?: () => void; alDescartarGestos?: () => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const [pps, setPps] = useState<number | null>(null);
   const [arrastre, setArrastre] = useState<{ id: string; borde: Borde; x0: number; dPx: number } | null>(null);
+  // HU-1825 · El gesto elegido en la pista (su posición en la línea) y el que se está arrastrando.
+  const [gestoElegido, setGestoElegido] = useState<number | null>(null);
+  const [arrastreGesto, setArrastreGesto] = useState<{ i: number; x0: number; dPx: number } | null>(null);
 
   // Sin zoom elegido, la pantalla entera cabe en el ancho que se ve (Ajustar).
   const [anchoVista, setAnchoVista] = useState(800);
@@ -99,6 +116,54 @@ export function LineaTiempo({
     return { inicioS: 'retardoS' in c ? (c.retardoS ?? b.inicioS) : b.inicioS, finS: 'finS' in c ? (c.finS ?? null) : b.finS };
   };
 
+  // HU-1825 · Pista de gestos.
+  const editaGestos = Boolean(gestos && !gestos.propuesta && alCambiarGestos && !ocupado);
+  const lineaGestos = gestos?.linea ?? [];
+  const elegidoGesto = gestoElegido !== null && gestoElegido < lineaGestos.length && !gestos?.propuesta ? gestoElegido : null;
+  const cambiarLinea = (l: PasoGesto[], elegir?: PasoGesto) => {
+    alCambiarGestos?.(l);
+    setGestoElegido(elegir ? l.indexOf(elegir) : null);
+  };
+  /** Al señalar un elemento el lado lo pone el reproductor: se muestra «Señalar» y a qué. */
+  const nombreCorto = (g: PasoGesto) => (g.hacia && g.gesto.startsWith('senalar_') ? 'Señalar' : (NOMBRE_GESTO[g.gesto] ?? g.gesto));
+  const etiquetaGesto = (g: PasoGesto) => `${nombreCorto(g)}${g.hacia && gestos ? ` → ${gestos.nombreDe(g.hacia)}` : ''}`;
+  const presionarGesto = (i: number) => (ev: PointerEvent<HTMLButtonElement>) => {
+    if (ev.button !== 0 || !editaGestos) return;
+    ev.currentTarget.setPointerCapture?.(ev.pointerId);
+    setArrastreGesto({ i, x0: ev.clientX, dPx: 0 });
+  };
+  const moverPunteroGesto = (ev: PointerEvent<HTMLButtonElement>) => {
+    if (arrastreGesto) setArrastreGesto({ ...arrastreGesto, dPx: ev.clientX - arrastreGesto.x0 });
+  };
+  const soltarGesto = (i: number) => (ev: PointerEvent<HTMLButtonElement>) => {
+    const a = arrastreGesto;
+    setArrastreGesto(null);
+    if (!a || a.i !== i) return;
+    const dPx = ev.clientX - a.x0;
+    if (Math.abs(dPx) <= UMBRAL_PX) return setGestoElegido(i);
+    const nueva = moverGesto(lineaGestos, i, lineaGestos[i]!.s + pxAS(dPx, z), marcas, duracion, ev.altKey);
+    cambiarLinea(nueva, nueva.find((x) => !lineaGestos.includes(x)));
+  };
+  const teclaGesto = (i: number) => (ev: KeyboardEvent<HTMLButtonElement>) => {
+    if (!editaGestos) return;
+    if (ev.key === 'Delete' || ev.key === 'Backspace') {
+      ev.preventDefault();
+      cambiarLinea(quitarGesto(lineaGestos, i));
+      return;
+    }
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+    ev.preventDefault();
+    const paso = (ev.key === 'ArrowLeft' ? -1 : 1) * (ev.shiftKey ? 1 : PASO_GESTO_S);
+    const nueva = moverGesto(lineaGestos, i, lineaGestos[i]!.s + paso, marcas, duracion, true);
+    cambiarLinea(nueva, nueva.find((x) => !lineaGestos.includes(x)));
+  };
+  /** Mientras se arrastra, el gesto se ve donde quedaría. */
+  const inicioGesto = (i: number) => {
+    const g = lineaGestos[i]!;
+    if (!arrastreGesto || arrastreGesto.i !== i || Math.abs(arrastreGesto.dPx) <= UMBRAL_PX) return g.s;
+    return Math.max(0, Math.min(duracion, g.s + pxAS(arrastreGesto.dPx, z)));
+  };
+
   return (
     <section className="tarjeta linea-tiempo" aria-label="Línea de tiempo">
       <div className="lt-controles">
@@ -118,6 +183,12 @@ export function LineaTiempo({
           <button type="button" className="boton ia" title="La IA propone qué entra primero, qué se resalta cuando Ana lo nombra y la transición"
             disabled={ocupado || animando || !marcas.length || animacion !== null || sincronizacion !== null} onClick={alAnimar}>
             {animando ? '✦ Animando…' : '✦ Animar con intención'}
+          </button>
+        ) : null}
+        {alPedirGestos && gestos ? (
+          <button type="button" className="boton ia" title="La IA arma los gestos del personaje: señala lo que la voz nombra y advierte los riesgos"
+            disabled={ocupado || pidiendoGestos || !marcas.length || gestosIa !== null} onClick={alPedirGestos}>
+            {pidiendoGestos ? '✦ Pensando gestos…' : '✦ Gestos según la narración'}
           </button>
         ) : null}
         <button type="button" className="boton" onClick={alOcultar}>Ocultar</button>
@@ -149,6 +220,21 @@ export function LineaTiempo({
           <div className="acciones-form">
             <button type="button" className="boton ia" disabled={ocupado} onClick={alAplicarAnimacion}>Aplicar</button>
             <button type="button" className="boton" disabled={ocupado} onClick={alDescartarAnimacion}>Descartar</button>
+          </div>
+        </div>
+      ) : null}
+      {gestosIa ? (
+        <div className="franja-ia lt-franja" role="region" aria-label="Propuesta: gestos según la narración">
+          <div className="franja-ia-texto">
+            <b>✦ Gestos según la narración</b>
+            <span>{gestosIa.resumen} La pista «Gestos» muestra dónde empieza cada uno.</span>
+            <ol className="lt-animacion">
+              {gestosIa.filas.map((f, i) => <li key={i}><b>{f.texto}</b> <span className="sec">{f.motivo}</span></li>)}
+            </ol>
+          </div>
+          <div className="acciones-form">
+            <button type="button" className="boton ia" disabled={ocupado} onClick={alAplicarGestos}>Aplicar</button>
+            <button type="button" className="boton" disabled={ocupado} onClick={alDescartarGestos}>Descartar</button>
           </div>
         </div>
       ) : null}
@@ -194,6 +280,35 @@ export function LineaTiempo({
             </>
           ) : null}
 
+          {gestos ? (
+            <>
+              <div className="lt-cab lt-detalle">
+                <b className="lt-cab-titulo" title={`Gestos de ${gestos.personaje}`}>Gestos de {gestos.personaje}</b>
+                {editaGestos ? (
+                  <button type="button" className="lt-ojo" aria-label="Agregar un gesto donde está la aguja" title="Agregar un gesto donde está la aguja"
+                    onClick={() => { const nuevo = { gesto: 'explicar' as GestoCatalogo, s: tiempo ?? 0 }; const l = agregarGesto(lineaGestos, nuevo.gesto, nuevo.s, duracion); cambiarLinea(l, l.find((x) => !lineaGestos.includes(x))); }}>+</button>
+                ) : null}
+              </div>
+              <div className="lt-pista lt-detalle" data-pista="gestos" role="group" aria-label={`Gestos de ${gestos.personaje}`} onClick={irAlClic}>
+                {lineaGestos.length ? lineaGestos.map((g, i) => {
+                  const inicio = inicioGesto(i);
+                  const fin = lineaGestos[i + 1]?.s ?? duracion;
+                  return (
+                    <button key={`${i}-${g.gesto}-${g.s}`} type="button"
+                      className={`lt-gesto${elegidoGesto === i ? ' elegida' : ''}${gestos.propuesta ? ' propuesta' : ''}${arrastreGesto?.i === i ? ' arrastrando' : ''}`}
+                      data-gesto-paso={i} data-gesto={g.gesto} aria-pressed={gestos.propuesta ? undefined : elegidoGesto === i}
+                      aria-label={`${etiquetaGesto(g)}: empieza a los ${formatoS(inicio)}`} title={`${etiquetaGesto(g)} · ${formatoS(inicio)}`}
+                      style={{ left: x(inicio), width: largo(inicio, Math.max(fin, inicio)) }}
+                      onPointerDown={presionarGesto(i)} onPointerMove={moverPunteroGesto} onPointerUp={soltarGesto(i)} onPointerCancel={() => setArrastreGesto(null)}
+                      onKeyDown={teclaGesto(i)} onClick={(ev) => { ev.stopPropagation(); if (!gestos.propuesta && ev.detail === 0) setGestoElegido(i); }}>
+                      {nombreCorto(g)}
+                    </button>
+                  );
+                }) : <span className="sec lt-vacio">Sin gestos: hace el de su pose toda la pantalla</span>}
+              </div>
+            </>
+          ) : null}
+
           <div className="lt-cab lt-grupo lt-detalle"><span className="sec">Elementos</span></div>
           <div className="lt-pista lt-grupo lt-detalle"><span className="sec lt-vacio">Arrastra una barra para cambiar cuándo aparece; sus bordes, cuándo entra y sale</span></div>
           {barras.map((b) => {
@@ -229,6 +344,21 @@ export function LineaTiempo({
           <div className={`lt-aguja${tiempo === null ? ' quieta' : ''}`} data-segundo={tiempo ?? 0} style={{ left: `calc(var(--lt-cabeza) + ${x(tiempo ?? 0)})` }} />
         </div>
       </div>
+      {gestos && elegidoGesto !== null ? (
+        <div className="lt-gesto-edicion" role="group" aria-label="Gesto elegido">
+          <span className="sec">A los {formatoS(lineaGestos[elegidoGesto]!.s)}</span>
+          <label>
+            Gesto
+            <select value={lineaGestos[elegidoGesto]!.gesto} disabled={!editaGestos}
+              onChange={(ev) => { const l = cambiarGesto(lineaGestos, elegidoGesto, ev.target.value as GestoCatalogo); cambiarLinea(l, l[elegidoGesto]); }}>
+              {GESTOS_CATALOGO.map((g) => <option key={g} value={g}>{NOMBRE_GESTO[g]}</option>)}
+            </select>
+          </label>
+          {lineaGestos[elegidoGesto]!.hacia ? <span className="sec">Señala: {gestos.nombreDe(lineaGestos[elegidoGesto]!.hacia!)} (el lado se ajusta solo)</span> : null}
+          <button type="button" className="boton" disabled={!editaGestos} onClick={() => cambiarLinea(quitarGesto(lineaGestos, elegidoGesto))}>Quitar</button>
+          <button type="button" className="boton" onClick={() => setGestoElegido(null)}>Listo</button>
+        </div>
+      ) : null}
       <p className="sec lt-pie">Clic en la regla o en una palabra para ir a ese momento · Espacio para reproducir · Alt al arrastrar suelta el imán</p>
     </section>
   );

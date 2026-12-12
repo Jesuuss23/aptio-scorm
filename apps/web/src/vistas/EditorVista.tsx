@@ -34,13 +34,14 @@ import { api, type Curso, EDITAN_PANTALLAS, ErrorApi, type Kit, type Propuesta, 
 import type { EstadoTrabajo } from '@aptio/schema/generacion';
 import { navegar } from '../ruta';
 import {
-  ajusteCon, cambioDesplazamiento, controlesDe, desplazado, escalaSiguiente, FLECHAS, nombreElemento, PASO_FLECHA, pxAPorcentaje, seRetoca,
+  ajusteCon, cambioDesplazamiento, controlesDe, desplazado, escalaSiguiente, FLECHAS, NOMBRE_GESTO, nombreElemento, PASO_FLECHA, pxAPorcentaje, seRetoca,
   tamanoSiguiente, UMBRAL_ARRASTRE_PX,
 } from './ajustes-elemento';
 import { type CambioTexto, edicionDe, esEditable } from './edicion-texto';
 import { capasDe, extraNuevo, nombreExtra, type PantallaConExtras, sinExtra, TIPOS_EXTRA, type TipoExtra } from './extras';
 import { cambioHacia, conFoto, type Foto, fotoDe, type Historial, HISTORIAL_VACIO, mover as moverHistorial, registrar } from './historial';
-import { type AnimacionVista, LineaTiempo } from './LineaTiempo';
+import { type AnimacionVista, type GestosVista, LineaTiempo, type PistaGestos } from './LineaTiempo';
+import type { PasoGesto } from '@aptio/schema/gestos';
 import { type CambioTiempo, tramosBoca, tramosSubtitulos } from './linea-tiempo';
 import { altPorRevisar, ANCHO_IMAGEN, extraImagen, motivoImagen } from './imagenes';
 import { PanelImagenes } from './panel-imagenes';
@@ -63,6 +64,8 @@ const NOMBRE_ENTRADA: Record<string, string> = { aparecer: 'aparece', deslizar: 
 const TERMINADOS: EstadoTrabajo[] = ['ERROR', 'CANCELADO'];
 /** HU-1819 · La animación propuesta que espera aplicarse en la pantalla, si hay una. */
 const animacionDe = (l: Propuesta[], pantallaId: string) => l.find((x) => x.tipo === 'animacion' && x.estado === 'PENDIENTE' && x.pantallaId === pantallaId) ?? null;
+/** HU-1825 · La línea de gestos propuesta que espera aplicarse en la pantalla, si hay una. */
+const gestosDe = (l: Propuesta[], pantallaId: string) => l.find((x) => x.tipo === 'gestos' && x.estado === 'PENDIENTE' && x.pantallaId === pantallaId) ?? null;
 
 /** Estilos del lienzo editable: van dentro del reproductor, que dibuja en su propia sombra. */
 const ESTILOS_EDICION = `
@@ -137,6 +140,9 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   // HU-1819 · La animación propuesta por la IA (IA-22) que espera aplicarse, y el pedido mientras la IA trabaja.
   const [animacionIa, setAnimacionIa] = useState<Propuesta | null>(null);
   const [pedidoAnimacion, setPedidoAnimacion] = useState<{ trabajoId: string; pantallaId: string; desde: number } | null>(null);
+  // HU-1825 · La línea de gestos propuesta por la IA (IA-23) que espera aplicarse, y el pedido mientras la IA trabaja.
+  const [gestosIa, setGestosIa] = useState<Propuesta | null>(null);
+  const [pedidoGestos, setPedidoGestos] = useState<{ trabajoId: string; pantallaId: string; desde: number } | null>(null);
   const reproductor = useRef<Reproductor | null>(null);
   const lienzo = useRef<HTMLDivElement>(null);
   /** Texto que recupera el foco cuando el lienzo se redibuja tras guardar con Enter (teclado). */
@@ -193,7 +199,11 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   useEffect(() => {
     if (!cursoId || !pantallaActualId || !editan) return;
     let vigente = true;
-    api.propuestas(cursoId).then((l) => { if (vigente) setAnimacionIa(animacionDe(l, pantallaActualId)); }, () => undefined);
+    api.propuestas(cursoId).then((l) => {
+      if (!vigente) return;
+      setAnimacionIa(animacionDe(l, pantallaActualId));
+      setGestosIa(gestosDe(l, pantallaActualId));
+    }, () => undefined);
     return () => { vigente = false; };
   }, [cursoId, pantallaActualId, editan]);
   useEffect(() => {
@@ -216,6 +226,28 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
     }, CADA_MS);
     return () => clearTimeout(t);
   }, [pedidoAnimacion, cursoId]);
+
+  // HU-1825 · Espera a que la IA termine la línea de gestos.
+  useEffect(() => {
+    if (!pedidoGestos || !cursoId) return;
+    const t = setTimeout(async () => {
+      try {
+        const trabajo = await api.trabajo(pedidoGestos.trabajoId);
+        if (trabajo.estado === 'COMPLETADO') {
+          setPedidoGestos(null);
+          setAviso('La IA propuso los gestos: revísalos en la pista «Gestos» y aplícalos si te sirven.');
+          setGestosIa(gestosDe(await api.propuestas(cursoId).catch(() => [] as Propuesta[]), pedidoGestos.pantallaId));
+        } else if (TERMINADOS.includes(trabajo.estado) || Date.now() - pedidoGestos.desde > LIMITE_MS) {
+          setPedidoGestos(null);
+          setAviso('');
+          setError(trabajo.estado === 'ERROR' ? 'La IA no pudo proponer los gestos. Intenta de nuevo.' : 'La propuesta tarda más de lo normal; vuelve a pedirla más tarde.');
+        } else setPedidoGestos((x) => (x ? { ...x } : x));
+      } catch {
+        setPedidoGestos((x) => (x ? { ...x } : x));
+      }
+    }, CADA_MS);
+    return () => clearTimeout(t);
+  }, [pedidoGestos, cursoId]);
 
   /** Si otra persona guardó antes (409), se trae la última versión y el historial se vacía: sus fotos ya no valen. */
   const fallo = async (e: unknown, otro: string) => {
@@ -734,6 +766,68 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
     setAnimacionIa(null);
     await api.descartarPropuesta(animacionVigente.id).catch(() => undefined);
   };
+  // HU-1825 · Pista «Gestos» del personaje de la pantalla (el primero) y la línea que propone la IA.
+  const personajeId = [...actual.bloques, ...extras].find((b) => b.tipo === 'personaje')?.id;
+  const gestosVigentes = gestosIa?.pantallaId === actual.id && gestosIa.gestos ? gestosIa : null;
+  const lineaGuardada = (personajeId ? (actual as PantallaConAjustes).ajustes?.[personajeId]?.gestos : undefined) ?? [];
+  const pistaGestos: PistaGestos | null = personajeId ? {
+    personaje: kit?.personaje?.nombre ?? 'Ana',
+    linea: (gestosVigentes ? gestosVigentes.gestos!.linea : lineaGuardada) as PasoGesto[],
+    propuesta: Boolean(gestosVigentes),
+    nombreDe: nombreCapa,
+  } : null;
+  const gestosVista: GestosVista | null = gestosVigentes ? {
+    resumen: gestosVigentes.descripcion,
+    filas: gestosVigentes.gestos!.gestos.map((g) => ({
+      texto: `${g.gesto === 'senalar' ? 'Señalar' : (NOMBRE_GESTO[g.gesto] ?? g.gesto)}${g.hacia ? ` «${nombreCapa(g.hacia)}»` : ''}: ${g.palabra ? `con «${g.palabra.palabra}»` : 'al inicio'}`,
+      motivo: g.motivo,
+    })),
+  } : null;
+  /** HU-1825 · Guarda la línea de gestos que el equipo ajustó en la pista (queda en el historial). */
+  const cambiarGestos = (linea: PasoGesto[]) => {
+    if (!personajeId) return;
+    const previo = (actual as PantallaConAjustes).ajustes?.[personajeId];
+    void enviar(actual, { ajustes: { [personajeId]: ajusteCon(previo, { gestos: linea.length ? linea : undefined }) } }, 'Gestos guardados.');
+  };
+  /** HU-1825 · «✦ Gestos según la narración»: encola IA-23; la propuesta llega a la pista y a la franja cuando termina. */
+  const pedirGestos = async () => {
+    detenerTiempo();
+    setError('');
+    try {
+      const t = await api.pedirGestos(curso.id, actual.id);
+      setGestosIa(null);
+      setPedidoGestos({ trabajoId: t.id, pantallaId: actual.id, desde: Date.now() });
+      setAviso('La IA está leyendo la narración para proponer los gestos…');
+    } catch (e) {
+      setError(mensajeDe(e, 'No se pudieron pedir los gestos'));
+    }
+  };
+  const aplicarGestosIa = async () => {
+    if (!gestosVigentes || !(await guardarPendientes())) return;
+    setError('');
+    setAviso('');
+    setOcupado(true);
+    try {
+      const antes = fotoDe(actual);
+      const r = await api.aplicarPropuesta(gestosVigentes.id);
+      await recargar();
+      ponerHistorial(registrar(historialRef.current, { pantallaId: actual.id, foto: antes }));
+      setGestosIa(null);
+      setAviso(`Gestos aplicados · revisa con ▶ Reproducir.${r.observaciones?.length ? ` ${r.observaciones.join(' ')}` : ''}`);
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 409) {
+        setGestosIa(null);
+        setError('La pantalla cambió desde que se propusieron los gestos: vuelve a pedirlos.');
+      } else setError(mensajeDe(e, 'No se pudieron aplicar los gestos'));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const descartarGestosIa = async () => {
+    if (!gestosVigentes) return;
+    setGestosIa(null);
+    await api.descartarPropuesta(gestosVigentes.id).catch(() => undefined);
+  };
   const duracion = duracionDe(actual as unknown as Pantalla, 'es');
   const cambiarTiempo = (id: string, c: CambioTiempo) => {
     const previo = (actual as PantallaConAjustes).ajustes?.[id];
@@ -981,7 +1075,9 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
           sincronizacion={propuesta ? { encontrados: propuesta.encontrados, total: propuesta.total } : null}
           alSincronizar={sincronizar} alAplicarSincronizacion={() => void aplicarSincronizacion()} alDescartarSincronizacion={() => setSincro(null)}
           animacion={animacionVista} animando={pedidoAnimacion?.pantallaId === actual.id}
-          alAnimar={editan ? () => void animar() : undefined} alAplicarAnimacion={() => void aplicarAnimacionIa()} alDescartarAnimacion={() => void descartarAnimacionIa()} />
+          alAnimar={editan ? () => void animar() : undefined} alAplicarAnimacion={() => void aplicarAnimacionIa()} alDescartarAnimacion={() => void descartarAnimacionIa()}
+          gestos={pistaGestos} alCambiarGestos={cambiarGestos} gestosIa={gestosVista} pidiendoGestos={pedidoGestos?.pantallaId === actual.id}
+          alPedirGestos={editan ? () => void pedirGestos() : undefined} alAplicarGestos={() => void aplicarGestosIa()} alDescartarGestos={() => void descartarGestosIa()} />
       ) : (
         <section className="tarjeta linea-tiempo linea-tiempo-plegada" aria-label="Línea de tiempo">
           <b>Línea de tiempo</b>

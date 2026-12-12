@@ -32,7 +32,7 @@ import { type Cue, cueEn, leerVtt } from './subtitulos.ts';
 import { type EstadoSeguimiento, seguimiento } from './seguimiento.ts';
 import { ESTILOS } from './estilos.ts';
 import { estadoReanudado, type Reanudacion } from './reanudacion.ts';
-import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto } from './gestos.ts';
+import { esArticulado, gestoBase, gestoOrientadoEn, movimientoReducido, ponerGesto } from './gestos.ts';
 import { activoEn, DURACION_RESALTE_S, duracionDe, resaltadoEn, resaltesDe, tiemposDe, ultimoCambio } from './tiempos.ts';
 import { cumplidos, elementosConDisparador, ultimoSegundo, visibilidad } from './disparadores.ts';
 import { t, textos } from './textos.ts';
@@ -526,10 +526,13 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     for (const r of resaltesDe(p)) elementoDe(r.id)?.classList.toggle('ap-resaltado', resaltadoEn(r, s));
     // HU-1824 · El personaje cambia de gesto según su línea; con la aguja quieta del editor, sin animar.
     for (const { id, ajuste } of lineasGestos(p)) {
-      const svg = elementoDe(id)?.querySelector('svg:not(.ap-silueta)');
-      if (!svg || !esArticulado(svg)) continue;
+      const figura = elementoDe(id);
+      const svg = figura?.querySelector('svg:not(.ap-silueta)');
+      if (!figura || !svg || !esArticulado(svg)) continue;
       const pose = (p.bloques.find((b) => b.id === id) as { pose?: string } | undefined)?.pose;
-      ponerGesto(svg, gestoEn(gestoBase(ajuste, pose), ajuste.gestos, s), { quieto: (fijo !== null && !enReproduccion) || movimientoReducido(svg) });
+      // HU-1825 · Al señalar, el lado sale de dónde quedó el elemento en este dispositivo.
+      const gesto = gestoOrientadoEn(gestoBase(ajuste, pose), ajuste.gestos, s, figura, (x) => elementoDe(x));
+      ponerGesto(svg, gesto, { quieto: (fijo !== null && !enReproduccion) || movimientoReducido(svg) });
     }
   };
   /** El segundo de la pantalla: el del audio si está sonando o ya sonó; si no, desde que se mostró. */

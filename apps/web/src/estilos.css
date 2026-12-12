@@ -2123,6 +2123,24 @@ ul.fila-chips {
 }
 .lt-animacion { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 2px; font-size: var(--texto-sm); }
 .lt-animacion .sec { font-size: var(--texto-xs); }
+/* HU-1825 · Pista «Gestos» del personaje: un tramo por gesto, desde que empieza hasta el siguiente. */
+.lt-gesto {
+  position: absolute; top: 5px; bottom: 5px; min-width: 14px; overflow: hidden; padding: 0 6px;
+  border: 1px solid var(--color-validado); border-radius: 6px; background: var(--color-validado-suave); color: var(--color-validado);
+  font: inherit; font-weight: 600; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; text-align: left;
+  cursor: grab; touch-action: none; user-select: none;
+}
+.lt-gesto.elegida { background: var(--color-validado); color: var(--color-superficie); }
+/* La línea que propone la IA, antes de aplicarla: con el color de la IA. */
+.lt-gesto.propuesta { border-style: dashed; border-color: var(--color-naranja-texto); background: var(--color-naranja-suave); color: var(--color-naranja-texto); cursor: default; }
+.lt-gesto.arrastrando { cursor: grabbing; box-shadow: 0 2px 8px rgb(15 23 42 / 18%); }
+.lt-gesto:focus-visible { outline: 2px solid var(--color-cobalto); outline-offset: 1px; }
+.lt-cab-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-gesto-edicion {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--color-borde);
+  font-size: var(--texto-sm);
+}
+.lt-gesto-edicion label { display: flex; align-items: center; gap: 6px; }
 
 /* HU-0901 · Video interactivo (PNT-10): video grande con su línea de marcadores y, a la derecha, el panel. */
 .video-selector { max-width: 420px; margin-bottom: 16px; }

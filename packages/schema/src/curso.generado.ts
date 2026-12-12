@@ -405,13 +405,21 @@ export interface AjusteElemento {
     | 'encogerse'
     | 'mirar_pantalla';
   /**
-   * HU-1824 · Línea de gestos del personaje: desde el segundo s hace ese gesto (el paso de uno a otro se anima)
+   * HU-1824 · Línea de gestos del personaje: desde el segundo s hace ese gesto (el paso de uno a otro se anima). HU-1825: la propone la IA-23 desde la narración
    *
    * @maxItems 40
    */
   gestos?: {
     gesto: Gesto;
     s: number;
+    /**
+     * HU-1825 · Al señalar, el elemento de la pantalla al que apunta: el reproductor elige el lado según dónde quedó en ese dispositivo
+     */
+    hacia?: string;
+    /**
+     * HU-1825 · Índice de la palabra de la narración con la que empieza (lo propuso la IA-23 o el equipo lo imantó)
+     */
+    palabra?: number;
   }[];
   oculto?: boolean;
 }

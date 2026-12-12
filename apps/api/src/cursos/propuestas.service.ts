@@ -7,12 +7,15 @@
 // crea un personalizado; al aplicarlo solo cambian `patron` y `patronPersonalizado` (RN-11-1), con motivo «navegación».
 // HU-1819 · El tipo `animacion` (IA-22) es de una pantalla con voz: al aplicarlo cambian la entrada, el tiempo y el
 // resalte de los elementos propuestos (sus demás retoques se conservan) y la transición de la pantalla.
+// HU-1825 · El tipo `gestos` (IA-23) es de una pantalla con voz y personaje: al aplicarlo cambia la línea de gestos del
+// personaje (lo demás de su ajuste se conserva).
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma, Propuesta } from '@aptio/db';
 import { aplicarCorreccion, type CambioCorreccion, informeAlineacion, type PantallaAfectada, TAREA_CORRECCION } from '@aptio/schema/alineacion';
 import { aplicarPatron, type NavegacionPatron, type PropuestaPatron, TAREA_PATRON } from '@aptio/schema/navegacion';
 import type { MarcadorVideo } from '@aptio/schema/marcadores';
 import { aplicarPausas, type CambioTema, TAREA_PAUSAS } from '@aptio/schema/pausas';
+import { aplicarGestos, type CambiosGestos, personajesDe, TAREA_GESTOS, TIPO_GESTOS } from '@aptio/schema/gestos';
 import { aplicarAnimacion, type CambiosAnimacion, elementosAnimables, marcasDePantalla, type PantallaAnimable, TAREA_ANIMACION, TIPO_ANIMACION } from '@aptio/schema/animacion';
 import type { OperacionPatch } from '@aptio/schema/patch';
 import { aplicarEnPantalla, type CambiosPropuesta, huellaPantalla, patchDe, TAREA_PROPUESTA, TIPOS_PROPUESTA, type Variante } from '@aptio/schema/propuesta';
@@ -90,6 +93,7 @@ export class PropuestasService {
     if (dto.tipo === PATRON) return this.pedirPatron(u, cursoId, dto);
     if (dto.tipo === PAUSAS) return this.pedirPausas(u, cursoId, dto);
     if (dto.tipo === TIPO_ANIMACION) return this.pedirAnimacion(u, cursoId, dto);
+    if (dto.tipo === TIPO_GESTOS) return this.pedirGestos(u, cursoId, dto);
     const c = await this.cursos.buscar(u, cursoId);
     if (!(TIPOS_PROPUESTA as readonly string[]).includes(dto.tipo)) {
       throw new UnprocessableEntityException({
@@ -211,6 +215,33 @@ export class PropuestasService {
     }
     return { id: t.id, estado: 'EN_COLA', eventos: '/api/v1/eventos' };
   }
+  /**
+   * HU-1825 · «✦ Gestos según la narración»: encola IA-23 con la pantalla, su personaje y su narración. Sin personaje no
+   * hay quién haga los gestos (422 SIN_PERSONAJE); sin voz en español no hay palabras a las que anclarlos (422 SIN_VOZ).
+   */
+  private async pedirGestos(u: UsuarioSesion, cursoId: string, dto: PropuestaSolicitudDto): Promise<Trabajo202Dto> {
+    if (!dto.pantallaId) throw new UnprocessableEntityException({ codigo: 'PANTALLA_REQUERIDA', mensaje: 'Indica la pantalla' });
+    const c = await this.cursos.buscar(u, cursoId);
+    const pantalla = pantallasDe(c.documento as unknown as CursoDoc).find((p) => p.id === dto.pantallaId);
+    if (!pantalla) throw new NotFoundException('Pantalla no encontrada');
+    if (!personajesDe(pantalla as unknown as Parameters<typeof personajesDe>[0]).length) {
+      throw new UnprocessableEntityException({ codigo: 'SIN_PERSONAJE', mensaje: 'La pantalla no tiene personaje: agrégalo para proponerle gestos' });
+    }
+    if (!marcasDePantalla(pantalla as unknown as PantallaAnimable).length) {
+      throw new UnprocessableEntityException({ codigo: 'SIN_VOZ', mensaje: 'Genera la narración de la pantalla primero: los gestos se anclan a sus palabras' });
+    }
+    const t = await this.bd.trabajoIA.create({
+      data: { organizacionId: c.organizacionId, proyectoId: c.proyectoId, tarea: TAREA_GESTOS, tipo: 'TEXTO', proveedor: '-', modelo: '-' },
+    });
+    try {
+      await this.colas.encolar('ia', { trabajoId: t.id, organizacionId: c.organizacionId, tarea: TAREA_GESTOS, pantallaId: dto.pantallaId, propuesta: { cursoId: c.id, tipo: TIPO_GESTOS } });
+    } catch (e) {
+      await this.bd.trabajoIA.update({ where: { id: t.id }, data: { estado: 'ERROR', error: 'No se pudo encolar' } });
+      throw e;
+    }
+    return { id: t.id, estado: 'EN_COLA', eventos: '/api/v1/eventos' };
+  }
+
 
   /** RN-05-4: al listar, una pendiente cuya pantalla cambió pasa a VENCIDA. */
   async listar(u: UsuarioSesion, cursoId: string, f: FiltroPropuestasDto): Promise<PropuestaDto[]> {
@@ -254,6 +285,14 @@ export class PropuestasService {
         versionBase: p.versionBase, estado: p.estado, costoUsd, creadoEn: p.creadoEn.toISOString(),
       };
     }
+    if (p.tipo === TIPO_GESTOS) {
+      const g = p.cambios as unknown as CambiosGestos;
+      return {
+        id: p.id, tipo: p.tipo, pantallaId: p.pantallaId, titulo: p.titulo, descripcion: p.descripcion, cambios: [],
+        gestos: { personajeId: g.personajeId, gestos: g.gestos, linea: g.linea },
+        versionBase: p.versionBase, estado: p.estado, costoUsd, creadoEn: p.creadoEn.toISOString(),
+      };
+    }
     const cambios = p.cambios as unknown as Guardado;
     return {
       id: p.id, tipo: p.tipo, pantallaId: p.pantallaId, titulo: p.titulo, descripcion: p.descripcion,
@@ -278,6 +317,7 @@ export class PropuestasService {
     if (p.estado === 'VENCIDA') throw new ConflictException(VENCIDA);
     if (p.tipo === PAUSAS && p.estado === 'PENDIENTE') return this.aplicarPausasPropuestas(u, p, dto.marcadorIds ?? []);
     if (p.tipo === TIPO_ANIMACION && p.estado === 'PENDIENTE') return this.aplicarAnimacionPropuesta(u, p);
+    if (p.tipo === TIPO_GESTOS && p.estado === 'PENDIENTE') return this.aplicarGestosPropuestos(u, p);
     if (p.estado !== 'PENDIENTE') throw new ConflictException({ codigo: 'PROPUESTA_RESUELTA', mensaje: p.estado === 'APLICADA' ? 'Esta propuesta ya se aplicó' : 'Esta propuesta se descartó' });
     const guardado = p.cambios as unknown as Guardado;
     let patch: OperacionPatch[];
@@ -387,6 +427,38 @@ export class PropuestasService {
       throw e;
     }
   }
+  /**
+   * HU-1825 · Aplica la línea de gestos si la pantalla no cambió: reemplaza la del personaje y conserva lo demás de su
+   * ajuste. Es un retoque de diseño: el estado de la pantalla no cambia. Versión nueva con motivo «propuesta»; se deshace
+   * como cualquier cambio. Si el personaje ya no está, no cambia nada y se dice.
+   */
+  private async aplicarGestosPropuestos(u: UsuarioSesion, p: Propuesta): Promise<CambioResultadoDto> {
+    const g = p.cambios as unknown as CambiosGestos;
+    let vencida = false;
+    let omitido = false;
+    try {
+      const r = await this.cursos.guardar(u, p.cursoId, null, 'propuesta', (doc) => {
+        if (huellaPantalla(doc, p.pantallaId!) !== g.huella) {
+          vencida = true;
+          throw new ConflictException(VENCIDA);
+        }
+        const nueva = reemplazar(doc, p.pantallaId!, (pantalla) => {
+          const conAjustes = pantalla as typeof pantalla & { ajustes?: Record<string, Record<string, unknown>> };
+          const r2 = aplicarGestos(conAjustes.ajustes, g.personajeId, g.linea, personajesDe(pantalla as unknown as Parameters<typeof personajesDe>[0]));
+          omitido = r2.omitido;
+          conAjustes.ajustes = r2.ajustes;
+          return pantalla;
+        });
+        return { regenerando: [] as string[], estado: nueva.estado };
+      });
+      await this.bd.propuesta.update({ where: { id: p.id }, data: { estado: 'APLICADA', resueltoPorId: u.id, resueltoEn: new Date() } });
+      return { ...r, ...(omitido ? { observaciones: [`«${g.personajeId}» ya no está en la pantalla: no se cambiaron gestos`] } : {}) };
+    } catch (e) {
+      if (vencida) await this.bd.propuesta.update({ where: { id: p.id }, data: { estado: 'VENCIDA' } });
+      throw e;
+    }
+  }
+
 
   /**
    * HU-1002 · CP-084: aplica la corrección si el curso sigue en la versión base; crea una versión con motivo «alineación»

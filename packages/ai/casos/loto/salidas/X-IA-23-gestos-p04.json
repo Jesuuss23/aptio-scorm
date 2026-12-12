@@ -1,0 +1,52 @@
+{
+  "pantallaId": "p04",
+  "personajeId": "p04-ana",
+  "resumen": "Ana abre advirtiendo con «Ojo», señala el dato cuando dice «energía», explica que el equipo guarda energía señalando el texto y cierra advirtiendo con «apagado».",
+  "gestos": [
+    {
+      "gesto": "advertir",
+      "palabra": {
+        "indice": 0,
+        "palabra": "Ojo:"
+      },
+      "hacia": null,
+      "motivo": "Es una pantalla de riesgo: Ana advierte desde la primera palabra."
+    },
+    {
+      "gesto": "senalar",
+      "palabra": {
+        "indice": 4,
+        "palabra": "energía"
+      },
+      "hacia": "p04-dato-grande",
+      "motivo": "Señala el dato «Apagado ≠ energía cero» cuando la voz lo nombra."
+    },
+    {
+      "gesto": "explicar",
+      "palabra": {
+        "indice": 7,
+        "palabra": "equipo"
+      },
+      "hacia": null,
+      "motivo": "Explica por qué un equipo apagado no es seguro."
+    },
+    {
+      "gesto": "senalar",
+      "palabra": {
+        "indice": 9,
+        "palabra": "guardar"
+      },
+      "hacia": "p04-texto",
+      "motivo": "Señala el texto que dice que el equipo guarda energía."
+    },
+    {
+      "gesto": "advertir",
+      "palabra": {
+        "indice": 13,
+        "palabra": "apagado."
+      },
+      "hacia": null,
+      "motivo": "Cierra con la advertencia que hay que recordar."
+    }
+  ]
+}
