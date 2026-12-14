@@ -6,11 +6,12 @@
 // validación es de programación y alerta; agotados los reintentos, la etapa puede pasar al respaldo (HU-2005).
 // El manejador es idempotente: fal puede entregar el mismo request_id más de una vez.
 import {
-  archivosDeSalidaFal, type ClienteFal, clasificarErrorFal, costoFal, extensionDeMime, leerWebhookFal, politicaErrorFal, type TarifaFal, TARIFAS_FAL_REFERENCIA, type TipoErrorFal,
+  archivosDeSalidaFal, type ClienteFal, clasificarErrorFal, costoFal, extensionDeMime, leerWebhookFal, politicaErrorFal, type TarifaFal, type TipoErrorFal,
 } from '@aptio/ai';
-import { COLA_FAL, type DatosFalReenviar, type DatosFalResultado, TAREA_FAL_REENVIAR, TAREA_FAL_RESULTADO, TAREA_FAL_REVISAR } from '@aptio/colas';
+import { COLA_FAL, type DatosFalReenviar, type DatosFalResultado, TAREA_FAL_CONCILIAR, TAREA_FAL_REENVIAR, TAREA_FAL_RESULTADO, TAREA_FAL_REVISAR, TAREA_FAL_TARIFAS } from '@aptio/colas';
 import { Prisma, type PrismaClient } from '@aptio/db';
 import { type ConnectionOptions, Worker } from 'bullmq';
+import { actualizarTarifasFal, conciliarFal, type DependenciasTarifas, previstoPeticion, tarifasVigentesFal, vigilarLimitePlanIa } from './tarifas-fal.js';
 
 export type PeticionFal = Prisma.PeticionIAGetPayload<object>;
 
@@ -29,7 +30,10 @@ export interface DependenciasFal {
   descargar?: (url: string) => Promise<Uint8Array>;
   /** Programa el reenvío tras un error temporal. Sin cola (pruebas), el reenvío lo hace quien llame. */
   programarReenvio?: (peticionId: string, esperaMs: number) => Promise<void>;
+  /** Tarifas fijas (pruebas). Sin ellas, las vigentes de `TarifaIA` con la referencia de respaldo (HU-2003). */
   tarifas?: TarifaFal[];
+  /** HU-2003 · Comprobar el tope de IA del plan antes de enviar (por defecto, sí). */
+  vigilarPlan?: boolean;
   alCompletar?: Partial<Record<string, AlCompletarFal>>;
   alFallar?: Partial<Record<string, AlFallarFal>>;
   ahora?: () => Date;
@@ -58,8 +62,18 @@ const descargarHttp = async (url: string): Promise<Uint8Array> => {
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 2000);
 
-/** Crea la petición y la envía a la cola de fal. Con el cliente simulado, la completa en el acto. */
+const tarifasDe = async (bd: PrismaClient, deps: DependenciasFal) => deps.tarifas ?? (await tarifasVigentesFal(bd));
+
+/**
+ * Crea la petición y la envía a la cola de fal. Con el cliente simulado, la completa en el acto. HU-2003 · Antes, si la
+ * organización tiene un plan con tope de IA por curso o por video, el costo previsto no puede pasarlo
+ * (LimiteIaPlanSuperado, sin crear la petición ni gastar).
+ */
 export async function enviarPeticionFal(bd: PrismaClient, deps: DependenciasFal, pedido: PedidoFal): Promise<PeticionFal> {
+  if (pedido.organizacionId && deps.vigilarPlan !== false) {
+    const previstoUsd = previstoPeticion(pedido.endpoint, pedido.entrada, await tarifasDe(bd, deps));
+    await vigilarLimitePlanIa(bd, { organizacionId: pedido.organizacionId, proyectoId: pedido.proyectoId ?? null, esVideo: pedido.esVideo ?? false, previstoUsd });
+  }
   const p = await bd.peticionIA.create({
     data: {
       plataforma: 'fal', etapa: pedido.etapa, endpoint: pedido.endpoint, entrada: json(pedido.entrada), esVideo: pedido.esVideo ?? false,
@@ -125,7 +139,7 @@ async function completar(bd: PrismaClient, deps: DependenciasFal, p: PeticionFal
     await bd.peticionIA.update({ where: { id: p.id }, data: { estado: 'ENVIADA', error: `No se copiaron los archivos: ${mensaje(e)}` } });
     throw e;
   }
-  const costo = costoFal(p.endpoint, p.entrada as Record<string, unknown>, salida, deps.tarifas ?? TARIFAS_FAL_REFERENCIA);
+  const costo = costoFal(p.endpoint, p.entrada as Record<string, unknown>, salida, await tarifasDe(bd, deps));
   const hecha = await bd.peticionIA.update({
     where: { id: p.id },
     data: {
@@ -179,14 +193,16 @@ export async function revisarPendientesFal(bd: PrismaClient, deps: DependenciasF
   return { revisadas: pendientes.length, completadas };
 }
 
-/** La cola `fal`: resultado del webhook, consulta de respaldo y reenvíos. */
-export function crearTrabajadorFal(bd: PrismaClient, deps: DependenciasFal, opciones: { connection: ConnectionOptions; prefix: string; concurrencia?: number }): Worker {
+/** La cola `fal`: resultado del webhook, consulta de respaldo, reenvíos y, desde HU-2003, tarifas y conciliación. */
+export function crearTrabajadorFal(bd: PrismaClient, deps: DependenciasFal, opciones: { connection: ConnectionOptions; prefix: string; concurrencia?: number; tarifas?: DependenciasTarifas }): Worker {
   return new Worker(
     COLA_FAL,
     async (job) => {
       if (job.name === TAREA_FAL_RESULTADO) return (await procesarWebhookFal(bd, deps, (job.data as DatosFalResultado).cuerpo))?.estado ?? 'desconocida';
       if (job.name === TAREA_FAL_REENVIAR) return (await reenviarPeticionFal(bd, deps, (job.data as DatosFalReenviar).peticionId))?.estado ?? 'desconocida';
       if (job.name === TAREA_FAL_REVISAR) return revisarPendientesFal(bd, deps);
+      if (job.name === TAREA_FAL_TARIFAS) return actualizarTarifasFal(bd, opciones.tarifas ?? {});
+      if (job.name === TAREA_FAL_CONCILIAR) return conciliarFal(bd, opciones.tarifas ?? {});
       return null;
     },
     { connection: opciones.connection, prefix: opciones.prefix, concurrency: opciones.concurrencia ?? 4 },

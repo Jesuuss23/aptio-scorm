@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.29 · 14 de diciembre de 2026**
+**Versión 1.30 · 14 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1729,6 +1729,7 @@ En **Ventas › Planes** decides qué planes ve el visitante en la página **Pre
 - **Nombre**, **Descripción**, **Precio al mes**, **Precio al año**, **Cápsula adicional**, **Cápsulas al mes**, **Usuarios** y **Texto del botón**. Los precios van en soles, sin IGV y sin decimales. Si dejas vacío el precio al año, se calcula con el descuento anual de la página de precios.
 - **Precio a medida** quita el precio: el visitante ve «A medida» y el botón lo lleva a agendar con ventas.
 - **Características:** **Agregar característica**, el interruptor para mostrarla u ocultarla y **×** para quitarla.
+- **Tope de gasto en IA** (interno, no se publica): **Tope por curso** y **Tope por video**, en dólares y con hasta 2 decimales. Antes de pedir cada ilustración, voz, audio o clip de avatar, se calcula su costo con las tarifas del día; si con ese pedido el curso pasaría su tope, o el clip pasa el suyo, el pedido se detiene sin gastar. Vacío: sin tope.
 - **Dato ficticio** marca el plan como de ejemplo: en producción nunca se muestra.
 - **↑** y **↓** cambian el orden en la página.
 - **Guardar plan** guarda los campos de la tarjeta. Los interruptores se guardan al tocarlos.
@@ -2059,6 +2060,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.30 | 14-12-2026 | Tope de gasto en IA por curso y por video en cada plan (Ventas › Planes, HU-2003). |
 | 1.29 | 14-12-2026 | Nivel de calidad de los cursos: estándar, alto o máximo en el kit del cliente y en cada curso, con su costo (12.2 y 13.3, HU-2001). |
 | 1.28 | 14-12-2026 | Generar el personaje del kit con IA: 3 propuestas con los colores del kit, ajustar sus piezas y usarlo (12.3, HU-1827). |
 | 1.27 | 12-12-2026 | Plantillas del video corto: libre, dato impactante, mito o realidad, paso a paso, pregunta al espectador y caso (16.10, HU-1902). |

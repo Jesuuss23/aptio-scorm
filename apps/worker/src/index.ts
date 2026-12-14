@@ -7,9 +7,11 @@ import {
   CADA_FAL_REVISAR_MS, COLA_AGENDA, COLA_COMPROBANTES, COLA_CRM, COLA_FAL, TAREA_FAL_REENVIAR, TAREA_FAL_REVISAR, COLA_SUSCRIPCIONES, COLAS, crearRedis, type DatosRespaldo, type DatosTrabajo, opcionesRedis, PATRON_RESPALDO, prefijoColas, TAREA_EXPORTAR, TAREA_RESPALDO, TAREA_PUBLICAR_PAGINAS, CADA_PUBLICAR_PAGINAS_MS,
   type DatosPrerender, idPrerender, idRehacerPrerender, TAREA_PRERENDER, CADA_BLOG_MS, type DatosBlog, TAREA_BLOG,
   CADA_RENOVAR_MS, CADA_CONSULTAR_COMPROBANTES_MS, TAREA_CONSULTAR_COMPROBANTES, type DatosComprobante, opcionesTareaComprobante, TAREA_EMITIR_COMPROBANTE, TAREA_RENOVAR_SUSCRIPCIONES,
+  PATRON_FAL_CONCILIAR, PATRON_FAL_TARIFAS, TAREA_FAL_CONCILIAR, TAREA_FAL_TARIFAS,
 } from '@aptio/colas';
 import { sincronizarBlog } from './blog.js';
 import { crearTrabajadorCrm } from './crm.js';
+import { dependenciasTarifasDesdeEntorno } from './tarifas-fal.js';
 import { crearTrabajadorFal, type DependenciasFal } from './fal.js';
 import { crearTrabajadorAgenda } from './agenda.js';
 import { crearTrabajadorSuscripciones } from './suscripciones.js';
@@ -256,7 +258,8 @@ comprobantes.on('failed', (job, err) => console.error(`[${COLA_COMPROBANTES}] el
 // y los reenvíos tras un error temporal. Sin FAL_KEY, el cliente simulado completa al instante.
 const colaFal = new Queue(COLA_FAL, { connection: opcionesRedis(), prefix: prefijoColas() });
 const depsFal: DependenciasFal = {
-  cliente: clienteFalDesdeEntorno(process.env),
+  // HU-1801 · Se arma en cada uso: la FAL_KEY guardada en Configuración › Llaves vale sin reiniciar el worker.
+  get cliente() { return clienteFalDesdeEntorno(process.env); },
   subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime),
   webhookUrl: process.env.FAL_WEBHOOK_URL || undefined,
   programarReenvio: async (peticionId, esperaMs) => void (await colaFal.add(TAREA_FAL_REENVIAR, { peticionId }, { delay: esperaMs, jobId: `fal-reenviar-${peticionId}-${Date.now()}`, removeOnComplete: { age: 24 * 3600 } })),
@@ -264,7 +267,14 @@ const depsFal: DependenciasFal = {
   alFallar: {},
 };
 await colaFal.upsertJobScheduler(TAREA_FAL_REVISAR, { every: CADA_FAL_REVISAR_MS }, { name: TAREA_FAL_REVISAR, data: {} });
-const trabajadorFal = crearTrabajadorFal(prisma, depsFal, { connection: opcionesRedis(), prefix: prefijoColas() });
+// HU-2003 · Tarifas de fal cada día y conciliación con su uso cada lunes (sin FAL_KEY, quedan las de referencia).
+await colaFal.upsertJobScheduler(TAREA_FAL_TARIFAS, { pattern: PATRON_FAL_TARIFAS, tz: 'America/Lima' }, { name: TAREA_FAL_TARIFAS, data: {} });
+await colaFal.upsertJobScheduler(TAREA_FAL_CONCILIAR, { pattern: PATRON_FAL_CONCILIAR, tz: 'America/Lima' }, { name: TAREA_FAL_CONCILIAR, data: {} });
+const correoFal = correoDesdeEntorno(process.env);
+const trabajadorFal = crearTrabajadorFal(prisma, depsFal, {
+  connection: opcionesRedis(), prefix: prefijoColas(),
+  get tarifas() { return dependenciasTarifasDesdeEntorno(process.env, correoFal); },
+});
 trabajadorFal.on('failed', (job, err) => console.error(`[${COLA_FAL}] ${job?.name ?? 'tarea'} falló: ${err.message}`));
 
 async function respaldar(datos: DatosRespaldo) {

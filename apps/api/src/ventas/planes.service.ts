@@ -23,6 +23,16 @@ const datosDe = (p: Plan): DatosPlan => ({
   capsulasMes: p.capsulasMes, usuarios: p.usuarios,
   capsulaAdicional: p.capsulaAdicional, textoBoton: p.textoBoton, destacado: p.destacado, visible: p.visible, caracteristicas: caracteristicasDe(p.caracteristicas),
 });
+/** HU-2003 · Los topes de IA del plan: internos, fuera de los datos que se publican en el sitio. */
+const LIMITES_IA = ['limiteIaCursoUsd', 'limiteIaVideoUsd'] as const;
+function sacarLimitesIa(entrada: Record<string, unknown>): Partial<Record<(typeof LIMITES_IA)[number], number | null>> {
+  const limites: Partial<Record<(typeof LIMITES_IA)[number], number | null>> = {};
+  for (const k of LIMITES_IA) {
+    if (k in entrada) limites[k] = entrada[k] as number | null;
+    delete entrada[k];
+  }
+  return limites;
+}
 const presentes = (dto: PlanEntradaDto): Record<string, unknown> => Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined));
 const limpio = (d: DatosPlan): DatosPlan => ({
   ...d, nombre: d.nombre.trim(), descripcion: d.descripcion.trim(), textoBoton: d.textoBoton.trim(), caracteristicas: d.caracteristicas.map((c) => ({ texto: c.texto.trim(), visible: c.visible })),
@@ -51,12 +61,13 @@ export class PlanesService {
     const entrada = presentes(dto);
     const ficticio = entrada.ficticio === true;
     delete entrada.ficticio;
+    const limitesIa = sacarLimitesIa(entrada);
     const datos = this.validar({ ...PLAN_NUEVO, ...entrada } as DatosPlan);
     if (await this.bd.plan.findUnique({ where: { slug: datos.slug } })) throw new ConflictException({ codigo: 'SLUG_EN_USO', mensaje: `Ya hay un plan con el identificador «${datos.slug}»` });
     const ultimo = await this.bd.plan.aggregate({ _max: { orden: true } });
     const p = await this.bd.$transaction(async (tx) => {
       if (datos.destacado) await tx.plan.updateMany({ where: { destacado: true }, data: { destacado: false } });
-      return tx.plan.create({ data: { ...datos, caracteristicas: datos.caracteristicas as unknown as Prisma.InputJsonValue, ficticio, orden: (ultimo._max.orden ?? -1) + 1 } });
+      return tx.plan.create({ data: { ...datos, caracteristicas: datos.caracteristicas as unknown as Prisma.InputJsonValue, ficticio, ...limitesIa, orden: (ultimo._max.orden ?? -1) + 1 } });
     });
     await this.auditar(u, 'PLAN_CREADO', p.id, { slug: p.slug, nombre: p.nombre, visible: p.visible, precioMes: p.precioMes });
     return this.aDto(p, await this.leerAjustes());
@@ -71,16 +82,17 @@ export class PlanesService {
     delete cambios.slug;
     const ficticio = typeof cambios.ficticio === 'boolean' ? cambios.ficticio : actual.ficticio;
     delete cambios.ficticio;
+    const limitesIa = sacarLimitesIa(cambios);
     const parcial = validarPlan(cambios as Partial<Record<keyof DatosPlan, unknown>>, { parcial: true });
     if (parcial.length) throw noValido(parcial);
     const datos = this.validar({ ...datosDe(actual), ...cambios } as DatosPlan);
     const p = await this.bd.$transaction(async (tx) => {
       if (datos.destacado && !actual.destacado) await tx.plan.updateMany({ where: { destacado: true, id: { not: id } }, data: { destacado: false } });
-      return tx.plan.update({ where: { id }, data: { ...datos, caracteristicas: datos.caracteristicas as unknown as Prisma.InputJsonValue, ficticio } });
+      return tx.plan.update({ where: { id }, data: { ...datos, caracteristicas: datos.caracteristicas as unknown as Prisma.InputJsonValue, ficticio, ...limitesIa } });
     });
     const precio = cambios.precioMes !== undefined && cambios.precioMes !== actual.precioMes ? { precioMesAntes: actual.precioMes, precioMes: p.precioMes } : {};
     await this.auditar(u, 'PLAN_EDITADO', id, {
-      slug: p.slug, campos: [...Object.keys(cambios), ...(ficticio !== actual.ficticio ? ['ficticio'] : [])], ...precio,
+      slug: p.slug, campos: [...Object.keys(cambios), ...(ficticio !== actual.ficticio ? ['ficticio'] : []), ...Object.keys(limitesIa)], ...precio, ...limitesIa,
       ...(cambios.visible !== undefined ? { visible: p.visible } : {}), ...(cambios.destacado !== undefined ? { destacado: p.destacado } : {}),
     });
     return this.aDto(p, await this.leerAjustes());
@@ -143,7 +155,8 @@ export class PlanesService {
   }
 
   private aDto(p: Plan, ajustes: AjustesPlanes): PlanDto {
-    return { id: p.id, ...datosDe(p), precioAnualEfectivo: precioAnualDe(p, ajustes.descuentoAnual), precioAnualUsdEfectivo: precioAnualUsdDe(p, ajustes.descuentoAnual), orden: p.orden, ficticio: p.ficticio, actualizadoEn: p.actualizadoEn.toISOString() };
+    return { id: p.id, ...datosDe(p), precioAnualEfectivo: precioAnualDe(p, ajustes.descuentoAnual), precioAnualUsdEfectivo: precioAnualUsdDe(p, ajustes.descuentoAnual), orden: p.orden, ficticio: p.ficticio,
+      limiteIaCursoUsd: p.limiteIaCursoUsd === null ? null : Number(p.limiteIaCursoUsd), limiteIaVideoUsd: p.limiteIaVideoUsd === null ? null : Number(p.limiteIaVideoUsd), actualizadoEn: p.actualizadoEn.toISOString() };
   }
 
   private async auditar(u: UsuarioSesion, accion: string, entidadId: string | null, datos: Prisma.InputJsonValue) {

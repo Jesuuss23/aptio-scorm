@@ -61,3 +61,112 @@ export function costoFal(endpoint: string, entrada: Record<string, unknown>, sal
   if (!t) return null;
   return redondear(unidadesFal(t, entrada, salida, segundosMedidos) * t.precioUsd);
 }
+
+// ---------- HU-2003 · Tarifas y uso desde la API de plataforma de fal ----------
+
+/** API de plataforma de fal (tarifas y uso). La clave es la misma FAL_KEY. */
+export const URL_API_PLATAFORMA_FAL = 'https://api.fal.ai/v1';
+
+/** Tarifa leída de fal: la unidad tal como la informa fal y su equivalente en Aptio (null si no se reconoce). */
+export interface TarifaLeidaFal { endpoint: string; unidadFal: string; unidad: UnidadTarifa | null; precioUsd: number; moneda: string }
+
+/**
+ * La unidad de fal en la de Aptio. fal informa la unidad como texto («image», «1k characters», «second», «minute»,
+ * «megapixel»…); lo que no se reconoce queda en null y no se usa para el costo (se avisa para revisarlo a mano).
+ */
+export function unidadDesdeFal(unidad: string): UnidadTarifa | null {
+  const u = unidad.trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (/^(per )?(images?|imagen(es)?)$/.test(u)) return 'imagen';
+  if (/^(per )?(1k|1 ?000|thousand|mil) (characters?|chars?|caracteres)$/.test(u)) return 'mil_caracteres';
+  if (/^(per )?(seconds?|secs?|s|segundos?)$/.test(u)) return 'segundo';
+  if (/^(per )?(minutes?|mins?|minutos?)$/.test(u)) return 'minuto';
+  return null;
+}
+
+/** Lee el cuerpo de `GET /models/pricing` (`{ prices: [{ endpoint_id, unit_price, unit, currency }] }`). */
+export function leerTarifasApiFal(cuerpo: unknown): TarifaLeidaFal[] {
+  const lista = cuerpo && typeof cuerpo === 'object' && Array.isArray((cuerpo as { prices?: unknown }).prices) ? (cuerpo as { prices: unknown[] }).prices : null;
+  if (!lista) throw new Error('La respuesta de tarifas de fal no trae «prices»');
+  const tarifas: TarifaLeidaFal[] = [];
+  for (const x of lista) {
+    if (!x || typeof x !== 'object') continue;
+    const f = x as { endpoint_id?: unknown; unit_price?: unknown; unit?: unknown; currency?: unknown };
+    const precio = Number(f.unit_price);
+    if (typeof f.endpoint_id !== 'string' || !Number.isFinite(precio) || precio < 0) continue;
+    const unidadFal = typeof f.unit === 'string' ? f.unit : '';
+    tarifas.push({ endpoint: f.endpoint_id, unidadFal, unidad: unidadDesdeFal(unidadFal), precioUsd: precio, moneda: typeof f.currency === 'string' ? f.currency.toUpperCase() : 'USD' });
+  }
+  return tarifas;
+}
+
+type Fetch = typeof fetch;
+
+async function pedirFal(ruta: string, o: { apiKey: string; fetch?: Fetch }): Promise<unknown> {
+  const r = await (o.fetch ?? fetch)(`${URL_API_PLATAFORMA_FAL}${ruta}`, { headers: { Authorization: `Key ${o.apiKey}`, Accept: 'application/json' } });
+  if (!r.ok) throw new Error(`La API de plataforma de fal respondió ${r.status} en ${ruta.split('?')[0]}`);
+  return r.json();
+}
+
+/** Las tarifas vigentes de los endpoints pedidos, de 50 en 50 (`endpoint_id` repetido en la consulta). */
+export async function consultarTarifasFal(o: { apiKey: string; endpoints: string[]; fetch?: Fetch }): Promise<TarifaLeidaFal[]> {
+  const todas: TarifaLeidaFal[] = [];
+  for (let i = 0; i < o.endpoints.length; i += 50) {
+    const q = o.endpoints.slice(i, i + 50).map((e) => `endpoint_id=${encodeURIComponent(e)}`).join('&');
+    todas.push(...leerTarifasApiFal(await pedirFal(`/models/pricing?${q}`, o)));
+  }
+  return todas;
+}
+
+/**
+ * Lee el cuerpo de `GET /models/usage`: suma el costo por endpoint de las filas que traen `endpoint_id` y `cost`
+ * (en `time_series[].results[]` o en una lista plana `items`/`usage`). Si no reconoce la forma, error: la conciliación
+ * no debe dar «sin diferencia» por no haber leído nada.
+ */
+export function leerUsoApiFal(cuerpo: unknown): Map<string, number> {
+  if (!cuerpo || typeof cuerpo !== 'object') throw new Error('La respuesta de uso de fal no es un objeto');
+  const c = cuerpo as { time_series?: unknown; items?: unknown; usage?: unknown };
+  let filas: unknown[] | null = null;
+  if (Array.isArray(c.time_series)) filas = c.time_series.flatMap((b) => (b && typeof b === 'object' && Array.isArray((b as { results?: unknown }).results) ? (b as { results: unknown[] }).results : []));
+  else if (Array.isArray(c.items)) filas = c.items;
+  else if (Array.isArray(c.usage)) filas = c.usage;
+  if (!filas) throw new Error('La respuesta de uso de fal no trae «time_series», «items» ni «usage»');
+  const total = new Map<string, number>();
+  for (const x of filas) {
+    if (!x || typeof x !== 'object') continue;
+    const f = x as { endpoint_id?: unknown; cost?: unknown };
+    const costo = Number(f.cost);
+    if (typeof f.endpoint_id !== 'string' || !Number.isFinite(costo)) continue;
+    total.set(f.endpoint_id, (total.get(f.endpoint_id) ?? 0) + costo);
+  }
+  return total;
+}
+
+/** El costo que fal informa por endpoint entre dos fechas. */
+export async function consultarUsoFal(o: { apiKey: string; desde: Date; hasta: Date; fetch?: Fetch }): Promise<Map<string, number>> {
+  const q = `start=${encodeURIComponent(o.desde.toISOString())}&end=${encodeURIComponent(o.hasta.toISOString())}&timeframe=day&expand=time_series`;
+  return leerUsoApiFal(await pedirFal(`/models/usage?${q}`, o));
+}
+
+/** Diferencia relativa entre lo registrado y lo que informa el proveedor (0,05 = 5 %). Sin uso informado ni registrado, 0. */
+export function diferenciaRelativa(registrado: number, informado: number): number {
+  if (informado === 0) return registrado === 0 ? 0 : 1;
+  return Math.abs(registrado - informado) / informado;
+}
+
+/** Umbral de la conciliación semanal: sobre el 5 % se avisa. */
+export const UMBRAL_CONCILIACION = 0.05;
+
+/**
+ * Costo previsto de un conjunto de pedidos antes de empezar (pantallas × tarifa, caracteres × tarifa): se calcula con
+ * las tarifas vigentes, así que una tarifa nueva cambia el previsto sin tocar código. Los endpoints sin tarifa se listan.
+ */
+export function costoPrevistoFal(pedidos: { endpoint: string; entrada: Record<string, unknown>; segundos?: number }[], tarifas: TarifaFal[]): { totalUsd: number; sinTarifa: string[] } {
+  let total = 0;
+  const sinTarifa = new Set<string>();
+  for (const p of pedidos) {
+    const c = costoFal(p.endpoint, p.entrada, null, tarifas, p.segundos);
+    if (c === null) sinTarifa.add(p.endpoint);
+    else total += c;
+  }
+  return { totalUsd: redondear(total), sinTarifa: [...sinTarifa] };
+}
