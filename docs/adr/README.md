@@ -14,6 +14,8 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), sin implementar |
+| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), sin implementar |
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
 | ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
 | ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
@@ -241,6 +243,37 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-026 · Nivel de calidad de la generación, a elección del cliente
+
+- **Contexto:** el responsable del producto observó el 2026-12-14 que los planes anteriores siempre buscaban bajar el costo de las APIs de IA (modelo más barato, esfuerzo medio, una sola variante, resolución mínima) y que eso puede afectar el resultado final. Pidió opciones que pongan más esfuerzo y más trabajo en la generación, a decisión del cliente.
+- **Decisión:** cada generación corre con un **nivel de calidad** cerrado: `estandar`, `alto` o `maximo`. El nivel se guarda en el kit del cliente (lo heredan sus cursos) y cada curso, video o etapa puede pedir otro. Un solo catálogo (`NIVELES_CALIDAD` en `@aptio/schema`) dice qué cambia en cada nivel, y todos los ejecutores lo leen de ahí:
+
+| Aspecto | Estándar (por defecto) | Alto | Máximo |
+| --- | --- | --- | --- |
+| Texto (estructura, guion, pantallas, traducción) | Modelo por defecto, esfuerzo medio, 3 intentos de validación | Esfuerzo alto, 3 intentos | Esfuerzo máximo, 5 intentos y una **segunda pasada**: la IA revisora (IA-21) observa y la tarea rehace lo observado una vez |
+| Ilustraciones | 2K, 1 referencia de estilo, 1 propuesta | 2K, 2 a 3 referencias, 2 propuestas por pantalla para elegir | 4K, 3 referencias, 3 propuestas por pantalla |
+| Voz | Eleven v4 con la voz del kit | Igual, con revisión de pronunciación por la IA antes de sintetizar | Igual, y voz diseñada para el cliente si la pide |
+| Avatar hablado | Kling Standard | Kling Pro | Kling Pro con plano medio propio por clip |
+
+- **El cliente decide con el costo a la vista:** el gasto previsto (HU-1812) muestra el costo de la etapa en el nivel elegido y en los otros dos antes de confirmar. El nivel nunca sube solo. Si el plan de la organización (ADR-012) no incluye un nivel, se muestra deshabilitado con el motivo.
+- **Trazabilidad:** cada `TrabajoIA` y cada recurso generado guardan el nivel con el que se hicieron, para comparar resultado y costo por nivel en Costos y Rentabilidad.
+- **Alternativas:** un único nivel alto para todos (descartado: sube el costo de los clientes que compran por precio, S/ 1.500–1.800); dejar que el equipo cambie modelo y esfuerzo a mano en Conexiones IA (descartado: es por organización y por tarea, no por cliente ni por curso, y no muestra el costo antes de generar).
+- **Consecuencias:** los números de cada nivel son el punto de partida y se calibran con los primeros cursos reales. El nivel `estandar` conserva el comportamiento actual, así que los cursos existentes no cambian.
+
+## ADR-025 · Proveedores de IA para imágenes, voz y audio a través de fal.ai
+
+- **Contexto:** el 2026-12-13 llegó la especificación «IA multimedia» (zip v5, copiada en `docs/ia-multimedia/`), con pruebas reales de modelos de imagen, voz y avatar. El responsable del producto la adoptó el 2026-12-14 como actualización a seguir. Cambia tres decisiones vigentes: la voz por defecto (decisión 8 de `CLAUDE.md`), el proveedor de ilustraciones (DA-03, Recraft) y el «nunca video» del personaje (decisión 7).
+- **Decisión:** la del documento `docs/ia-multimedia/00-ADR-proveedores-ia-multimedia.md`, que este ADR numera:
+  - **fal.ai es la plataforma para el material generado con IA:** ilustraciones, voz, música, efectos y avatar hablado. Una cuenta y una clave (`FAL_KEY`).
+  - **Ilustraciones:** Nano Banana Pro en fal, en mapa de bits 16:9, sin texto dentro de la imagen, con el estilo fijado por referencias del kit. **Respaldo:** GPT Image 2.6 directo en OpenAI, para que una caída de fal no deje sin imágenes. Recraft en SVG queda como **estilo vectorial opcional** por kit.
+  - **Voz:** ElevenLabs Eleven v4 en fal, con voces peruanas (Roxas principal, Mark respaldo, Aria último recurso) guardadas en el kit, y tiempos por palabra para los subtítulos. Google TTS y ElevenLabs directo siguen como opciones en Conexiones IA.
+  - **Música y efectos:** bibliotecas generadas una vez y aprobadas, mezcladas con ffmpeg en el video.
+  - **Avatar del cliente:** su propio personaje, con derechos y consentimiento en el kit, en ilustraciones nuevas con Nano Banana Pro y **hablando en video con Kling AI Avatar** solo en bienvenidas, cierres y mensajes clave.
+- **Qué no cambia:** el personaje articulado en SVG con bocas y gestos (ADR-024) sigue siendo el personaje de las pantallas; el clip hablado es un medio más, como un video del cliente. El «motor de render» del zip es el mismo worker con ffmpeg que ya arma el video del curso y el video corto (HU-1816, HU-1828, HU-1901); no se construye otro.
+- **Integración:** por la cola de fal con webhook firmado (Ed25519), consulta de respaldo, copia inmediata al almacén de Aptio y costo por petición con tarifas leídas de la API de fal (`docs/ia-multimedia/03-integracion-fal.md`). Todo detrás de interfaces de conector; cambiar de modelo es configuración.
+- **Alternativas:** las del documento (contratos directos con cada fabricante, GPUs propias, modelo propio), descartadas por ahora con los criterios de revisión que el documento fija.
+- **Consecuencias:** las fases e historias están en `docs/25-plan-ia-multimedia.md` (HU-2001 a HU-2018). Antes de producción: revisar los términos de fal, OpenAI y las voces de biblioteca (ADR-010), verificar en la primera integración real los campos marcados «verificar», y probar la velocidad de la voz en cursos.
 
 ## ADR-024 · Personaje articulado en SVG con Web Animations
 
