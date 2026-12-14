@@ -1,6 +1,7 @@
 // Cliente de la API (docs/api/openapi.yaml). Mismo origen: la cookie httpOnly `sesion` viaja sola.
 import type { GuionCorto, PlantillaCorto, Relacion } from '@aptio/schema/video-corto';
 import type { DisenoPersonaje, PropuestaPersonaje } from '@aptio/schema/personaje-ia';
+import type { NivelCalidad } from '@aptio/schema/nivel-calidad';
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
@@ -137,6 +138,8 @@ export interface Kit extends KitEntrada {
   /** HU-1808 · Dirección de arte guardada (null: se deriva del estilo) y la que se propone desde el estilo. */
   direccionArte: DireccionArte | null;
   direccionSugerida: DireccionArte;
+  /** HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente. */
+  nivelCalidad: NivelCalidad;
   actualizadoEn: string;
   contraste: { textoFondo: number; cumpleAA: boolean };
   advertencias: { codigo: string; mensaje: string; colores: string[]; relacion: number }[];
@@ -247,6 +250,10 @@ export interface Proyecto {
   datosTecnicos: DatosTecnicos;
   perfilPropuesto: PerfilLms;
   avance: { aprobadas: number; total: number };
+  /** HU-2001 (ADR-026) · Nivel propio del curso (null: el del cliente), el que se usa y el del cliente. */
+  nivelCalidad: NivelCalidad | null;
+  nivelCalidadEfectivo: NivelCalidad;
+  nivelCalidadCliente: NivelCalidad;
   costoIaUsd: number;
   creadoEn: string;
   actualizadoEn: string;
@@ -270,6 +277,8 @@ export interface ProyectoEntrada {
   pantallasObjetivo?: number;
   porcentajeActividades?: number;
   datosTecnicos?: DatosTecnicos;
+  /** HU-2001 · null vuelve al nivel del cliente. */
+  nivelCalidad?: NivelCalidad | null;
 }
 
 /** HU-0401 · Una generación del SCORM y sus 11 etapas. */
@@ -1407,6 +1416,9 @@ export const api = {
   cambiarPublicacion: (id: string, activa: boolean) => pedir<PublicacionDinamica>(`/publicaciones/${id}`, json({ activa }, 'PATCH')),
   kit: (clienteId: string) => pedir<Kit>(`/clientes/${clienteId}/kit`),
   guardarKit: (clienteId: string, datos: KitEntrada) => pedir<Kit>(`/clientes/${clienteId}/kit`, json(datos, 'PUT')),
+  /** HU-2001 (ADR-026) · Nivel de calidad del cliente. */
+  guardarNivelCalidad: (clienteId: string, nivel: NivelCalidad, version: number) =>
+    pedir<Kit>(`/clientes/${clienteId}/kit/nivel-calidad`, json({ nivel, version }, 'PUT')),
   guardarDireccionArte: (clienteId: string, direccion: DireccionArte | null, version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/direccion-arte`, json({ direccion, version }, 'PUT')),
   // HU-0206 · Kit propuesto desde un curso anterior (ZIP) o un manual de marca (PDF).

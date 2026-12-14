@@ -10,7 +10,7 @@ import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
-import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, PersonajeDto, PersonajeEntradaDto } from './kit.dto.js';
+import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeDto, PersonajeEntradaDto } from './kit.dto.js';
 
 /** Kit de marca del cliente (HU-0202). Cambiar la paleta no regenera contenido: el reproductor la aplica al mostrar (RN-02-1). */
 @Injectable()
@@ -175,6 +175,23 @@ export class KitService {
     return this.aDto(kit);
   }
 
+  /**
+   * HU-2001 (ADR-026) · Guarda el nivel de calidad del cliente; lo heredan sus cursos que no tienen uno propio. No
+   * cambia lo ya generado: aplica a las tareas que se encolen después.
+   */
+  async guardarNivelCalidad(u: UsuarioSesion, clienteId: string, dto: NivelCalidadEntradaDto): Promise<KitDto> {
+    const organizacionId = await this.cliente(u, clienteId);
+    const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true, nivelCalidad: true } });
+    if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de elegir el nivel de calidad' });
+    const { count } = await this.bd.kitMarca.updateMany({ where: { clienteId, version: dto.version }, data: { nivelCalidad: dto.nivel, version: { increment: 1 } } });
+    if (count === 0) throw this.conflicto(actual.version);
+    const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+    await this.bd.auditoria.create({
+      data: { organizacionId, usuarioId: u.id, accion: 'NIVEL_CALIDAD_GUARDADO', entidad: 'KitMarca', entidadId: kit.id, datos: { clienteId, anterior: actual.nivelCalidad, nivel: dto.nivel, version: kit.version } },
+    });
+    return this.aDto(kit);
+  }
+
   private conflicto(versionActual: number) {
     return new ConflictException({
       codigo: 'KIT_DESACTUALIZADO',
@@ -247,6 +264,7 @@ export class KitService {
       voces: k.voces as unknown as KitDto['voces'],
       direccionArte: (k.direccionArte as unknown as KitDto['direccionArte']) ?? null,
       direccionSugerida: direccionDesdeKit(k),
+      nivelCalidad: k.nivelCalidad,
       version: k.version,
       actualizadoEn: k.actualizadoEn.toISOString(),
       contraste: { textoFondo, cumpleAA },

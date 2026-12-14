@@ -34,10 +34,33 @@ export interface ProveedorTexto {
   nombre: string;
   /** Modelo según la variable del prompt (ANTHROPIC_MODEL_TEXTO, …). */
   modeloPara(variable: string): string;
-  completar(p: { tarea: string; modelo: string; sistema: string; mensajes: MensajeProveedor[]; maxTokens: number }): Promise<RespuestaProveedor>;
+  /** HU-2001 · `esfuerzo` viene del nivel de calidad (ADR-026); sin él, el proveedor usa el del entorno. */
+  completar(p: { tarea: string; modelo: string; sistema: string; mensajes: MensajeProveedor[]; maxTokens: number; esfuerzo?: EsfuerzoTexto }): Promise<RespuestaProveedor>;
   /** ADR-014 · Otro proveedor de texto por su nombre (el que eligió la organización), o null si no está disponible. */
   con?(nombre: string): ProveedorTexto | null;
 }
+
+/** HU-2001 (ADR-026) · Esfuerzo del modelo que pide el nivel de calidad. */
+export type EsfuerzoTexto = 'high' | 'xhigh' | 'max';
+
+/** HU-2001 (ADR-026) · Lo que el nivel de calidad cambia en una tarea de texto (`CATALOGO_CALIDAD[n].texto`). */
+export interface CalidadTarea {
+  nivel?: string;
+  esfuerzo?: EsfuerzoTexto | null;
+  intentos?: number;
+  segundaPasada?: boolean;
+  maxTokensMinimo?: number;
+}
+
+/** Instrucción de la segunda pasada del nivel máximo: la IA revisa su propia salida y devuelve la versión mejorada. */
+export const INSTRUCCION_SEGUNDA_PASADA = [
+  'Revisa tu respuesta anterior como lo haría un revisor exigente de diseño instruccional, sin perder ninguna regla del pedido:',
+  '- fidelidad al material del cliente (nada inventado que no esté marcado como aporte de la IA);',
+  '- alineación de cada pantalla, actividad y pregunta con su objetivo;',
+  '- claridad y brevedad para microaprendizaje en celular, con el tono pedido;',
+  '- errores de contenido, de ortografía o de coherencia entre partes.',
+  'Corrige lo que encuentres y responde SOLO con el JSON completo mejorado, con la misma forma. Si no hay nada que mejorar, repite el mismo JSON.',
+].join('\n');
 
 export interface PromptArmado {
   tarea: string;
@@ -57,6 +80,8 @@ export interface ResultadoTarea<T = unknown> {
   consumo: Consumo;
   costoUsd: number;
   duracionMs: number;
+  /** HU-2001 · Nivel máximo: «mejorada» si la revisión cambió la salida, «igual» si no, «descartada» si no validó (queda la primera). */
+  segundaPasada?: 'mejorada' | 'igual' | 'descartada';
 }
 
 /** La salida no validó tras los 3 intentos: la etapa queda en ERROR y nada se guarda (CP-041). */
@@ -170,7 +195,7 @@ export async function ejecutarTarea<T = unknown>(
   proveedor: ProveedorTexto,
   tarea: string,
   variables: Record<string, unknown>,
-  opciones: { version?: string; validarExtra?: (datos: unknown) => string[]; preparar?: (datos: unknown) => unknown } = {},
+  opciones: { version?: string; validarExtra?: (datos: unknown) => string[]; preparar?: (datos: unknown) => unknown; calidad?: CalidadTarea } = {},
 ): Promise<ResultadoTarea<T>> {
   const prompt = armarPrompt(tarea, variables, opciones.version);
   // El esquema va en el mensaje de sistema (se guarda en caché): la IA ve los campos obligatorios y que no admite otros.
@@ -186,27 +211,61 @@ export async function ejecutarTarea<T = unknown>(
   let modelo = modeloPedido;
   let errores: string[] = [];
 
-  for (let intento = 1; intento <= INTENTOS_MAXIMOS; intento++) {
-    const r = await proveedor.completar({ tarea, modelo: modeloPedido, sistema, mensajes, maxTokens: prompt.maxTokens });
+  const calidad = opciones.calidad ?? {};
+  const intentosMaximos = calidad.intentos ?? INTENTOS_MAXIMOS;
+  const maxTokens = Math.max(prompt.maxTokens, calidad.maxTokensMinimo ?? 0);
+  const pedido = (lista: MensajeProveedor[]) =>
+    proveedor.completar({ tarea, modelo: modeloPedido, sistema, mensajes: lista, maxTokens, ...(calidad.esfuerzo ? { esfuerzo: calidad.esfuerzo } : {}) });
+  const cobrar = (r: RespuestaProveedor) => {
     modelo = r.modelo;
     consumo = sumar(consumo, r.consumo);
     costoUsd = Math.round((costoUsd + costoTexto(r.modelo, r.consumo)) * 10_000) / 10_000;
-    const leido = leerJson(r.texto);
+  };
+  const leer = (texto: string) => {
+    const leido = leerJson(texto);
     // HU-1104 · Un ajuste mecánico antes de validar (p. ej., recortar un nombre largo): lo que se valida es lo que se guarda.
     if (!leido.error && opciones.preparar) leido.datos = opciones.preparar(leido.datos);
-    errores = leido.error ? [leido.error] : revisar(tarea, leido.datos, opciones.validarExtra);
-    const registro = { proveedor: proveedor.nombre, modelo, versionPrompt: `${tarea}.${prompt.version}`, intentos: intento, consumo, costoUsd, duracionMs: Date.now() - inicio };
-    if (!errores.length) return { datos: leido.datos as T, ...registro };
-    if (intento === INTENTOS_MAXIMOS) throw new SalidaNoValida(tarea, errores, registro);
-    mensajes.push(
-      { rol: 'assistant', texto: r.texto },
-      {
-        rol: 'user',
-        texto: `Tu respuesta no valida contra el esquema de salida de ${tarea}. Corrige estos errores y responde de nuevo SOLO con el JSON completo:\n${errores.slice(0, 20).map((e) => `- ${e}`).join('\n')}`,
-      },
-    );
+    return { datos: leido.datos, errores: leido.error ? [leido.error] : revisar(tarea, leido.datos, opciones.validarExtra) };
+  };
+  const corregir = (errores: string[]) =>
+    `Tu respuesta no valida contra el esquema de salida de ${tarea}. Corrige estos errores y responde de nuevo SOLO con el JSON completo:\n${errores.slice(0, 20).map((e) => `- ${e}`).join('\n')}`;
+  let llamadas = 0;
+  const registro = () => ({ proveedor: proveedor.nombre, modelo, versionPrompt: `${tarea}.${prompt.version}`, intentos: llamadas, consumo, costoUsd, duracionMs: Date.now() - inicio });
+
+  for (let intento = 1; intento <= intentosMaximos; intento++) {
+    const r = await pedido(mensajes);
+    llamadas++;
+    cobrar(r);
+    const leido = leer(r.texto);
+    errores = leido.errores;
+    if (!errores.length) {
+      if (!calidad.segundaPasada) return { datos: leido.datos as T, ...registro() };
+      return segundaPasada<T>(leido.datos, [...mensajes, { rol: 'assistant', texto: r.texto }]);
+    }
+    if (intento === intentosMaximos) throw new SalidaNoValida(tarea, errores, registro());
+    mensajes.push({ rol: 'assistant', texto: r.texto }, { rol: 'user', texto: corregir(errores) });
   }
   throw new Error('inalcanzable');
+
+  /**
+   * HU-2001 (ADR-026) · Nivel máximo: la IA revisa su salida válida y entrega una versión mejorada, que se valida igual
+   * (hasta 2 llamadas). Si la mejorada no valida, queda la primera: nunca se guarda algo sin validar ni se pierde lo bueno.
+   */
+  async function segundaPasada<D>(primera: unknown, historia: MensajeProveedor[]): Promise<ResultadoTarea<D>> {
+    const lista: MensajeProveedor[] = [...historia, { rol: 'user', texto: INSTRUCCION_SEGUNDA_PASADA }];
+    for (let vuelta = 1; vuelta <= 2; vuelta++) {
+      const r = await pedido(lista);
+      llamadas++;
+      cobrar(r);
+      const leido = leer(r.texto);
+      if (!leido.errores.length) {
+        const igual = JSON.stringify(leido.datos) === JSON.stringify(primera);
+        return { datos: leido.datos as D, ...registro(), segundaPasada: igual ? 'igual' : 'mejorada' };
+      }
+      lista.push({ rol: 'assistant', texto: r.texto }, { rol: 'user', texto: corregir(leido.errores) });
+    }
+    return { datos: primera as D, ...registro(), segundaPasada: 'descartada' };
+  }
 }
 
 // ---------- Proveedor simulado ----------
@@ -331,14 +390,17 @@ function personajesSimulados(grabada: unknown, pedido: string): unknown {
   return estilo ? { ...s, propuestas: s.propuestas.map((p) => ({ ...p, estilo })) } : s;
 }
 
-export function proveedorSimulado(guion: Partial<Record<string, string[]>> = {}): ProveedorTexto & { llamadas: { tarea: string; sistema: string; mensajes: MensajeProveedor[] }[] } {
-  const llamadas: { tarea: string; sistema: string; mensajes: MensajeProveedor[] }[] = [];
+/** Una llamada al proveedor simulado, para comprobar qué se pidió (HU-2001: también el esfuerzo y el límite de tokens). */
+export interface LlamadaSimulada { tarea: string; sistema: string; mensajes: MensajeProveedor[]; maxTokens: number; esfuerzo?: EsfuerzoTexto }
+
+export function proveedorSimulado(guion: Partial<Record<string, string[]>> = {}): ProveedorTexto & { llamadas: LlamadaSimulada[] } {
+  const llamadas: LlamadaSimulada[] = [];
   return {
     nombre: 'simulado',
     llamadas,
     modeloPara: () => 'simulado-loto',
-    async completar({ tarea, mensajes, sistema }) {
-      llamadas.push({ tarea, sistema, mensajes: mensajes.map((m) => ({ ...m })) });
+    async completar({ tarea, mensajes, sistema, maxTokens, esfuerzo }) {
+      llamadas.push({ tarea, sistema, mensajes: mensajes.map((m) => ({ ...m })), maxTokens, ...(esfuerzo ? { esfuerzo } : {}) });
       const forzada = guion[tarea]?.shift();
       const pedido = mensajes[0]?.texto ?? '';
       // IA-14 (HU-1104): «crear» responde el patrón personalizado grabado; «recomendar», la recomendación de LOTO.

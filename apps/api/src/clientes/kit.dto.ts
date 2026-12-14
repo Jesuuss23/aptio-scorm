@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { LIMITES_DIRECCION, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
+import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
 import { DisenoPersonajeDto } from './personaje-ia.dto.js';
 
@@ -101,6 +102,12 @@ export class DireccionArteEntradaDto {
   @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
 }
 
+/** HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente. */
+export class NivelCalidadEntradaDto {
+  @ApiProperty({ enum: NIVELES_CALIDAD }) @IsIn(NIVELES_CALIDAD) nivel: (typeof NIVELES_CALIDAD)[number];
+  @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
+}
+
 export class KitDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) clienteId: string;
@@ -115,6 +122,7 @@ export class KitDto {
   direccionArte: DireccionArteDto | null;
   @ApiProperty({ type: DireccionArteDto, description: 'La que se propone desde el estilo del kit (la usa un curso cuando el kit no tiene una guardada)' })
   direccionSugerida: DireccionArteDto;
+  @ApiProperty({ enum: NIVELES_CALIDAD, description: 'HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente' }) nivelCalidad: string;
   @ApiProperty() version: number;
   @ApiProperty() actualizadoEn: string;
   @ApiProperty({ type: ContrasteDto }) contraste: ContrasteDto;

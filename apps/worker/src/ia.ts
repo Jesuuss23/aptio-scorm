@@ -6,6 +6,7 @@
 import { ejecutarTarea, type ProveedorTexto, type ResultadoTarea, SalidaNoValida, TARIFAS } from '@aptio/ai';
 import type { PrismaClient } from '@aptio/db';
 import { tipoDeTareaIA } from '@aptio/schema/conexiones';
+import { CATALOGO_CALIDAD, esNivelCalidad, type NivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import { vigilarLimite } from './conexiones.js';
 
 export interface ContextoTrabajo {
@@ -14,6 +15,23 @@ export interface ContextoTrabajo {
   generacionId?: string;
   /** HU-0504 · El TrabajoIA que ya creó la API al encolar; si falta, se crea uno. */
   trabajoId?: string;
+  /** HU-2001 (ADR-026) · Nivel de calidad ya resuelto; si falta, se lee del curso y del kit de su cliente. */
+  nivelCalidad?: NivelCalidad;
+}
+
+/**
+ * HU-2001 (ADR-026) · El nivel con el que corre la tarea: el del contexto; si no, el del curso (proyecto o generación)
+ * o el del kit de su cliente; sin curso, el estándar.
+ */
+export async function nivelDelContexto(bd: PrismaClient, contexto: ContextoTrabajo): Promise<NivelCalidad> {
+  if (esNivelCalidad(contexto.nivelCalidad)) return contexto.nivelCalidad;
+  let proyectoId = contexto.proyectoId;
+  if (!proyectoId && contexto.generacionId) {
+    proyectoId = (await bd.generacion.findUnique({ where: { id: contexto.generacionId }, select: { proyectoId: true } }))?.proyectoId;
+  }
+  if (!proyectoId) return nivelEfectivo(null, null);
+  const p = await bd.proyecto.findUnique({ where: { id: proyectoId }, select: { nivelCalidad: true, cliente: { select: { kit: { select: { nivelCalidad: true } } } } } });
+  return nivelEfectivo(p?.nivelCalidad, p?.cliente.kit?.nivelCalidad);
 }
 
 export async function tareaRegistrada<T = unknown>(
@@ -25,14 +43,15 @@ export async function tareaRegistrada<T = unknown>(
   opciones: Parameters<typeof ejecutarTarea>[3] = {},
 ): Promise<ResultadoTarea<T> & { trabajoId: string }> {
   const tipo = tipoDeTareaIA(tarea);
+  const nivelCalidad = await nivelDelContexto(bd, contexto);
   const trabajo = contexto.trabajoId
-    ? await bd.trabajoIA.update({ where: { id: contexto.trabajoId, organizacionId: contexto.organizacionId }, data: { proveedor: proveedor.nombre, tipo, estado: 'EN_CURSO' } })
+    ? await bd.trabajoIA.update({ where: { id: contexto.trabajoId, organizacionId: contexto.organizacionId }, data: { proveedor: proveedor.nombre, tipo, estado: 'EN_CURSO', nivelCalidad } })
     : await bd.trabajoIA.create({
       data: {
         organizacionId: contexto.organizacionId,
         ...(contexto.proyectoId ? { proyectoId: contexto.proyectoId } : {}),
         ...(contexto.generacionId ? { generacionId: contexto.generacionId } : {}),
-        tarea, tipo, proveedor: proveedor.nombre, modelo: '-', estado: 'EN_CURSO',
+        tarea, tipo, proveedor: proveedor.nombre, modelo: '-', estado: 'EN_CURSO', nivelCalidad,
       },
     });
   const guardar = (r: Omit<ResultadoTarea, 'datos'>, estado: 'COMPLETADO' | 'ERROR', error: string | null) =>
@@ -47,7 +66,8 @@ export async function tareaRegistrada<T = unknown>(
   try {
     const conexion = await vigilarLimite(bd, contexto.organizacionId, tipo, contexto);
     const elegido = proveedorDe(proveedor, conexion?.proveedor);
-    const r = await ejecutarTarea<T>(conModeloDe(elegido, conexion?.proveedor === elegido.nombre ? conexion.modelo : null), tarea, variables, opciones);
+    const calidad = { nivel: nivelCalidad, ...CATALOGO_CALIDAD[nivelCalidad].texto };
+    const r = await ejecutarTarea<T>(conModeloDe(elegido, conexion?.proveedor === elegido.nombre ? conexion.modelo : null), tarea, variables, { calidad, ...opciones });
     await guardar(r, 'COMPLETADO', null);
     return { ...r, trabajoId: trabajo.id };
   } catch (e) {

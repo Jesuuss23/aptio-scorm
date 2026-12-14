@@ -45,7 +45,7 @@ export function proveedorGemini(o: OpcionesGemini = {}): ProveedorTexto {
   return {
     nombre: 'gemini',
     modeloPara: (variable) => o.modelos?.[variableGemini(variable)] || MODELO_GEMINI_POR_DEFECTO,
-    async completar({ modelo, sistema, mensajes, maxTokens }): Promise<RespuestaProveedor> {
+    async completar({ modelo, sistema, mensajes, maxTokens, esfuerzo }): Promise<RespuestaProveedor> {
       const r = await cliente.models.generateContent({
         model: modelo,
         contents: mensajes.map((m: MensajeProveedor) => ({ role: m.rol === 'assistant' ? 'model' : 'user', parts: [{ text: m.texto }] })),
@@ -53,7 +53,7 @@ export function proveedorGemini(o: OpcionesGemini = {}): ProveedorTexto {
           systemInstruction: sistema,
           responseMimeType: 'application/json',
           maxOutputTokens: Math.min(Math.max(maxTokens, 16000), MAX_SALIDA),
-          thinkingConfig: { thinkingLevel: NIVEL[o.esfuerzo ?? 'medium'] },
+          thinkingConfig: { thinkingLevel: NIVEL[esfuerzo ?? o.esfuerzo ?? 'medium'] },
         },
       });
       const texto = textoDeGemini(r);

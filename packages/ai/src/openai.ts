@@ -42,14 +42,14 @@ export function proveedorOpenAI(o: OpcionesOpenAI = {}): ProveedorTexto {
   return {
     nombre: 'openai',
     modeloPara: (variable) => o.modelos?.[variableOpenAI(variable)] || MODELO_OPENAI_POR_DEFECTO,
-    async completar({ modelo, sistema, mensajes, maxTokens }): Promise<RespuestaProveedor> {
+    async completar({ modelo, sistema, mensajes, maxTokens, esfuerzo }): Promise<RespuestaProveedor> {
       const r = await cliente.responses
         .stream({
           model: modelo,
           instructions: sistema,
           input: mensajes.map((m: MensajeProveedor) => ({ role: m.rol, content: m.texto })),
           max_output_tokens: Math.max(maxTokens, 16000),
-          reasoning: { effort: o.esfuerzo ?? 'medium' },
+          reasoning: { effort: esfuerzo ?? o.esfuerzo ?? 'medium' },
           text: { format: { type: 'json_object' } },
           store: false,
         })

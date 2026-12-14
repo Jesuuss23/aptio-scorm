@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.17 · 12 de diciembre de 2026**
+**Versión 1.18 · 14 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -174,7 +174,7 @@ El modelo completo está en `packages/db/prisma/schema.prisma` y en `docs/12-mod
 | --- | --- |
 | Plataforma y acceso | `Organizacion`, `Usuario` (clave argon2id, rol, versión de sesión, segundo factor), `TokenAcceso`, `CodigoRecuperacion`, `Auditoria` |
 | Clientes | `Cliente` (con días de retención), `KitMarca`, `PantallaModelo`, `GlosarioTermino`, `PronunciacionTermino` |
-| Producción | `Proyecto`, `Recurso` (archivo en S3 con hash y fecha de borrado), `MaterialFuente`, `Generacion` y `GeneracionEtapa` (11 etapas con detalle y costo), `Curso` y `CursoVersion`, `Narracion`, `Observacion`, `TrabajoIA` (proveedor, modelo, consumo y costo de cada llamada) |
+| Producción | `Proyecto`, `Recurso` (archivo en S3 con hash y fecha de borrado), `MaterialFuente`, `Generacion` y `GeneracionEtapa` (11 etapas con detalle y costo), `Curso` y `CursoVersion`, `Narracion`, `Observacion`, `TrabajoIA` (proveedor, modelo, consumo, costo y nivel de calidad de cada llamada; HU-2001) |
 | Sitio y captación | Páginas y versiones del sitio, `Lead` (con origen y UTM), envíos al CRM, popups, `AgendaCita`, asesores y conversaciones del chatbot |
 | Ventas | `Plan`, `PlanesAjustes`, `Suscripcion`, `SolicitudSuscripcion`, cobros, cupones y convenios, comprobantes electrónicos con su PDF, XML y CDR |
 
@@ -1153,6 +1153,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.18 | 14-12-2026 | Nivel de calidad (HU-2001, ADR-026): migración `nivel_calidad` (columnas en `KitMarca`, `Proyecto` y `TrabajoIA`); el nivel máximo hace más llamadas al proveedor de texto por tarea, a considerar en el límite de gasto mensual. |
 | 1.17 | 12-12-2026 | Video corto para redes (HU-1901): mismo Chromium y ffmpeg, una exportación por formato y la migración `video_corto`. |
 | 1.16 | 12-12-2026 | Video con animación real (HU-1828): el worker graba cada pantalla cuadro a cuadro; tiempo y disco del video de LOTO. |
 | 1.15 | 12-12-2026 | Gestos según el contenido (HU-1825): tarea IA-23 en la cola ia (tipo de conexión Pantallas), propuestas de tipo `gestos` y los campos `hacia` y `palabra` de la línea de gestos. Sin migración. |

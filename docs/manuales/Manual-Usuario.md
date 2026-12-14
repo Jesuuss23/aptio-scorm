@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.28 · 14 de diciembre de 2026**
+**Versión 1.29 · 14 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -336,6 +336,14 @@ En el detalle del cliente, sección **Kit de marca**:
 
 **Dirección de arte de las ilustraciones.** Debajo del personaje está **Dirección de arte**: cómo se dibujan todas las ilustraciones del cliente para que se vean como una serie. Tiene cinco campos: **Técnica** (por ejemplo, ilustración vectorial plana), **Luz**, **Escenario recurrente** (el lugar que se repite, como la planta del cliente), **Reglas para todas las imágenes** (una por línea, por ejemplo «Sin personas reconocibles» o «Sin texto dentro de la imagen») y **Proveedor**. Mientras no la guardes, verás la que se propone desde el estilo del kit («Propuesta desde el estilo Industrial»). Pulsa **Guardar dirección de arte** para que la usen los cursos que se generen desde ahora; **Volver a la propuesta del estilo** la borra. Cambiarla no rehace las imágenes de los cursos ya generados: en ese curso, rehaz la muestra de ilustraciones (14.1). Adobe Firefly aparece en la lista, pero todavía no está conectado: usa Recraft.
 
+**Nivel de calidad.** Debajo de la dirección de arte está **Nivel de calidad**: cuánto esfuerzo pone la IA en los cursos de este cliente. Hay tres niveles, cada uno con lo que cuesta el texto de un SCORM:
+
+- **Estándar:** buena calidad al menor costo; es como se genera hasta ahora.
+- **Alto:** la IA piensa más cada texto y propone más opciones de imagen para elegir.
+- **Máximo:** el mayor esfuerzo; la IA revisa y mejora cada texto antes de entregarlo, con imágenes en la mayor resolución.
+
+Elige uno y pulsa **Guardar nivel**. Lo usan los cursos del cliente desde la próxima generación; lo ya generado no cambia. Más calidad cuesta más, y el nivel nunca sube solo: lo decides tú con el cliente. Cada curso puede pedir otro nivel desde su detalle (13.3).
+
 Mientras eliges, la **vista previa** muestra tres pantallas de ejemplo con tus colores y letras, sin necesidad de guardar.
 
 > **Aviso de contraste:** si el texto y el fondo se parecen demasiado y costará leerlo, verás una advertencia. Puedes guardar igual, pero se recomienda corregirlo.
@@ -472,7 +480,9 @@ En **Inicio → Proyectos** ves todos los proyectos con su **estado**, su **avan
 
 **Cómo se usa.**
 
-Al abrir un proyecto ves su **resumen**, los **datos técnicos** (que puedes completar en cualquier momento con **Guardar datos técnicos**), el **material del cliente** y la **generación del SCORM**.
+Al abrir un proyecto ves su **resumen**, los **datos técnicos** (que puedes completar en cualquier momento con **Guardar datos técnicos**), el **nivel de calidad**, el **material del cliente** y la **generación del SCORM**.
+
+**Nivel de calidad del curso.** Por defecto el curso sigue **El del cliente**, el que se eligió en su kit (12.2); la etiqueta **Se usa** dice cuál es hoy. Si este curso necesita otro, elige **Estándar**, **Alto** o **Máximo**, mira lo que cuesta y pulsa **Guardar nivel del curso**. Se aplica a lo que se genere desde ahí; para aplicarlo a una etapa ya hecha, rehazla.
 
 ### 13.4 Material del cliente
 
@@ -2049,6 +2059,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.29 | 14-12-2026 | Nivel de calidad de los cursos: estándar, alto o máximo en el kit del cliente y en cada curso, con su costo (12.2 y 13.3, HU-2001). |
 | 1.28 | 14-12-2026 | Generar el personaje del kit con IA: 3 propuestas con los colores del kit, ajustar sus piezas y usarlo (12.3, HU-1827). |
 | 1.27 | 12-12-2026 | Plantillas del video corto: libre, dato impactante, mito o realidad, paso a paso, pregunta al espectador y caso (16.10, HU-1902). |
 | 1.26 | 12-12-2026 | Video corto para redes: proponer el guion con IA, ajustarlo y exportarlo en 9:16, 1:1 y 16:9 (16.10, HU-1901). |

@@ -5,7 +5,7 @@ export {
 } from './voz.js';
 export { fuentesChatParaPrompt, materialParaPrompt, neutralizar, type PaginaMaterial, paginasParaPrompt, pareceInstruccion, textoSeguro } from './material.js';
 export {
-  armarPrompt, type Consumo, costoTexto, ejecutarTarea, INTENTOS_MAXIMOS, leerJson, type MensajeProveedor, type PromptArmado, type ProveedorTexto,
+  armarPrompt, type CalidadTarea, type Consumo, costoTexto, ejecutarTarea, type EsfuerzoTexto, INSTRUCCION_SEGUNDA_PASADA, INTENTOS_MAXIMOS, leerJson, type MensajeProveedor, type PromptArmado, type ProveedorTexto,
   proveedorSimulado, type RespuestaProveedor, type ResultadoTarea, SalidaNoValida, SIN_CONSUMO, TARIFAS,
 } from './texto.js';
 export { MODELO_POR_DEFECTO, type NombreProveedorTexto, probarAnthropic, proveedorAnthropic, proveedorDesdeEntorno, PROVEEDORES_TEXTO } from './anthropic.js';

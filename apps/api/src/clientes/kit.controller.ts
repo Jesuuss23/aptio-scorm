@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Put } from '@nestjs/common
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
-import { DireccionArteEntradaDto, KitDto, KitEntradaDto, PersonajeEntradaDto } from './kit.dto.js';
+import { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeEntradaDto } from './kit.dto.js';
 import { KitService } from './kit.service.js';
 
 /** Permisos de docs/14-modulos.md: el productor ve el kit, el revisor del cliente no. */
@@ -51,5 +51,17 @@ export class KitController {
     @Body() dto: DireccionArteEntradaDto,
   ): Promise<KitDto> {
     return this.kits.guardarDireccion(u, clienteId, dto);
+  }
+
+  /** HU-2001 (ADR-026) · Nivel de calidad de la generación que heredan los cursos del cliente. */
+  @Put('nivel-calidad')
+  @Roles('ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'DISENADOR_GRAFICO')
+  @ApiOkResponse({ type: KitDto })
+  guardarNivelCalidad(
+    @UsuarioActual() u: UsuarioSesion,
+    @Param('clienteId', ParseUUIDPipe) clienteId: string,
+    @Body() dto: NivelCalidadEntradaDto,
+  ): Promise<KitDto> {
+    return this.kits.guardarNivelCalidad(u, clienteId, dto);
   }
 }

@@ -158,6 +158,8 @@ model KitMarca {
   patronPreferido String? // HU-1103 · patrón de navegación preferido del cliente (clasico, historias, mapa…)
   /// HU-1808 (ADR-018, SUP-379) · Dirección de arte de las ilustraciones: { tecnica, luz, escenario, reglas[], proveedor }. null = se deriva del estilo.
   direccionArte   Json?
+  /// HU-2001 (ADR-026) · Nivel de calidad de la generación que heredan los cursos del cliente: estandar | alto | maximo.
+  nivelCalidad    String   @default("estandar")
   version         Int      @default(1)
   actualizadoEn   DateTime @updatedAt
 
@@ -240,6 +242,8 @@ model Proyecto {
   pantallasObjetivo     Int?
   porcentajeActividades Int?
   datosTecnicos         Json? // OPCIONAL: { lms, formato, horasCapacitacion, porcentajeScorm, fechaEntrega }
+  /// HU-2001 (ADR-026) · Nivel de calidad propio del curso; null = el del kit del cliente.
+  nivelCalidad          String?
   creadoPorId           String         @db.Uuid
   creadoEn              DateTime       @default(now())
   actualizadoEn         DateTime       @updatedAt
@@ -443,6 +447,8 @@ model TrabajoIA {
   duracionMs     Int?
   /// HU-0206 · Lo que deja una tarea sin curso ni proyecto, p. ej. la propuesta de kit (IA-18) con su cliente y evidencias.
   resultado      Json?
+  /// HU-2001 (ADR-026) · Nivel de calidad con el que corrió la tarea (null en los trabajos anteriores al nivel).
+  nivelCalidad   String?
   creadoEn       DateTime       @default(now())
 
   proyecto     Proyecto?     @relation(fields: [proyectoId], references: [id])

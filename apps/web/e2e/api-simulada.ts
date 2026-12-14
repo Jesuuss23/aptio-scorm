@@ -25,6 +25,7 @@ import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@apti
 import { erroresActividad } from '@aptio/schema/actividad';
 import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, type IlustracionesCurso, normalizarDireccion, type DireccionArte } from '@aptio/schema/ilustraciones';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
+import { esNivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import { conservarRetoques } from '@aptio/schema/retoques';
@@ -978,6 +979,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       idiomas: cliente.idiomas, modoIdioma: cliente.idiomas.length > 1 ? 'mismo-paquete' : 'unico', publico: null, tono: null, pantallasObjetivo: null,
       porcentajeActividades: null, avance: { aprobadas: 0, total: 0 }, costoIaUsd: 0,
       creadoEn: '2026-11-10T10:00:00.000Z', actualizadoEn: '2026-11-10T10:00:00.000Z', ...extra, datosTecnicos, perfilPropuesto: perfilPropuesto(datosTecnicos),
+      // HU-2001 · El nivel propio del curso, el del kit del cliente y el que se usa.
+      nivelCalidad: (extra.nivelCalidad as string | null | undefined) ?? null,
+      nivelCalidadCliente: nivelEfectivo(null, kits.get(clienteId)?.nivelCalidad as string | undefined),
+      nivelCalidadEfectivo: nivelEfectivo(extra.nivelCalidad as string | null | undefined, kits.get(clienteId)?.nivelCalidad as string | undefined),
     };
   };
   const proyectos: Record<string, unknown>[] = conProyectos
@@ -2656,7 +2661,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         const actual = proyectos[i]!;
         proyectos[i] = proyecto(Number(String(actual.id).slice(-3)) - 700, String(actual.clienteId), String(actual.nombre), { ...actual, ...(req.postDataJSON() as object) });
       }
-      return responder(200, proyectos[i]);
+      // HU-2001 · El nivel del cliente se lee al responder: el kit pudo cambiar después de crear el proyecto.
+      const p = proyectos[i]!;
+      const delKit = kits.get(String(p.clienteId))?.nivelCalidad as string | undefined;
+      return responder(200, { ...p, nivelCalidadCliente: nivelEfectivo(null, delKit), nivelCalidadEfectivo: nivelEfectivo(p.nivelCalidad as string | null, delKit) });
     }
     if (/^\/clientes\/[0-9a-f-]+\/fichas-lms$/.test(ruta)) {
       if (req.method() === 'POST') {
@@ -2811,7 +2819,18 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       return responder(200, actual);
     }
     // HU-1808 · Dirección de arte del kit: guardada o propuesta desde el estilo.
-    const conDireccion = (k: Record<string, unknown>) => ({ ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }) });
+    const conDireccion = (k: Record<string, unknown>) => ({ ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar' });
+    // HU-2001 · Nivel de calidad del cliente.
+    const nivelKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/nivel-calidad$/);
+    if (nivelKit && req.method() === 'PUT') {
+      const actual = kits.get(nivelKit[1]!);
+      if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de elegir el nivel de calidad' });
+      const { nivel, version } = req.postDataJSON() as { nivel: string; version: number };
+      if (!esNivelCalidad(nivel)) return responder(422, { codigo: 'VALIDACION', mensaje: 'nivel debe ser estandar, alto o maximo' });
+      if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
+      Object.assign(actual, { nivelCalidad: nivel, version: (actual.version as number) + 1 });
+      return responder(200, conDireccion(actual));
+    }
     const direccionKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/direccion-arte$/);
     if (direccionKit && req.method() === 'PUT') {
       const actual = kits.get(direccionKit[1]!);

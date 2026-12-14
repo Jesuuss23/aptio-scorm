@@ -95,4 +95,35 @@ describe.skipIf(!baseLista && !process.env.CI)('registro de trabajos de IA', () 
       await prisma.configProveedor.deleteMany({ where: { organizacionId: orgId } });
     }
   });
+
+  it('CP-213 · HU-2001 · el nivel del kit del cliente y el del curso se aplican a la tarea y quedan en el trabajo', async () => {
+    const cliente = await prisma.cliente.create({ data: { organizacionId: orgId, nombre: 'Minera nivel' } });
+    const usuario = await prisma.usuario.create({ data: { nombre: 'di', email: `nivel-${sufijo}@prueba.test`, rol: 'DISENADOR_INSTRUCCIONAL', organizacionId: orgId } });
+    await prisma.kitMarca.create({ data: { clienteId: cliente.id, estilo: 'Industrial', voces: {}, paleta: {}, tipografias: {}, nivelCalidad: 'alto' } });
+    const proyecto = await prisma.proyecto.create({ data: { organizacionId: orgId, clienteId: cliente.id, nombre: 'LOTO', creadoPorId: usuario.id } });
+    try {
+      // Sin nivel propio, el curso hereda el del cliente: esfuerzo alto, una sola llamada.
+      const alto = proveedorSimulado();
+      const r1 = await tareaRegistrada(prisma, { organizacionId: orgId, proyectoId: proyecto.id }, alto, 'IA-01', variables);
+      expect(alto.llamadas.map((l) => l.esfuerzo)).toEqual(['high']);
+      expect((await prisma.trabajoIA.findUniqueOrThrow({ where: { id: r1.trabajoId } })).nivelCalidad).toBe('alto');
+      // El curso pide el máximo: esfuerzo máximo y la segunda pasada (dos llamadas).
+      await prisma.proyecto.update({ where: { id: proyecto.id }, data: { nivelCalidad: 'maximo' } });
+      const maximo = proveedorSimulado();
+      const r2 = await tareaRegistrada(prisma, { organizacionId: orgId, proyectoId: proyecto.id }, maximo, 'IA-01', variables);
+      expect(maximo.llamadas.map((l) => l.esfuerzo)).toEqual(['max', 'max']);
+      expect(r2.segundaPasada).toBe('igual');
+      expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: r2.trabajoId } })).toMatchObject({ nivelCalidad: 'maximo', intentos: 2 });
+      // Sin curso (tareas de la organización), el estándar: sin esfuerzo pedido.
+      const sinCurso = proveedorSimulado();
+      const r3 = await tareaRegistrada(prisma, { organizacionId: orgId }, sinCurso, 'IA-01', variables);
+      expect(sinCurso.llamadas[0]!.esfuerzo).toBeUndefined();
+      expect((await prisma.trabajoIA.findUniqueOrThrow({ where: { id: r3.trabajoId } })).nivelCalidad).toBe('estandar');
+    } finally {
+      await prisma.trabajoIA.deleteMany({ where: { organizacionId: orgId } });
+      await prisma.proyecto.delete({ where: { id: proyecto.id } });
+      await prisma.cliente.delete({ where: { id: cliente.id } });
+      await prisma.usuario.delete({ where: { id: usuario.id } });
+    }
+  });
 });
