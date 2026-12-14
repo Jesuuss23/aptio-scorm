@@ -3966,8 +3966,11 @@ paths:
         qué bocas tiene, cuáles faltan y con cuál se reemplazan (G por B, H por C; CP-023). Sin las capas
         obligatorias o con más de 200 KB responde 422 PERSONAJE_INCOMPLETO. Usa la versión del kit (409 si cambió).
         HU-1826 · Con `baseId` en lugar de `recursoId` usa un personaje base del catálogo (ana, luis, rosa o mateo).
-        Se guarda una copia saneada como recurso del cliente y pasa la misma revisión. Sin ninguno de los dos, o con
-        los dos, responde 422 PERSONAJE_NO_VALIDO.
+        Se guarda una copia saneada como recurso del cliente y pasa la misma revisión. HU-1827 · Con `diseno` usa un
+        personaje armado con piezas sobre la plantilla de Ana (el que propone IA-25, ajustado por el diseñador): un
+        diseño fuera del catálogo o con la ropa de un solo color responde 422 DISENO_NO_VALIDO; con `trabajoId` (un
+        pedido de IA-25 de este cliente) queda marcado como generado con IA. Sin ninguno de los tres, o con más de
+        uno, responde 422 PERSONAJE_NO_VALIDO.
       parameters:
       - name: clienteId
         in: path
@@ -3996,11 +3999,17 @@ paths:
                   - luis
                   - rosa
                   - mateo
-                  description: HU-1826 · Un personaje base del catálogo. Va este o `recursoId`.
+                  description: HU-1826 · Un personaje base del catálogo. Va este, `recursoId` o `diseno`.
+                diseno:
+                  $ref: '#/components/schemas/DisenoPersonaje'
+                trabajoId:
+                  type: string
+                  format: uuid
+                  description: HU-1827 · Con `diseno`, el pedido de IA-25 del que salió; lo marca como generado con IA
                 nombre:
                   type: string
                   example: Ana
-                  description: Vacío con `baseId` toma el nombre del personaje base.
+                  description: Vacío con `baseId` o `diseno` toma el nombre del personaje base o del diseño.
                 version:
                   type: integer
                   minimum: 1
@@ -4021,6 +4030,105 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/personaje/generar:
+    post:
+      tags:
+      - Clientes y kits
+      summary: Generar personajes con IA
+      operationId: post_clientes_clienteId_kit_personaje_generar
+      description: >-
+        HU-1827 (ADR-024, SUP-411). Encola IA-25: 3 personajes armados con piezas (piel, cabello o tocado, colores de
+        la ropa del kit, accesorio y estilo) sobre la plantilla de Ana, a partir del estilo y los colores del kit y de
+        la descripción. El kit no cambia. Administración, diseño instruccional y diseño gráfico. Sin kit responde
+        404 SIN_KIT.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                descripcion:
+                  type: string
+                  maxLength: 300
+                  description: Cómo debe ser el personaje
+                estilo:
+                  type: string
+                  enum:
+                  - plano
+                  - ilustrado
+                  description: Sin estilo, la IA elige el que mejor vaya con el kit
+      responses:
+        '202':
+          description: En cola
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trabajo202'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/personaje/propuestas:
+    get:
+      tags:
+      - Clientes y kits
+      summary: Ver los personajes propuestos por la IA
+      operationId: get_clientes_clienteId_kit_personaje_propuestas
+      description: HU-1827 · El último pedido de IA-25 del cliente que no se descartó; 404 si no hay.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropuestaPersonajes'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+    delete:
+      tags:
+      - Clientes y kits
+      summary: Descartar los personajes propuestos
+      operationId: delete_clientes_clienteId_kit_personaje_propuestas
+      description: HU-1827 · Dejan de ofrecerse; el kit no cambia.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Descartados
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
   /clientes/{clienteId}/kit/direccion-arte:
     put:
       tags:
@@ -13818,6 +13926,11 @@ components:
             baseId:
               type: string
               description: HU-1826 · El personaje base del catálogo del que salió, si no es propio del cliente
+            diseno:
+              $ref: '#/components/schemas/DisenoPersonaje'
+            generadoConIa:
+              type: boolean
+              description: HU-1827 · Las piezas las propuso la IA (IA-25); el diseñador lo revisó al usarlo
         voces:
           type: object
           properties:
@@ -16334,6 +16447,145 @@ components:
                 type: number
               resaltarPalabra:
                 type: integer
+    DisenoPersonaje:
+      type: object
+      description: HU-1827 · Un personaje descrito con piezas del catálogo; se arma sobre la plantilla de Ana con sus capas, bocas y esqueleto.
+      required:
+      - nombre
+      - papel
+      - estilo
+      - piel
+      - cabeza
+      - ropa
+      - accesorio
+      properties:
+        nombre:
+          type: string
+          maxLength: 30
+        papel:
+          type: string
+          maxLength: 80
+        estilo:
+          type: string
+          enum:
+          - plano
+          - ilustrado
+        piel:
+          type: string
+          enum:
+          - muy-clara
+          - clara
+          - media
+          - morena
+          - oscura
+          - muy-oscura
+        cabeza:
+          type: object
+          required:
+          - pieza
+          - color
+          properties:
+            pieza:
+              type: string
+              enum:
+              - casco
+              - gorra
+              - cabello-corto
+              - cabello-largo
+              - rizado
+              - mono
+              - hiyab
+              - sin-cabello
+            color:
+              type: string
+              enum:
+              - negro
+              - castano
+              - castano-claro
+              - rubio
+              - canoso
+              - rojizo
+              - primario
+              - secundario
+              - acento
+        ropa:
+          type: object
+          required:
+          - principal
+          - detalle
+          properties:
+            principal:
+              type: string
+              enum:
+              - primario
+              - secundario
+              - acento
+            detalle:
+              type: string
+              enum:
+              - primario
+              - secundario
+              - acento
+              description: Distinto del principal
+        accesorio:
+          type: string
+          enum:
+          - ninguno
+          - lentes
+          - chaleco
+          - auricular
+          - insignia
+    PropuestaPersonajes:
+      type: object
+      description: HU-1827 · Los personajes propuestos por IA-25 para el kit del cliente.
+      required:
+      - trabajoId
+      - estado
+      - descripcion
+      - estilo
+      - creadoEn
+      properties:
+        trabajoId:
+          type: string
+          format: uuid
+        estado:
+          type: string
+          enum:
+          - procesando
+          - lista
+          - error
+        descripcion:
+          type: string
+        estilo:
+          type: string
+          nullable: true
+          enum:
+          - plano
+          - ilustrado
+          - null
+        creadoEn:
+          type: string
+          format: date-time
+        propuestas:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            allOf:
+            - $ref: '#/components/schemas/DisenoPersonaje'
+            - type: object
+              required:
+              - motivo
+              properties:
+                motivo:
+                  type: string
+        error:
+          type: object
+          properties:
+            codigo:
+              type: string
+            mensaje:
+              type: string
     VideoCortoPropuesto:
       type: object
       description: HU-1901 · El guion del video corto propuesto por IA-24 (v2 con plantillas, HU-1902; ya validado con

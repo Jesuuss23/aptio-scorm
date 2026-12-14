@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aulaseducativas.local/esquemas/ia/IA-25.json",
+  "title": "IA-25 · Personajes propuestos desde el kit (salida, v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "propuestas"
+  ],
+  "properties": {
+    "propuestas": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "Tres personajes distintos armados con piezas del catálogo.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nombre",
+          "papel",
+          "estilo",
+          "piel",
+          "cabeza",
+          "ropa",
+          "accesorio",
+          "motivo"
+        ],
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "papel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Quién es en los cursos del cliente."
+          },
+          "estilo": {
+            "enum": [
+              "plano",
+              "ilustrado"
+            ]
+          },
+          "piel": {
+            "enum": [
+              "muy-clara",
+              "clara",
+              "media",
+              "morena",
+              "oscura",
+              "muy-oscura"
+            ]
+          },
+          "cabeza": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pieza",
+              "color"
+            ],
+            "properties": {
+              "pieza": {
+                "enum": [
+                  "casco",
+                  "gorra",
+                  "cabello-corto",
+                  "cabello-largo",
+                  "rizado",
+                  "mono",
+                  "hiyab",
+                  "sin-cabello"
+                ]
+              },
+              "color": {
+                "enum": [
+                  "negro",
+                  "castano",
+                  "castano-claro",
+                  "rubio",
+                  "canoso",
+                  "rojizo",
+                  "primario",
+                  "secundario",
+                  "acento"
+                ]
+              }
+            }
+          },
+          "ropa": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "principal",
+              "detalle"
+            ],
+            "properties": {
+              "principal": {
+                "enum": [
+                  "primario",
+                  "secundario",
+                  "acento"
+                ]
+              },
+              "detalle": {
+                "enum": [
+                  "primario",
+                  "secundario",
+                  "acento"
+                ]
+              }
+            }
+          },
+          "accesorio": {
+            "enum": [
+              "ninguno",
+              "lentes",
+              "chaleco",
+              "auricular",
+              "insignia"
+            ]
+          },
+          "motivo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Por qué encaja con el cliente y la descripción, para el diseñador."
+          }
+        }
+      }
+    }
+  }
+}

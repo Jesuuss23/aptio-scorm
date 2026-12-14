@@ -375,6 +375,45 @@ ul.fila-chips {
 .kit-personaje-base:disabled {
   cursor: default;
 }
+/* Sobre el fondo del elegido, el texto secundario va con el color del texto para mantener el contraste AA. */
+.kit-personaje-base[aria-pressed='true'] .sec {
+  color: var(--color-texto);
+}
+/* HU-1827 · Personajes propuestos por la IA y el ajuste de sus piezas. */
+.personaje-ia {
+  margin-top: 16px;
+}
+.personaje-ia textarea {
+  width: 100%;
+}
+.personaje-ia-ajuste {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 16px;
+  align-items: start;
+  margin-top: 12px;
+}
+.personaje-ia-ajuste > img {
+  width: 120px;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  background: var(--color-suave);
+  border-radius: 10px;
+}
+.personaje-ia-piezas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px 12px;
+}
+.personaje-ia-ajuste > .nota,
+.personaje-ia-ajuste > .acciones-form {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .personaje-ia-ajuste {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* HU-0204 · Pantallas modelo: zonas en porcentaje del lienzo, como en el reproductor. */
 .modelos {

@@ -2775,6 +2775,72 @@ Pruebas de lógica: reglas por plantilla (`packages/schema/test/video-corto.test
 
 Subtareas sugeridas: IA, Worker, Exportadores, Backend, Frontend.
 
+### HU-1827 · Generar personaje con IA (IA-25, ADR-024)
+
+Como diseñador gráfico, quiero que la IA me proponga personajes con los colores y el estilo del kit del cliente y que pueda ajustar sus piezas antes de usarlos, para tener un personaje propio del cliente sin dibujarlo desde cero y sin perder los gestos ni la boca sincronizada.
+
+**CP-206 · Las piezas arman un personaje completo y articulado**
+
+```gherkin
+Dado cualquier combinación de cabeza, accesorio, piel y estilo del catálogo
+Cuando se arma sobre la plantilla de Ana
+Entonces el SVG tiene todas las capas obligatorias, las 9 bocas y el esqueleto completo, sin ids repetidos
+Y lleva la piel, la cabeza, los colores de la ropa del kit y el accesorio pedidos (el chaleco también en el torso del esqueleto)
+Y las 3 propuestas de LOTO validan contra el esquema de IA-25 y sus reglas
+Y un diseño fuera del catálogo, con la ropa de un solo color, 2 propuestas, 3 iguales o con el mismo nombre se rechazan con su error
+```
+
+**CP-207 · El worker propone 3 personajes desde el kit**
+
+```gherkin
+Dado el kit Industrial de Minera Andina y una descripción del equipo
+Cuando el worker corre IA-25
+Entonces el prompt lleva el estilo y los colores del kit, la descripción dentro de <material_cliente> (neutralizada) y las piezas del catálogo
+Y una salida con 3 personajes iguales se reintenta con el error
+Y las 3 propuestas se guardan en el pedido y el kit no cambia
+Y con un estilo pedido todos los personajes lo cumplen; sin kit, el trabajo queda en error
+```
+
+**CP-208 · La API pide, muestra y descarta los personajes propuestos**
+
+```gherkin
+Dado el cliente Minera Andina
+Cuando el diseñador gráfico pide personajes sin kit
+Entonces responde 404 SIN_KIT
+Cuando ya hay kit y los pide con una descripción y el estilo plano
+Entonces se encola IA-25 con el cliente, se ve «procesando» y luego las 3 propuestas
+Y un estilo fuera de la lista o una descripción de más de 300 caracteres responde 422; el productor no puede (403) ni otra organización (404)
+Y al descartar dejan de ofrecerse y el kit no cambia
+```
+
+**CP-209 · Usar un personaje armado con piezas**
+
+```gherkin
+Dado los personajes propuestos y uno ajustado (casco y chaleco)
+Cuando el diseñador gráfico lo usa con el pedido de IA-25
+Entonces el kit sube de versión y el personaje queda articulado, con las 9 bocas y marcado «generado con IA»
+Y se guarda como recurso saneado del cliente con las mismas capas que Ana y la marca de IA en sus metadatos
+Y un diseño fuera del catálogo o con la ropa de un solo color responde 422 DISENO_NO_VALIDO; un pedido de otro cliente, 422 PERSONAJE_NO_VALIDO; una versión vieja, 409
+Y armado a mano, sin pedido de IA, se guarda sin la marca
+```
+
+**CP-210 · Kit: generar, ajustar y usar el personaje**
+
+```gherkin
+Dado el kit de Minera Andina abierto por el diseñador gráfico
+Cuando escribe cómo debe ser, elige «Plano» y pulsa «✦ Generar con IA»
+Entonces aparecen 3 personajes en plano con los colores del kit, su papel y el motivo de la IA
+Cuando elige a Julio y cambia la cabeza, el accesorio y el nombre
+Entonces la vista previa cambia al instante; con la ropa de un solo color avisa y no deja usarlo
+Cuando pulsa «Usar este personaje»
+Entonces es el personaje del kit, con todas sus bocas y la marca «generado con IA»
+Y la sección no tiene violaciones de axe (WCAG 2.2 A/AA)
+```
+
+Pruebas de lógica: piezas y reglas (`packages/schema/test/personaje-ia.test.ts`), el worker con PostgreSQL (`apps/worker/test/personaje.test.ts`) y la API con PostgreSQL y LocalStack (`apps/api/test/personaje-ia.e2e.test.ts`). Flujo: `apps/web/e2e/personaje-ia.spec.ts`.
+
+Subtareas sugeridas: IA, Worker, Backend, Frontend, Diseño gráfico (arte definitivo de las piezas, SUP-407).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

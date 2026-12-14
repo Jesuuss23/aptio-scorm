@@ -182,6 +182,8 @@ export interface DatosTrabajo {
   grabacion?: { materialId: string; recursoId: string; version: 'original' | 'limpio'; autorizadoPor: string; autorizadoEn: string };
   /** HU-0206 · El kit propuesto desde un ZIP o PDF del cliente (IA-18 v2); `trabajoId` es entonces el TrabajoIA. */
   kit?: { clienteId: string; recursoId: string };
+  /** HU-1827 · Personajes propuestos desde el kit del cliente (IA-25); la descripción y el estilo van en `TrabajoIA.resultado`. */
+  personaje?: { clienteId: string };
 }
 
 export type EstadoTrabajo = 'EN_COLA' | 'EN_CURSO' | 'EN_REVISION' | 'COMPLETADO' | 'ERROR' | 'CANCELADO';

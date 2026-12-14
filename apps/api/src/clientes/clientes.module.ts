@@ -10,14 +10,16 @@ import { GlosarioService } from './glosario.service.js';
 import { KitController } from './kit.controller.js';
 import { KitExtraccionController } from './kit-extraccion.controller.js';
 import { KitExtraccionService } from './kit-extraccion.service.js';
+import { PersonajeIaController } from './personaje-ia.controller.js';
+import { PersonajeIaService } from './personaje-ia.service.js';
 import { KitService } from './kit.service.js';
 import { PantallasModeloController } from './pantallas-modelo.controller.js';
 import { PantallasModeloService } from './pantallas-modelo.service.js';
 
 @Module({
   imports: [RecursosModule, TrabajosModule],
-  controllers: [ClientesController, KitController, KitExtraccionController, PantallasModeloController, GlosarioController, FichasController],
-  providers: [ClientesService, KitService, KitExtraccionService, PantallasModeloService, GlosarioService, FichasService],
+  controllers: [ClientesController, KitController, KitExtraccionController, PersonajeIaController, PantallasModeloController, GlosarioController, FichasController],
+  providers: [ClientesService, KitService, KitExtraccionService, PersonajeIaService, PantallasModeloService, GlosarioService, FichasService],
   exports: [ClientesService, PantallasModeloService, GlosarioService],
 })
 export class ClientesModule {}

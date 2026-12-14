@@ -32,6 +32,7 @@ import { erroresDisparadores, purgarDisparadores } from '@aptio/schema/disparado
 import { erroresMarcadores } from '@aptio/schema/marcadores';
 import { aplicarPausas, type PropuestaPausas } from '@aptio/schema/pausas';
 import { PERSONAJES_BASE, personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
+import { type DisenoPersonaje, erroresDiseno, type SalidaPersonajes, svgPersonajeDiseno } from '@aptio/schema/personaje-ia';
 import { aplicarGestos, type CambiosGestos, lineaGestos, personajesDe, type SalidaGestos } from '@aptio/schema/gestos';
 import { type CambiosVideoCorto, duracionGuion, guionDe, NOMBRE_PLANTILLA, type PlantillaCorto, type SalidaVideoCorto } from '@aptio/schema/video-corto';
 import { ajustesAnimacion, aplicarAnimacion, elementosAnimables, marcasDePantalla, type PantallaAnimable, type SalidaAnimacion } from '@aptio/schema/animacion';
@@ -55,6 +56,8 @@ import { fechaLima, horaLima } from '@aptio/schema/agenda';
 import { contarPorDia, conversionPaginas, esPeriodoResumen, indicador, repartoOrigen, serieDiaria, type Tramo, validarVisita, ventanaResumen } from '@aptio/schema/resumen-sitio';
 
 const VIDEO_60S = readFileSync(new URL('./fixtures/video-60s.webm', import.meta.url));
+/** HU-1827 · Los 3 personajes de LOTO propuestos por IA-25 (salida grabada). */
+const SALIDA_IA25 = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-25-personajes.json', import.meta.url), 'utf8')) as SalidaPersonajes;
 /** HU-0206 · La propuesta de kit de IA-18 v2 del caso LOTO (CP-028). */
 export const PROPUESTA_KIT = JSON.parse(readFileSync(new URL('../../../packages/ai/casos/loto/salidas/X-IA-18-kit.json', import.meta.url), 'utf8')) as {
   paleta: Record<'primario' | 'secundario' | 'acento' | 'fondo' | 'texto', string>; tipografias: { titulos: string; texto: string }; estilo: { kit: string }; evidencias: string[];
@@ -769,6 +772,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const subidas = new Map<string, { nombre: string; mime: string; proyectoId?: string }>();
   // HU-0206 · La propuesta de kit por cliente: «procesando» en la primera consulta y luego lista (o el error del material).
   const propuestasKit = new Map<string, { trabajoId: string; recursoId: string; nombreArchivo: string; consultas: number }>();
+  const personajesIA = new Map<string, { trabajoId: string; descripcion: string; estilo: 'plano' | 'ilustrado' | null; consultas: number }>();
   // HU-0609 · Lo que se subió al almacenamiento simulado y la biblioteca del proyecto (imágenes y SVG subidos).
   const archivos = new Map<string, { mime: string; cuerpo: Buffer }>();
   const biblioteca: { id: string; tipo: string; origen: string; nombre: string; mime: string; bytes: number; url: string }[] = conIlustraciones
@@ -2744,10 +2748,43 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       Object.assign(m, req.postDataJSON());
       return responder(200, m);
     }
+    // HU-1827 · Personajes propuestos por IA-25 (salida grabada de LOTO, en el estilo pedido): procesando una consulta y luego lista.
+    const generarPersonajes = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje\/generar$/);
+    if (generarPersonajes && req.method() === 'POST') {
+      if (!kits.get(generarPersonajes[1]!)) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de generar el personaje: la IA usa sus colores y su estilo' });
+      const datos = req.postDataJSON() as { descripcion?: string; estilo?: 'plano' | 'ilustrado' };
+      const trabajoId = `00000000-0000-4000-8000-${String(1827 + personajesIA.size).padStart(12, '0')}`;
+      personajesIA.set(generarPersonajes[1]!, { trabajoId, descripcion: datos.descripcion ?? '', estilo: datos.estilo ?? null, consultas: 0 });
+      return responder(202, { id: trabajoId, estado: 'EN_COLA', eventos: '/api/v1/eventos' });
+    }
+    const propuestasPersonaje = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje\/propuestas$/);
+    if (propuestasPersonaje) {
+      const actual = personajesIA.get(propuestasPersonaje[1]!);
+      if (!actual) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'El cliente no tiene personajes propuestos' });
+      if (req.method() === 'DELETE') {
+        personajesIA.delete(propuestasPersonaje[1]!);
+        return responder(204);
+      }
+      const base = { trabajoId: actual.trabajoId, descripcion: actual.descripcion, estilo: actual.estilo, creadoEn: new Date().toISOString() };
+      if (actual.consultas++ < 1) return responder(200, { ...base, estado: 'procesando' });
+      return responder(200, { ...base, estado: 'lista', propuestas: SALIDA_IA25.propuestas.map((x) => (actual.estilo ? { ...x, estilo: actual.estilo } : x)) });
+    }
     const personaje = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje$/);
     if (personaje) {
       const actual = kits.get(personaje[1]!)!;
-      const datos = req.postDataJSON() as { recursoId?: string; baseId?: string; nombre: string; version: number };
+      const datos = req.postDataJSON() as { recursoId?: string; baseId?: string; diseno?: DisenoPersonaje; trabajoId?: string; nombre: string; version: number };
+      // HU-1827 · Un personaje armado con piezas: se arma sobre la plantilla de Ana, completo y articulado.
+      if (datos.diseno) {
+        const errores = erroresDiseno(datos.diseno);
+        if (errores.length) return responder(422, { codigo: 'DISENO_NO_VALIDO', mensaje: errores[0], detalles: errores.map((mensaje) => ({ mensaje })) });
+        actual.version = (actual.version as number) + 1;
+        actual.personaje = {
+          recursoId: '00000000-0000-4000-8000-000000001827', nombre: datos.diseno.nombre, diseno: datos.diseno, ...(datos.trabajoId ? { generadoConIa: true } : {}),
+          bocasDisponibles: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'X'], bocasFaltantes: [], reemplazos: {}, poses: ['neutral', 'explicando', 'celebrando', 'advirtiendo', 'pensando'],
+          articulado: true, avisos: [], eliminadosAlSanear: [], url: `data:image/svg+xml,${encodeURIComponent(svgPersonajeDiseno(datos.diseno))}`,
+        };
+        return responder(200, actual);
+      }
       // HU-1826 · Un personaje base del catálogo: completo y articulado.
       const base = datos.baseId ? personajeBase(datos.baseId) : undefined;
       if (base) {

@@ -4,6 +4,7 @@ import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsU
 import { LIMITES_DIRECCION, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
+import { DisenoPersonajeDto } from './personaje-ia.dto.js';
 
 export const PROVEEDORES_VOZ = ['google', 'azure', 'elevenlabs'] as const;
 const hex = { message: '$property debe ser un color #RRGGBB' };
@@ -46,6 +47,10 @@ export class PersonajeEntradaDto {
   @ApiPropertyOptional({ format: 'uuid', description: 'SVG subido (y saneado) para este cliente. Va este o `baseId`.' }) @IsOptional() @IsUUID() recursoId?: string;
   @ApiPropertyOptional({ enum: PERSONAJES_BASE.map((p) => p.id), description: 'HU-1826 · Un personaje base del catálogo de Aptio. Va este o `recursoId`.' })
   @IsOptional() @IsIn(PERSONAJES_BASE.map((p) => p.id)) baseId?: string;
+  @ApiPropertyOptional({ type: DisenoPersonajeDto, description: 'HU-1827 · Un personaje armado con piezas sobre la plantilla de Ana (propuesto por IA-25 y ajustado). Va este, `recursoId` o `baseId`.' })
+  @IsOptional() @ValidateNested() @Type(() => DisenoPersonajeDto) diseno?: DisenoPersonajeDto;
+  @ApiPropertyOptional({ format: 'uuid', description: 'HU-1827 · Con `diseno`: el pedido de IA-25 del que salió, para marcarlo como generado con IA' })
+  @IsOptional() @IsUUID() trabajoId?: string;
   @ApiProperty({ example: 'Ana' }) @IsString() @MaxLength(60) nombre: string;
   @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
 }
@@ -62,6 +67,8 @@ export class PersonajeDto {
   @ApiProperty({ type: [String], description: 'Lo que se quitó al sanear el SVG' }) eliminadosAlSanear: string[];
   @ApiPropertyOptional({ format: 'uri', description: 'URL firmada de 15 minutos del SVG saneado' }) url?: string;
   @ApiPropertyOptional({ description: 'HU-1826 · El personaje base del catálogo del que salió, si no es propio del cliente' }) baseId?: string;
+  @ApiPropertyOptional({ type: DisenoPersonajeDto, description: 'HU-1827 · Las piezas con que se armó, si se armó sobre la plantilla de Ana' }) diseno?: DisenoPersonajeDto;
+  @ApiPropertyOptional({ description: 'HU-1827 · Lo propuso la IA (IA-25); el diseñador lo revisó al usarlo' }) generadoConIa?: boolean;
 }
 
 export class ContrasteDto {

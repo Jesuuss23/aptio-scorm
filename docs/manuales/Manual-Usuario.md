@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.27 · 12 de diciembre de 2026**
+**Versión 1.28 · 14 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -357,6 +357,20 @@ El personaje es quien narra la cápsula (por ejemplo, «Ana, supervisora de segu
 3. Aptio SCORM revisa que el dibujo tenga todas sus partes y muestra las bocas disponibles. Si falta alguna, te dice cuál y con cuál se reemplaza. Si faltan partes obligatorias (la cabeza, los ojos o alguna boca), no se guarda y ves la lista de lo que falta.
 
 **Personajes base.** Si el cliente no tiene un personaje propio, elige uno de los 4 de Aptio en **Personajes base**: **Ana** y **Luis** en estilo plano, y **Rosa** y **Mateo** en estilo ilustrado. Se ven con los colores del kit que estás editando y se eligen con un clic (o con Enter). El elegido queda marcado y aparece como «Rosa · personaje base», con todas sus bocas y sus gestos. Puedes cambiarlo por otro o subir uno propio cuando quieras.
+
+**Generar con IA.** Si ningún personaje base representa a la gente del cliente, la IA te propone tres:
+
+1. En **✦ Generar con IA**, escribe cómo debe ser (por ejemplo, «personal de planta de una minera, cercano y con equipo de seguridad») y elige el estilo: **Plano**, **Ilustrado** o **Que elija la IA**.
+2. Pulsa **✦ Generar con IA**. En unos segundos aparecen tres personajes con los colores del kit, cada uno con su nombre, quién es en los cursos y, con ✦, por qué la IA lo propone.
+3. Elige uno. Debajo puedes cambiar sus piezas: nombre, papel, estilo, piel, cabeza (casco, gorra, cabello corto, largo o rizado, moño, hiyab o sin cabello) y su color, el color de la ropa y del cuello, y un accesorio (lentes, chaleco reflectivo, auricular o insignia). La vista previa cambia al instante.
+4. Pulsa **Usar este personaje**. Queda como el personaje del kit, marcado «generado con IA», con todas sus bocas y sus gestos.
+
+Ten en cuenta:
+
+- Todos los personajes se arman sobre la misma base que Ana, así que siempre hablan y hacen los mismos gestos.
+- La ropa lleva dos colores distintos del kit: si eliges el mismo para la ropa y el cuello, te avisa y no deja usarlo.
+- **✦ Proponer otros 3** pide una nueva tanda; **Descartar propuestas** las quita sin tocar el kit.
+- La IA propone y tú decides: revisa que el personaje represente bien a la gente del cliente antes de usarlo.
 
 **Personaje con gestos.** Si el dibujo trae su esqueleto (brazos, antebrazos, manos y cabeza que giran), el personaje no cambia de postura de golpe: hace gestos (saludar, señalar, enumerar, pensar, advertir, celebrar, asentir, negar, encogerse de hombros, mirar la pantalla o respirar en reposo) y pasa de uno a otro con suavidad mientras la boca sigue la voz. La plantilla de Ana ya lo trae. Un dibujo sin esqueleto funciona igual que siempre, con sus posturas fijas. Si alguien pide «reducir movimiento», el personaje cambia de postura sin animarse y solo mueve la boca y los ojos.
 
@@ -2035,6 +2049,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.28 | 14-12-2026 | Generar el personaje del kit con IA: 3 propuestas con los colores del kit, ajustar sus piezas y usarlo (12.3, HU-1827). |
 | 1.27 | 12-12-2026 | Plantillas del video corto: libre, dato impactante, mito o realidad, paso a paso, pregunta al espectador y caso (16.10, HU-1902). |
 | 1.26 | 12-12-2026 | Video corto para redes: proponer el guion con IA, ajustarlo y exportarlo en 9:16, 1:1 y 16:9 (16.10, HU-1901). |
 | 1.25 | 12-12-2026 | Video narrado en movimiento: cada pantalla se ve como en la vista previa, con los gestos y las entradas (16.9, HU-1828). |

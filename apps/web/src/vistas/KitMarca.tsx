@@ -2,6 +2,8 @@
 import './fuentes-kit';
 import { type CSSProperties, useEffect, useState } from 'react';
 import { NOMBRE_ESTILO_PERSONAJE, PERSONAJES_BASE, svgConColores, svgPersonajeBase } from '@aptio/schema/personajes-base';
+import type { DisenoPersonaje } from '@aptio/schema/personaje-ia';
+import { PersonajeIA } from './PersonajeIA';
 import { BOCAS, ESTILOS_KIT, FUENTES_KIT, KIT_INICIAL, type Paleta, revisarPaleta, type RolColor } from '@aptio/schema/marca';
 import { DireccionArteKit } from './DireccionArteKit';
 import { PantallasModelo } from './PantallasModelo';
@@ -299,6 +301,25 @@ function PersonajeKit({ clienteId, kit, paleta, alGuardar, alConflicto }: { clie
     setSubiendo(false);
   }
 
+  /** HU-1827 · Usa el personaje armado con piezas (propuesto por la IA y ajustado). */
+  async function usarDiseno(diseno: DisenoPersonaje, trabajoId: string | undefined): Promise<boolean> {
+    if (!kit) return false;
+    setSubiendo(true);
+    setError('');
+    setErrores([]);
+    setSaneado([]);
+    let ok = false;
+    try {
+      alGuardar(await api.guardarPersonaje(clienteId, { diseno, ...(trabajoId ? { trabajoId } : {}), nombre: diseno.nombre, version: kit.version }));
+      ok = true;
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 409) alConflicto();
+      else setError(e instanceof ErrorApi ? e.message : 'No se pudo usar el personaje');
+    }
+    setSubiendo(false);
+    return ok;
+  }
+
   return (
     <div className="kit-bloque" aria-label="Personaje" role="group">
       <h3>Personaje</h3>
@@ -312,7 +333,7 @@ function PersonajeKit({ clienteId, kit, paleta, alGuardar, alConflicto }: { clie
       <div className="kit-personaje">
         {p?.url ? <img src={p.url} alt={`Personaje ${p.nombre}`} /> : null}
         <div className="kit-bloque">
-          {p ? <b>{p.nombre}{p.baseId ? ' · personaje base' : ''}</b> : <span className="sec">{kit ? 'Sin personaje' : 'Guarda el kit antes de subir el personaje'}</span>}
+          {p ? <b>{p.nombre}{p.baseId ? ' · personaje base' : p.generadoConIa ? ' · generado con IA' : p.diseno ? ' · armado con piezas' : ''}</b> : <span className="sec">{kit ? 'Sin personaje' : 'Guarda el kit antes de subir el personaje'}</span>}
           {p ? (
             <ul className="fila-chips" aria-label="Bocas">
               {BOCAS.map((b) => (
@@ -344,6 +365,7 @@ function PersonajeKit({ clienteId, kit, paleta, alGuardar, alConflicto }: { clie
           </li>
         ))}
       </ul>
+      <PersonajeIA clienteId={clienteId} paleta={paleta} hayKit={Boolean(kit)} ocupado={subiendo} alUsar={usarDiseno} />
     </div>
   );
 }
