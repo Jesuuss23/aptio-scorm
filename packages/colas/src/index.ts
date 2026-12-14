@@ -264,6 +264,12 @@ export const TAREA_FAL_RESULTADO = 'fal-resultado';
 export const TAREA_FAL_REVISAR = 'fal-revisar';
 export const TAREA_FAL_REENVIAR = 'fal-reenviar';
 export const CADA_FAL_REVISAR_MS = 60_000;
+/** HU-2003 · Tarifas de fal desde su API, cada día a las 4:30 de Lima. */
+export const TAREA_FAL_TARIFAS = 'fal-tarifas';
+export const PATRON_FAL_TARIFAS = '30 4 * * *';
+/** HU-2003 · Conciliación con el uso que informa fal, los lunes a las 5:00 de Lima. */
+export const TAREA_FAL_CONCILIAR = 'fal-conciliar';
+export const PATRON_FAL_CONCILIAR = '0 5 * * 1';
 export interface DatosFalResultado { requestId: string; cuerpo: string }
 export interface DatosFalReenviar { peticionId: string }
 /** Un id por entrega del webhook: fal puede mandar el mismo `request_id` más de una vez; el manejador es idempotente. */

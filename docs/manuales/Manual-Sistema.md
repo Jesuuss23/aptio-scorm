@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.19 · 14 de diciembre de 2026**
+**Versión 1.20 · 14 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -185,7 +185,7 @@ Las migraciones están en `packages/db/prisma/migrations` y se aplican con `pris
 | Uso | Detalle |
 | --- | --- |
 | Colas de trabajo | `ia`, `voz`, `media` y `export` (generación), `fal` (resultados de fal.ai, reenvíos y consulta de respaldo; HU-2002), más colas de mantenimiento, comprobantes, CRM, agenda y suscripciones. Prefijo configurable con `COLAS_PREFIJO`. |
-| Trabajos programados | Respaldo y borrado de documentos vencidos todos los días a las 3:00 (America/Lima), borrado de leads vencidos, publicación programada de páginas y consulta de comprobantes pendientes. |
+| Trabajos programados | Respaldo y borrado de documentos vencidos todos los días a las 3:00 (America/Lima), tarifas de fal a las 4:30 y conciliación con su uso los lunes a las 5:00 (HU-2003), borrado de leads vencidos, publicación programada de páginas y consulta de comprobantes pendientes. |
 | Eventos | Canal `aptio:eventos`: el worker publica el avance y todas las instancias de la API lo reenvían por SSE. |
 | Límites por IP | Ventana fija atómica (`INCR` + `PEXPIRE` en un script Lua) con claves `aptio:limite:<grupo>:<época>:<ip>`. Si Redis no responde, cada instancia cuenta en memoria hasta que vuelva, sin dejar las rutas sin límite. |
 
@@ -288,7 +288,7 @@ Las migraciones siempre se aplican con `migrate deploy`, nunca con `migrate rese
 
 El detalle de cada servicio (credencial, planes, costos referenciales, límites y verificación) está en [`Manual-APIs.md`](Manual-APIs.md). Las licencias y el tratamiento de datos están en `docs/19-proveedores-y-licencias.md` (ADR-010). `PROVEEDORES_MODO` elige `simulado` (sin costo, con el caso LOTO grabado) o `real`.
 
-fal.ai (ADR-025, HU-2002): el worker envía a la cola de fal con `FAL_KEY` y fal devuelve el resultado a `POST /api/v1/webhooks/fal`, que debe ser alcanzable por HTTPS desde internet sin redirecciones (`FAL_WEBHOOK_URL` en el worker). La API verifica la firma Ed25519 con las claves públicas de `https://rest.fal.ai/.well-known/jwks.json` (salida HTTPS hacia ese dominio). Sin webhook, el worker consulta la cola cada minuto (peticiones de más de 5 min, 20 en video). Los archivos se copian al almacén propio enseguida: en fal caducan a las 24 h.
+fal.ai (ADR-025, HU-2002): el worker envía a la cola de fal con `FAL_KEY` y fal devuelve el resultado a `POST /api/v1/webhooks/fal`, que debe ser alcanzable por HTTPS desde internet sin redirecciones (`FAL_WEBHOOK_URL` en el worker). La API verifica la firma Ed25519 con las claves públicas de `https://rest.fal.ai/.well-known/jwks.json` (salida HTTPS hacia ese dominio). Sin webhook, el worker consulta la cola cada minuto (peticiones de más de 5 min, 20 en video). Los archivos se copian al almacén propio enseguida: en fal caducan a las 24 h. Con la misma `FAL_KEY` el worker lee cada día las tarifas (`api.fal.ai/v1/models/pricing`) y cada lunes el uso (`/v1/models/usage`); si una tarifa cambia o el gasto registrado difiere en más del 5 % del que informa fal, avisa por correo al superadmin y lo deja en la auditoría de plataforma (HU-2003).
 
 ## 11. Limitaciones vigentes
 
@@ -1155,6 +1155,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.20 | 14-12-2026 | Tarifas y control de costo de fal (HU-2003): tabla `TarifaIA` y topes de IA en `Plan` (migración `tarifas_ia`), tareas diarias y semanales en la cola `fal`, avisos al superadmin. |
 | 1.19 | 14-12-2026 | Conector fal (HU-2002, ADR-025): tabla `PeticionIA` (migración `peticion_ia`), cola `fal` con revisión cada minuto, webhook público `POST /api/v1/webhooks/fal` con firma Ed25519, variables `FAL_KEY` y `FAL_WEBHOOK_URL` del worker. |
 | 1.18 | 14-12-2026 | Nivel de calidad (HU-2001, ADR-026): migración `nivel_calidad` (columnas en `KitMarca`, `Proyecto` y `TrabajoIA`); el nivel máximo hace más llamadas al proveedor de texto por tarea, a considerar en el límite de gasto mensual. |
 | 1.17 | 12-12-2026 | Video corto para redes (HU-1901): mismo Chromium y ffmpeg, una exportación por formato y la migración `video_corto`. |

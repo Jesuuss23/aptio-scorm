@@ -214,3 +214,33 @@ test('el administrador de una organización no ve Ventas en el menú', async ({ 
   await expect(page.getByRole('navigation').getByText('Ventas')).toHaveCount(0);
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Planes' })).toHaveCount(0);
 });
+
+// HU-2003 · CP-224 · El superadmin fija el tope de gasto en IA del plan (por curso y por video), con el teclado; es interno.
+test('CP-224 · fijar el tope de IA por curso y por video de la Productora con el teclado', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await simularApi(page, SITIO);
+  await page.goto('/ventas/planes');
+  const productora = tarjeta(page, 'Productora');
+  const grupo = productora.getByRole('group', { name: 'Tope de gasto en IA (interno, no se publica)' });
+  await expect(grupo).toBeVisible();
+  const curso = grupo.getByLabel('Tope por curso (US$)');
+  const video = grupo.getByLabel('Tope por video (US$)');
+  await expect(curso).toHaveValue('');
+  await expect(curso).toHaveAccessibleDescription(/se detiene si pasa el tope/);
+  await curso.focus();
+  await page.keyboard.type('25.5');
+  await video.focus();
+  await page.keyboard.type('1.234');
+  await page.keyboard.press('Enter');
+  await expect(productora.getByRole('alert')).toContainText('Los topes de IA van en dólares, de 0 a 100.000, con hasta 2 decimales');
+  await video.fill('');
+  await video.focus();
+  await page.keyboard.type('4');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Productora' })).toHaveText('Se guardó «Productora». Publica el sitio para que se vea en /precios.');
+  await page.reload();
+  await expect(tarjeta(page, 'Productora').getByLabel('Tope por curso (US$)')).toHaveValue('25.5');
+  await expect(tarjeta(page, 'Productora').getByLabel('Tope por video (US$)')).toHaveValue('4');
+  await sinViolaciones(page);
+  await sinDesbordeHorizontal(page);
+});

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 
 export class CaracteristicaDto {
   @ApiProperty({ example: '20 cápsulas al mes' }) texto: string;
@@ -27,6 +27,8 @@ export class PlanDto {
   @ApiProperty() orden: number;
   @ApiProperty({ type: [CaracteristicaDto] }) caracteristicas: CaracteristicaDto[];
   @ApiProperty({ description: 'Dato inventado: un ficticio visible bloquea publicar en producción' }) ficticio: boolean;
+  @ApiProperty({ type: Number, nullable: true, example: 25, description: 'HU-2003 · Tope en USD del material generado con IA por curso; null = sin tope. Interno: no se publica' }) limiteIaCursoUsd: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: 5, description: 'HU-2003 · Tope en USD de cada clip de video generado con IA; null = sin tope. Interno' }) limiteIaVideoUsd: number | null;
   @ApiProperty({ format: 'date-time' }) actualizadoEn: string;
 }
 
@@ -58,6 +60,8 @@ export class PlanEntradaDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() visible?: boolean;
   @ApiPropertyOptional({ type: [CaracteristicaDto] }) @IsOptional() @IsArray() @ArrayMaxSize(50) caracteristicas?: unknown[];
   @ApiPropertyOptional() @IsOptional() @IsBoolean() ficticio?: boolean;
+  @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0, maximum: 100000, description: 'HU-2003 · USD con hasta 2 decimales; null = sin tope' }) @IsOptional() @ValidateIf((_, v) => v !== null) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100_000) limiteIaCursoUsd?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0, maximum: 100000, description: 'HU-2003 · USD con hasta 2 decimales; null = sin tope' }) @IsOptional() @ValidateIf((_, v) => v !== null) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100_000) limiteIaVideoUsd?: number | null;
 }
 
 export class OrdenPlanesDto {

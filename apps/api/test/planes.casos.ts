@@ -141,6 +141,27 @@ describe.skipIf(!hayBase && !process.env.CI)('planes administrables (HU-1702)', 
     expect(ajustes.every((a) => a.organizacionId === null && a.entidad === 'Plan')).toBe(true);
   });
 
+
+  it('HU-2003 · CP-223 · el tope de IA por curso y por video se guarda con el plan y se audita', async () => {
+    const r = await panel('patch', `/ventas/planes/${ids.productora}`).send({ limiteIaCursoUsd: 25.5, limiteIaVideoUsd: 4 });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ limiteIaCursoUsd: 25.5, limiteIaVideoUsd: 4, precioMes: 1290 });
+    expect(Number((await prisma.plan.findUniqueOrThrow({ where: { id: ids.productora! } })).limiteIaCursoUsd)).toBe(25.5);
+    for (const malo of [{ limiteIaCursoUsd: -1 }, { limiteIaVideoUsd: 1.234 }, { limiteIaCursoUsd: 100_001 }, { limiteIaCursoUsd: 'diez' }]) {
+      expect((await panel('patch', `/ventas/planes/${ids.productora}`).send(malo)).status).toBe(422);
+    }
+    expect((await panel('patch', `/ventas/planes/${ids.productora}`).send({ limiteIaVideoUsd: null })).body).toMatchObject({ limiteIaCursoUsd: 25.5, limiteIaVideoUsd: null });
+    const nuevo = await panel('post', '/ventas/planes').send({ slug: `ia-${sufijo}`, nombre: 'Con tope', limiteIaCursoUsd: 10 });
+    const nuevoId = nuevo.body.id as string;
+    expect(nuevo.body).toMatchObject({ limiteIaCursoUsd: 10, limiteIaVideoUsd: null });
+    const audit = (await auditoria('PLAN_EDITADO')).filter((a) => (a.datos as { slug: string }).slug === 'productora').slice(-2).map((a) => a.datos);
+    expect(audit).toEqual([
+      { slug: 'productora', campos: ['limiteIaCursoUsd', 'limiteIaVideoUsd'], limiteIaCursoUsd: 25.5, limiteIaVideoUsd: 4 },
+      { slug: 'productora', campos: ['limiteIaVideoUsd'], limiteIaVideoUsd: null },
+    ]);
+    await prisma.plan.delete({ where: { id: nuevoId } });
+    await prisma.auditoria.deleteMany({ where: { entidadId: nuevoId } });
+  });
   it('CP-141 · subir la Productora a S/ 1.390 se ve en /precios y en el plan público solo al publicar', async () => {
     const p = await panel('post', '/sitio/paginas').send({ ruta: RUTA, titulo: 'Precios' });
     expect(p.status).toBe(201);

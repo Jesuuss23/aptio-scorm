@@ -22,7 +22,15 @@ export function crearPlanesSim(inicial: PlanesSitioSim = {}) {
   let ajustes: AjustesPlanes = { ...AJUSTES_PLANES_POR_DEFECTO, ...inicial.ajustes };
   let secuencia = 100;
   const ordenados = () => [...planes].sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
-  const dto = (p: PlanSim) => ({ ...p, precioAnualEfectivo: precioAnualDe(p, ajustes.descuentoAnual), precioAnualUsdEfectivo: precioAnualUsdDe(p, ajustes.descuentoAnual) });
+  // HU-2003 · Los topes de IA son internos: van aparte para que no lleguen a la instantánea del sitio.
+  const limitesIa = new Map<string, { limiteIaCursoUsd: number | null; limiteIaVideoUsd: number | null }>();
+  const limitesDe = (id: string) => limitesIa.get(id) ?? { limiteIaCursoUsd: null, limiteIaVideoUsd: null };
+  const guardarLimites = (id: string, c: Record<string, unknown>) => {
+    const l = { ...limitesDe(id) };
+    for (const k of ['limiteIaCursoUsd', 'limiteIaVideoUsd'] as const) if (k in c) l[k] = c[k] as number | null;
+    limitesIa.set(id, l);
+  };
+  const dto = (p: PlanSim) => ({ ...p, ...limitesDe(p.id), precioAnualEfectivo: precioAnualDe(p, ajustes.descuentoAnual), precioAnualUsdEfectivo: precioAnualUsdDe(p, ajustes.descuentoAnual) });
   const lista = (): Respuesta => ({ status: 200, body: { planes: ordenados().map(dto), ajustes } });
   const sello = () => new Date(Date.now() + ++secuencia).toISOString();
 
@@ -53,7 +61,13 @@ export function crearPlanesSim(inicial: PlanesSitioSim = {}) {
       planes = planes.map((p) => ({ ...p, orden: ids.indexOf(p.id) }));
       return lista();
     }
-    const { ficticio, ...resto } = cuerpo;
+    const { ficticio, limiteIaCursoUsd, limiteIaVideoUsd, ...resto } = cuerpo;
+    const limites = { ...(limiteIaCursoUsd !== undefined ? { limiteIaCursoUsd } : {}), ...(limiteIaVideoUsd !== undefined ? { limiteIaVideoUsd } : {}) };
+    for (const [k, v] of Object.entries(limites)) {
+      if (v !== null && (typeof v !== 'number' || v < 0 || v > 100_000 || Math.abs(v * 100 - Math.round(v * 100)) > 1e-6)) {
+        return { status: 422, body: { codigo: 'NO_VALIDO', mensaje: `${k} debe ser un monto entre 0 y 100000 con hasta 2 decimales` } };
+      }
+    }
     if (ruta === '/ventas/planes' && metodo === 'POST') {
       const v = validar({ ...PLAN_NUEVO, ...resto } as DatosPlan);
       if (!v.ok) return v.r;
@@ -61,6 +75,7 @@ export function crearPlanesSim(inicial: PlanesSitioSim = {}) {
       if (v.datos.destacado) planes = planes.map((p) => ({ ...p, destacado: false }));
       const p: PlanSim = { ...v.datos, id: `00000000-0000-4000-9800-${String(++secuencia).padStart(12, '0')}`, orden: Math.max(-1, ...planes.map((x) => x.orden)) + 1, ficticio: ficticio === true, actualizadoEn: sello() };
       planes.push(p);
+      guardarLimites(p.id, limites);
       return { status: 201, body: dto(p) };
     }
     const m = ruta.match(/^\/ventas\/planes\/([0-9a-f-]{36})$/);
@@ -75,6 +90,7 @@ export function crearPlanesSim(inicial: PlanesSitioSim = {}) {
       if (v.datos.destacado && !actual.destacado) planes = planes.map((p) => (p.id === actual.id ? p : { ...p, destacado: false }));
       const nuevo: PlanSim = { ...actual, ...v.datos, ficticio: typeof ficticio === 'boolean' ? ficticio : actual.ficticio, actualizadoEn: sello() };
       planes = planes.map((p) => (p.id === actual.id ? nuevo : p));
+      guardarLimites(actual.id, limites);
       return { status: 200, body: dto(nuevo) };
     }
     return { status: 404, body: { codigo: 'NO_ENCONTRADO', mensaje: 'Ruta desconocida' } };

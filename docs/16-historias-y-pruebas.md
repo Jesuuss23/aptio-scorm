@@ -2969,6 +2969,66 @@ Entonces responde 422 EVENTO_NO_VALIDO
 
 Pruebas de lógica: firma (`packages/ai/test/fal/firma.test.ts`), cliente y tarifas (`packages/ai/test/fal/cliente.test.ts`), el worker con PostgreSQL (`apps/worker/test/fal.test.ts`) y la API (`apps/api/test/fal-webhook.e2e.test.ts`). Sin interfaz: el conector lo usan las etapas de M2 a M5.
 
+### HU-2003 · Tarifas desde la API y conciliación (ADR-025)
+
+**CP-220 · Tarifas y uso de la API de fal**
+
+```gherkin
+Dada la respuesta de tarifas de fal
+Entonces cada endpoint queda con su precio y su unidad (imagen, mil caracteres, segundo o minuto), y una unidad desconocida queda sin usar
+Y se consulta de 50 en 50 con «Authorization: Key»; un estado de error falla
+Dada la respuesta de uso de fal
+Entonces se suma el costo por endpoint, y una respuesta sin forma conocida falla en vez de dar «sin diferencia»
+Y el costo previsto de un conjunto de pedidos cambia al cambiar la tarifa, sin tocar código
+```
+
+**CP-221 · Tarifas diarias y conciliación semanal**
+
+```gherkin
+Dado el worker sin FAL_KEY
+Cuando corre la tarea de tarifas
+Entonces deja las tarifas de referencia
+Dada la API de fal
+Cuando una tarifa sube de US$ 0,15 a US$ 0,20 por imagen
+Entonces el costo previsto de 2 imágenes pasa de 0,30 a 0,40, queda TARIFA_IA_CAMBIADA en la auditoría de plataforma y el superadmin recibe el aviso
+Y la primera lectura de un endpoint no avisa, una unidad desconocida se avisa y se repite sin cambios no avisa
+Cuando lo registrado en la semana difiere en más del 5 % de lo que informa fal
+Entonces queda CONCILIACION_IA_DIFERENCIA y el superadmin recibe el detalle por endpoint; por debajo del 5 % no avisa
+```
+
+**CP-222 · Tope de IA del plan antes de enviar**
+
+```gherkin
+Dado un plan con tope de US$ 1 por curso y US$ 0,50 por video
+Cuando un curso pide ilustraciones de US$ 0,40 cada una
+Entonces las dos primeras se envían y la tercera se detiene con LIMITE_IA_PLAN sin crear la petición ni gastar
+Y un clip de video previsto en US$ 0,60 se detiene; uno de US$ 0,50 pasa
+Y sin tope en el plan o sin suscripción no se limita
+```
+
+**CP-223 · API: tope de IA del plan**
+
+```gherkin
+Dado el superadmin en Ventas › Planes
+Cuando guarda el tope por curso en US$ 25,50 y por video en US$ 4
+Entonces el plan los devuelve y queda PLAN_EDITADO con los campos y los montos
+Y un monto negativo, con 3 decimales, sobre 100.000 o que no es número responde 422
+Y null quita el tope; al crear un plan también se puede fijar
+```
+
+**CP-224 · Fijar el tope de IA del plan**
+
+```gherkin
+Dado el superadmin en Ventas › Planes a 390 px
+Cuando escribe el tope por curso 25.5 y por video 1.234 con el teclado
+Entonces ve «Los topes de IA van en dólares, de 0 a 100.000, con hasta 2 decimales»
+Cuando corrige el video a 4 y guarda
+Entonces ve «Se guardó «Productora»…» y al recargar los topes siguen ahí
+Y la página no tiene violaciones de axe ni desborde horizontal
+```
+
+Pruebas de lógica: `packages/ai/test/fal/tarifas.test.ts`, el worker con PostgreSQL (`apps/worker/test/tarifas-fal.test.ts`) y la API (`apps/api/test/planes.casos.ts`). Flujo: `apps/web/e2e/ventas-planes.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

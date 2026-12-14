@@ -101,12 +101,13 @@ export function VentasPlanes() {
   );
 }
 
-type Borrador = { nombre: string; descripcion: string; aMedida: boolean; precioMes: string; precioAnual: string; precioMesUsd: string; precioAnualUsd: string; capsulasMes: string; usuarios: string; capsulaAdicional: string; textoBoton: string; ficticio: boolean; caracteristicas: Caracteristica[] };
+type Borrador = { nombre: string; descripcion: string; aMedida: boolean; precioMes: string; precioAnual: string; precioMesUsd: string; precioAnualUsd: string; capsulasMes: string; usuarios: string; capsulaAdicional: string; textoBoton: string; ficticio: boolean; caracteristicas: Caracteristica[]; limiteIaCursoUsd: string; limiteIaVideoUsd: string };
 const txt = (n: number | null) => (n === null ? '' : String(n));
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
 const aBorrador = (p: PlanVenta): Borrador => ({
   nombre: p.nombre, descripcion: p.descripcion, aMedida: p.precioMes === null, precioMes: txt(p.precioMes), precioAnual: txt(p.precioAnual), precioMesUsd: txt(p.precioMesUsd), precioAnualUsd: txt(p.precioAnualUsd), capsulasMes: txt(p.capsulasMes), usuarios: txt(p.usuarios),
   capsulaAdicional: txt(p.capsulaAdicional), textoBoton: p.textoBoton, ficticio: p.ficticio, caracteristicas: p.caracteristicas.map((c) => ({ ...c })),
+  limiteIaCursoUsd: txt(p.limiteIaCursoUsd), limiteIaVideoUsd: txt(p.limiteIaVideoUsd),
 });
 const aDatos = (b: Borrador): Omit<DatosPlan, 'slug' | 'destacado' | 'visible'> => ({
   nombre: b.nombre, descripcion: b.descripcion, textoBoton: b.textoBoton, capsulasMes: num(b.capsulasMes), usuarios: num(b.usuarios),
@@ -149,8 +150,14 @@ function TarjetaPlan({ plan: p, ajustes, ocupado, primero, ultimo, alMover, alCa
       ...validarPlan(datos, { parcial: true }).map((x) => x.mensaje),
     ];
     if (!e.length) e.push(...validarPlanCompleto({ ...datos, slug: p.slug, destacado: p.destacado, visible: p.visible }).map((x) => x.mensaje));
+    // HU-2003 · Topes de IA: montos en US$ con hasta 2 decimales; vacío = sin tope.
+    const limiteIaCursoUsd = num(b.limiteIaCursoUsd);
+    const limiteIaVideoUsd = num(b.limiteIaVideoUsd);
+    if ([limiteIaCursoUsd, limiteIaVideoUsd].some((v) => v !== null && (!Number.isFinite(v) || v < 0 || v > 100_000 || Math.abs(v * 100 - Math.round(v * 100)) > 1e-6))) {
+      e.push('Los topes de IA van en dólares, de 0 a 100.000, con hasta 2 decimales');
+    }
     setErrores([...new Set(e)]);
-    if (!e.length) void alCambiar({ ...datos, ficticio: b.ficticio }, `Se guardó «${datos.nombre.trim()}». Publica el sitio para que se vea en /precios.`);
+    if (!e.length) void alCambiar({ ...datos, ficticio: b.ficticio, limiteIaCursoUsd, limiteIaVideoUsd }, `Se guardó «${datos.nombre.trim()}». Publica el sitio para que se vea en /precios.`);
   }
 
   return (
@@ -214,6 +221,14 @@ function TarjetaPlan({ plan: p, ajustes, ocupado, primero, ultimo, alMover, alCa
           </ul>
           <button type="button" className="boton chico" disabled={b.caracteristicas.length >= LIMITES_PLAN.caracteristicas}
             onClick={() => { setB((x) => ({ ...x, caracteristicas: [...x.caracteristicas, { texto: '', visible: true }] })); enfocar.current = true; }}>Agregar característica</button>
+        </fieldset>
+        <fieldset className="plan-limites-ia">
+          <legend>Tope de gasto en IA (interno, no se publica)</legend>
+          <p id={`${id}-ia-ayuda`} className="sec">Material generado con IA (ilustraciones, voz, audio y avatar). Antes de cada pedido se calcula su costo con las tarifas vigentes y se detiene si pasa el tope. Vacío: sin tope.</p>
+          <div className="plan-campos">
+            <p className="campo"><label htmlFor={`${id}-ia-curso`}>Tope por curso (US$)</label><input id={`${id}-ia-curso`} type="number" inputMode="decimal" min={0} step="0.01" value={b.limiteIaCursoUsd} aria-describedby={`${id}-ia-ayuda`} onChange={(e) => cambiar('limiteIaCursoUsd', e.target.value)} /></p>
+            <p className="campo"><label htmlFor={`${id}-ia-video`}>Tope por video (US$)</label><input id={`${id}-ia-video`} type="number" inputMode="decimal" min={0} step="0.01" value={b.limiteIaVideoUsd} aria-describedby={`${id}-ia-ayuda`} onChange={(e) => cambiar('limiteIaVideoUsd', e.target.value)} /></p>
+          </div>
         </fieldset>
         <label className="casilla"><input type="checkbox" checked={b.ficticio} onChange={(e) => cambiar('ficticio', e.target.checked)} /> Dato ficticio (nunca se muestra en producción)</label>
         <div className="acciones-fila">

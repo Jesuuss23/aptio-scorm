@@ -40,6 +40,8 @@ export const SECCIONES_LLAVES: readonly SeccionCatalogo[] = [
       { codigo: 'google-stt', nombre: 'Google Speech-to-Text', enlace: 'https://console.cloud.google.com/apis/credentials', probar: false, llaves: [{ variable: 'GOOGLE_STT_API_KEY', etiqueta: 'API key', formato: 'AIza…' }] },
       { codigo: 'elevenlabs', nombre: 'ElevenLabs', enlace: 'https://elevenlabs.io/app/settings/api-keys', probar: true, llaves: [{ variable: 'ELEVENLABS_API_KEY', etiqueta: 'API key' }] },
       { codigo: 'recraft', nombre: 'Recraft (ilustraciones)', enlace: 'https://www.recraft.ai/profile/api', probar: false, llaves: [{ variable: 'RECRAFT_API_KEY', etiqueta: 'API key' }] },
+      // HU-2002 y HU-2003 (ADR-025) · Imágenes, voz, música, efectos y avatar por la cola de fal; la misma clave lee tarifas y uso.
+      { codigo: 'fal', nombre: 'fal.ai (imágenes, voz, audio y avatar)', enlace: 'https://fal.ai/dashboard/keys', probar: false, llaves: [{ variable: 'FAL_KEY', etiqueta: 'API key' }] },
     ],
   },
   {

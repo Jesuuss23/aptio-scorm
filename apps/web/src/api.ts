@@ -862,9 +862,12 @@ export interface PlanVenta extends DatosPlan {
   precioAnualEfectivo: number | null;
   /** HU-1704 · El anual en USD que se cobra (el propio o con el descuento); null sin precio en dólares. */
   precioAnualUsdEfectivo: number | null;
+  /** HU-2003 · Topes internos de IA en USD (por curso y por clip de video); null = sin tope. */
+  limiteIaCursoUsd: number | null;
+  limiteIaVideoUsd: number | null;
   actualizadoEn: string;
 }
-export type EntradaPlan = Partial<DatosPlan> & { ficticio?: boolean };
+export type EntradaPlan = Partial<DatosPlan> & { ficticio?: boolean; limiteIaCursoUsd?: number | null; limiteIaVideoUsd?: number | null };
 
 /** HU-1704 · Ventas › Pasarelas (PNT-37): sin llaves ni secretos, solo los nombres de las variables que faltan. */
 export interface PasarelaVenta {

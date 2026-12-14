@@ -18724,9 +18724,21 @@ components:
             $ref: '#/components/schemas/CaracteristicaPlan'
         ficticio:
           type: boolean
+        limiteIaCursoUsd:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100000
+          description: HU-2003 · Tope en USD (hasta 2 decimales) del material generado con IA por curso; null = sin tope. Interno, no se publica en el sitio.
+        limiteIaVideoUsd:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100000
+          description: HU-2003 · Tope en USD (hasta 2 decimales) de cada clip de video generado con IA; null = sin tope. Interno.
     Plan:
       type: object
-      required: [id, slug, nombre, descripcion, precioMes, precioAnual, precioAnualEfectivo, precioMesUsd, precioAnualUsd, precioAnualUsdEfectivo, capsulasMes, usuarios, capsulaAdicional, textoBoton, destacado, visible, caracteristicas, orden, ficticio, actualizadoEn]
+      required: [id, slug, nombre, descripcion, precioMes, precioAnual, precioAnualEfectivo, precioMesUsd, precioAnualUsd, precioAnualUsdEfectivo, capsulasMes, usuarios, capsulaAdicional, textoBoton, destacado, visible, caracteristicas, orden, ficticio, limiteIaCursoUsd, limiteIaVideoUsd, actualizadoEn]
       properties:
         id:
           type: string
@@ -18788,6 +18800,18 @@ components:
           type: integer
         ficticio:
           type: boolean
+        limiteIaCursoUsd:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100000
+          description: HU-2003 · Tope en USD (hasta 2 decimales) del material generado con IA por curso; null = sin tope. Interno, no se publica en el sitio.
+        limiteIaVideoUsd:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100000
+          description: HU-2003 · Tope en USD (hasta 2 decimales) de cada clip de video generado con IA; null = sin tope. Interno.
         actualizadoEn:
           type: string
           format: date-time

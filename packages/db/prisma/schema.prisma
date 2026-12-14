@@ -464,6 +464,26 @@ model TrabajoIA {
 /// HU-2002 (ADR-025) · Una petición a una plataforma de IA multimedia (fal u OpenAI) que se resuelve después: por el
 /// webhook de fal o por la consulta de respaldo. El webhook es idempotente por `requestId`. Los archivos generados se
 /// copian a nuestro almacén en cuanto llegan (las URLs de fal caducan) y quedan en `archivos`.
+/// HU-2003 (ADR-025) · Tarifa vigente de cada endpoint de una plataforma de IA (fal), leída a diario de su API. Sin
+/// fila, el worker usa la referencia del código (`TARIFAS_FAL_REFERENCIA`).
+model TarifaIA {
+  id            String   @id @default(uuid()) @db.Uuid
+  plataforma    String
+  endpoint      String
+  /// imagen | mil_caracteres | segundo | minuto (la de Aptio); null si la unidad de fal no se reconoce
+  unidad        String?
+  /// La unidad tal como la informa la plataforma
+  unidadOrigen  String
+  precioUsd     Decimal  @db.Decimal(12, 6)
+  factor4K      Decimal? @db.Decimal(6, 2)
+  /// api | referencia
+  fuente        String
+  revisadaEn    DateTime @default(now())
+  actualizadaEn DateTime @default(now())
+
+  @@unique([plataforma, endpoint])
+}
+
 model PeticionIA {
   id              String    @id @default(uuid()) @db.Uuid
   organizacionId  String?   @db.Uuid
@@ -1425,6 +1445,10 @@ model Plan {
   capsulasMes      Int?
   usuarios         Int?
   capsulaAdicional Int?
+  /// HU-2003 (ADR-025) · Tope en USD del material generado con IA por curso (y por clip de video); null = sin tope.
+  /// Interno: no se publica en el sitio.
+  limiteIaCursoUsd Decimal? @db.Decimal(10, 2)
+  limiteIaVideoUsd Decimal? @db.Decimal(10, 2)
   textoBoton       String   @default("Suscribirme")
   destacado        Boolean  @default(false)
   visible          Boolean  @default(false)
