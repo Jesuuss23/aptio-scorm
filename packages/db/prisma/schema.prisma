@@ -461,6 +461,45 @@ model TrabajoIA {
   @@index([organizacionId, creadoEn])
 }
 
+/// HU-2002 (ADR-025) · Una petición a una plataforma de IA multimedia (fal u OpenAI) que se resuelve después: por el
+/// webhook de fal o por la consulta de respaldo. El webhook es idempotente por `requestId`. Los archivos generados se
+/// copian a nuestro almacén en cuanto llegan (las URLs de fal caducan) y quedan en `archivos`.
+model PeticionIA {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizacionId  String?   @db.Uuid
+  proyectoId      String?   @db.Uuid
+  /// El TrabajoIA de la etapa que pidió la generación; al completar se le suma el costo.
+  trabajoIAId     String?   @db.Uuid
+  plataforma      String // fal | openai
+  endpoint        String // p. ej. fal-ai/nano-banana-pro/edit
+  /// request_id de la plataforma; null mientras no se envía.
+  requestId       String?   @unique
+  /// Etapa que la pidió (ILUSTRACIONES, VOZ, AVATAR_HABLADO, PRUEBA…): decide qué se hace al completar.
+  etapa           String
+  /// Lo que la etapa necesita para seguir (pantalla, idioma…).
+  referencia      Json?
+  /// La entrada enviada, para reintentar o pasar al respaldo.
+  entrada         Json
+  /// ENVIADA | REINTENTO | COMPLETADA | FALLIDA | REVISION
+  estado          String    @default("ENVIADA")
+  /// Video y avatar tardan minutos: la consulta de respaldo espera 20 min en lugar de 5.
+  esVideo         Boolean   @default(false)
+  reintentos      Int       @default(0)
+  tipoError       String? // validacion | contenido | temporal | otro
+  error           String?
+  salida          Json?
+  /// [{ clave, mime, tipo, ancho?, alto?, bytes }] ya en nuestro almacén.
+  archivos        Json?
+  costoUsd        Decimal   @default(0) @db.Decimal(10, 4)
+  costoEsEstimado Boolean   @default(true)
+  nivelCalidad    String?
+  enviadaEn       DateTime  @default(now())
+  completadaEn    DateTime?
+
+  @@index([estado, enviadaEn])
+  @@index([organizacionId, enviadaEn])
+}
+
 enum EstadoPropuesta {
   PENDIENTE
   APLICADA

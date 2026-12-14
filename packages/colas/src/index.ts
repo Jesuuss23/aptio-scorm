@@ -253,3 +253,18 @@ export function leerEvento(mensaje: string): EventoTrabajo | null {
     return null;
   }
 }
+
+/**
+ * HU-2002 (ADR-025) · Cola `fal`, fuera de COLAS (no es un trabajo de una etapa): el resultado que trae el webhook de
+ * fal (la API responde 200 enseguida y deja aquí lo pesado), la consulta de respaldo cada minuto (las peticiones sin
+ * webhook tras 5 min, o 20 en video) y el reenvío de una petición tras un error temporal (30 s y luego 2 min).
+ */
+export const COLA_FAL = 'fal';
+export const TAREA_FAL_RESULTADO = 'fal-resultado';
+export const TAREA_FAL_REVISAR = 'fal-revisar';
+export const TAREA_FAL_REENVIAR = 'fal-reenviar';
+export const CADA_FAL_REVISAR_MS = 60_000;
+export interface DatosFalResultado { requestId: string; cuerpo: string }
+export interface DatosFalReenviar { peticionId: string }
+/** Un id por entrega del webhook: fal puede mandar el mismo `request_id` más de una vez; el manejador es idempotente. */
+export const idFalResultado = (requestId: string) => `fal-resultado-${requestId}`;

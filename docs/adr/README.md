@@ -15,7 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
-| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), sin implementar |
+| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), conexión con fal implementada (HU-2002) |
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
 | ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
 | ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
@@ -275,6 +275,7 @@
 - **Integración:** por la cola de fal con webhook firmado (Ed25519), consulta de respaldo, copia inmediata al almacén de Aptio y costo por petición con tarifas leídas de la API de fal (`docs/ia-multimedia/03-integracion-fal.md`). Todo detrás de interfaces de conector; cambiar de modelo es configuración.
 - **Alternativas:** las del documento (contratos directos con cada fabricante, GPUs propias, modelo propio), descartadas por ahora con los criterios de revisión que el documento fija.
 - **Consecuencias:** las fases e historias están en `docs/25-plan-ia-multimedia.md` (HU-2001 a HU-2018). Antes de producción: revisar los términos de fal, OpenAI y las voces de biblioteca (ADR-010), verificar en la primera integración real los campos marcados «verificar», y probar la velocidad de la voz en cursos.
+- **Implementado (2026-12-14):** HU-2002, la conexión con fal: cliente de la cola (`@aptio/ai`, `clienteFalDesdeEntorno`), tabla `PeticionIA`, cola `fal` en el worker con consulta de respaldo y reintentos por tipo de error, y `POST /webhooks/fal` con la firma Ed25519. Las etapas de imagen, voz, audio y avatar se conectan en M2 a M5.
 
 ## ADR-024 · Personaje articulado en SVG con Web Animations
 

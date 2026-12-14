@@ -9789,6 +9789,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /webhooks/fal:
+    post:
+      tags:
+      - Conexiones IA
+      summary: Resultado de una petición a fal.ai (HU-2002, ADR-025)
+      operationId: post_webhooks_fal
+      security: []
+      description: |-
+        Sin sesión. fal llama a esta URL (FAL_WEBHOOK_URL) al terminar cada petición enviada por la cola. La firma
+        Ed25519 se verifica sobre el cuerpo tal como llega (hasta 5 MB) con las claves del JWKS de fal
+        (`https://rest.fal.ai/.well-known/jwks.json`, en caché 24 h; si ninguna verifica, se recarga una vez por si fal
+        rotó la clave). El mensaje firmado es `request_id`, `user_id`, `timestamp` y el SHA-256 en hexadecimal del cuerpo,
+        unidos con saltos de línea; un `timestamp` con más de 300 s de diferencia se rechaza. Con firma válida, el
+        resultado se encola para el worker (un trabajo por `request_id`: una entrega repetida no se procesa dos veces) y
+        responde enseguida; el worker copia los archivos a nuestro almacén, registra el costo y avisa a la etapa. Nunca
+        redirige (fal toma un 3xx como falla permanente).
+      parameters:
+      - name: X-Fal-Webhook-Request-Id
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Fal-Webhook-User-Id
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Fal-Webhook-Timestamp
+        in: header
+        required: true
+        description: Segundos Unix
+        schema:
+          type: string
+      - name: X-Fal-Webhook-Signature
+        in: header
+        required: true
+        description: Firma Ed25519 en hexadecimal
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_id, status]
+              properties:
+                request_id:
+                  type: string
+                gateway_request_id:
+                  type: string
+                status:
+                  type: string
+                  enum: [OK, ERROR]
+                payload:
+                  type: object
+                  additionalProperties: true
+                  description: La salida del modelo (o el detalle del error); null si fal no pudo serializarla
+                  nullable: true
+                payload_error:
+                  type: string
+                error:
+                  type: string
+      responses:
+        '200':
+          description: Encolado para el worker (también si es una entrega repetida)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recibido, requestId]
+                properties:
+                  recibido:
+                    type: boolean
+                  requestId:
+                    type: string
+        '401':
+          description: FIRMA_NO_VALIDA · no se encola nada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: DEMASIADO_GRANDE · más de 5 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: EVENTO_NO_VALIDO · el cuerpo no es un resultado de fal o su request_id no es el firmado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     cookieSesion:
