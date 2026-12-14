@@ -70,6 +70,8 @@ export function configurarApp(app: INestApplication): INestApplication {
   app.use(`/${PREFIJO}/webhooks/pago`, cuerpoCrudo(64 * 1024));
   // HU-1707 · Igual el aviso del OSE.
   app.use(`/${PREFIJO}/webhooks/ose`, cuerpoCrudo(64 * 1024));
+  // HU-2002 · El webhook de fal firma el cuerpo crudo; las salidas traen solo URLs, pero se deja margen (5 MB).
+  app.use(`/${PREFIJO}/webhooks/fal`, cuerpoCrudo(5 * 1024 * 1024));
   // HU-1509 · El logo y el favicon llegan como el archivo mismo (SVG o PNG), hasta 200 KB; más, 413 DEMASIADO_GRANDE.
   (app as NestExpressApplication).useBodyParser('raw', { type: ['image/svg+xml', 'image/png'], limit: '200kb' });
   app.enableCors({ origin: process.env.WEB_URL ?? 'http://localhost:5173', credentials: true });

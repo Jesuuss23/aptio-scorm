@@ -30,6 +30,7 @@ import { CaptacionModule } from './captacion/captacion.module.js';
 import { VentasModule } from './ventas/ventas.module.js';
 import { LlavesModule } from './llaves/llaves.module.js';
 import { SuperadminsModule } from './superadmins/superadmins.module.js';
+import { FalModule } from './fal/fal.module.js';
 
 @Module({
   imports: [
@@ -63,6 +64,8 @@ import { SuperadminsModule } from './superadmins/superadmins.module.js';
     // HU-1603 · Antes que el sitio: `GET /s/_popups.json` no debe caer en la ruta comodín `GET /s/*`.
     CaptacionModule,
     VentasModule,
+    // HU-2002 · El webhook de fal.
+    FalModule,
     SitioModule,
   ],
   // HU-1708 · Después de los roles: la cuenta suspendida queda en solo lectura.

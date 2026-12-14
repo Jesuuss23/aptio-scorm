@@ -24,3 +24,7 @@ export {
   costoImagen, type GeneradorImagen, generadorImagenDesdeEntorno, generarRecraft, type ImagenGenerada, ImagenNoDisponible, imagenSimulada, licenciaImagen,
   MODELO_RECRAFT, type PedidoImagenProveedor, type RelacionAspecto, TARIFA_RECRAFT_USD,
 } from './imagen.js';
+// HU-2002 y HU-2003 (ADR-025) · Conexión con fal: cola, webhook firmado, archivos y tarifas.
+export * from './fal/cliente.js';
+export * from './fal/firma.js';
+export * from './fal/tarifas.js';

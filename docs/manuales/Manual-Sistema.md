@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.18 · 14 de diciembre de 2026**
+**Versión 1.19 · 14 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -174,7 +174,7 @@ El modelo completo está en `packages/db/prisma/schema.prisma` y en `docs/12-mod
 | --- | --- |
 | Plataforma y acceso | `Organizacion`, `Usuario` (clave argon2id, rol, versión de sesión, segundo factor), `TokenAcceso`, `CodigoRecuperacion`, `Auditoria` |
 | Clientes | `Cliente` (con días de retención), `KitMarca`, `PantallaModelo`, `GlosarioTermino`, `PronunciacionTermino` |
-| Producción | `Proyecto`, `Recurso` (archivo en S3 con hash y fecha de borrado), `MaterialFuente`, `Generacion` y `GeneracionEtapa` (11 etapas con detalle y costo), `Curso` y `CursoVersion`, `Narracion`, `Observacion`, `TrabajoIA` (proveedor, modelo, consumo, costo y nivel de calidad de cada llamada; HU-2001) |
+| Producción | `Proyecto`, `Recurso` (archivo en S3 con hash y fecha de borrado), `MaterialFuente`, `Generacion` y `GeneracionEtapa` (11 etapas con detalle y costo), `Curso` y `CursoVersion`, `Narracion`, `Observacion`, `TrabajoIA` (proveedor, modelo, consumo, costo y nivel de calidad de cada llamada; HU-2001), `PeticionIA` (cada petición a fal.ai con su estado, reintentos, archivos copiados y costo; HU-2002) |
 | Sitio y captación | Páginas y versiones del sitio, `Lead` (con origen y UTM), envíos al CRM, popups, `AgendaCita`, asesores y conversaciones del chatbot |
 | Ventas | `Plan`, `PlanesAjustes`, `Suscripcion`, `SolicitudSuscripcion`, cobros, cupones y convenios, comprobantes electrónicos con su PDF, XML y CDR |
 
@@ -184,7 +184,7 @@ Las migraciones están en `packages/db/prisma/migrations` y se aplican con `pris
 
 | Uso | Detalle |
 | --- | --- |
-| Colas de trabajo | `ia`, `voz`, `media` y `export` (generación), más colas de mantenimiento, comprobantes, CRM, agenda y suscripciones. Prefijo configurable con `COLAS_PREFIJO`. |
+| Colas de trabajo | `ia`, `voz`, `media` y `export` (generación), `fal` (resultados de fal.ai, reenvíos y consulta de respaldo; HU-2002), más colas de mantenimiento, comprobantes, CRM, agenda y suscripciones. Prefijo configurable con `COLAS_PREFIJO`. |
 | Trabajos programados | Respaldo y borrado de documentos vencidos todos los días a las 3:00 (America/Lima), borrado de leads vencidos, publicación programada de páginas y consulta de comprobantes pendientes. |
 | Eventos | Canal `aptio:eventos`: el worker publica el avance y todas las instancias de la API lo reenvían por SSE. |
 | Límites por IP | Ventana fija atómica (`INCR` + `PEXPIRE` en un script Lua) con claves `aptio:limite:<grupo>:<época>:<ip>`. Si Redis no responde, cada instancia cuenta en memoria hasta que vuelva, sin dejar las rutas sin límite. |
@@ -287,6 +287,8 @@ Las migraciones siempre se aplican con `migrate deploy`, nunca con `migrate rese
 ## 10. Proveedores externos
 
 El detalle de cada servicio (credencial, planes, costos referenciales, límites y verificación) está en [`Manual-APIs.md`](Manual-APIs.md). Las licencias y el tratamiento de datos están en `docs/19-proveedores-y-licencias.md` (ADR-010). `PROVEEDORES_MODO` elige `simulado` (sin costo, con el caso LOTO grabado) o `real`.
+
+fal.ai (ADR-025, HU-2002): el worker envía a la cola de fal con `FAL_KEY` y fal devuelve el resultado a `POST /api/v1/webhooks/fal`, que debe ser alcanzable por HTTPS desde internet sin redirecciones (`FAL_WEBHOOK_URL` en el worker). La API verifica la firma Ed25519 con las claves públicas de `https://rest.fal.ai/.well-known/jwks.json` (salida HTTPS hacia ese dominio). Sin webhook, el worker consulta la cola cada minuto (peticiones de más de 5 min, 20 en video). Los archivos se copian al almacén propio enseguida: en fal caducan a las 24 h.
 
 ## 11. Limitaciones vigentes
 
@@ -1153,6 +1155,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.19 | 14-12-2026 | Conector fal (HU-2002, ADR-025): tabla `PeticionIA` (migración `peticion_ia`), cola `fal` con revisión cada minuto, webhook público `POST /api/v1/webhooks/fal` con firma Ed25519, variables `FAL_KEY` y `FAL_WEBHOOK_URL` del worker. |
 | 1.18 | 14-12-2026 | Nivel de calidad (HU-2001, ADR-026): migración `nivel_calidad` (columnas en `KitMarca`, `Proyecto` y `TrabajoIA`); el nivel máximo hace más llamadas al proveedor de texto por tarea, a considerar en el límite de gasto mensual. |
 | 1.17 | 12-12-2026 | Video corto para redes (HU-1901): mismo Chromium y ffmpeg, una exportación por formato y la migración `video_corto`. |
 | 1.16 | 12-12-2026 | Video con animación real (HU-1828): el worker graba cada pantalla cuadro a cuadro; tiempo y disco del video de LOTO. |

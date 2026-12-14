@@ -2911,6 +2911,64 @@ Pruebas de lógica: catálogo (`packages/schema/test/nivel-calidad.test.ts`), ta
 
 Subtareas sugeridas: Esquema, IA, Worker, Backend, Frontend. Calibrar los factores de costo de cada nivel con los primeros cursos reales (SUP-413).
 
+### HU-2002 · Conector fal (ADR-025)
+
+**CP-216 · Firma de los webhooks de fal**
+
+```gherkin
+Dado un cuerpo firmado con Ed25519 sobre request_id, user_id, timestamp y el SHA-256 del cuerpo
+Entonces la firma verifica con cualquiera de las claves del JWKS
+Y no verifica si el cuerpo cambió, si la firma es de otra clave, si faltan cabeceras, si el timestamp tiene más de 300 s o si la firma no es hexadecimal
+Y la caché recarga el JWKS una sola vez cuando ninguna clave verifica
+```
+
+**CP-217 · Cliente de la cola de fal**
+
+```gherkin
+Dado un error de fal
+Entonces un 422 o 400 es de validación (alerta), un rechazo del filtro de contenido va a revisión humana, un 5xx, 429 o tiempo agotado es temporal y otro error pasa al respaldo
+Y un error temporal se reintenta a los 30 s y a los 2 min; agotados los reintentos, pasa al respaldo
+Dado el cuerpo de un webhook
+Entonces se lee como OK con salida, OK sin salida serializada o ERROR, y cualquier otra forma se rechaza
+Y los archivos de la salida (imágenes, audio, video) se listan con su tipo y extensión
+Y sin FAL_KEY se usa el cliente simulado, que guarda los envíos y completa al instante
+Y el costo es unidades × tarifa (por imagen, doble en 4K; por mil caracteres; por segundo o minuto), y null sin tarifa
+```
+
+**CP-218 · Peticiones a fal en el worker**
+
+```gherkin
+Dado el cliente simulado
+Cuando una etapa pide 2 ilustraciones con nivel alto
+Entonces la petición queda COMPLETADA con sus 2 archivos copiados a ia/<organización>/fal/<petición>/, su costo estimado sumado al TrabajoIA y el aviso a la etapa
+Dado un cliente con webhook
+Cuando el mismo resultado llega dos veces a la vez y una tercera después
+Entonces la petición se completa y avisa una sola vez; un request_id ajeno se ignora
+Cuando el envío responde 503
+Entonces queda en REINTENTO con espera de 30 s y luego 2 min; el reenvío la deja ENVIADA; con los reintentos agotados queda FALLIDA y la etapa pasa al respaldo
+Cuando el webhook trae un rechazo del filtro de contenido
+Entonces queda en REVISION sin reintento
+Cuando pasan 5 min sin webhook (20 en video)
+Entonces la consulta de respaldo la recupera de la cola de fal; las recientes no se tocan
+Y si un archivo no se pudo copiar, la petición vuelve a ENVIADA para intentarlo antes de que caduque
+```
+
+**CP-219 · Webhook de fal en la API**
+
+```gherkin
+Dado el webhook de fal sin sesión
+Cuando llega un resultado firmado con una clave del JWKS
+Entonces responde 200 con el request_id, sin caché, y encola el cuerpo tal como llegó
+Cuando la firma es de otra clave, el cuerpo fue alterado, faltan cabeceras o el timestamp es viejo
+Entonces responde 401 FIRMA_NO_VALIDA y no encola nada
+Cuando fal rotó su clave
+Entonces recarga el JWKS una vez y acepta
+Cuando el cuerpo firmado no es un resultado o su request_id no es el firmado
+Entonces responde 422 EVENTO_NO_VALIDO
+```
+
+Pruebas de lógica: firma (`packages/ai/test/fal/firma.test.ts`), cliente y tarifas (`packages/ai/test/fal/cliente.test.ts`), el worker con PostgreSQL (`apps/worker/test/fal.test.ts`) y la API (`apps/api/test/fal-webhook.e2e.test.ts`). Sin interfaz: el conector lo usan las etapas de M2 a M5.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
