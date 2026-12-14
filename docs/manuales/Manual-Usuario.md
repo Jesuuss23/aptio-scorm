@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.30 · 14 de diciembre de 2026**
+**Versión 1.31 · 14 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -334,7 +334,9 @@ En el detalle del cliente, sección **Kit de marca**:
 4. **Voz:** elige la voz con la que se narrarán las cápsulas en cada idioma.
 5. Pulsa **Guardar kit**.
 
-**Dirección de arte de las ilustraciones.** Debajo del personaje está **Dirección de arte**: cómo se dibujan todas las ilustraciones del cliente para que se vean como una serie. Tiene cinco campos: **Técnica** (por ejemplo, ilustración vectorial plana), **Luz**, **Escenario recurrente** (el lugar que se repite, como la planta del cliente), **Reglas para todas las imágenes** (una por línea, por ejemplo «Sin personas reconocibles» o «Sin texto dentro de la imagen») y **Proveedor**. Mientras no la guardes, verás la que se propone desde el estilo del kit («Propuesta desde el estilo Industrial»). Pulsa **Guardar dirección de arte** para que la usen los cursos que se generen desde ahora; **Volver a la propuesta del estilo** la borra. Cambiarla no rehace las imágenes de los cursos ya generados: en ese curso, rehaz la muestra de ilustraciones (14.1). Adobe Firefly aparece en la lista, pero todavía no está conectado: usa Recraft.
+**Dirección de arte de las ilustraciones.** Debajo del personaje está **Dirección de arte**: cómo se dibujan todas las ilustraciones del cliente para que se vean como una serie. Tiene cinco campos: **Técnica** (por ejemplo, ilustración vectorial plana), **Luz**, **Escenario recurrente** (el lugar que se repite, como la planta del cliente), **Reglas para todas las imágenes** (una por línea, por ejemplo «Sin personas reconocibles» o «Sin texto dentro de la imagen») y **Proveedor**. Mientras no la guardes, verás la que se propone desde el estilo del kit («Propuesta desde el estilo Industrial»). Pulsa **Guardar dirección de arte** para que la usen los cursos que se generen desde ahora; **Volver a la propuesta del estilo** la borra. Cambiarla no rehace las imágenes de los cursos ya generados: en ese curso, rehaz la muestra de ilustraciones (14.1). Adobe Firefly aparece en la lista, pero todavía no está conectado: usa Recraft o Nano Banana Pro. Si eliges **Nano Banana Pro (fal)**, aparecen dos campos más: **Fondo libre para el texto** (el color del espacio que la imagen deja a la izquierda para el texto, por ejemplo «white») y **Suelo de la serie** (opcional: la franja de suelo que se repite en todas, por ejemplo «soil»).
+
+**Referencias de estilo.** Nano Banana Pro dibuja copiando la técnica, la paleta y el trazo de unas imágenes de ejemplo, no lo que muestran. En **Referencias de estilo**, pulsa **Subir referencia** y elige ilustraciones del cliente o ya aprobadas (PNG, JPEG o WebP). En cada una indica su **Origen** (Del cliente o Ilustración aprobada) y su **Licencia**: quién tiene los derechos de la imagen; sin licencia no se puede guardar. Puede haber hasta 3 **activas** (las demás quedan guardadas para después); el nivel Estándar usa la primera activa, y Alto y Máximo hasta 3. Pulsa **Guardar referencias**. Sin ninguna activa, las ilustraciones de este cliente con Nano Banana Pro no se generan y el curso te avisa.
 
 **Nivel de calidad.** Debajo de la dirección de arte está **Nivel de calidad**: cuánto esfuerzo pone la IA en los cursos de este cliente. Hay tres niveles, cada uno con lo que cuesta el texto de un SCORM:
 
@@ -2060,6 +2062,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.31 | 14-12-2026 | Referencias de estilo del kit y Nano Banana Pro en la dirección de arte, con fondo libre y suelo (12.2, HU-2004). |
 | 1.30 | 14-12-2026 | Tope de gasto en IA por curso y por video en cada plan (Ventas › Planes, HU-2003). |
 | 1.29 | 14-12-2026 | Nivel de calidad de los cursos: estándar, alto o máximo en el kit del cliente y en cada curso, con su costo (12.2 y 13.3, HU-2001). |
 | 1.28 | 14-12-2026 | Generar el personaje del kit con IA: 3 propuestas con los colores del kit, ajustar sus piezas y usarlo (12.3, HU-1827). |

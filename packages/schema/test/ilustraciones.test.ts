@@ -34,7 +34,7 @@ describe('dirección de arte', () => {
     expect(erroresDireccion({ ...DIRECCION_BASE, tecnica: ' ', escenario: '' })).toEqual(['La técnica no puede quedar vacía', 'El escenario recurrente no puede quedar vacío']);
     expect(erroresDireccion({ ...DIRECCION_BASE, luz: 'x'.repeat(301) })).toEqual(['La luz pasa de 300 caracteres']);
     expect(erroresDireccion({ ...DIRECCION_BASE, reglas: Array.from({ length: 9 }, (_, i) => `r${i}`) })).toEqual(['Hay más de 8 reglas']);
-    expect(erroresDireccion({ ...DIRECCION_BASE, proveedor: 'midjourney' })).toEqual(['El proveedor de imágenes debe ser Recraft o Adobe Firefly']);
+    expect(erroresDireccion({ ...DIRECCION_BASE, proveedor: 'midjourney' })).toEqual(['El proveedor de imágenes debe ser Nano Banana Pro, Recraft o Adobe Firefly']);
     expect(erroresDireccion(null)).toHaveLength(1);
   });
 

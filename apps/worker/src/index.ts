@@ -90,7 +90,10 @@ const extraer = crearExtractor({ bd: prisma, redis, leer: (clave) => almacen.lee
 const transcribir = crearTranscriptor({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), medios: mediosFfmpeg, proveedor: transcriptorDesdeEntorno(process.env) });
 // Generación de un proyecto (HU-0401): las 11 etapas en orden con el proveedor de texto del entorno.
 // La etapa 6 (HU-0701) necesita la voz del entorno y el almacenamiento para guardar los audios.
-const ilustraciones = crearEtapaIlustraciones({ generar: generadorImagenDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
+// HU-2004 · Con Nano Banana Pro, las referencias del kit y la ilustración que se rehace van a fal como URL firmadas.
+const ilustraciones = crearEtapaIlustraciones({
+  generar: generadorImagenDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), urlFirmada: (clave) => almacen.urlDescarga(clave),
+});
 const vozEs = crearEtapaVoz({ sintetizar: sintetizadorDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
 // La etapa 7 (HU-0702) lee cada audio y calcula su boca con Rhubarb (modo real) o por letras (simulado).
 const boca = crearEtapaBoca({ calcular: calculadorBocasDesdeEntorno(process.env), leer: (clave) => almacen.leer(clave) });

@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { type KitMarca, Prisma } from '@aptio/db';
-import { type DireccionArte, direccionDesdeKit, erroresDireccion, normalizarDireccion } from '@aptio/schema/ilustraciones';
+import { type DireccionArte, direccionDesdeKit, erroresDireccion, erroresReferencias, normalizarDireccion, type ReferenciaEstilo } from '@aptio/schema/ilustraciones';
 import { type Paleta, revisarPaleta, revisarPersonaje } from '@aptio/schema/marca';
 import { createHash, randomUUID } from 'node:crypto';
 import { sanearSvg } from '@aptio/almacen';
@@ -10,7 +10,7 @@ import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
-import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeDto, PersonajeEntradaDto } from './kit.dto.js';
+import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 
 /** Kit de marca del cliente (HU-0202). Cambiar la paleta no regenera contenido: el reproductor la aplica al mostrar (RN-02-1). */
 @Injectable()
@@ -192,6 +192,34 @@ export class KitService {
     return this.aDto(kit);
   }
 
+  /**
+   * HU-2004 (ADR-025) · Guarda las referencias de estilo que Nano Banana Pro recibe con cada ilustración: imágenes de la
+   * biblioteca del cliente, cada una con su licencia (ADR-010), y hasta 3 activas. No cambia lo ya generado.
+   */
+  async guardarReferencias(u: UsuarioSesion, clienteId: string, dto: ReferenciasEstiloEntradaDto): Promise<KitDto> {
+    const organizacionId = await this.cliente(u, clienteId);
+    const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true } });
+    if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de guardar las referencias de estilo' });
+    const errores = erroresReferencias(dto.referencias);
+    if (errores.length) throw new UnprocessableEntityException({ codigo: 'REFERENCIAS_NO_VALIDAS', mensaje: errores[0], detalles: errores.map((mensaje) => ({ mensaje })) });
+    const ids = dto.referencias.map((r) => r.recursoId);
+    const imagenes = ids.length ? await this.bd.recurso.findMany({ where: { id: { in: ids }, organizacionId, clienteId, tipo: 'IMAGEN' }, select: { id: true } }) : [];
+    if (imagenes.length !== new Set(ids).size) {
+      throw new UnprocessableEntityException({ codigo: 'REFERENCIAS_NO_VALIDAS', mensaje: 'Cada referencia debe ser una imagen de la biblioteca de este cliente' });
+    }
+    const referencias: ReferenciaEstilo[] = dto.referencias.map((r) => ({ recursoId: r.recursoId, origen: r.origen, licencia: r.licencia.trim(), activa: r.activa }));
+    const { count } = await this.bd.kitMarca.updateMany({
+      where: { clienteId, version: dto.version },
+      data: { referenciasEstilo: referencias as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
+    });
+    if (count === 0) throw this.conflicto(actual.version);
+    const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+    await this.bd.auditoria.create({
+      data: { organizacionId, usuarioId: u.id, accion: 'REFERENCIAS_ESTILO_GUARDADAS', entidad: 'KitMarca', entidadId: kit.id, datos: { clienteId, total: referencias.length, activas: referencias.filter((r) => r.activa).length, version: kit.version } },
+    });
+    return this.aDto(kit);
+  }
+
   private conflicto(versionActual: number) {
     return new ConflictException({
       codigo: 'KIT_DESACTUALIZADO',
@@ -244,6 +272,18 @@ export class KitService {
     return svg ? { ...p, url: await this.almacenes.almacen.urlDescarga(svg.claveS3, svg.nombre) } : p;
   }
 
+  /** Referencias con la URL de su imagen para la vista previa del kit. */
+  private async referenciasDto(v: unknown): Promise<KitDto['referenciasEstilo']> {
+    const refs = Array.isArray(v) ? (v as ReferenciaEstilo[]) : [];
+    if (!refs.length) return [];
+    const recursos = await this.bd.recurso.findMany({ where: { id: { in: refs.map((r) => r.recursoId) } }, select: { id: true, claveS3: true, nombre: true } });
+    const porId = new Map(recursos.map((r) => [r.id, r]));
+    return Promise.all(refs.map(async (r) => {
+      const rec = porId.get(r.recursoId);
+      return rec ? { ...r, nombre: rec.nombre, url: await this.almacenes.almacen.urlDescarga(rec.claveS3, rec.nombre) } : r;
+    }));
+  }
+
   private async aDto(k: KitMarca): Promise<KitDto> {
     const paleta = k.paleta as unknown as Paleta;
     const { textoFondo, cumpleAA, advertencias } = revisarPaleta(paleta);
@@ -265,6 +305,7 @@ export class KitService {
       direccionArte: (k.direccionArte as unknown as KitDto['direccionArte']) ?? null,
       direccionSugerida: direccionDesdeKit(k),
       nivelCalidad: k.nivelCalidad,
+      referenciasEstilo: await this.referenciasDto(k.referenciasEstilo),
       version: k.version,
       actualizadoEn: k.actualizadoEn.toISOString(),
       contraste: { textoFondo, cumpleAA },

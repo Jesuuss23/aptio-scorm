@@ -4183,6 +4183,60 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/referencias-estilo:
+    put:
+      tags:
+      - Clientes y kits
+      summary: Guardar las referencias de estilo del cliente
+      operationId: put_clientes_clienteId_kit_referencias_estilo
+      description: >-
+        HU-2004 (ADR-025). Guarda las imágenes que Nano Banana Pro recibe con cada ilustración del cliente: hasta 12,
+        cada una imagen (PNG, JPEG o WebP) de la biblioteca de este cliente, con su origen y su licencia (ADR-010), y
+        hasta 3 activas. Administración, diseño instruccional y diseño gráfico. Usa la versión del kit (409 si cambió);
+        sin kit, 404 SIN_KIT; una lista no válida o una imagen que no es del cliente, 422 REFERENCIAS_NO_VALIDAS. Queda
+        en auditoría (REFERENCIAS_ESTILO_GUARDADAS). No cambia lo ya generado.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - referencias
+              - version
+              properties:
+                referencias:
+                  type: array
+                  maxItems: 12
+                  items:
+                    $ref: '#/components/schemas/ReferenciaEstilo'
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KitMarca'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/nivel-calidad:
     put:
       tags:
@@ -13993,9 +14047,52 @@ components:
           - Sin texto, letras ni números dentro de la imagen
         proveedor:
           type: string
+          description: HU-2004 · nano-banana es Nano Banana Pro en fal.ai y necesita referencias de estilo activas en el kit.
           enum:
+          - nano-banana
           - recraft
           - firefly
+        fondo:
+          type: string
+          maxLength: 60
+          description: HU-2004 · Solo Nano Banana Pro. Fondo del espacio libre para el texto (por defecto «white»).
+          example: light beige
+        suelo:
+          type: string
+          maxLength: 60
+          description: HU-2004 · Solo Nano Banana Pro. Franja de suelo que se repite en la serie; vacío si no hay.
+          example: soil
+    ReferenciaEstilo:
+      type: object
+      description: >-
+        HU-2004 (ADR-025). Imagen de la biblioteca del cliente que Nano Banana Pro recibe para copiar su estilo (no su
+        composición). nombre y url solo vienen en la respuesta.
+      required:
+      - recursoId
+      - origen
+      - licencia
+      - activa
+      properties:
+        recursoId:
+          type: string
+          format: uuid
+        origen:
+          type: string
+          enum:
+          - cliente
+          - aprobada
+        licencia:
+          type: string
+          maxLength: 200
+          example: Del cliente
+        activa:
+          type: boolean
+        nombre:
+          type: string
+          readOnly: true
+        url:
+          type: string
+          readOnly: true
     KitMarca:
       type: object
       required:
@@ -14092,6 +14189,11 @@ components:
           $ref: '#/components/schemas/DireccionArte'
         nivelCalidad:
           $ref: '#/components/schemas/NivelCalidad'
+        referenciasEstilo:
+          type: array
+          description: HU-2004 · Referencias de estilo de Nano Banana Pro (hasta 3 activas).
+          items:
+            $ref: '#/components/schemas/ReferenciaEstilo'
         version:
           type: integer
         actualizadoEn:

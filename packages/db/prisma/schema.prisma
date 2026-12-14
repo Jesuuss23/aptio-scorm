@@ -160,6 +160,8 @@ model KitMarca {
   direccionArte   Json?
   /// HU-2001 (ADR-026) · Nivel de calidad de la generación que heredan los cursos del cliente: estandar | alto | maximo.
   nivelCalidad    String   @default("estandar")
+  /// HU-2004 (ADR-025) · Imágenes que fijan el estilo de las ilustraciones de Nano Banana Pro: [{ recursoId, origen, licencia, activa }], hasta 3 activas.
+  referenciasEstilo Json   @default("[]")
   version         Int      @default(1)
   actualizadoEn   DateTime @updatedAt
 

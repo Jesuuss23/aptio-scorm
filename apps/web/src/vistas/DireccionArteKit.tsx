@@ -76,6 +76,19 @@ export function DireccionArteKit({ clienteId, kit, alGuardar, alConflicto }: { c
           {PROVEEDORES_IMAGEN.map((p) => <option key={p} value={p}>{NOMBRE_PROVEEDOR_IMAGEN[p]}{p === 'firefly' ? ' (solo con indemnización, todavía no conectado)' : ''}</option>)}
         </select>
       </label>
+      {d.proveedor === 'nano-banana' ? (
+        <>
+          <label className="campo">
+            Fondo libre para el texto
+            <input value={d.fondo ?? ''} maxLength={60} placeholder="white" onChange={(e) => cambiar({ fondo: e.target.value })} />
+          </label>
+          <label className="campo">
+            Suelo de la serie (opcional)
+            <input value={d.suelo ?? ''} maxLength={60} placeholder="soil, floor, table surface" onChange={(e) => cambiar({ suelo: e.target.value })} />
+          </label>
+          <p className="sec">Nano Banana Pro deja libre la izquierda con este fondo para el texto de la plantilla y repite el suelo en todas las imágenes. Necesita referencias de estilo activas.</p>
+        </>
+      ) : null}
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {aviso ? <div className="nota validado" role="status">{aviso}</div> : null}
       <div className="acciones-form">
