@@ -58,6 +58,8 @@ import { crearProcesador, type TrabajoEnCola } from './procesar.js';
 import { crearTranscriptor, TAREA_TRANSCRIBIR } from './transcribir.js';
 import { crearGrabacion, crearLimpieza } from './grabacion.js';
 import { crearExtraccionKit } from './kit.js';
+import { crearPersonajes } from './personaje.js';
+import { TAREA_PERSONAJE } from '@aptio/schema/personaje-ia';
 import { TAREA_KIT } from '@aptio/schema/extraccion-kit';
 import { TAREA_GRABACION, TAREA_LIMPIAR } from '@aptio/schema/grabacion';
 import { borrarDocumentosVencidos, COLA_MANTENIMIENTO, PATRON_BORRADO, TAREA_BORRADO } from './retencion.js';
@@ -120,8 +122,11 @@ const grabacion = crearGrabacion({ bd: prisma, leer: (clave) => almacen.leer(cla
 const limpiarAudio = crearLimpieza({ bd: prisma, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
 // El kit propuesto desde un curso anterior o un manual de marca (HU-0206, IA-18 v2): lee el ZIP o el PDF sin ejecutar nada.
 const extraerKit = crearExtraccionKit({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
+// Los personajes propuestos desde el kit (HU-1827, IA-25), armados con piezas sobre la plantilla de Ana.
+const proponerPersonajes = crearPersonajes({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 const despachar = (trabajo: TrabajoEnCola) => {
   if (trabajo.data.tarea === TAREA_KIT && trabajo.data.kit) return extraerKit(trabajo);
+  if (trabajo.data.tarea === TAREA_PERSONAJE && trabajo.data.personaje) return proponerPersonajes(trabajo);
   if (trabajo.data.tarea === TAREA_GRABACION && trabajo.data.grabacion) return grabacion(trabajo);
   if (trabajo.data.tarea === TAREA_LIMPIAR) return limpiarAudio(trabajo);
   if (trabajo.data.tarea === TAREA_EXPORTAR) return exportar(trabajo);

@@ -1,0 +1,52 @@
+{
+  "propuestas": [
+    {
+      "nombre": "Carmen",
+      "papel": "Supervisora de seguridad de planta, con casco y chaleco",
+      "estilo": "plano",
+      "piel": "morena",
+      "cabeza": {
+        "pieza": "casco",
+        "color": "acento"
+      },
+      "ropa": {
+        "principal": "primario",
+        "detalle": "acento"
+      },
+      "accesorio": "chaleco",
+      "motivo": "Pediste a alguien de planta que dé confianza: el casco y el chaleco son el equipo que ven a diario en la mina."
+    },
+    {
+      "nombre": "Julio",
+      "papel": "Técnico de mantenimiento con experiencia, que comparte lo aprendido",
+      "estilo": "plano",
+      "piel": "oscura",
+      "cabeza": {
+        "pieza": "gorra",
+        "color": "primario"
+      },
+      "ropa": {
+        "principal": "secundario",
+        "detalle": "primario"
+      },
+      "accesorio": "lentes",
+      "motivo": "Un compañero mayor que habla de igual a igual; los lentes y la gorra lo distinguen de Carmen."
+    },
+    {
+      "nombre": "Lucía",
+      "papel": "Facilitadora de inducción para el personal nuevo",
+      "estilo": "ilustrado",
+      "piel": "clara",
+      "cabeza": {
+        "pieza": "mono",
+        "color": "castano"
+      },
+      "ropa": {
+        "principal": "primario",
+        "detalle": "secundario"
+      },
+      "accesorio": "auricular",
+      "motivo": "Para las cápsulas de inducción: cercana y en estilo ilustrado, con auricular como quien guía una charla."
+    }
+  ]
+}

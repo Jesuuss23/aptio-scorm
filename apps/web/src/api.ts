@@ -1,5 +1,6 @@
 // Cliente de la API (docs/api/openapi.yaml). Mismo origen: la cookie httpOnly `sesion` viaja sola.
 import type { GuionCorto, PlantillaCorto, Relacion } from '@aptio/schema/video-corto';
+import type { DisenoPersonaje, PropuestaPersonaje } from '@aptio/schema/personaje-ia';
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
@@ -114,6 +115,19 @@ export interface Personaje {
   url?: string;
   /** HU-1826 · El personaje base del catálogo del que salió. */
   baseId?: string;
+  /** HU-1827 · Las piezas con que se armó sobre la plantilla de Ana, y si las propuso la IA. */
+  diseno?: DisenoPersonaje;
+  generadoConIa?: boolean;
+}
+/** HU-1827 · Los personajes propuestos por IA-25 desde el kit. */
+export interface PropuestaPersonajes {
+  trabajoId: string;
+  estado: 'procesando' | 'lista' | 'error';
+  descripcion: string;
+  estilo: 'plano' | 'ilustrado' | null;
+  creadoEn: string;
+  propuestas?: PropuestaPersonaje[];
+  error?: { codigo: string; mensaje: string };
 }
 export interface Kit extends KitEntrada {
   id: string;
@@ -1442,9 +1456,13 @@ export const api = {
   guardarPronunciacion: (clienteId: string, terminos: TerminoPronunciacion[]) =>
     pedir<TerminoPronunciacion[]>(`/clientes/${clienteId}/pronunciacion`, json(terminos, 'PUT')),
   muestraVoz: (datos: { texto: string; idioma: 'es' | 'en'; clienteId?: string }) => pedir<MuestraVoz>('/voz/muestra', json(datos)),
-  /** HU-0203 · Personaje propio (`recursoId`) o, HU-1826, uno base del catálogo (`baseId`). */
-  guardarPersonaje: (clienteId: string, datos: ({ recursoId: string } | { baseId: string }) & { nombre: string; version: number }) =>
+  /** HU-0203 · Personaje propio (`recursoId`), HU-1826, uno base del catálogo (`baseId`) o, HU-1827, armado con piezas (`diseno`). */
+  guardarPersonaje: (clienteId: string, datos: ({ recursoId: string } | { baseId: string } | { diseno: DisenoPersonaje; trabajoId?: string }) & { nombre: string; version: number }) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/personaje`, json(datos, 'PUT')),
+  /** HU-1827 · «✦ Generar con IA» (IA-25): 3 personajes desde el kit y la descripción. */
+  generarPersonajes: (clienteId: string, datos: { descripcion?: string; estilo?: 'plano' | 'ilustrado' }) => pedir<{ id: string; estado: EstadoTrabajo }>(`/clientes/${clienteId}/kit/personaje/generar`, json(datos)),
+  personajesPropuestos: (clienteId: string) => pedir<PropuestaPersonajes>(`/clientes/${clienteId}/kit/personaje/propuestas`),
+  descartarPersonajes: (clienteId: string) => pedir<void>(`/clientes/${clienteId}/kit/personaje/propuestas`, { method: 'DELETE' }),
   /** HU-1406 · Recursos generados de un proyecto, con su procedencia. */
   recursosGenerados: (proyectoId: string) => pedir<Recurso[]>(`/recursos?${new URLSearchParams({ proyectoId, origen: 'GENERADO' })}`),
   recurso: (id: string) => pedir<Recurso>(`/recursos/${id}`),

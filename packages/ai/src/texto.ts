@@ -324,6 +324,13 @@ function traduccionSimulada(grabada: unknown, usuario: string, sistema: string):
 /** HU-1104 · La salida grabada de IA-14 al crear un patrón («tablero de misiones de seguridad»). */
 export const PATRON_CREADO = 'X-IA-14-patron-tablero.json';
 
+/** IA-25 (HU-1827): los personajes grabados de LOTO, todos en el estilo pedido si se pidió uno. */
+function personajesSimulados(grabada: unknown, pedido: string): unknown {
+  const estilo = /Estilo pedido: (plano|ilustrado)\b/.exec(pedido)?.[1];
+  const s = grabada as { propuestas: { estilo: string }[] };
+  return estilo ? { ...s, propuestas: s.propuestas.map((p) => ({ ...p, estilo })) } : s;
+}
+
 export function proveedorSimulado(guion: Partial<Record<string, string[]>> = {}): ProveedorTexto & { llamadas: { tarea: string; sistema: string; mensajes: MensajeProveedor[] }[] } {
   const llamadas: { tarea: string; sistema: string; mensajes: MensajeProveedor[] }[] = [];
   return {
@@ -339,7 +346,7 @@ export function proveedorSimulado(guion: Partial<Record<string, string[]>> = {})
       const plantilla = tarea === 'IA-24' ? /plantilla = "([a-z-]+)"/.exec(pedido)?.[1] : undefined;
       const grabada = forzada ? undefined : tarea === 'IA-14' && /Tipo de pedido: tipo = "crear"/.test(pedido) ? leerSalidaSimulada(tarea, PATRON_CREADO).datos
         : plantilla && plantilla !== 'libre' ? leerSalidaSimulada(tarea, `X-IA-24-video-corto-${plantilla}.json`).datos : leerSalidaSimulada(tarea).datos;
-      const texto = forzada ?? JSON.stringify(tarea === 'IA-10' ? traduccionSimulada(grabada, pedido, sistema) : tarea === 'IA-20' ? chatbotSimulado(grabada, pedido) : ajustarAlPedido(grabada, pedido));
+      const texto = forzada ?? JSON.stringify(tarea === 'IA-10' ? traduccionSimulada(grabada, pedido, sistema) : tarea === 'IA-20' ? chatbotSimulado(grabada, pedido) : tarea === 'IA-25' ? personajesSimulados(grabada, pedido) : ajustarAlPedido(grabada, pedido));
       return { texto, modelo: 'simulado-loto', consumo: SIN_CONSUMO };
     },
   };

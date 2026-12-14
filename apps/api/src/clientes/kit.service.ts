@@ -4,6 +4,7 @@ import { type DireccionArte, direccionDesdeKit, erroresDireccion, normalizarDire
 import { type Paleta, revisarPaleta, revisarPersonaje } from '@aptio/schema/marca';
 import { createHash, randomUUID } from 'node:crypto';
 import { sanearSvg } from '@aptio/almacen';
+import { type DisenoPersonaje, disenoDe, erroresDiseno, svgPersonajeDiseno, TAREA_PERSONAJE } from '@aptio/schema/personaje-ia';
 import { personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
@@ -78,14 +79,34 @@ export class KitService {
    */
   async guardarPersonaje(u: UsuarioSesion, clienteId: string, dto: PersonajeEntradaDto): Promise<KitDto> {
     const organizacionId = await this.cliente(u, clienteId);
-    if (Boolean(dto.recursoId) === Boolean(dto.baseId)) {
-      throw new UnprocessableEntityException({ codigo: 'PERSONAJE_NO_VALIDO', mensaje: 'Indica el SVG subido o un personaje base, uno de los dos' });
+    if ([dto.recursoId, dto.baseId, dto.diseno].filter(Boolean).length !== 1) {
+      throw new UnprocessableEntityException({ codigo: 'PERSONAJE_NO_VALIDO', mensaje: 'Indica el SVG subido, un personaje base o un personaje armado con piezas, uno de los tres' });
+    }
+    // HU-1827 · El diseño con piezas: las mismas reglas que valida la IA; el pedido de IA-25, si viene, es de este cliente.
+    let diseno: DisenoPersonaje | undefined;
+    let generadoConIa = false;
+    if (dto.diseno) {
+      const errores = erroresDiseno(dto.diseno as unknown as DisenoPersonaje);
+      if (errores.length) throw new UnprocessableEntityException({ codigo: 'DISENO_NO_VALIDO', mensaje: errores[0], detalles: errores.map((mensaje) => ({ mensaje })) });
+      diseno = disenoDe(dto.diseno as unknown as DisenoPersonaje);
+      if (dto.trabajoId) {
+        const t = await this.bd.trabajoIA.findFirst({
+          where: { id: dto.trabajoId, organizacionId, tarea: TAREA_PERSONAJE, AND: [{ resultado: { path: ['tipo'], equals: 'personaje' } }, { resultado: { path: ['clienteId'], equals: clienteId } }] },
+          select: { id: true },
+        });
+        if (!t) throw new UnprocessableEntityException({ codigo: 'PERSONAJE_NO_VALIDO', mensaje: 'El pedido de personajes no es de este cliente' });
+        generadoConIa = true;
+      }
     }
     const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true } });
     if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de subir el personaje' });
     if (actual.version !== dto.version) throw this.conflicto(actual.version);
     const base = dto.baseId ? personajeBase(dto.baseId) : undefined;
-    const recursoId = base ? await this.recursoBase(u, organizacionId, clienteId, base.id) : dto.recursoId!;
+    const recursoId = base
+      ? await this.recursoPersonaje(u, organizacionId, clienteId, svgPersonajeBase(base.id)!, `${base.id}.svg`, { personajeBase: base.id })
+      : diseno
+        ? await this.recursoPersonaje(u, organizacionId, clienteId, svgPersonajeDiseno(diseno), 'personaje-ia.svg', { personajeDiseno: diseno as unknown as Prisma.InputJsonValue, ...(generadoConIa ? { generadoConIa: true, trabajoIAId: dto.trabajoId! } : {}) })
+        : dto.recursoId!;
     const recurso = await this.bd.recurso.findFirst({ where: { id: recursoId, organizacionId, clienteId } });
     const svg = (recurso?.metadatos as { svg?: { ids: string[]; viewBox: string | null; eliminados: string[] } } | null)?.svg;
     if (!recurso || recurso.tipo !== 'SVG' || !svg) {
@@ -101,8 +122,9 @@ export class KitService {
     }
     const personaje: Omit<PersonajeDto, 'url'> = {
       recursoId: recurso.id,
-      nombre: dto.nombre.trim() || base?.nombre || 'Personaje',
+      nombre: dto.nombre.trim() || base?.nombre || diseno?.nombre || 'Personaje',
       ...(base ? { baseId: base.id } : {}),
+      ...(diseno ? { diseno: diseno as unknown as NonNullable<PersonajeDto['diseno']>, ...(generadoConIa ? { generadoConIa: true } : {}) } : {}),
       bocasDisponibles: revision.bocasDisponibles,
       bocasFaltantes: revision.bocasFaltantes,
       reemplazos: revision.reemplazos as Record<string, string>,
@@ -120,7 +142,7 @@ export class KitService {
     await this.bd.auditoria.create({
       data: {
         organizacionId, usuarioId: u.id, accion: 'PERSONAJE_GUARDADO', entidad: 'KitMarca', entidadId: kit.id,
-        datos: { clienteId, recursoId: recurso.id, bocasFaltantes: revision.bocasFaltantes, eliminadosAlSanear: svg.eliminados, ...(base ? { baseId: base.id } : {}) },
+        datos: { clienteId, recursoId: recurso.id, bocasFaltantes: revision.bocasFaltantes, eliminadosAlSanear: svg.eliminados, ...(base ? { baseId: base.id } : {}), ...(diseno ? { diseno: true, generadoConIa, ...(dto.trabajoId ? { trabajoId: dto.trabajoId } : {}) } : {}) },
       },
     });
     return this.aDto(kit);
@@ -169,17 +191,21 @@ export class KitService {
     return organizacionId;
   }
 
-  /** HU-1826 · Copia saneada del personaje base como recurso del cliente (el mismo camino que un SVG subido). */
-  private async recursoBase(u: UsuarioSesion, organizacionId: string, clienteId: string, baseId: string): Promise<string> {
-    const saneado = sanearSvg(svgPersonajeBase(baseId)!);
+  /**
+   * HU-1826 · Copia saneada del personaje base como recurso del cliente (el mismo camino que un SVG subido). HU-1827:
+   * también el armado con piezas. El dibujo son piezas propias de Aptio (BIBLIOTECA); si las eligió la IA, los
+   * metadatos lo marcan (`generadoConIa`, `trabajoIAId`) para la trazabilidad.
+   */
+  private async recursoPersonaje(u: UsuarioSesion, organizacionId: string, clienteId: string, svgOriginal: string, nombre: string, extra: Record<string, Prisma.InputJsonValue>): Promise<string> {
+    const saneado = sanearSvg(svgOriginal);
     const id = randomUUID();
     const claveS3 = `org/${organizacionId}/${clienteId}/${id}`;
     await this.almacenes.almacen.subir(claveS3, saneado.svg, 'image/svg+xml');
     const r = await this.bd.recurso.create({
       data: {
         id, organizacionId, clienteId, tipo: 'SVG', origen: 'BIBLIOTECA', claveS3, mime: 'image/svg+xml',
-        bytes: BigInt(Buffer.byteLength(saneado.svg)), hash: createHash('sha256').update(saneado.svg).digest('hex'), nombre: `${baseId}.svg`,
-        metadatos: { svg: { eliminados: saneado.eliminados, ids: saneado.ids, viewBox: saneado.viewBox }, personajeBase: baseId },
+        bytes: BigInt(Buffer.byteLength(saneado.svg)), hash: createHash('sha256').update(saneado.svg).digest('hex'), nombre,
+        metadatos: { svg: { eliminados: saneado.eliminados, ids: saneado.ids, viewBox: saneado.viewBox }, ...extra },
       },
     });
     await this.bd.auditoria.create({

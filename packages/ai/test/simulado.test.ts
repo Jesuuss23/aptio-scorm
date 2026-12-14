@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { leerSalidaSimulada, tareasSimuladas, validarSalida } from '../src/index.js';
 
 describe('modo simulado con el caso LOTO', () => {
-  it('responde las 24 tareas de IA más voz y boca', () => {
+  it('responde las 25 tareas de IA más voz y boca', () => {
     const tareas = tareasSimuladas();
-    expect(tareas.filter((t) => t.startsWith('IA-'))).toHaveLength(24);
-    expect(tareas).toEqual(expect.arrayContaining(['IA-01', 'IA-19', 'IA-20', 'IA-21', 'IA-22', 'IA-23', 'IA-24', 'VOZ', 'BOCA']));
+    expect(tareas.filter((t) => t.startsWith('IA-'))).toHaveLength(25);
+    expect(tareas).toEqual(expect.arrayContaining(['IA-01', 'IA-19', 'IA-20', 'IA-21', 'IA-22', 'IA-23', 'IA-24', 'IA-25', 'VOZ', 'BOCA']));
   });
 
   it('cada salida grabada valida contra su esquema', () => {
