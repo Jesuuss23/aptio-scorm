@@ -9,16 +9,19 @@ import { TAREA_VIDEO_CORTO, TIPO_VIDEO_CORTO } from '@aptio/schema/video-corto';
 import type { ProveedorTexto } from '@aptio/ai';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { crearVideoCorto, duracionPedida } from '../src/video-corto.js';
+import { crearVideoCorto, duracionPedida, plantillaPedida } from '../src/video-corto.js';
 import { AI, baseLista, comoReal, escenario } from './apoyo-generacion.js';
 
 const loto = () => JSON.parse(readFileSync(`${AI}/casos/loto/curso-esperado-es.json`, 'utf8')) as CursoDoc;
 const grabada = JSON.parse(readFileSync(`${AI}/casos/loto/salidas/X-IA-24-video-corto.json`, 'utf8'));
 const redis = { publish: async () => 1 } as unknown as Redis;
 
-describe('duración pedida', () => {
+describe('duración y plantilla pedidas', () => {
   it('acepta 30, 45, 60 y 90 s; lo demás queda en 45 s', () => {
     expect([30, 45, 60, 90, 50, undefined].map(duracionPedida)).toEqual([30, 45, 60, 90, 45, 45]);
+  });
+  it('HU-1902 · acepta las 6 plantillas; lo demás queda en libre', () => {
+    expect(['mito-realidad', 'caso', 'otra', undefined].map(plantillaPedida)).toEqual(['mito-realidad', 'caso', 'libre', 'libre']);
   });
 });
 
@@ -36,10 +39,10 @@ describe.skipIf(!baseLista && !process.env.CI)('guion de video corto (HU-1901)',
     await e.borrar();
   });
 
-  const pedir = async (proveedor: ProveedorTexto) => {
+  const pedir = async (proveedor: ProveedorTexto, plantilla?: string) => {
     const t = await prisma.trabajoIA.create({ data: { organizacionId: e.ids.orgId, proyectoId, tarea: TAREA_VIDEO_CORTO, tipo: 'TEXTO', proveedor: '-', modelo: '-' } });
     const correr = crearVideoCorto({ bd: prisma, redis, proveedor });
-    const r = correr({ data: { trabajoId: t.id, organizacionId: e.ids.orgId, tarea: TAREA_VIDEO_CORTO, propuesta: { cursoId, tipo: TIPO_VIDEO_CORTO, duracionObjetivoS: 45 } }, queueName: 'ia', updateProgress: async () => undefined });
+    const r = correr({ data: { trabajoId: t.id, organizacionId: e.ids.orgId, tarea: TAREA_VIDEO_CORTO, propuesta: { cursoId, tipo: TIPO_VIDEO_CORTO, duracionObjetivoS: 45, ...(plantilla ? { plantilla } : {}) } }, queueName: 'ia', updateProgress: async () => undefined });
     return { trabajoId: t.id, r };
   };
 
@@ -54,7 +57,7 @@ describe.skipIf(!baseLista && !process.env.CI)('guion de video corto (HU-1901)',
       motivos: { p04: grabada.escenas[0].motivo },
     });
     expect((await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento).toEqual(loto());
-    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v1', intentos: 1 });
+    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v2', intentos: 1 });
     // El prompt lleva solo las pantallas que pueden ir en un video, dentro de <material_cliente>, y lo que queda para ellas.
     const mensaje = proveedor.llamadas[0]!.mensajes[0]!.texto;
     expect(mensaje).toContain('cerca de 40 s');
@@ -72,5 +75,30 @@ describe.skipIf(!baseLista && !process.env.CI)('guion de video corto (HU-1901)',
     expect(proveedor.llamadas).toHaveLength(2);
     expect(proveedor.llamadas[1]!.mensajes.at(-1)!.texto).toContain('La pantalla «p07» no puede ir en el video: tiene una actividad');
     expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', intentos: 2 });
+  });
+
+  it('CP-202 · con la plantilla «Mito o realidad», el prompt lleva sus reglas y el guion la guarda; un rótulo sin «Mito» se reintenta', async () => {
+    const mito = JSON.parse(readFileSync(`${AI}/casos/loto/salidas/X-IA-24-video-corto-mito-realidad.json`, 'utf8'));
+    const mala = structuredClone(mito);
+    mala.escenas[0].rotulo = 'Apagar no basta';
+    const proveedor = comoReal({ [TAREA_VIDEO_CORTO]: [JSON.stringify(mala)] });
+    const { trabajoId, r } = await pedir(proveedor, 'mito-realidad');
+    const p = await prisma.propuesta.findUniqueOrThrow({ where: { id: (await r).propuestaId } });
+    const primero = proveedor.llamadas[0]!.mensajes[0]!.texto;
+    expect(primero).toContain('plantilla = "mito-realidad" (Mito o realidad)');
+    expect(primero).toContain('Cada rótulo empieza con «Mito:» o «Realidad:»');
+    expect(proveedor.llamadas).toHaveLength(2);
+    expect(proveedor.llamadas[1]!.mensajes.at(-1)!.texto).toContain('Mito o realidad: el rótulo de la primera pantalla empieza con «Mito»');
+    expect(p.titulo).toBe('Video corto · Mito o realidad: 5 pantallas, 37 s');
+    expect(p.cambios).toMatchObject({ plantilla: 'mito-realidad', guion: { plantilla: 'mito-realidad', gancho: mito.gancho, escenas: [{ pantallaId: 'p04', rotulo: mito.escenas[0].rotulo }, {}, {}, {}, {}] } });
+    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v2', intentos: 2 });
+  });
+
+  it('sin plantilla el prompt dice «libre» y el guion no la guarda', async () => {
+    const proveedor = comoReal();
+    const { r } = await pedir(proveedor);
+    const p = await prisma.propuesta.findUniqueOrThrow({ where: { id: (await r).propuestaId } });
+    expect(proveedor.llamadas[0]!.mensajes[0]!.texto).toContain('plantilla = "libre" (Libre)');
+    expect((p.cambios as { guion: object }).guion).not.toHaveProperty('plantilla');
   });
 });

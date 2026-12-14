@@ -1,0 +1,28 @@
+{
+  "titulo": "La faja que se movió sola",
+  "gancho": "Una faja se movió sola. Nadie la había bloqueado.",
+  "escenas": [
+    {
+      "pantallaId": "p09",
+      "rotulo": "El caso",
+      "motivo": "El caso de planta que cuenta el curso."
+    },
+    {
+      "pantallaId": "p08",
+      "rotulo": "Por qué pasó: energía residual",
+      "motivo": "Explica la causa del caso."
+    },
+    {
+      "pantallaId": "p14",
+      "rotulo": "Lo que faltó: aislar y bloquear",
+      "motivo": "Los pasos que habrían evitado el incidente."
+    },
+    {
+      "pantallaId": "p19",
+      "rotulo": "La lección: verifica antes de tocar",
+      "motivo": "Lo que el espectador debe recordar."
+    }
+  ],
+  "cierre": "Si no está bloqueada, no está segura.",
+  "resumen": "El incidente de la faja: qué pasó, por qué y qué pasos lo evitan."
+}

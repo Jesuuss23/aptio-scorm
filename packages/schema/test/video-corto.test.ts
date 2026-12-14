@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { type CursoDoc, pantallasDe } from '../src/revision.js';
 import {
-  DURACION_CORTO, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, guionDe, motivoNoElegible, pantallasElegibles, relacionEnNombre,
+  DURACION_CORTO, duracionGuion, erroresGuionCorto, erroresPlantilla, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, REGLAS_PLANTILLA, formatoSegundos, type GuionCorto, guionDe, motivoNoElegible, pantallasElegibles, relacionEnNombre,
   type SalidaVideoCorto, TARJETA_S,
 } from '../src/video-corto.js';
 
@@ -62,5 +62,56 @@ describe('IA-24 · guion de video corto (HU-1901)', () => {
     expect(formatoSegundos(75)).toBe('1:15 min');
     expect(relacionEnNombre('9:16')).toBe('9x16');
     expect(guionDe({ ...salida(), gancho: '  ¿Apagaste?  ', escenas: [{ pantallaId: 'p05', rotulo: '  ', motivo: 'm' }] }).escenas).toEqual([{ pantallaId: 'p05', rotulo: null }]);
+  });
+});
+
+// HU-1902 · Plantillas de video corto: cada salida grabada de LOTO valida contra el esquema y pasa las reglas de su
+// plantilla; un guion que no sigue la plantilla se rechaza con un error que nombra la plantilla y lo que falta.
+describe('IA-24 v2 · plantillas de video corto (HU-1902)', () => {
+  const conPlantilla = (p: Exclude<PlantillaCorto, 'libre'>): GuionCorto => guionDe(leer(`../../ai/casos/loto/salidas/X-IA-24-video-corto-${p}.json`), p);
+  const otras = PLANTILLAS.filter((p): p is Exclude<PlantillaCorto, 'libre'> => p !== 'libre');
+
+  it('CP-201 · las 5 salidas grabadas validan contra el esquema y pasan las reglas de su plantilla', () => {
+    const validar = new Ajv2020({ strict: false }).compile(leer('../../ai/esquemas/IA-24.salida.schema.json'));
+    expect(otras).toHaveLength(5);
+    for (const p of otras) {
+      const s = leer(`../../ai/casos/loto/salidas/X-IA-24-video-corto-${p}.json`);
+      const g = conPlantilla(p);
+      const d = duracionGuion(g, doc);
+      expect({ p, valida: validar(s), plantilla: g.plantilla, errores: erroresGuionCorto(g, doc), dentro: d >= DURACION_CORTO.minima && d <= DURACION_CORTO.maxima })
+        .toEqual({ p, valida: true, plantilla: p, errores: [], dentro: true });
+      expect(NOMBRE_PLANTILLA[p]).toBeTruthy();
+      expect(REGLAS_PLANTILLA[p].length).toBeGreaterThan(0);
+    }
+    // Sin plantilla («libre») el guion no la guarda y no tiene reglas extra.
+    expect(guion()).not.toHaveProperty('plantilla');
+    expect(erroresPlantilla(guion(), doc)).toEqual([]);
+  });
+
+  it('CP-201 · un guion que no sigue su plantilla se rechaza con lo que falta', () => {
+    const dato = conPlantilla('dato-impactante');
+    expect(erroresGuionCorto({ ...dato, gancho: 'Muchas energías pueden lastimarte' }, doc)).toEqual(['Dato impactante: el gancho lleva la cifra en números (por ejemplo «6 tipos de energía…»)']);
+
+    const mito = conPlantilla('mito-realidad');
+    const sinRealidad = { ...mito, escenas: mito.escenas.map((e) => ({ ...e, rotulo: 'Mito: algo' })) };
+    expect(erroresPlantilla(sinRealidad, doc)).toEqual(['Mito o realidad: al menos un rótulo empieza con «Realidad»']);
+    const mezcla = { ...mito, escenas: mito.escenas.map((e, i) => (i === 1 ? { ...e, rotulo: 'Otra cosa' } : e)) };
+    expect(erroresPlantilla(mezcla, doc)[0]).toMatch(/cada rótulo empieza con «Mito» o «Realidad» \(no lo hacen «p08»\)/);
+
+    const pasos = conPlantilla('paso-a-paso');
+    const desordenado = { ...pasos, escenas: [pasos.escenas[1]!, pasos.escenas[0]!, ...pasos.escenas.slice(2)] };
+    expect(erroresPlantilla(desordenado, doc)).toEqual(['Paso a paso: las pantallas van en el orden del curso']);
+
+    const pregunta = conPlantilla('pregunta');
+    expect(erroresPlantilla({ ...pregunta, gancho: 'Apagar no basta.', cierre: '¿Y ahora?' }, doc)).toEqual([
+      'Pregunta al espectador: el gancho es una pregunta (termina en «?»)', 'Pregunta al espectador: el cierre responde la pregunta, no termina en «?»',
+    ]);
+
+    const caso = conPlantilla('caso');
+    expect(erroresPlantilla({ ...caso, escenas: caso.escenas.slice(0, 2) }, doc)).toEqual(['Caso: lleva al menos 3 pantallas (qué pasó, por qué y qué aprender)']);
+    expect(erroresPlantilla({ ...caso, escenas: caso.escenas.map((e, i) => (i === 2 ? { ...e, rotulo: null } : e)) }, doc)[0]).toMatch(/^Caso: cada pantalla lleva un rótulo/);
+    // El mismo guion sin plantilla vale: las reglas solo se aplican con la plantilla elegida.
+    const { plantilla: _p, ...libre } = { ...pregunta, gancho: 'Apagar no basta.' };
+    expect(erroresPlantilla(libre, doc)).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ const correo = (n: string) => `${n}-${sufijo}@prueba.test`;
 const leer = (ruta: string) => JSON.parse(readFileSync(new URL(`../../../packages/ai/casos/loto/${ruta}`, import.meta.url), 'utf8'));
 const loto = () => leer('curso-esperado-es.json');
 const SALIDA = leer('salidas/X-IA-24-video-corto.json');
+const MITO = leer('salidas/X-IA-24-video-corto-mito-realidad.json');
 const GUION = { titulo: SALIDA.titulo, gancho: SALIDA.gancho, cierre: SALIDA.cierre, escenas: SALIDA.escenas.map((e: { pantallaId: string; rotulo: string | null }) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo })) };
 
 describe.skipIf(!hayBase && !process.env.CI)('videos cortos para redes (HU-1901)', () => {
@@ -83,12 +84,12 @@ describe.skipIf(!hayBase && !process.env.CI)('videos cortos para redes (HU-1901)
     const ruta = `/cursos/${cursoId}/propuestas`;
     const r = await como('productor').post(ruta, { tipo: 'video-corto', duracionObjetivoS: 60 });
     expect(r.status).toBe(202);
-    expect(encolados).toEqual([{ cola: 'ia', datos: { trabajoId: r.body.id, organizacionId: orgId, tarea: 'IA-24', propuesta: { cursoId, tipo: 'video-corto', duracionObjetivoS: 60 } } }]);
+    expect(encolados).toEqual([{ cola: 'ia', datos: { trabajoId: r.body.id, organizacionId: orgId, tarea: 'IA-24', propuesta: { cursoId, tipo: 'video-corto', duracionObjetivoS: 60, plantilla: 'libre' } } }]);
     expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: r.body.id } })).toMatchObject({ estado: 'EN_COLA', tarea: 'IA-24' });
     encolados.splice(0);
     // Sin duración, 45 s; una duración que no se ofrece, 422.
     expect((await como('productor').post(ruta, { tipo: 'video-corto' })).status).toBe(202);
-    expect(encolados[0]!.datos.propuesta).toEqual({ cursoId, tipo: 'video-corto', duracionObjetivoS: 45 });
+    expect(encolados[0]!.datos.propuesta).toEqual({ cursoId, tipo: 'video-corto', duracionObjetivoS: 45, plantilla: 'libre' });
     encolados.splice(0);
     expect((await como('productor').post(ruta, { tipo: 'video-corto', duracionObjetivoS: 50 })).status).toBe(422);
     expect((await como('revisor').post(ruta, { tipo: 'video-corto' })).status).toBe(403);
@@ -138,5 +139,35 @@ describe.skipIf(!hayBase && !process.env.CI)('videos cortos para redes (HU-1901)
     expect((await como('productor').post(`/cursos/${cursoId}/validar`, { formato: 'VIDEO_CORTO' })).body).toMatchObject({ codigo: 'FORMATO_NO_DISPONIBLE' });
     expect((await como('revisor').post(ruta, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: GUION } })).status).toBe(403);
     expect(encolados).toHaveLength(0);
+  });
+
+  it('CP-203 · HU-1902 · pedir con una plantilla la encola; la propuesta la devuelve; al exportar se comprueban sus reglas', async () => {
+    const ruta = `/cursos/${cursoId}/propuestas`;
+    const r = await como('productor').post(ruta, { tipo: 'video-corto', duracionObjetivoS: 30, plantilla: 'mito-realidad' });
+    expect(r.status).toBe(202);
+    expect(encolados[0]!.datos.propuesta).toEqual({ cursoId, tipo: 'video-corto', duracionObjetivoS: 30, plantilla: 'mito-realidad' });
+    encolados.splice(0);
+    expect((await como('productor').post(ruta, { tipo: 'video-corto', plantilla: 'noticia' })).status).toBe(422);
+    // Lo que guarda el worker con la plantilla: la lista la devuelve en `videoCorto.plantilla` y en el guion.
+    const guion = { plantilla: 'mito-realidad', titulo: MITO.titulo, gancho: MITO.gancho, cierre: MITO.cierre, escenas: MITO.escenas.map((e: { pantallaId: string; rotulo: string | null }) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo })) };
+    const c = await curso();
+    const p = await prisma.propuesta.create({ data: { cursoId, pantallaId: null, tipo: 'video-corto', titulo: 'Video corto · Mito o realidad: 5 pantallas, 37 s', descripcion: MITO.resumen, cambios: { duracionObjetivoS: 30, plantilla: 'mito-realidad', guion, motivos: {}, duracionS: 37.09, huella: null }, versionBase: c.version } });
+    const lista = await como('productor').get(`${ruta}?estado=PENDIENTE`);
+    expect(lista.body.find((x: { id: string }) => x.id === p.id)).toMatchObject({ videoCorto: { plantilla: 'mito-realidad', guion } });
+    // Al exportar: el guion con su plantilla se guarda; si ya no la sigue, 422 GUION_NO_VALIDO con la regla.
+    const exp = `/cursos/${cursoId}/exportaciones`;
+    const ok = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '1:1', guion } });
+    expect(ok.status).toBe(202);
+    expect((await prisma.exportacion.findUniqueOrThrow({ where: { id: ok.body.id } })).opciones).toMatchObject({ relacion: '1:1', guion: { plantilla: 'mito-realidad' } });
+    encolados.splice(0);
+    const sinMito = { ...guion, escenas: guion.escenas.map((e: { pantallaId: string; rotulo: string | null }, i: number) => (i === 0 ? { ...e, rotulo: 'Apagar no basta' } : e)) };
+    const mal = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '1:1', guion: sinMito } });
+    expect({ status: mal.status, codigo: mal.body.codigo, mensaje: mal.body.mensaje }).toEqual({ status: 422, codigo: 'GUION_NO_VALIDO', mensaje: 'Mito o realidad: el rótulo de la primera pantalla empieza con «Mito»' });
+    // Sin la plantilla, el mismo guion vale («libre»); una plantilla que no existe, 422.
+    expect((await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '1:1', guion: { ...sinMito, plantilla: 'libre' } } })).status).toBe(202);
+    expect((await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '1:1', guion: { ...guion, plantilla: 'noticia' } } })).status).toBe(422);
+    const ultima = await prisma.exportacion.findFirstOrThrow({ where: { cursoId, formato: 'VIDEO_CORTO' }, orderBy: { creadoEn: 'desc' } });
+    expect((ultima.opciones as { guion: object }).guion).not.toHaveProperty('plantilla');
+    encolados.splice(0);
   });
 });

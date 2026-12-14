@@ -3,22 +3,26 @@
 // cliente y va neutralizado dentro de <material_cliente>), la IA arma el gancho, las pantallas en el orden del video con
 // un rótulo cada una y el cierre. Se valida con Ajv y con `erroresGuionCorto` (3 intentos en total) y se guarda como
 // `Propuesta` de tipo `video-corto` del curso. El curso no cambia: el guion se ajusta y se exporta en Entrega.
+// HU-1902 · Con una plantilla (IA-24 v2), el prompt lleva sus reglas y `erroresPlantilla` las comprueba.
 import { neutralizar, type ProveedorTexto } from '@aptio/ai';
 import { type EventoTrabajo, publicarEvento } from '@aptio/colas';
 import type { Prisma, PrismaClient } from '@aptio/db';
 import { type CursoDoc } from '@aptio/schema/revision';
 import {
-  type CambiosVideoCorto, DURACION_CORTO, DURACIONES_OBJETIVO, duracionEscena, duracionGuion, erroresGuionCorto, formatoSegundos, guionDe, pantallasElegibles,
+  type CambiosVideoCorto, DURACION_CORTO, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, REGLAS_PLANTILLA, DURACIONES_OBJETIVO, duracionEscena, duracionGuion, erroresGuionCorto, formatoSegundos, guionDe, pantallasElegibles,
   type SalidaVideoCorto, TAREA_VIDEO_CORTO, TARJETA_S, TIPO_VIDEO_CORTO,
 } from '@aptio/schema/video-corto';
 import type { Redis } from 'ioredis';
 import { tareaRegistrada } from './ia.js';
 import type { TrabajoEnCola } from './procesar.js';
 
-export const VERSION_PROMPT = 'v1';
+export const VERSION_PROMPT = 'v2';
 
 /** La duración pedida, si es una de las que se ofrecen; si no, 45 s. */
 export const duracionPedida = (s: number | undefined): number => ((DURACIONES_OBJETIVO as readonly number[]).includes(s ?? 0) ? s! : DURACION_CORTO.porDefecto);
+
+/** HU-1902 · La plantilla pedida, si existe; si no, «libre». */
+export const plantillaPedida = (p: string | undefined): PlantillaCorto => ((PLANTILLAS as readonly string[]).includes(p ?? '') ? p as PlantillaCorto : 'libre');
 
 /** Lo que la IA lee de cada pantalla: `id · duración · título · narración`, con el texto del cliente neutralizado. */
 export function lineasPantallas(doc: CursoDoc): string {
@@ -39,6 +43,7 @@ export function crearVideoCorto({ bd, redis, proveedor }: { bd: PrismaClient; re
       const lineas = lineasPantallas(doc);
       if (pantallasElegibles(doc).length < 2) throw new Error('El curso no tiene al menos 2 pantallas con voz y sin actividades: genera la narración primero');
       const objetivo = duracionPedida(pedido.duracionObjetivoS);
+      const plantilla = plantillaPedida(pedido.plantilla);
       await emitir('EN_CURSO', 10);
       const r = await tareaRegistrada<SalidaVideoCorto>(
         bd, { organizacionId, proyectoId: curso.proyectoId, trabajoId }, proveedor, TAREA_VIDEO_CORTO,
@@ -48,18 +53,19 @@ export function crearVideoCorto({ bd, redis, proveedor }: { bd: PrismaClient; re
           duracionObjetivoS: objetivo,
           segundosPantallas: Math.round(objetivo - TARJETA_S.gancho - TARJETA_S.cierre),
           pantallas: lineas,
+          plantilla, nombrePlantilla: NOMBRE_PLANTILLA[plantilla], reglasPlantilla: REGLAS_PLANTILLA[plantilla].map((r) => `  - ${r}`).join('\n'),
         },
-        { version: VERSION_PROMPT, validarExtra: (d) => erroresGuionCorto(guionDe(d as SalidaVideoCorto), doc) },
+        { version: VERSION_PROMPT, validarExtra: (d) => erroresGuionCorto(guionDe(d as SalidaVideoCorto, plantilla), doc) },
       );
       await emitir('EN_CURSO', 90);
       const d = r.datos;
-      const guion = guionDe(d);
+      const guion = guionDe(d, plantilla);
       const duracionS = duracionGuion(guion, doc);
-      const cambios: CambiosVideoCorto = { duracionObjetivoS: objetivo, guion, motivos: Object.fromEntries(d.escenas.map((e) => [e.pantallaId, e.motivo])), duracionS, huella: null };
+      const cambios: CambiosVideoCorto = { duracionObjetivoS: objetivo, plantilla, guion, motivos: Object.fromEntries(d.escenas.map((e) => [e.pantallaId, e.motivo])), duracionS, huella: null };
       const p = await bd.propuesta.create({
         data: {
           cursoId: curso.id, pantallaId: null, tipo: TIPO_VIDEO_CORTO,
-          titulo: `Video corto: ${guion.escenas.length} pantallas, ${formatoSegundos(duracionS)}`,
+          titulo: `Video corto${plantilla === 'libre' ? '' : ` · ${NOMBRE_PLANTILLA[plantilla]}`}: ${guion.escenas.length} pantallas, ${formatoSegundos(duracionS)}`,
           descripcion: d.resumen,
           cambios: cambios as unknown as Prisma.InputJsonValue, versionBase: curso.version, trabajoIAId: trabajoId,
         },

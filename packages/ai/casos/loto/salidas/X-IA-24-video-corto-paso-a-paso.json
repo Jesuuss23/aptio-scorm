@@ -1,0 +1,38 @@
+{
+  "titulo": "Bloquear un equipo en 6 pasos",
+  "gancho": "Bloquear un equipo en 6 pasos, sin saltarte ninguno.",
+  "escenas": [
+    {
+      "pantallaId": "p12",
+      "rotulo": "Los 6 pasos",
+      "motivo": "Presenta el procedimiento completo."
+    },
+    {
+      "pantallaId": "p13",
+      "rotulo": "Pasos 1 a 3: preparar, avisar, apagar",
+      "motivo": "Los tres primeros pasos."
+    },
+    {
+      "pantallaId": "p14",
+      "rotulo": "Pasos 4 a 6: aislar, bloquear, verificar",
+      "motivo": "Los tres últimos pasos."
+    },
+    {
+      "pantallaId": "p16",
+      "rotulo": "En el paso 5: tu candado, tu llave",
+      "motivo": "El detalle del bloqueo que protege a cada uno."
+    },
+    {
+      "pantallaId": "p19",
+      "rotulo": "No te saltes el paso 6",
+      "motivo": "El paso que más se omite."
+    },
+    {
+      "pantallaId": "p24",
+      "rotulo": "Al terminar: retira solo tu candado",
+      "motivo": "Cierra el procedimiento con el retiro seguro."
+    }
+  ],
+  "cierre": "6 pasos, en orden, cada vez.",
+  "resumen": "El procedimiento de bloqueo en orden, con el paso 6 como advertencia y el retiro como cierre."
+}

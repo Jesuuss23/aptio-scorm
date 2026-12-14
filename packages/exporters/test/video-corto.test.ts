@@ -1,8 +1,10 @@
 // HU-1901 · El plan del video corto (sin navegador ni ffmpeg): la tarjeta del gancho, las pantallas del guion en su
 // orden con su voz, su rótulo y sus subtítulos para dibujar, y la tarjeta del cierre; los tamaños de cada formato.
+import { readFileSync } from 'node:fs';
 import type { CursoReproductor } from '@aptio/player';
+import { guionDe, NOMBRE_PLANTILLA, PLANTILLAS } from '@aptio/schema/video-corto';
 import { describe, expect, it } from 'vitest';
-import { FORMATOS_CORTO, pesoEstimadoCorto, planVideoCorto } from '../src/video-corto.ts';
+import { FORMATOS_CORTO, pesoEstimadoCorto, piePlantilla, planVideoCorto } from '../src/video-corto.ts';
 import { CAPTURA_JS, paginaCaptura } from '../src/video.ts';
 import { cursoLoto } from './loto.ts';
 
@@ -41,5 +43,25 @@ describe('video corto para redes (HU-1901)', () => {
     // Los textos llegan como argumentos y se ponen con textContent: la página y el guion de captura no llevan contenido.
     expect(CAPTURA_JS).toContain('window.tarjeta = function (texto, pie)');
     expect(CAPTURA_JS).not.toContain('innerHTML');
+  });
+
+  it('HU-1902 · el gancho nombra la plantilla en su pie; el cierre y «libre», solo el título', () => {
+    const curso = cursoLoto();
+    const plan = planVideoCorto({ curso, idioma: 'es', rutas: rutasDe(curso), subtitulos: {} }, { ...GUION, plantilla: 'pregunta' });
+    expect(plan.segmentos[0]!.tarjeta).toEqual({ tipo: 'gancho', texto: '¿Apagaste la máquina?', pie: 'Pregunta al espectador · Bloqueo y etiquetado' });
+    expect(plan.segmentos.at(-1)!.tarjeta!.pie).toBe('Bloqueo y etiquetado');
+    expect(piePlantilla({ ...GUION, plantilla: 'libre' }, 'Bloqueo')).toBe('Bloqueo');
+    expect(piePlantilla({ ...GUION, plantilla: 'caso' }, '')).toBe('Caso');
+  });
+
+  it('CP-205 · cada plantilla arma con LOTO un video de 30 a 90 s con todas sus voces y el nombre de la plantilla en el gancho', () => {
+    const curso = cursoLoto();
+    for (const p of PLANTILLAS.filter((x) => x !== 'libre')) {
+      const salida = JSON.parse(readFileSync(new URL(`../../ai/casos/loto/salidas/X-IA-24-video-corto-${p}.json`, import.meta.url), 'utf8'));
+      const guion = guionDe(salida, p);
+      const plan = planVideoCorto({ curso, idioma: 'es', rutas: rutasDe(curso), subtitulos: {} }, guion);
+      expect({ p, segmentos: plan.segmentos.length, advertencias: plan.advertencias, enRango: plan.duracionS >= 30 && plan.duracionS <= 90, pie: plan.segmentos[0]!.tarjeta!.pie })
+        .toEqual({ p, segmentos: guion.escenas.length + 2, advertencias: [], enRango: true, pie: `${NOMBRE_PLANTILLA[p]} · Bloqueo y etiquetado` });
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
-import { DURACIONES_OBJETIVO } from '@aptio/schema/video-corto';
+import { DURACIONES_OBJETIVO, PLANTILLAS } from '@aptio/schema/video-corto';
 import { GuionCortoDto } from '../exportaciones/exportacion.dto.js';
 
 const recortar = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -19,6 +19,7 @@ export class PropuestaSolicitudDto {
   @ApiPropertyOptional({ enum: MODOS_PATRON_DTO, description: 'HU-1104 · Con `tipo: patron`: recomendar uno del catálogo o crear un personalizado' }) @IsOptional() @IsIn(MODOS_PATRON_DTO) modo?: string;
   @ApiPropertyOptional({ maxLength: 300, description: 'HU-1104 · Con `modo: crear`: cómo debe ser el patrón (obligatoria)' }) @IsOptional() @Transform(recortar) @IsString() @MaxLength(300) descripcion?: string;
   @ApiPropertyOptional({ enum: DURACIONES_OBJETIVO, default: 45, description: 'HU-1901 · Con `tipo: video-corto`: cuánto debe durar el video, en segundos' }) @IsOptional() @IsIn(DURACIONES_OBJETIVO) duracionObjetivoS?: number;
+  @ApiPropertyOptional({ enum: PLANTILLAS, default: 'libre', description: 'HU-1902 · Con `tipo: video-corto`: la estructura que sigue el guion (dato impactante, mito o realidad, paso a paso, pregunta al espectador o caso); libre: la elige la IA' }) @IsOptional() @IsIn(PLANTILLAS) plantilla?: string;
 }
 
 export class FiltroPropuestasDto {
@@ -125,6 +126,7 @@ export class GestosPropuestosDto {
 /** HU-1901 · El guion de video corto propuesto (salida de IA-24 ya validada) y lo que dura. */
 export class VideoCortoPropuestoDto {
   @ApiProperty() duracionObjetivoS: number;
+  @ApiProperty({ enum: PLANTILLAS, description: 'HU-1902 · La plantilla con que se pidió' }) plantilla: string;
   @ApiProperty({ description: 'Lo que dura el guion propuesto: las dos tarjetas más cada pantalla' }) duracionS: number;
   @ApiProperty({ type: GuionCortoDto }) guion: GuionCortoDto;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' }, description: 'Por pantalla: por qué la eligió la IA' }) motivos: Record<string, string>;

@@ -1,5 +1,5 @@
 // Cliente de la API (docs/api/openapi.yaml). Mismo origen: la cookie httpOnly `sesion` viaja sola.
-import type { GuionCorto, Relacion } from '@aptio/schema/video-corto';
+import type { GuionCorto, PlantillaCorto, Relacion } from '@aptio/schema/video-corto';
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
@@ -452,7 +452,7 @@ export interface Propuesta {
   /** HU-1825 · La línea de gestos propuesta por IA-23 (tipo `gestos`, de una pantalla con personaje). */
   gestos?: GestosPropuestos;
   /** HU-1901 · El guion del video corto propuesto por IA-24 (tipo `video-corto`, del curso entero; no se aplica). */
-  videoCorto?: { duracionObjetivoS: number; duracionS: number; guion: GuionCorto; motivos: Record<string, string> };
+  videoCorto?: { duracionObjetivoS: number; plantilla?: PlantillaCorto; duracionS: number; guion: GuionCorto; motivos: Record<string, string> };
   versionBase: number;
   estado: 'PENDIENTE' | 'APLICADA' | 'DESCARTADA' | 'VENCIDA';
   costoUsd: number;
@@ -1370,7 +1370,7 @@ export const api = {
   /** HU-1819 · «✦ Animar con intención»: encola IA-22 sobre la pantalla (necesita voz en español). */
   /** HU-1825 · «✦ Gestos según la narración»: encola IA-23 sobre la pantalla (necesita personaje y voz en español). */
   /** HU-1901 · «✦ Proponer guion» del video corto para redes: encola IA-24 con la duración pedida. */
-  pedirVideoCorto: (cursoId: string, duracionObjetivoS: number) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'video-corto', duracionObjetivoS })),
+  pedirVideoCorto: (cursoId: string, duracionObjetivoS: number, plantilla: PlantillaCorto = 'libre') => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'video-corto', duracionObjetivoS, plantilla })),
   pedirGestos: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'gestos', pantallaId })),
   pedirAnimacion: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'animacion', pantallaId })),
   pedirPausas: (cursoId: string, pantallaId: string) => pedir<{ id: string; estado: EstadoTrabajo }>(`/cursos/${cursoId}/propuestas`, json({ tipo: 'pausas-video', pantallaId })),

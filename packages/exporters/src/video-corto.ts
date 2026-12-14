@@ -4,7 +4,7 @@
 // página de captura que el video narrado (HU-1828), en una ventana del formato pedido: 9:16, 1:1 o 16:9.
 import { aplanar, duracionDe, leerVtt } from '@aptio/player';
 import type { GuionCorto, Relacion } from '@aptio/schema/video-corto';
-import { TARJETA_S } from '@aptio/schema/video-corto';
+import { NOMBRE_PLANTILLA, TARJETA_S } from '@aptio/schema/video-corto';
 import { aCuadros, type DatosVideo, type FraseVideo, type PlanVideo, type SegmentoVideo, TASA_ESTIMADA_BPS, VIDEO } from './video.ts';
 
 /** El tamaño del video y la ventana donde se dibuja el reproductor (el celular primero: 9:16 usa la vista de teléfono). */
@@ -15,6 +15,10 @@ export const FORMATOS_CORTO: Record<Relacion, { video: { ancho: number; alto: nu
 };
 
 const textoDe = (t: Partial<Record<string, string>> | undefined, idioma: string): string => t?.[idioma] ?? Object.values(t ?? {}).find(Boolean) ?? '';
+
+/** HU-1902 · El pie del gancho nombra la plantilla («Mito o realidad · Bloqueo y etiquetado»); sin plantilla, solo el título. */
+export const piePlantilla = (guion: GuionCorto, titulo: string): string =>
+  (guion.plantilla && guion.plantilla !== 'libre' ? [NOMBRE_PLANTILLA[guion.plantilla], titulo].filter(Boolean).join(' · ') : titulo);
 
 /**
  * HU-1901 · El plan del video corto. Una pantalla que no está en el curso es un error (el guion se validó antes con
@@ -31,7 +35,7 @@ export function planVideoCorto(datos: DatosVideo, guion: GuionCorto): PlanVideo 
     segmentos.push({ ...s, numero: segmentos.length + 1, inicioS });
     inicioS = Math.round((inicioS + s.duracionS) * 1000) / 1000;
   };
-  agregar({ pantallaId: '', titulo: 'Gancho', duracionS: aCuadros(TARJETA_S.gancho), audio: null, fundido: true, tarjeta: { tipo: 'gancho', texto: guion.gancho, pie } });
+  agregar({ pantallaId: '', titulo: 'Gancho', duracionS: aCuadros(TARJETA_S.gancho), audio: null, fundido: true, tarjeta: { tipo: 'gancho', texto: guion.gancho, pie: piePlantilla(guion, pie) } });
   for (const e of guion.escenas) {
     const p = porId.get(e.pantallaId);
     if (!p) throw new Error(`El curso ya no tiene la pantalla «${e.pantallaId}»: vuelve a proponer el guion`);

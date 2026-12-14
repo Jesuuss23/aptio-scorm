@@ -87,4 +87,17 @@ describe.skipIf(!hayFfmpeg && !process.env.CI)('video corto para redes (HU-1901)
     expect(await volumen(archivo, 4, 1)).toBeGreaterThan(-30);
     expect(FORMATOS_CORTO[relacion].ventana.ancho / FORMATOS_CORTO[relacion].ventana.alto).toBeCloseTo(TAMANOS[relacion].ancho / TAMANOS[relacion].alto, 5);
   }, 180_000);
+
+  it('CP-205 · con una plantilla («Pregunta al espectador») el video se arma igual y el gancho la nombra', async () => {
+    const guion: GuionCorto = { ...GUION, plantilla: 'pregunta' };
+    const { mp4, plan, advertencias } = await construirVideo(contenido(), { corto: { guion, relacion: '9:16' }, video: { ...TAMANOS['9:16'], fps: 25 } });
+    const archivo = join(carpeta, 'corto-pregunta.mp4');
+    await writeFile(archivo, mp4);
+    expect(advertencias).toEqual([]);
+    expect(plan.segmentos[0]!.tarjeta).toMatchObject({ tipo: 'gancho', pie: expect.stringMatching(/^Pregunta al espectador · /) });
+    const info = await sonda(archivo);
+    expect(info.streams.find((s) => s.codec_type === 'video')).toMatchObject({ codec_name: 'h264', width: 180, height: 320 });
+    expect(Math.abs(Number(info.format.duration) - plan.duracionS)).toBeLessThan(0.15);
+    expect(delKit(await cuadro(archivo, 1.5))).toBeGreaterThan(150);
+  }, 180_000);
 });

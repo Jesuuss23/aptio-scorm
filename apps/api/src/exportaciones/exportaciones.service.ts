@@ -181,7 +181,7 @@ export class ExportacionesService {
     const exp = await this.bd.exportacion.create({
       data: {
         organizacionId: c.organizacionId, cursoId: c.id, versionCurso: c.version, formato, perfilLms, modoIdioma, incluirDiagnostico: sinLms || kit ? false : (dto.incluirDiagnostico ?? true), creadoPorId: u.id,
-        ...(corto && dto.videoCorto ? { opciones: { relacion: dto.videoCorto.relacion, guion: { titulo: dto.videoCorto.guion.titulo.trim(), gancho: dto.videoCorto.guion.gancho.trim(), cierre: dto.videoCorto.guion.cierre.trim(), escenas: dto.videoCorto.guion.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })) } } } : {}),
+        ...(corto && dto.videoCorto ? { opciones: { relacion: dto.videoCorto.relacion, guion: { ...(dto.videoCorto.guion.plantilla && dto.videoCorto.guion.plantilla !== 'libre' ? { plantilla: dto.videoCorto.guion.plantilla } : {}), titulo: dto.videoCorto.guion.titulo.trim(), gancho: dto.videoCorto.guion.gancho.trim(), cierre: dto.videoCorto.guion.cierre.trim(), escenas: dto.videoCorto.guion.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })) } } } : {}),
       },
     });
     await this.colas.encolar('export', { trabajoId: exp.id, organizacionId: c.organizacionId, tarea: TAREA_EXPORTAR });

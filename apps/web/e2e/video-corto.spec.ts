@@ -41,7 +41,7 @@ test('CP-200 · el guion del video corto se propone, se ajusta y se exporta en l
   await seccion.getByRole('group', { name: 'Duración del video corto' }).getByRole('button', { name: '60 s' }).click();
   await seccion.getByRole('button', { name: '✦ Proponer guion' }).click();
   await expect(seccion.getByRole('status').filter({ hasText: 'La IA propuso el guion' })).toBeVisible({ timeout: 10_000 });
-  expect(pedidosIA).toEqual([{ tipo: 'video-corto', duracionObjetivoS: 60 }]);
+  expect(pedidosIA).toEqual([{ tipo: 'video-corto', duracionObjetivoS: 60, plantilla: 'libre' }]);
 
   const guion = seccion.getByRole('group', { name: 'Guion del video corto' });
   await expect(guion.getByLabel('Gancho (el inicio, 2,5 s)')).toHaveValue('¿Apagaste la máquina? Todavía puede lastimarte.');
@@ -90,4 +90,59 @@ test('CP-200 · el guion del video corto se propone, se ajusta y se exporta en l
   const historial = page.getByRole('region', { name: 'Historial de exportaciones' });
   await expect(historial.getByRole('row').nth(1)).toContainText('Video corto · 16:9');
   await expect(historial.getByRole('row').nth(2)).toContainText('Video corto · 9:16');
+});
+
+// HU-1902 · CP-204 · Elegir la plantilla antes de pedir el guion: «Mito o realidad» va en el pedido, el guion llega con
+// sus rótulos de mito y realidad, la regla de la plantilla se comprueba al editar, y la exportación lleva la plantilla.
+test('CP-204 · el guion se pide con la plantilla elegida y sus reglas se comprueban antes de exportar (axe sin violaciones)', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true });
+  const pedidosIA: Record<string, unknown>[] = [];
+  const pedidos: Record<string, unknown>[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith(`/cursos/${CURSO}/propuestas`)) pedidosIA.push(r.postDataJSON() as Record<string, unknown>);
+  });
+  await page.route('**/api/v1/eventos', (r) => r.fulfill({ status: 204, body: '' }));
+  await page.route(`**/api/v1/cursos/${CURSO}/publicaciones`, (r) => r.fulfill({ json: [] }));
+  await page.route(`**/api/v1/cursos/${CURSO}/exportaciones`, (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ json: [] });
+    const pedido = r.request().postDataJSON() as Record<string, unknown> & { videoCorto?: { relacion: string } };
+    pedidos.push(pedido);
+    return r.fulfill({ status: 202, json: { id: '00000000-0000-4000-8000-00000000e401', cursoId: CURSO, formato: pedido.formato, perfilLms: 'generico', modoIdioma: 'unico', versionCurso: 1, estado: 'EN_COLA', bytes: null, informe: null, motivo: null, nombreArchivo: null, descargaUrl: null, creadoEn: new Date().toISOString(), relacion: pedido.videoCorto?.relacion } });
+  });
+
+  await page.goto(`/proyectos/${PROYECTO}/entrega`);
+  const seccion = page.getByRole('region', { name: 'Video corto para redes' });
+  const plantillas = seccion.getByRole('group', { name: 'Plantilla del video corto' });
+  await expect(plantillas.getByRole('button')).toHaveText(['Libre', 'Dato impactante', 'Mito o realidad', 'Paso a paso', 'Pregunta al espectador', 'Caso']);
+  await expect(plantillas.getByRole('button', { name: 'Libre' })).toHaveAttribute('aria-pressed', 'true');
+  await plantillas.getByRole('button', { name: 'Mito o realidad' }).click();
+  await expect(seccion.locator('[data-plantilla]')).toHaveText('Desmiente una creencia común: cada pantalla es un mito o la realidad.');
+  await seccion.getByRole('button', { name: '✦ Proponer guion' }).click();
+  await expect(seccion.getByRole('status').filter({ hasText: 'La IA propuso el guion' })).toBeVisible({ timeout: 10_000 });
+  expect(pedidosIA).toEqual([{ tipo: 'video-corto', duracionObjetivoS: 45, plantilla: 'mito-realidad' }]);
+
+  const guion = seccion.getByRole('group', { name: 'Guion del video corto' });
+  await expect(guion.locator('[data-guion-plantilla]')).toContainText('Plantilla Mito o realidad');
+  await expect(guion.getByLabel('Rótulo de 4. Apagado no es lo mismo que seguro')).toHaveValue('Mito: apagado es seguro');
+  await expect(guion.getByLabel('Rótulo de 8. La energía residual')).toHaveValue('Realidad: queda energía guardada');
+  const duracion = guion.locator('[data-duracion]');
+  await expect(duracion).toContainText('Dura 37 s (pediste 45 s). Listo para exportar.');
+
+  // Un rótulo que no sigue la plantilla: el aviso nombra la regla y no se exporta.
+  await guion.getByLabel('Rótulo de 4. Apagado no es lo mismo que seguro').fill('Apagar no basta');
+  await expect(duracion).toContainText('Mito o realidad: el rótulo de la primera pantalla empieza con «Mito»');
+  await expect(guion.getByRole('button', { name: /Exportar video corto/ })).toBeDisabled();
+  await guion.getByLabel('Rótulo de 4. Apagado no es lo mismo que seguro').fill('Mito: apagar basta');
+  await expect(duracion).toContainText('Listo para exportar.');
+
+  const axe = await new AxeBuilder({ page }).include('section.video-corto').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(axe.violations).toEqual([]);
+
+  const formatos = guion.getByRole('group', { name: 'Formatos del video corto' });
+  for (const f of ['Cuadrado 1:1', 'Horizontal 16:9']) await formatos.getByRole('button', { name: f }).click();
+  await guion.getByRole('button', { name: 'Exportar video corto' }).click();
+  await expect(seccion.getByRole('status').filter({ hasText: 'Video corto pedido en 9:16' })).toBeVisible();
+  expect(pedidos).toHaveLength(1);
+  expect(pedidos[0]).toMatchObject({ formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { plantilla: 'mito-realidad' } } });
+  expect((pedidos[0]!.videoCorto as { guion: { escenas: unknown[] } }).guion.escenas[0]).toEqual({ pantallaId: 'p04', rotulo: 'Mito: apagar basta' });
 });

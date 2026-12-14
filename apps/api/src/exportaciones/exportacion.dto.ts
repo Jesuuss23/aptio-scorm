@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ESTADOS_TRABAJO } from '@aptio/schema/generacion';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
-import { LARGO, RELACIONES } from '@aptio/schema/video-corto';
+import { LARGO, PLANTILLAS, RELACIONES } from '@aptio/schema/video-corto';
 
 export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JSON', 'KIT_GAMIFICACION', 'VIDEO', 'VIDEO_CORTO'] as const;
 
@@ -13,6 +13,7 @@ export class EscenaCortoDto {
 }
 /** HU-1901 · El guion revisado del video corto (el que propone IA-24, con los cambios del equipo). */
 export class GuionCortoDto {
+  @ApiPropertyOptional({ enum: PLANTILLAS, description: 'HU-1902 · La plantilla del guion; al exportar se comprueban sus reglas. Sin ella, libre' }) @IsOptional() @IsIn(PLANTILLAS) plantilla?: (typeof PLANTILLAS)[number];
   @ApiProperty({ maxLength: LARGO.titulo }) @IsString() @MaxLength(LARGO.titulo) titulo: string;
   @ApiProperty({ maxLength: LARGO.gancho, description: 'La frase del inicio, sola en pantalla 2,5 s' }) @IsString() @MaxLength(LARGO.gancho) gancho: string;
   @ApiProperty({ type: [EscenaCortoDto], description: 'De 2 a 8 pantallas del curso, en el orden del video' }) @IsArray() @ArrayMaxSize(8) @ValidateNested({ each: true }) @Type(() => EscenaCortoDto) escenas: EscenaCortoDto[];
