@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@aptio/db';
+import { nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import { avanceDe, type DatosTecnicos, perfilPropuesto } from '@aptio/schema/proyecto';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
@@ -9,7 +10,7 @@ import type { UsuarioSesion } from '../comun/roles.js';
 import type { CursoDto, EntregaProyectoDto, FiltroProyectosDto, ProyectoCambioDto, ProyectoDto, ProyectoEntradaDto } from './proyecto.dto.js';
 
 const NINGUNO = '00000000-0000-0000-0000-000000000000';
-const incluir = { cliente: { select: { nombre: true } }, curso: { select: { documento: true } } } as const;
+const incluir = { cliente: { select: { nombre: true, kit: { select: { nivelCalidad: true } } } }, curso: { select: { documento: true } } } as const;
 type ProyectoCompleto = Prisma.ProyectoGetPayload<{ include: typeof incluir }>;
 
 function aDto(p: ProyectoCompleto, costo: number): ProyectoDto {
@@ -19,6 +20,8 @@ function aDto(p: ProyectoCompleto, costo: number): ProyectoDto {
     idiomas: p.idiomas, modoIdioma: p.modoIdioma, publico: p.publico, tono: p.tono,
     pantallasObjetivo: p.pantallasObjetivo, porcentajeActividades: p.porcentajeActividades,
     datosTecnicos, perfilPropuesto: perfilPropuesto(datosTecnicos), avance: avanceDe(p.curso?.documento ?? null),
+    nivelCalidad: p.nivelCalidad, nivelCalidadEfectivo: nivelEfectivo(p.nivelCalidad, p.cliente.kit?.nivelCalidad),
+    nivelCalidadCliente: nivelEfectivo(null, p.cliente.kit?.nivelCalidad),
     costoIaUsd: costo, creadoEn: p.creadoEn.toISOString(), actualizadoEn: p.actualizadoEn.toISOString(),
   };
 }
@@ -87,6 +90,7 @@ export class ProyectosService {
         publico: dto.publico || null, tono: dto.tono ?? null,
         pantallasObjetivo: dto.pantallasObjetivo ?? null, porcentajeActividades: dto.porcentajeActividades ?? null,
         datosTecnicos: limpiarDatos(dto.datosTecnicos),
+        nivelCalidad: dto.nivelCalidad ?? null,
       },
       include: incluir,
     });
@@ -115,6 +119,7 @@ export class ProyectosService {
         ...(dto.pantallasObjetivo !== undefined ? { pantallasObjetivo: dto.pantallasObjetivo } : {}),
         ...(dto.porcentajeActividades !== undefined ? { porcentajeActividades: dto.porcentajeActividades } : {}),
         ...(dto.datosTecnicos ? { datosTecnicos: limpiarDatos(dto.datosTecnicos) } : {}),
+        ...(dto.nivelCalidad !== undefined ? { nivelCalidad: dto.nivelCalidad } : {}),
       },
       include: incluir,
     });

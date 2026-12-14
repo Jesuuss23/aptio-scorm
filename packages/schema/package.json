@@ -82,6 +82,7 @@
     "./cupones": "./src/cupones.ts",
     "./ingresos": "./src/ingresos.ts",
     "./facturacion-org": "./src/facturacion-org.ts",
-    "./comprobantes": "./src/comprobantes.ts"
+    "./comprobantes": "./src/comprobantes.ts",
+    "./nivel-calidad": "./src/nivel-calidad.ts"
   }
 }

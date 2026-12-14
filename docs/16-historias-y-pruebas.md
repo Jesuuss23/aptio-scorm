@@ -2841,6 +2841,76 @@ Pruebas de lógica: piezas y reglas (`packages/schema/test/personaje-ia.test.ts`
 
 Subtareas sugeridas: IA, Worker, Backend, Frontend, Diseño gráfico (arte definitivo de las piezas, SUP-407).
 
+### HU-2001 · Nivel de calidad elegible (ADR-026)
+
+Como cliente de AulasEducativas, quiero elegir cuánto esfuerzo pone la IA en mis cursos (estándar, alto o máximo) viendo lo que cuesta cada nivel, para decidir yo entre precio y resultado en lugar de que el sistema baje la calidad para ahorrar.
+
+**CP-211 · Catálogo del nivel de calidad**
+
+```gherkin
+Dado el catálogo de niveles
+Entonces el estándar pide el esfuerzo del entorno, 3 intentos y sin segunda pasada, como hasta hoy
+Y alto pide esfuerzo alto y más espacio de salida; máximo, esfuerzo máximo, 5 intentos y la segunda pasada
+Y el nivel del curso manda sobre el del kit, y sin ninguno se usa el estándar; un valor fuera del catálogo se ignora
+Y el costo de texto por SCORM sube con el nivel, desde los USD 3,20 del estándar
+```
+
+**CP-212 · El nivel en una tarea de texto**
+
+```gherkin
+Dado una tarea de IA-01 con el nivel alto
+Cuando se ejecuta
+Entonces el proveedor recibe esfuerzo alto y al menos 32.000 tokens de salida
+Dado el nivel máximo
+Cuando la primera salida valida
+Entonces la IA la revisa con criterios de revisor y se guarda la versión mejorada, que vuelve a validarse
+Y si la revisión no cambia nada se informa «igual»; si no valida ni tras corregirla, queda la primera salida válida («descartada»)
+Y con 5 intentos una salida que falla 4 veces todavía se acepta
+```
+
+**CP-213 · El worker aplica y registra el nivel**
+
+```gherkin
+Dado un cliente con kit en nivel alto y un curso sin nivel propio
+Cuando corre una tarea de texto del curso
+Entonces pide esfuerzo alto y el trabajo de IA queda con nivelCalidad «alto»
+Cuando el curso pide el máximo
+Entonces la tarea hace la segunda pasada y el trabajo queda con nivelCalidad «maximo» y 2 intentos
+Y una tarea sin curso corre en el estándar
+```
+
+**CP-214 · API: nivel del cliente y del curso**
+
+```gherkin
+Dado un cliente sin kit
+Cuando se guarda su nivel de calidad
+Entonces responde 404 SIN_KIT
+Dado el kit del cliente
+Cuando diseño instruccional guarda el nivel alto con la versión leída
+Entonces el kit sube de versión, queda en auditoría y sus cursos sin nivel propio usan el alto
+Y un nivel fuera del catálogo responde 422; una versión vieja, 409; el productor, 403; otra organización, 404
+Cuando el curso pide el máximo y después null
+Entonces usa el máximo y luego vuelve al del cliente
+```
+
+**CP-215 · Elegir el nivel en el kit y en el proyecto**
+
+```gherkin
+Dado el kit de Minera Andina abierto por diseño instruccional
+Entonces ve los 3 niveles con su costo de texto por SCORM, con el estándar elegido
+Cuando elige «Alto» con el teclado y guarda
+Entonces ve «Nivel Alto guardado» y se envía el nivel con la versión del kit
+Cuando abre un proyecto del cliente
+Entonces el curso sigue «El del cliente», hoy Alto
+Cuando elige «Máximo» y guarda, y luego vuelve a «El del cliente»
+Entonces el curso usa el Máximo y después otra vez el Alto
+Y las dos secciones no tienen violaciones de axe (WCAG 2.2 A/AA)
+```
+
+Pruebas de lógica: catálogo (`packages/schema/test/nivel-calidad.test.ts`), tareas de texto (`packages/ai/test/nivel-calidad.test.ts`), el worker con PostgreSQL (`apps/worker/test/ia.test.ts`) y la API con PostgreSQL (`apps/api/test/nivel-calidad.e2e.test.ts`). Flujo: `apps/web/e2e/nivel-calidad.spec.ts`.
+
+Subtareas sugeridas: Esquema, IA, Worker, Backend, Frontend. Calibrar los factores de costo de cada nivel con los primeros cursos reales (SUP-413).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

@@ -4183,6 +4183,56 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/nivel-calidad:
+    put:
+      tags:
+      - Clientes y kits
+      summary: Guardar el nivel de calidad del cliente
+      operationId: put_clientes_clienteId_kit_nivel_calidad
+      description: >-
+        HU-2001 (ADR-026). Guarda el nivel de calidad de la generación (estandar, alto o maximo) que heredan los cursos
+        del cliente que no tienen uno propio. No cambia lo ya generado: aplica a las tareas que se encolen después.
+        Administración, diseño instruccional y diseño gráfico. Usa la versión del kit (409 si cambió); sin kit, 404
+        SIN_KIT; un nivel fuera del catálogo, 422. Queda en auditoría (NIVEL_CALIDAD_GUARDADO).
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - nivel
+              - version
+              properties:
+                nivel:
+                  $ref: '#/components/schemas/NivelCalidad'
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KitMarca'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/extraer:
     post:
       tags:
@@ -13946,6 +13996,8 @@ components:
           description: HU-1808 · Dirección de arte guardada; null si todavía se deriva del estilo.
         direccionSugerida:
           $ref: '#/components/schemas/DireccionArte'
+        nivelCalidad:
+          $ref: '#/components/schemas/NivelCalidad'
         version:
           type: integer
         actualizadoEn:
@@ -14383,6 +14435,18 @@ components:
               type: integer
             total:
               type: integer
+        nivelCalidad:
+          type: string
+          enum:
+          - estandar
+          - alto
+          - maximo
+          nullable: true
+          description: HU-2001 · Nivel propio del curso; null usa el del kit del cliente.
+        nivelCalidadEfectivo:
+          $ref: '#/components/schemas/NivelCalidad'
+        nivelCalidadCliente:
+          $ref: '#/components/schemas/NivelCalidad'
         costoIaUsd:
           type: number
         creadoEn:
@@ -14434,7 +14498,24 @@ components:
           maximum: 100
         datosTecnicos:
           $ref: '#/components/schemas/DatosTecnicos'
+        nivelCalidad:
+          type: string
+          enum:
+          - estandar
+          - alto
+          - maximo
+          nullable: true
+          description: HU-2001 (ADR-026) · Nivel de calidad propio del curso; null vuelve al del kit del cliente.
       description: Solo cliente y nombre son obligatorios.
+    NivelCalidad:
+      type: string
+      enum:
+      - estandar
+      - alto
+      - maximo
+      description: >-
+        HU-2001 (ADR-026) · Nivel de calidad de la generación. estandar conserva el comportamiento anterior; alto pide
+        más esfuerzo al modelo de texto; maximo pide el esfuerzo máximo, más intentos y una segunda pasada de revisión.
     MaterialFuente:
       type: object
       required:

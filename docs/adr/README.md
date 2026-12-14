@@ -14,7 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
-| ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), sin implementar |
+| ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
 | ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), sin implementar |
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
 | ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
@@ -251,7 +251,7 @@
 
 | Aspecto | Estándar (por defecto) | Alto | Máximo |
 | --- | --- | --- | --- |
-| Texto (estructura, guion, pantallas, traducción) | Modelo por defecto, esfuerzo medio, 3 intentos de validación | Esfuerzo alto, 3 intentos | Esfuerzo máximo, 5 intentos y una **segunda pasada**: la IA revisora (IA-21) observa y la tarea rehace lo observado una vez |
+| Texto (estructura, guion, pantallas, traducción) | Modelo por defecto, esfuerzo medio, 3 intentos de validación | Esfuerzo alto, 3 intentos | Esfuerzo máximo, 5 intentos y una **segunda pasada**: la misma IA revisa su salida válida con criterios de revisor (fidelidad al material, alineación, claridad, errores) y entrega la versión mejorada, que se valida otra vez; si no valida, queda la primera |
 | Ilustraciones | 2K, 1 referencia de estilo, 1 propuesta | 2K, 2 a 3 referencias, 2 propuestas por pantalla para elegir | 4K, 3 referencias, 3 propuestas por pantalla |
 | Voz | Eleven v4 con la voz del kit | Igual, con revisión de pronunciación por la IA antes de sintetizar | Igual, y voz diseñada para el cliente si la pide |
 | Avatar hablado | Kling Standard | Kling Pro | Kling Pro con plano medio propio por clip |
@@ -260,6 +260,7 @@
 - **Trazabilidad:** cada `TrabajoIA` y cada recurso generado guardan el nivel con el que se hicieron, para comparar resultado y costo por nivel en Costos y Rentabilidad.
 - **Alternativas:** un único nivel alto para todos (descartado: sube el costo de los clientes que compran por precio, S/ 1.500–1.800); dejar que el equipo cambie modelo y esfuerzo a mano en Conexiones IA (descartado: es por organización y por tarea, no por cliente ni por curso, y no muestra el costo antes de generar).
 - **Consecuencias:** los números de cada nivel son el punto de partida y se calibran con los primeros cursos reales. El nivel `estandar` conserva el comportamiento actual, así que los cursos existentes no cambian.
+- **Implementado (2026-12-14):** HU-2001. Catálogo `@aptio/schema/nivel-calidad`; el kit guarda el nivel del cliente (`PUT /clientes/{id}/kit/nivel-calidad`) y el proyecto, uno propio o null. Las tareas de texto lo aplican (esfuerzo, intentos, espacio de salida y segunda pasada) y cada `TrabajoIA` guarda su nivel. El costo que se muestra por nivel es, por ahora, el del texto; el de imágenes, voz y avatar se suma cuando esas etapas usen el nivel (M2 a M5). Las restricciones por plan quedan para cuando el área comercial defina qué plan incluye cada nivel (SUP-413).
 
 ## ADR-025 · Proveedores de IA para imágenes, voz y audio a través de fal.ai
 

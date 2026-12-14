@@ -23,14 +23,14 @@ export function proveedorAnthropic(o: OpcionesAnthropic = {}): ProveedorTexto {
   return {
     nombre: 'anthropic',
     modeloPara: (variable) => o.modelos?.[variable] || MODELO_POR_DEFECTO,
-    async completar({ modelo, sistema, mensajes, maxTokens }): Promise<RespuestaProveedor> {
+    async completar({ modelo, sistema, mensajes, maxTokens, esfuerzo }): Promise<RespuestaProveedor> {
       const r = await cliente.beta.messages
         .stream({
           model: modelo,
           max_tokens: Math.max(maxTokens, 16000),
           system: [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }],
           messages: mensajes.map((m: MensajeProveedor) => ({ role: m.rol, content: m.texto })),
-          output_config: { effort: o.esfuerzo ?? 'medium' },
+          output_config: { effort: esfuerzo ?? o.esfuerzo ?? 'medium' },
           // Si el modelo declina por sus filtros de seguridad, la API reintenta con un modelo de respaldo.
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',

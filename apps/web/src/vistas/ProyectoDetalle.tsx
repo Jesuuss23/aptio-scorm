@@ -9,6 +9,7 @@ import { navegar } from '../ruta';
 import { usd } from '../formato';
 import { GeneracionScorm } from './GeneracionScorm';
 import { MaterialCliente } from './MaterialCliente';
+import { NivelCalidadProyecto } from './NivelCalidad';
 
 const NOMBRE_FORMATO: Record<(typeof FORMATOS)[number], string> = {
   SCORM12: 'SCORM 1.2', SCORM2004: 'SCORM 2004', HTML: 'HTML autocontenido', NO_DEFINIDO: 'Aún no se sabe',
@@ -149,6 +150,7 @@ export function ProyectoDetalle({ id, rol, alCargar }: { id: string; rol: Rol; a
           {puedeEditar ? <div className="acciones-form"><button className="boton primario" type="submit">Guardar datos técnicos</button></div> : null}
         </form>
       </div>
+      <NivelCalidadProyecto proyecto={proyecto} puedeEditar={puedeEditar && proyecto.estado !== 'ARCHIVADO'} alGuardar={setProyecto} />
       <GeneracionScorm
         proyectoId={proyecto.id}
         puedeGenerar={puedeEditar && proyecto.estado !== 'ARCHIVADO'}

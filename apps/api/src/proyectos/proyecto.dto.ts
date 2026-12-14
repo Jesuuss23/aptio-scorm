@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMinSize, ArrayUnique, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested,
+  ArrayMinSize, ArrayUnique, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested,
 } from 'class-validator';
+import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
 import { ESTADOS_PROYECTO, FORMATOS, MODOS_IDIOMA, PERFILES_LMS, TONOS } from '@aptio/schema/proyecto';
 
 const IDIOMAS = ['es', 'en'] as const;
@@ -29,6 +30,8 @@ export class ProyectoEntradaDto {
   @ApiPropertyOptional({ minimum: 5, maximum: 120 }) @IsOptional() @IsInt() @Min(5) @Max(120) pantallasObjetivo?: number;
   @ApiPropertyOptional({ minimum: 0, maximum: 100 }) @IsOptional() @IsInt() @Min(0) @Max(100) porcentajeActividades?: number;
   @ApiPropertyOptional({ type: DatosTecnicosDto }) @IsOptional() @ValidateNested() @Type(() => DatosTecnicosDto) datosTecnicos?: DatosTecnicosDto;
+  @ApiPropertyOptional({ enum: NIVELES_CALIDAD, nullable: true, description: 'HU-2001 (ADR-026) · Nivel de calidad propio del curso; null usa el del kit del cliente' })
+  @IsOptional() @ValidateIf((_o, v) => v !== null) @IsIn(NIVELES_CALIDAD) nivelCalidad?: (typeof NIVELES_CALIDAD)[number] | null;
 }
 
 /** PATCH: todo opcional. */
@@ -61,6 +64,9 @@ export class ProyectoDto {
   @ApiProperty({ type: DatosTecnicosDto }) datosTecnicos: DatosTecnicosDto;
   @ApiProperty({ enum: PERFILES_LMS, description: 'Perfil de entrega propuesto: Genérico sin LMS (CP-031)' }) perfilPropuesto: string;
   @ApiProperty({ type: AvanceDto }) avance: AvanceDto;
+  @ApiProperty({ enum: NIVELES_CALIDAD, nullable: true, description: 'HU-2001 · Nivel propio del curso; null = el del cliente' }) nivelCalidad: string | null;
+  @ApiProperty({ enum: NIVELES_CALIDAD, description: 'HU-2001 · Nivel con el que se genera: el del curso, el del kit del cliente o el estándar' }) nivelCalidadEfectivo: string;
+  @ApiProperty({ enum: NIVELES_CALIDAD, description: 'HU-2001 · Nivel del kit del cliente (estándar si no tiene kit)' }) nivelCalidadCliente: string;
   @ApiProperty() costoIaUsd: number;
   @ApiProperty() creadoEn: string;
   @ApiProperty() actualizadoEn: string;
