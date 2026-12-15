@@ -212,23 +212,29 @@ export const referenciasActivas = (v: unknown): ReferenciaEstilo[] => (Array.isA
  * copiar su composición, el espacio libre a la izquierda para el texto de la plantilla, el suelo de la serie y sin
  * texto ni personas. Lo escribe el código; el asunto sale de IA-11.
  */
-export function promptNanoBanana(o: { asunto: string; fondo?: string | undefined; suelo?: string | undefined; notas?: string[] }): string {
+export function promptNanoBanana(o: { asunto: string; fondo?: string | undefined; suelo?: string | undefined; notas?: string[]; personaje?: { rasgos: string; conEscenario: boolean } }): string {
   const asunto = o.asunto.replace(/[\r\n]+/g, ' ').trim().replace(/\.$/, '');
   const fondo = o.fondo?.trim() || 'white';
   const suelo = o.suelo?.trim();
+  const p = o.personaje;
   return [
-    'Create a new educational illustration in exactly the same visual style as the reference image(s) (same hand-painted digital texture, same palette, same level of detail), but do not copy their composition.',
+    p
+      ? `Create a new educational illustration in exactly the same visual style as the reference images (same hand-painted digital texture, same palette, same level of detail), but do not copy their composition. The main character must be the same person as in the reference images (same face, hair, clothes and proportions). ${p.rasgos.replace(/[\r\n]+/g, ' ').trim()}${p.conEscenario ? ' Use the same setting as the reference scene, keeping its elements.' : ''}`.replace(/\s+$/, '')
+      : 'Create a new educational illustration in exactly the same visual style as the reference image(s) (same hand-painted digital texture, same palette, same level of detail), but do not copy their composition.',
     `New subject: ${asunto}.`,
     `Place the subject on the right two thirds of the image and leave clean empty ${fondo} space on the left for text.`,
     ...(suelo ? [`Keep the same ${suelo} strip at the bottom as the reference.`] : []),
-    'No text, no letters, no numbers, no labels, no people.',
+    p ? 'No text, no letters, no numbers, no labels, no logos. The main character is the only person; any ID badge is blank.' : 'No text, no letters, no numbers, no labels, no people.',
     ...(o.notas?.length ? [`Art director notes: ${o.notas.join('; ')}.`] : []),
   ].join(' ');
 }
 
 /** Al rehacer con indicaciones: la ilustración actual va como primera imagen y la indicación del revisor como prompt. */
-export function promptRehacerNanoBanana(indicaciones: string[]): string {
-  return `Edit the first image: ${indicaciones.map((t) => t.replace(/[\r\n]+/g, ' ').trim()).join('; ')}. Keep everything else, the same style and composition. No text, no letters, no numbers, no labels, no people.`;
+export function promptRehacerNanoBanana(indicaciones: string[], o: { conPersonaje?: boolean } = {}): string {
+  const cierre = o.conPersonaje
+    ? 'Keep the main character exactly the same person as in the character references. No text, no letters, no numbers, no labels, no logos; no other people.'
+    : 'No text, no letters, no numbers, no labels, no people.';
+  return `Edit the first image: ${indicaciones.map((t) => t.replace(/[\r\n]+/g, ' ').trim()).join('; ')}. Keep everything else, the same style and composition. ${cierre}`;
 }
 
 // ---------- Lo que guarda la etapa ----------
@@ -273,6 +279,8 @@ export interface ImagenIlustracion {
   referencias?: string[];
   /** HU-2005 · Si salió del respaldo (el principal siguió fallando), el proveedor que la dibujó. */
   respaldo?: string;
+  /** HU-2014 · Lleva al personaje del cliente (su ficha aprobada fue de referencia). */
+  conPersonaje?: boolean;
   /** HU-2006 · Recraft: el SVG original del proveedor (evidencia C2PA) y el reparto de color por rol del normalizado. */
   proporciones?: RepartoColor;
   /** HU-2006 · Por qué el reparto se aleja del de la muestra (no bloquea: lo decide el revisor, ADR-017). */

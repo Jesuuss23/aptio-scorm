@@ -300,6 +300,13 @@ function ajustarAlPedido(datos: unknown, pedido: string): unknown {
   return datos;
 }
 
+/** IA-11 v3 (HU-2014): sin personaje del cliente en el pedido, ninguna imagen lo lleva. */
+function ilustracionesSimuladas(grabada: unknown, pedido: string): unknown {
+  const sinPersonaje = !/<personaje>/.test(pedido) || /<personaje>\s*\(sin personaje del cliente\)\s*<\/personaje>/.test(pedido);
+  const g = grabada as { pedidos: { conPersonaje?: boolean }[] };
+  return sinPersonaje ? { ...g, pedidos: g.pedidos.map((x) => ({ ...x, conPersonaje: false })) } : g;
+}
+
 /**
  * IA-20 (HU-1604): el modo simulado responde con la primera fuente del contexto, citándola, para que el flujo completo
  * se pruebe sin red. Sin fuentes, la salida grabada con «fuentesCitadas» vacío (la API la vuelve «no lo sé»).
@@ -408,7 +415,7 @@ export function proveedorSimulado(guion: Partial<Record<string, string[]>> = {})
       const plantilla = tarea === 'IA-24' ? /plantilla = "([a-z-]+)"/.exec(pedido)?.[1] : undefined;
       const grabada = forzada ? undefined : tarea === 'IA-14' && /Tipo de pedido: tipo = "crear"/.test(pedido) ? leerSalidaSimulada(tarea, PATRON_CREADO).datos
         : plantilla && plantilla !== 'libre' ? leerSalidaSimulada(tarea, `X-IA-24-video-corto-${plantilla}.json`).datos : leerSalidaSimulada(tarea).datos;
-      const texto = forzada ?? JSON.stringify(tarea === 'IA-10' ? traduccionSimulada(grabada, pedido, sistema) : tarea === 'IA-20' ? chatbotSimulado(grabada, pedido) : tarea === 'IA-25' ? personajesSimulados(grabada, pedido) : ajustarAlPedido(grabada, pedido));
+      const texto = forzada ?? JSON.stringify(tarea === 'IA-10' ? traduccionSimulada(grabada, pedido, sistema) : tarea === 'IA-20' ? chatbotSimulado(grabada, pedido) : tarea === 'IA-25' ? personajesSimulados(grabada, pedido) : tarea === 'IA-11' ? ilustracionesSimuladas(grabada, pedido) : ajustarAlPedido(grabada, pedido));
       return { texto, modelo: 'simulado-loto', consumo: SIN_CONSUMO };
     },
   };

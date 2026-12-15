@@ -54,6 +54,10 @@
           },
           "decorativa": {
             "type": "boolean"
+          },
+          "conPersonaje": {
+            "type": "boolean",
+            "description": "HU-2014 · Aparece el personaje del cliente (solo con su ficha aprobada)"
           }
         },
         "required": [

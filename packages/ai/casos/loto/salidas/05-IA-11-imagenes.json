@@ -10,7 +10,8 @@
       "alt": {
         "es": "Tablero eléctrico con rayo de advertencia"
       },
-      "decorativa": false
+      "decorativa": false,
+      "conPersonaje": false
     },
     {
       "pedidoId": "p08-img",
@@ -22,7 +23,8 @@
       "alt": {
         "es": "Manguera presurizada y resorte tenso con señal de alerta"
       },
-      "decorativa": false
+      "decorativa": false,
+      "conPersonaje": false
     },
     {
       "pedidoId": "p16-img",
@@ -34,7 +36,8 @@
       "alt": {
         "es": "Mano colocando un candado rojo con tarjeta"
       },
-      "decorativa": false
+      "decorativa": false,
+      "conPersonaje": false
     },
     {
       "pedidoId": "p20-img",
@@ -46,7 +49,8 @@
       "alt": {
         "es": "Faja transportadora con tablero eléctrico, válvula de aire comprimido y válvula de vapor visibles"
       },
-      "decorativa": false
+      "decorativa": false,
+      "conPersonaje": false
     },
     {
       "pedidoId": "p30-img",
@@ -58,7 +62,8 @@
       "alt": {
         "es": "Trofeo con estrella"
       },
-      "decorativa": true
+      "decorativa": true,
+      "conPersonaje": false
     }
   ]
 }

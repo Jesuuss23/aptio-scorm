@@ -8,6 +8,9 @@
 // Cada imagen queda como Recurso con proveedor, modelo y licencia (ADR-010) y como TrabajoIA de tipo IMAGEN, con el
 // límite de gasto revisado antes de cada una. IA-11 v2 escribe el sujeto y la escena; el estilo común lo agrega el código.
 // HU-1808 · La dirección sale del curso, del kit o se deriva de su estilo (`direccionDelCurso`).
+// HU-2014 (ADR-025) · Con el personaje del cliente y su ficha aprobada, IA-11 v3 marca las imágenes donde aparece y
+// a esas van como referencias la ficha (frente y en su escenario) y el escenario del kit (o, sin él, la primera de
+// estilo): 2 o 3 imágenes, como pide la especificación, con sus rasgos en el prompt. Sin ficha aprobada no se dibuja con el personaje. El logo nunca lo dibuja la IA: es capa de la plantilla.
 import { createHash, randomUUID } from 'node:crypto';
 import { costoFal, costoGptImage, costoImagen, type GeneradorImagen, type ImagenGenerada, ImagenNoDisponible, licenciaImagen, MODELO_NANO_BANANA, neutralizar, PREVISTO_GPT_IMAGE_USD, type RelacionAspecto } from '@aptio/ai';
 import type { Prisma } from '@aptio/db';
@@ -19,6 +22,8 @@ import {
 } from '@aptio/schema/ilustraciones';
 import type { Paleta } from '@aptio/schema/marca';
 import { CATALOGO_CALIDAD } from '@aptio/schema/nivel-calidad';
+import { puedeUsarPersonaje } from '@aptio/schema/ficha-personaje';
+import type { PersonajeKit } from '@aptio/schema/personaje-kit';
 import { ANCHO_WEBP_PAQUETE, esProveedorRico, PESO_MAX_WEBP, promptNanoBanana, promptRehacerNanoBanana, referenciasActivas, respaldoDe } from '@aptio/schema/ilustraciones';
 import sharp from 'sharp';
 import { vigilarLimite } from '../conexiones.js';
@@ -68,7 +73,7 @@ export async function aWebpPaquete(png: Uint8Array, relacion: RelacionAspecto = 
 type SalidaIa11 = {
   pedidos: {
     pedidoId: string; reutilizarRecursoId: string | null; prompt: string; evitar?: string; formato: 'svg' | 'png'; relacionAspecto: RelacionAspecto;
-    alt?: { es?: string; en?: string }; decorativa: boolean;
+    alt?: { es?: string; en?: string }; decorativa: boolean; conPersonaje?: boolean;
   }[];
 };
 
@@ -95,7 +100,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
     if (!pantallasEtapa?.pantallas) throw new Error('Falta la etapa 4 (Pantallas con el kit): las ilustraciones salen de sus pedidos de imagen');
     const proyecto = await ctx.bd.proyecto.findFirstOrThrow({
       where: { id: ctx.proyectoId, organizacionId: ctx.organizacionId },
-      select: { id: true, clienteId: true, cliente: { select: { kit: { select: { estilo: true, paleta: true, direccionArte: true, logoRecursoId: true, personaje: true, referenciasEstilo: true } } } } },
+      select: { id: true, clienteId: true, cliente: { select: { kit: { select: { estilo: true, paleta: true, direccionArte: true, logoRecursoId: true, personaje: true, referenciasEstilo: true, personajeCliente: true } } } } },
     });
     const kit = proyecto.cliente.kit;
     const curso = await ctx.bd.curso.findUnique({ where: { proyectoId: proyecto.id } });
@@ -178,11 +183,40 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       if (!referencias.length) throw new Error(`${direccion.proveedor === 'gpt-image' ? 'GPT Image' : 'Nano Banana Pro'} necesita al menos una referencia de estilo activa en el kit del cliente: súbela en Kit de marca › Referencias de estilo`);
       if (!urlFirmada) throw new Error('El worker no puede firmar las URLs de las referencias del kit');
     }
-    const urlsReferencias = async () => Promise.all(referencias.map((r) => urlFirmada!(r.claveS3)));
+    // HU-2014 · El personaje del cliente: solo con la ficha aprobada y un proveedor con referencias.
+    const personajeCliente = kit?.personajeCliente as PersonajeKit | null | undefined;
+    const refsPersonaje: { recursoId: string; claveS3: string }[] = [];
+    let escenarioPersonaje = false;
+    if (personajeCliente && puedeUsarPersonaje(personajeCliente)) {
+      if (!fal) advertencias.push(`El personaje del cliente solo se dibuja con Nano Banana Pro o GPT Image: con ${direccion.proveedor} las ilustraciones van sin él`);
+      else {
+        const ficha = await ctx.bd.fichaPersonaje.findFirst({ where: { clienteId: proyecto.clienteId, estado: 'APROBADA' }, orderBy: { aprobadaEn: 'desc' }, include: { tomas: true } });
+        const tomaDe = (t: string) => ficha?.tomas.find((x) => x.toma === t && x.estado === 'LISTA')?.recursoId;
+        const ids = [tomaDe('frente'), tomaDe('escenario'), personajeCliente.escenarioRecursoId].filter((x): x is string => Boolean(x));
+        const filas = ids.length ? await ctx.bd.recurso.findMany({ where: { id: { in: ids }, organizacionId: ctx.organizacionId, clienteId: proyecto.clienteId }, select: { id: true, claveS3: true } }) : [];
+        for (const id of ids.slice(0, 2)) {
+          const f = filas.find((x) => x.id === id);
+          if (f) refsPersonaje.push({ recursoId: f.id, claveS3: f.claveS3 });
+        }
+        const escena = filas.find((x) => x.id === personajeCliente.escenarioRecursoId);
+        if (refsPersonaje.length) {
+          escenarioPersonaje = Boolean(escena) || Boolean(tomaDe('escenario'));
+          if (escena && !refsPersonaje.some((r) => r.recursoId === escena.id)) refsPersonaje.push({ recursoId: escena.id, claveS3: escena.claveS3 });
+          else if (referencias[0]) refsPersonaje.push(referencias[0]);
+        }
+        if (!refsPersonaje.length) advertencias.push('No se encontraron las imágenes de la ficha aprobada del personaje del cliente: las ilustraciones van sin él');
+      }
+      if (!fal || !refsPersonaje.length) await avisar();
+    }
+    const rasgosPersonaje = refsPersonaje.length && personajeCliente ? personajeCliente.descripcionPrompt.replace(/[\r\n]+/g, ' ').trim() : '';
+    /** Con el personaje: su ficha y su escenario (o la primera de estilo) en lugar de las referencias de estilo. */
+    const refsDe = (conPersonaje?: boolean) => (conPersonaje ? refsPersonaje : referencias);
+    const urlsReferencias = async (conPersonaje?: boolean) => Promise.all(refsDe(conPersonaje).map((r) => urlFirmada!(r.claveS3)));
+    const personajeEnPrompt = (conPersonaje?: boolean) => (conPersonaje ? { personaje: { rasgos: rasgosPersonaje, conEscenario: escenarioPersonaje } } : {});
     const tarifas = fal ? await tarifasVigentesFal(ctx.bd) : [];
 
     /** Una llamada al proveedor (con sus variantes), con reintentos, costo, TrabajoIA y un Recurso por imagen. */
-    const dibujar = async (p: Pick<PedidoIlustracion, 'pedidoId'>, pedido: { prompt: string; evitar?: string; formato: 'svg' | 'png'; relacionAspecto: RelacionAspecto; alt: string; variantes?: number; editarClave?: string }) => {
+    const dibujar = async (p: Pick<PedidoIlustracion, 'pedidoId'>, pedido: { prompt: string; evitar?: string; formato: 'svg' | 'png'; relacionAspecto: RelacionAspecto; alt: string; variantes?: number; editarClave?: string; conPersonaje?: boolean }) => {
       let imagen: ImagenGenerada | undefined;
       let ultimoError = '';
       let costo = 0;
@@ -207,7 +241,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
           imagen = await generar({
             prompt: pedido.prompt, ...(pedido.evitar ? { evitar: pedido.evitar } : {}), formato: pedido.formato, relacionAspecto: pedido.relacionAspecto, proveedor,
             colores: [paleta.primario, paleta.secundario, paleta.acento, paleta.texto], fondo: paleta.fondo, ...(pedido.variantes && pedido.variantes > 1 ? { variantes: pedido.variantes } : {}),
-            ...(fal ? { referencias: await urlsReferencias(), resolucion: nivel.resolucion, ...(pedido.editarClave ? { editar: await urlFirmada!(pedido.editarClave) } : {}) } : {}),
+            ...(fal ? { referencias: await urlsReferencias(pedido.conPersonaje), resolucion: nivel.resolucion, ...(pedido.editarClave ? { editar: await urlFirmada!(pedido.editarClave) } : {}) } : {}),
           });
           const cantidad = 1 + (imagen.extras?.length ?? 0);
           costo = imagen.fal
@@ -274,7 +308,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
                 ...(imagen.fal ? { requestId: imagen.fal.requestId, resolucion: imagen.fal.entrada.resolution } : {}),
                 ...(imagen.openai ? { plataforma: 'openai', tamano: imagen.openai.tamano, tokens: imagen.openai.tokens } : { plataforma: 'fal' }),
                 ...(motivoRespaldo !== undefined ? { respaldo: { de: direccion.proveedor, motivo: motivoRespaldo.slice(0, 500) } } : {}),
-                original, referencias: referencias.map((r) => r.recursoId),
+                original, referencias: refsDe(pedido.conPersonaje).map((r) => r.recursoId), ...(pedido.conPersonaje ? { conPersonaje: true } : {}),
                 costoUsd: Math.round((costo / (1 + (imagen.extras?.length ?? 0))) * 10_000) / 10_000, ...medidas, ...(pedido.editarClave ? { editadaDe: pedido.editarClave } : {}),
               } : {}),
               ...(vector ? { original, proporciones: vector.proporciones, paleta: { tonos: vector.tonos, ajustados: vector.ajustados, fueraDePaleta: vector.fueraDePaleta, c2pa: vector.c2pa } } : {}),
@@ -339,15 +373,16 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         const cambios = indicaciones.map((t) => neutralizar(t).replace(/[\r\n]+/g, ' ')).join('; ');
         // HU-2004 · Con Nano Banana Pro se edita la ilustración actual (va como primera imagen) con la indicación del revisor.
         const editarClave = fal && !x.reutilizada ? (x.original ?? (await ctx.bd.recurso.findUnique({ where: { id: x.recursoId }, select: { claveS3: true } }))?.claveS3) : undefined;
-        const prompt = editarClave ? promptRehacerNanoBanana(indicaciones) : fal ? promptNanoBanana({ asunto: `${sujeto}. Requested changes: ${cambios}`, fondo: direccion.fondo, suelo: direccion.suelo, notas }) : `${sujeto}. Requested changes: ${cambios}. ${estilo}`;
+        const conPersonaje = Boolean(x.conPersonaje && refsPersonaje.length);
+        const prompt = editarClave ? promptRehacerNanoBanana(indicaciones, { conPersonaje }) : fal ? promptNanoBanana({ asunto: `${sujeto}. Requested changes: ${cambios}`, fondo: direccion.fondo, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. Requested changes: ${cambios}. ${estilo}`;
         const formato = fal ? 'png' : x.mime === 'image/svg+xml' ? 'svg' : 'png';
         const relacionAspecto: RelacionAspecto = fal ? (x.uso === 'icono' ? '1:1' : '16:9') : (x.relacionAspecto ?? (x.uso === 'icono' ? '1:1' : '4:3'));
-        const d = await dibujar(x, { prompt, formato, relacionAspecto, alt: x.alt, variantes: r.variantes ?? 1, ...(editarClave ? { editarClave } : {}) });
-        const { variantes: _v, original: _o, requestId: _r, referencias: _f, respaldo: _p, proporciones: _q, ...resto } = x;
+        const d = await dibujar(x, { prompt, formato, relacionAspecto, alt: x.alt, variantes: r.variantes ?? 1, ...(editarClave ? { editarClave } : {}), ...(conPersonaje ? { conPersonaje } : {}) });
+        const { variantes: _v, original: _o, requestId: _r, referencias: _f, respaldo: _p, proporciones: _q, conPersonaje: _c, ...resto } = x;
         listas.set(r.pedidoId, {
           ...resto, recursoId: d.recursoId, mime: d.mime, prompt, sujeto, relacionAspecto, reutilizada: false, rehechos: (x.rehechos ?? 0) + 1, indicaciones,
           costoUsd: Math.round((x.costoUsd + d.costo) * 10_000) / 10_000, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
-          ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: referencias.map((y) => y.recursoId) } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
+          ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: refsDe(conPersonaje).map((y) => y.recursoId) } : {}), ...(conPersonaje ? { conPersonaje: true } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
         });
         quedan = { rehacer: (quedan?.rehacer ?? []).filter((y) => y.pedidoId !== r.pedidoId) };
         await avisar();
@@ -366,7 +401,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
     }) : [];
     const enBiblioteca = new Map(biblioteca.map((r) => [r.id, r]));
 
-    // IA-11 v2: sujeto, escena, formato y alt de cada pedido pendiente, en lotes de 40.
+    // IA-11 v3: sujeto, escena, formato y alt de cada pedido pendiente, en lotes de 40.
     const salida = new Map<string, SalidaIa11['pedidos'][number]>();
     for (let i = 0; i < faltan.length; i += PEDIDOS_POR_LLAMADA) {
       const parte = faltan.slice(i, i + PEDIDOS_POR_LLAMADA);
@@ -374,11 +409,12 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         direccion: { tecnica: direccion.tecnica, luz: direccion.luz, escenario: direccion.escenario, reglas: direccion.reglas.join('; ') },
         paleta: Object.entries(paleta).map(([rol, hex]) => `${rol} ${hex}`).join(', '),
         notas: notas.join('\n') || '(sin notas)',
+        personaje: rasgosPersonaje ? `${neutralizar(personajeCliente!.nombre)}: ${neutralizar(rasgosPersonaje)}` : '(sin personaje del cliente)',
         biblioteca: biblioteca.length
           ? biblioteca.map((b) => `- ${b.id}: ${neutralizar((b.alt as { es?: string } | null)?.es ?? b.nombre).replace(/[\r\n]+/g, ' ')}`).join('\n')
           : '(vacía)',
         pedidos: parte.map((p) => `- ${p.pedidoId} · pantalla ${p.pantallaId} · ${p.uso}: ${neutralizar(p.descripcion).replace(/[\r\n]+/g, ' ')}`).join('\n'),
-      }, { version: 'v2' });
+      }, { version: 'v3' });
       for (const x of r.datos.pedidos) salida.set(x.pedidoId, x);
     }
 
@@ -398,14 +434,16 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       }
       const sujeto = ia && ia.prompt.trim() !== 'reutilizar' ? ia.prompt.trim() : promptLocal(p);
       // HU-2004 · Nano Banana Pro: el prompt base del anexo, 16:9 (1:1 en íconos), PNG y las propuestas que da el nivel.
-      const prompt = fal ? promptNanoBanana({ asunto: sujeto, fondo: direccion.fondo, suelo: direccion.suelo, notas }) : `${sujeto}. ${estilo}`;
+      // HU-2014 · El personaje solo en escenas y principales que IA-11 marcó, con la ficha aprobada.
+      const conPersonaje = Boolean(fal && refsPersonaje.length && ia?.conPersonaje && (p.uso === 'principal' || p.uso === 'escena'));
+      const prompt = fal ? promptNanoBanana({ asunto: sujeto, fondo: direccion.fondo, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. ${estilo}`;
       const formato = fal ? 'png' : (ia?.formato ?? 'svg');
       const relacionAspecto: RelacionAspecto = fal ? (p.uso === 'icono' ? '1:1' : '16:9') : (ia?.relacionAspecto ?? (p.uso === 'icono' ? '1:1' : '4:3'));
-      const d = await dibujar(p, { prompt, ...(ia?.evitar && !fal ? { evitar: ia.evitar } : {}), formato, relacionAspecto, alt, ...(fal && nivel.propuestas > 1 ? { variantes: nivel.propuestas } : {}) });
+      const d = await dibujar(p, { prompt, ...(ia?.evitar && !fal ? { evitar: ia.evitar } : {}), formato, relacionAspecto, alt, ...(fal && nivel.propuestas > 1 ? { variantes: nivel.propuestas } : {}), ...(conPersonaje ? { conPersonaje } : {}) });
       listas.set(p.pedidoId, {
         pedidoId: p.pedidoId, pantallaId: p.pantallaId, uso: p.uso, descripcion: p.descripcion, recursoId: d.recursoId, mime: d.mime, prompt, sujeto, relacionAspecto,
         alt, decorativa, reutilizada: false, costoUsd: d.costo, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
-        ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: referencias.map((y) => y.recursoId) } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
+        ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: refsDe(conPersonaje).map((y) => y.recursoId) } : {}), ...(conPersonaje ? { conPersonaje: true } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
       });
       await avisar();
     });

@@ -3435,6 +3435,33 @@ Y diseño gráfico genera pero no aprueba; con teclado y sin problemas de accesi
 
 Pruebas: `packages/schema/test/ficha-personaje.test.ts`, `apps/worker/test/ficha-personaje.test.ts` y `apps/api/test/ficha-personaje.e2e.test.ts` (PostgreSQL), y `apps/web/e2e/personaje-cliente.spec.ts` (Playwright).
 
+### HU-2014 · Ilustraciones con el personaje (ADR-025)
+
+**CP-258 · El prompt con el personaje**
+
+```gherkin
+Dado el prompt base de Nano Banana Pro
+Cuando lleva al personaje con su escenario
+Entonces pide la misma persona de las referencias, agrega sus rasgos y pide el mismo escenario
+Y pide sin texto ni logos, con la credencial en blanco y el personaje como única persona
+Y al rehacer, pide conservar al personaje
+Y sin personaje, el prompt sigue igual que antes (sin personas)
+```
+
+**CP-259 · La etapa Ilustraciones con el personaje**
+
+```gherkin
+Dado el kit con el personaje del cliente y su ficha aprobada, y Nano Banana Pro
+Cuando corre la etapa Ilustraciones
+Entonces IA-11 v3 recibe al personaje con sus rasgos
+Y las escenas que marca llevan como referencias la ficha de frente, la ficha en su escenario y el escenario del kit
+Y su recurso guarda que lleva al personaje y sus referencias; rehacerla lo conserva
+Y las demás imágenes siguen sin personas y solo con el estilo
+Y sin la ficha aprobada ninguna lleva al personaje; con Recraft avisa que va sin él
+```
+
+Pruebas: `packages/schema/test/ilustraciones-personaje.test.ts` y `apps/worker/test/personaje-ilustraciones.test.ts` (PostgreSQL).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

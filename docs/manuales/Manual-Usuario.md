@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.40 · 15 de diciembre de 2026**
+**Versión 1.41 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -403,6 +403,8 @@ Ten en cuenta:
 3. Si está bien, pulsa **Aprobar ficha** (administración o diseño instruccional, con el visto bueno del cliente). El personaje pasa a **Ficha aprobada** y desde ahí se puede usar. Si no te convence, pulsa **Generar otra ficha**.
 
 Si cambias el personaje y lo guardas, la ficha anterior deja de valer y hay que generar y aprobar otra.
+
+Con la ficha aprobada, la etapa **Ilustraciones** pone al personaje en las escenas donde una persona hace la acción o explica; los íconos y los fondos siguen sin personas. Para eso el kit debe dibujar con **Nano Banana Pro** o **GPT Image**: con Recraft la etapa avisa y dibuja sin él. Al revisar la muestra, comprueba que se lo reconozca; si no, rehaz esa imagen con una indicación.
 
 Los logos del cliente nunca los dibuja la IA: van encima, como capa.
 
@@ -2108,6 +2110,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.41 | 15-12-2026 | El personaje del cliente en las ilustraciones (12.3, HU-2014). |
 | 1.40 | 15-12-2026 | Ficha del personaje del cliente: generarla, revisarla y aprobarla (12.3, HU-2013). |
 | 1.39 | 15-12-2026 | Personaje del cliente en el kit: imágenes por vista, escenario, voz, rasgos y derechos (12.3, HU-2012). |
 | 1.38 | 15-12-2026 | Música de fondo en el video narrado y el video corto, con efectos según la plantilla (16.9 y 16.10, HU-2011). |
