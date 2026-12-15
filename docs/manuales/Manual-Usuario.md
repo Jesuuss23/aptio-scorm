@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.39 · 15 de diciembre de 2026**
+**Versión 1.40 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -395,6 +395,14 @@ Ten en cuenta:
 6. En **Derechos** indica el **titular** (quién es dueño del personaje) y la **licencia**: propio, licenciado o de un banco de imágenes. Puedes subir el contrato o la licencia como evidencia. Si eliges banco de imágenes, te recuerda verificar que la licencia permite usarlo como personaje de marca.
 7. Si el personaje está basado en una persona real, marca la casilla y sube su **consentimiento firmado**: sin él no se puede guardar.
 8. Pulsa **Guardar personaje**. Queda con la **ficha por aprobar**: hasta que el cliente la apruebe, no se genera nada con él. **Quitar personaje** lo borra del kit.
+
+**Ficha del personaje.** Una vez guardado el personaje, aparece su **Ficha**: la IA lo dibuja de frente, en plano medio, de perfil y en su escenario, para comprobar que siempre sale la misma persona.
+
+1. Pulsa **Generar ficha (US$ 0.60)**. Las 4 imágenes aparecen a medida que están listas; no hace falta recargar.
+2. Revisa que en las 4 sea la misma persona, con su ropa y sus rasgos, y sin textos ni logos inventados.
+3. Si está bien, pulsa **Aprobar ficha** (administración o diseño instruccional, con el visto bueno del cliente). El personaje pasa a **Ficha aprobada** y desde ahí se puede usar. Si no te convence, pulsa **Generar otra ficha**.
+
+Si cambias el personaje y lo guardas, la ficha anterior deja de valer y hay que generar y aprobar otra.
 
 Los logos del cliente nunca los dibuja la IA: van encima, como capa.
 
@@ -2100,6 +2108,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.40 | 15-12-2026 | Ficha del personaje del cliente: generarla, revisarla y aprobarla (12.3, HU-2013). |
 | 1.39 | 15-12-2026 | Personaje del cliente en el kit: imágenes por vista, escenario, voz, rasgos y derechos (12.3, HU-2012). |
 | 1.38 | 15-12-2026 | Música de fondo en el video narrado y el video corto, con efectos según la plantilla (16.9 y 16.10, HU-2011). |
 | 1.37 | 15-12-2026 | Música y efectos: generar, escuchar, aprobar y retirar pistas y efectos (17.4, HU-2010). |

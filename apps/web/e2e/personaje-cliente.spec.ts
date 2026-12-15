@@ -1,6 +1,7 @@
 // HU-2012 (ADR-025) · CP-253 · El personaje del cliente en el kit: se suben sus imágenes con su vista y su escenario,
 // sin titular no deja guardar, basado en una persona real pide el consentimiento, la licencia de stock avisa y al
-// guardar la ficha queda por aprobar. Con teclado y axe WCAG 2.2 A/AA sin violaciones.
+// guardar la ficha queda por aprobar. Con teclado y axe WCAG 2.2 A/AA sin violaciones. HU-2013 · CP-257 · la ficha del
+// personaje se genera (4 imágenes que llegan sin recargar) y la aprueba diseño instruccional; diseño gráfico no aprueba.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
@@ -71,4 +72,50 @@ test('CP-253 · el productor ve el kit sin poder agregar el personaje', async ({
   const bloque = page.getByRole('group', { name: 'Personaje del cliente' });
   await expect(bloque.getByText('Este cliente no tiene personaje propio.')).toBeVisible();
   await expect(bloque.getByRole('button')).toHaveCount(0);
+});
+
+/** Guarda un personaje mínimo y devuelve el bloque. */
+async function personajeGuardado(page: import('@playwright/test').Page) {
+  await page.goto(`/clientes/${CLIENTE_ID}`);
+  const bloque = page.getByRole('group', { name: 'Personaje del cliente' });
+  await bloque.getByRole('button', { name: 'Agregar personaje del cliente' }).click();
+  await bloque.getByLabel('Nombre del personaje').fill('Presentadora');
+  await bloque.getByLabel('Rasgos fijos (en inglés)').fill('Same woman: dark wavy hair, beige blazer.');
+  await bloque.getByLabel('Archivo de la imagen del personaje').setInputFiles({ name: 'frente.png', mimeType: 'image/png', buffer: PNG });
+  await bloque.getByLabel('Titular (quién es dueño del personaje)').fill('Minera Andina');
+  await bloque.getByRole('button', { name: 'Guardar personaje' }).click();
+  await expect(bloque.getByText('Ficha por aprobar')).toBeVisible();
+  return bloque;
+}
+
+test('CP-257 · la ficha del personaje se genera, llega sin recargar y diseño instruccional la aprueba', async ({ page }) => {
+  await simularApi(page, { conSesion: true, rol: 'DISENADOR_INSTRUCCIONAL' });
+  const bloque = await personajeGuardado(page);
+  const ficha = bloque.getByRole('region', { name: 'Ficha del personaje' });
+  await expect(ficha.getByText('Todavía no hay ficha.')).toBeVisible();
+  await expect(ficha.getByRole('button', { name: 'Aprobar ficha' })).toHaveCount(0);
+  const generar = ficha.getByRole('button', { name: 'Generar ficha (US$ 0.60)' });
+  await generar.focus();
+  await page.keyboard.press('Enter');
+  await expect(ficha.getByText('Generando…')).toHaveCount(4);
+  await expect(ficha.getByRole('button', { name: 'Generando ficha…' })).toBeDisabled();
+  // La siguiente consulta trae las 4 imágenes.
+  for (const nombre of ['Frente', 'Plano medio', 'Perfil', 'En su escenario']) await expect(ficha.getByRole('img', { name: `${nombre} del personaje` })).toBeVisible({ timeout: 8000 });
+  await expect(ficha.getByText('Por revisar')).toBeVisible();
+  expect((await new AxeBuilder({ page }).include('[aria-label="Ficha del personaje"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
+
+  await ficha.getByRole('button', { name: 'Aprobar ficha' }).click();
+  await expect(bloque.getByText('Ficha aprobada', { exact: true })).toBeVisible();
+  await expect(bloque.getByRole('region', { name: 'Ficha del personaje' }).getByRole('status')).toHaveText('Ficha aprobada por Lucía Prado: el personaje ya se puede usar.');
+  await expect(bloque.getByRole('region', { name: 'Ficha del personaje' }).getByRole('button', { name: 'Generar otra ficha (US$ 0.60)' })).toBeEnabled();
+});
+
+test('CP-257 · diseño gráfico genera la ficha pero no la aprueba', async ({ page }) => {
+  await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
+  const bloque = await personajeGuardado(page);
+  const ficha = bloque.getByRole('region', { name: 'Ficha del personaje' });
+  await ficha.getByRole('button', { name: 'Generar ficha (US$ 0.60)' }).click();
+  await expect(ficha.getByRole('img', { name: 'Frente del personaje' })).toBeVisible({ timeout: 8000 });
+  await expect(ficha.getByText('Por revisar')).toBeVisible();
+  await expect(ficha.getByRole('button', { name: 'Aprobar ficha' })).toHaveCount(0);
 });

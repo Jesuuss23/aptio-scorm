@@ -165,6 +165,16 @@ export interface PersonajeClienteKit extends Omit<PersonajeKit, 'referencias' | 
   escenarioUrl?: string;
   avisos?: string[];
 }
+/** HU-2013 · La ficha del personaje del cliente: 4 imágenes generadas que se aprueban antes de usarlo. */
+export interface FichaPersonaje {
+  id: string;
+  estado: 'GENERANDO' | 'PROPUESTA' | 'APROBADA' | 'ERROR' | 'REEMPLAZADA';
+  tomas: { toma: string; nombre: string; estado: 'GENERANDO' | 'LISTA' | 'ERROR'; motivo: string | null; recursoId: string | null; url: string | null; costoUsd: number }[];
+  costoEstimadoUsd: number;
+  aprobadaPor: string | null;
+  aprobadaEn: string | null;
+  creadoEn: string;
+}
 /** HU-0206 · La propuesta de kit desde un curso anterior o un manual de marca (IA-18 v2). */
 export interface PropuestaKit {
   trabajoId: string;
@@ -1479,6 +1489,9 @@ export const api = {
   /** HU-2012 (ADR-025) · El personaje propio del cliente; null lo quita. */
   guardarPersonajeCliente: (clienteId: string, personaje: PersonajeKit | null, version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/personaje-cliente`, json({ personaje, version }, 'PUT')),
+  fichaPersonaje: (clienteId: string) => pedir<{ ficha: FichaPersonaje | null }>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`),
+  generarFichaPersonaje: (clienteId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`, { method: 'POST' }),
+  aprobarFichaPersonaje: (clienteId: string, fichaId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha/${fichaId}/aprobar`, { method: 'POST' }),
   guardarDireccionArte: (clienteId: string, direccion: DireccionArte | null, version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/direccion-arte`, json({ direccion, version }, 'PUT')),
   // HU-0206 · Kit propuesto desde un curso anterior (ZIP) o un manual de marca (PDF).

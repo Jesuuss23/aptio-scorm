@@ -240,6 +240,7 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
             clienteId={clienteId}
             kit={kit}
             puedeEditar={puedeEditar}
+            puedeAprobar={rol === 'ADMINISTRADOR' || rol === 'DISENADOR_INSTRUCCIONAL'}
             alGuardar={(k) => {
               setKit(k);
               setDatos({ ...datos, version: k.version });

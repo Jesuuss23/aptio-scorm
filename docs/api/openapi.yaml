@@ -4292,6 +4292,124 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/personaje-cliente/ficha:
+    get:
+      tags:
+      - Clientes y kits
+      summary: Ver la ficha del personaje del cliente (HU-2013, CP-256)
+      operationId: get_clientes_clienteId_kit_personaje_cliente_ficha
+      description: >-
+        HU-2013 (ADR-025). La última ficha del personaje que no fue reemplazada, con sus 4 tomas (frente, plano medio,
+        perfil y en su escenario) y la URL firmada de cada imagen lista; null si no hay. La web la consulta mientras se
+        genera. Administración, diseño instruccional, diseño gráfico y producción.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ficha
+                properties:
+                  ficha:
+                    type: object
+                    allOf:
+                    - $ref: '#/components/schemas/FichaPersonaje'
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+    post:
+      tags:
+      - Clientes y kits
+      summary: Generar la ficha del personaje del cliente (HU-2013, CP-256)
+      operationId: post_clientes_clienteId_kit_personaje_cliente_ficha
+      description: >-
+        HU-2013 (ADR-025). Crea la ficha con sus 4 tomas en GENERANDO y la encola en fal (Nano Banana Pro edit, 2K) con
+        las imágenes del personaje y, en el plano medio y en su escenario, la del escenario del kit. Costo estimado
+        US$ 0.60. Las fichas sin aprobar anteriores quedan reemplazadas; la aprobada sigue vigente hasta aprobar otra.
+        Sin kit, 404 SIN_KIT; sin personaje, 409 SIN_PERSONAJE; con otra generándose, 409 FICHA_EN_CURSO.
+        Administración, diseño instruccional y diseño gráfico. Auditoría FICHA_PERSONAJE_GENERADA.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Ficha encolada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FichaPersonaje'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/personaje-cliente/ficha/{fichaId}/aprobar:
+    post:
+      tags:
+      - Clientes y kits
+      summary: Aprobar la ficha del personaje del cliente (HU-2013, CP-256)
+      operationId: post_clientes_clienteId_kit_personaje_cliente_ficha_fichaId_aprobar
+      description: >-
+        HU-2013 (ADR-025). Solo una ficha PROPUESTA (las 4 imágenes listas); si no, 409 FICHA_NO_PROPUESTA. El personaje
+        del kit queda con la ficha aprobada (fichaAprobada) y sube la versión del kit; desde ahí se puede usar en las
+        pantallas. La aprobada anterior queda reemplazada. Administración y diseño instruccional. Auditoría
+        FICHA_PERSONAJE_APROBADA.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fichaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FichaPersonaje'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/nivel-calidad:
     put:
       tags:
@@ -14455,6 +14573,84 @@ components:
         url:
           type: string
           readOnly: true
+    FichaPersonaje:
+      type: object
+      description: HU-2013 · Ficha del personaje del cliente (4 imágenes generadas que el equipo aprueba)
+      required:
+      - id
+      - estado
+      - tomas
+      - costoEstimadoUsd
+      - aprobadaPor
+      - aprobadaEn
+      - creadoEn
+      properties:
+        id:
+          type: string
+          format: uuid
+        estado:
+          type: string
+          enum:
+          - GENERANDO
+          - PROPUESTA
+          - APROBADA
+          - ERROR
+          - REEMPLAZADA
+        tomas:
+          type: array
+          items:
+            type: object
+            required:
+            - toma
+            - nombre
+            - estado
+            - motivo
+            - recursoId
+            - url
+            - costoUsd
+            properties:
+              toma:
+                type: string
+                enum:
+                - frente
+                - plano_medio
+                - perfil
+                - escenario
+              nombre:
+                type: string
+                example: Frente
+              estado:
+                type: string
+                enum:
+                - GENERANDO
+                - LISTA
+                - ERROR
+              motivo:
+                type: string
+                nullable: true
+              recursoId:
+                type: string
+                format: uuid
+                nullable: true
+              url:
+                type: string
+                nullable: true
+              costoUsd:
+                type: number
+                example: 0.15
+        costoEstimadoUsd:
+          type: number
+          example: 0.6
+        aprobadaPor:
+          type: string
+          nullable: true
+        aprobadaEn:
+          type: string
+          format: date-time
+          nullable: true
+        creadoEn:
+          type: string
+          format: date-time
     PersonajeCliente:
       type: object
       description: HU-2012 (ADR-025) · El personaje propio del cliente (su avatar)

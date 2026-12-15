@@ -248,6 +248,8 @@ export class KitService {
       data: { personajeCliente: personaje ? (personaje as unknown as Prisma.InputJsonValue) : Prisma.DbNull, version: { increment: 1 } },
     });
     if (count === 0) throw this.conflicto(actual.version);
+    // HU-2013 · El personaje cambió: sus fichas anteriores ya no valen y hay que generar y aprobar otra.
+    await this.bd.fichaPersonaje.updateMany({ where: { clienteId, estado: { not: 'REEMPLAZADA' } }, data: { estado: 'REEMPLAZADA' } });
     const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
     await this.bd.auditoria.create({
       data: {

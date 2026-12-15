@@ -7,6 +7,8 @@ import { FichasController } from './fichas.controller.js';
 import { FichasService } from './fichas.service.js';
 import { GlosarioController } from './glosario.controller.js';
 import { GlosarioService } from './glosario.service.js';
+import { FichaPersonajeController } from './ficha-personaje.controller.js';
+import { FichaPersonajeService } from './ficha-personaje.service.js';
 import { KitController } from './kit.controller.js';
 import { KitExtraccionController } from './kit-extraccion.controller.js';
 import { KitExtraccionService } from './kit-extraccion.service.js';
@@ -18,8 +20,8 @@ import { PantallasModeloService } from './pantallas-modelo.service.js';
 
 @Module({
   imports: [RecursosModule, TrabajosModule],
-  controllers: [ClientesController, KitController, KitExtraccionController, PersonajeIaController, PantallasModeloController, GlosarioController, FichasController],
-  providers: [ClientesService, KitService, KitExtraccionService, PersonajeIaService, PantallasModeloService, GlosarioService, FichasService],
+  controllers: [ClientesController, KitController, KitExtraccionController, PersonajeIaController, PantallasModeloController, GlosarioController, FichasController, FichaPersonajeController],
+  providers: [ClientesService, KitService, KitExtraccionService, PersonajeIaService, PantallasModeloService, GlosarioService, FichasService, FichaPersonajeService],
   exports: [ClientesService, PantallasModeloService, GlosarioService],
 })
 export class ClientesModule {}
