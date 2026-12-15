@@ -4434,3 +4434,12 @@ ul.fila-chips {
 .voces-disenadas textarea {
   width: 100%;
 }
+
+/* HU-2017 · Lista de control del paquete en Entrega. */
+.lista-control {
+  margin-top: 16px;
+}
+.lista-control .arreglo {
+  display: block;
+  margin-top: 4px;
+}

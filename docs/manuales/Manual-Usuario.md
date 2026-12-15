@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.43 · 15 de diciembre de 2026**
+**Versión 1.44 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1033,6 +1033,18 @@ Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **form
 - **Peso estimado** frente al límite de subida del destino. El límite sale de la ficha de compatibilidad del cliente; si no la tiene, se usa un valor de referencia de 100 MB, que el LMS del cliente puede superar. Si el paquete pesa más, ves las alternativas (pedir al administrador que amplíe el límite, comprimir, dividir el curso, alojar el video fuera o el paquete de distribución) y los recursos que más pesan. **Puedes exportar igual**: el peso nunca bloquea.
 - **Pantallas aprobadas.** Si quedan pantallas sin aprobar, al pulsar **Exportar SCORM 1.2** se pide confirmación: **Cancelar** (elegido de entrada) o **Exportar igual**. El enlace **Ir a revisión** te lleva a aprobarlas.
 - **Avance y reanudación** (si caben en lo que guarda el LMS), **archivos que faltan** (el paquete muestra su texto alternativo) y **esquema del curso**. Si el curso no cumple el esquema, el botón Exportar queda deshabilitado y ves qué corregir.
+
+**Lista de control del paquete.** Debajo de esas líneas, la verificación revisa 9 puntos que conviene cumplir antes de entregar:
+- **Nota reportada al LMS** y **Respuestas de la evaluación reportadas**: con una evaluación sumativa, el LMS recibe la nota, «aprobado» o «desaprobado», y lo que respondió bien o mal cada alumno.
+- **Avance guardado** dentro de lo que el LMS admite.
+- **Nada suena solo**: la narración y los videos empiezan cuando el alumno los inicia.
+- **Medios dentro de la meta de peso**: videos livianos, ilustraciones de hasta 120 KB y un total de unos 10 MB por cada 23 pantallas.
+- **Sin restos de otros cursos del cliente**: busca en los textos los nombres de sus otros proyectos.
+- **Tipografías del kit**, con licencia para ir dentro del paquete.
+- **Subtítulos en todo audio y video.**
+- **Nombre del alumno**: el paquete no lo lee ni lo pide.
+
+Arriba ves cuántos puntos hay por arreglar. Cada uno que falla dice **Cómo arreglarlo**. La lista no impide exportar: decide tú si lo arreglas antes de entregar.
 
 Cada línea muestra ✓ si está bien o ! si conviene revisarla. Al exportar, el historial muestra el avance hasta **Listo** y el botón **Descargar**. Más abajo está la tarjeta del **kit de gamificación** para el LMS del cliente (ver 16.4).
 
@@ -2125,6 +2137,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.44 | 15-12-2026 | Lista de control del paquete en Entrega (16.1, HU-2017). |
 | 1.43 | 15-12-2026 | Voces diseñadas en el kit (12.2, HU-2016). |
 | 1.42 | 15-12-2026 | Clips hablados del personaje en Personaje y voz (14.2, HU-2015). |
 | 1.41 | 15-12-2026 | El personaje del cliente en las ilustraciones (12.3, HU-2014). |

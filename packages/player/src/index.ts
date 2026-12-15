@@ -8,10 +8,10 @@ export { animarBoca, bocaDisponible, bocaEn, type MarcasBoca, mostrarBoca, mostr
 export { type Cue, cueEn, leerVtt } from './subtitulos.ts';
 export { activoEn, duracionDe, ESCALONADO_S, type TiempoElemento, tiemposDe } from './tiempos.ts';
 export { aciertaVideo, mmss, preguntaAlcanzada, preguntasVideo, saltoBloqueado, videoCompleto } from './video.ts';
-export { buscarApi, conectarScorm12, LIMITE_SUSPEND, NIVELES_ADL, tiempoScorm, type ApiScorm12, type ConexionScorm12, type OpcionesScorm12, type VentanaLms } from './scorm12.ts';
+export { buscarApi, conectarScorm12, LIMITE_SUSPEND, NIVELES_ADL, resultadoInteraccion, tiempoScorm, type ApiScorm12, type ConexionScorm12, type OpcionesScorm12, type TipoInteraccionScorm, type VentanaLms } from './scorm12.ts';
 export { codificarSuspend, type DatosSuspend, huellaCurso, leerSuspend } from './suspend.ts';
 export { decidirReanudacion, estadoReanudado, type GuardadoLms, type Reanudacion } from './reanudacion.ts';
-export { iniciarPaquete, type DatosPaquete, type Paquete } from './paquete.ts';
+export { iniciarPaquete, interaccionesSumativas, TIPO_SCORM_INTERACCION, type DatosPaquete, type Paquete } from './paquete.ts';
 export { ELEMENTOS_PRIVADOS, informeDiagnostico, type InformeDiagnostico, type LlamadaLms, MAXIMO_LLAMADAS, MAXIMO_VALOR, navegadorResumido, type PasoBusqueda, RegistroDiagnostico, VERSION_REPRODUCTOR } from './diagnostico.ts';
 export { esPieza, marcadoPieza, type Pieza, PIEZAS, piezaSvg, rolesDePieza } from './biblioteca.ts';
 export { ARTICULACIONES, ARTICULACIONES_OBLIGATORIAS, CATALOGO_GESTOS, esArticulado, esGesto, type Gesto, GESTO_DE_POSE, gestoBase, gestoEn, gestoOrientadoEn, GESTOS, orientar, pasoEn, type PasoLinea, ponerGesto, prepararEsqueleto, quietarGestos, TRANSICION_GESTO_MS, transformacion } from './gestos.ts';

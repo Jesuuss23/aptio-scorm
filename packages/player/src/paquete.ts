@@ -13,7 +13,7 @@ import { aplanar } from './navegacion.ts';
 import { abrirPanelDiagnostico } from './panel-diagnostico.ts';
 import { montar, type Reproductor } from './reproductor.ts';
 import { decidirReanudacion } from './reanudacion.ts';
-import { buscarApi, type ConexionScorm12, conectarScorm12, type VentanaLms } from './scorm12.ts';
+import { buscarApi, type ConexionScorm12, conectarScorm12, type TipoInteraccionScorm, type VentanaLms } from './scorm12.ts';
 import { huellaCurso, leerSuspend } from './suspend.ts';
 import type { Creditos, CursoReproductor, Idioma, KitReproductor } from './tipos.ts';
 
@@ -54,10 +54,28 @@ const esAtajoDiagnostico = (e: KeyboardEvent) => e.ctrlKey && e.altKey && e.shif
  * Conecta el paquete con el LMS. En SCORM busca la API con el algoritmo de ADL (y lo anota en el registro); en HTML
  * (HU-1203) no toca las ventanas ni avisa: la conexión queda sin LMS y nada se reporta.
  */
+/** HU-2017 · El tipo de SCORM 1.2 de cada interacción del catálogo (las que no encajan son «performance»). */
+export const TIPO_SCORM_INTERACCION: Record<string, TipoInteraccionScorm> = {
+  'INT-01': 'matching', 'INT-02': 'matching', 'INT-03': 'sequencing', 'INT-05': 'choice', 'INT-07': 'true-false', 'INT-08': 'choice', 'INT-09': 'choice',
+};
+
+/** HU-2017 · Las actividades sumativas del curso (id de pantalla → tipo de SCORM 1.2) que se reportan en cmi.interactions. */
+export function interaccionesSumativas(curso: CursoReproductor): Record<string, TipoInteraccionScorm> {
+  const r: Record<string, TipoInteraccionScorm> = {};
+  if (!Array.isArray(curso.modulos)) return r;
+  for (const { pantalla } of aplanar(curso)) {
+    for (const b of pantalla.bloques ?? []) {
+      if (b.tipo === 'interaccion' && b.interaccion.modo === 'sumativa') r[pantalla.id] = TIPO_SCORM_INTERACCION[b.interaccion.tipo] ?? 'performance';
+    }
+  }
+  return r;
+}
+
 export function conectarPaquete(datos: DatosPaquete, ventana: VentanaLms, registro: RegistroDiagnostico, orden: string[], huella: string): ConexionScorm12 {
   const html = datos.modo === 'html';
   return conectarScorm12(html ? null : buscarApi(ventana, registro), {
     orden, idioma: datos.idioma, huella, mejorNota: datos.curso.seguimiento.notaReportada !== 'ultima', registro,
+    ...(html ? {} : { interacciones: interaccionesSumativas(datos.curso) }),
     ...(html ? { avisar: () => undefined } : {}),
   });
 }
@@ -81,7 +99,9 @@ export function iniciarPaquete(contenedor: HTMLElement, datos: DatosPaquete, ven
   const reproductor = montar(contenedor, datos.curso, {
     idioma,
     ...(datos.kit ? { kit: datos.kit } : {}),
-    urlRecurso: (id) => (datos.rutas[id] === undefined ? undefined : `${datos.base ?? ''}${datos.rutas[id]}`),
+    // Los subtítulos de un video van en línea: abierto desde file:// el navegador no deja que <track> lea otro archivo.
+    urlRecurso: (id) => (datos.subtitulos?.[id] !== undefined ? `data:text/vtt;charset=utf-8,${encodeURIComponent(datos.subtitulos[id]!)}`
+      : datos.rutas[id] === undefined ? undefined : `${datos.base ?? ''}${datos.rutas[id]}`),
     cargarSvg: async (id) => datos.svgs?.[id],
     cargarSubtitulos: async (id) => datos.subtitulos?.[id],
     ...(datos.creditos ? { creditos: datos.creditos } : {}),

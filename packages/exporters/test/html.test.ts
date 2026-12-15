@@ -49,7 +49,7 @@ describe('HTML autocontenido del caso LOTO (HU-1203, CP-093)', () => {
     expect(paquete.idioma).toBe('es');
     expect(paquete.faltantes).toEqual([]);
     expect(paquete.archivos).not.toContain('recursos/doc-pets-seg-014.pdf');
-    expect(paquete.archivos.filter((a) => a.startsWith('recursos/'))).toHaveLength(67);
+    expect(paquete.archivos.filter((a) => a.startsWith('recursos/'))).toHaveLength(68);
   });
 
   it('el ZIP es determinista: la misma entrada da los mismos bytes', async () => {

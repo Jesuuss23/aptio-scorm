@@ -40,7 +40,8 @@ const lotoTraducido = () => {
     if (!v || typeof v !== 'object') return;
     const o = v as Record<string, unknown>;
     if (typeof o.es === 'string' && Object.keys(o).every((k) => k === 'es' || k === 'en')) { o.en = `[EN] ${o.es}`; return; }
-    Object.values(o).forEach(visitar);
+    // Los subtítulos de un video son ids por idioma, no textos.
+    Object.entries(o).forEach(([k, x]) => k !== 'subtitulos' && visitar(x));
   };
   visitar(curso);
   return curso;
@@ -153,6 +154,24 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('exportar SCORM 1.2 (HU
     // Con un idioma, el mismo curso valida sin errores y sin conteo de inglés.
     const unico = await como('instruccional').post(`/cursos/${cursoId}/validar`, { formato: 'SCORM12' });
     expect(unico.body).toMatchObject({ modoIdioma: 'unico', textosIngles: null, errores: [] });
+  });
+
+  it('HU-2017 · CP-272 · validar trae la lista de control y marca los restos de otro curso del mismo cliente, sin bloquear', async () => {
+    const di = await prisma.usuario.findFirstOrThrow({ where: { email: correo('instruccional') } });
+    await prisma.proyecto.create({ data: { organizacionId: orgId, clienteId, nombre: 'Trabajo en altura', creadoPorId: di.id } });
+    const doc = loto();
+    doc.modulos[0].capsulas[0].pantallas[0].titulo.es = 'Bienvenida al curso Trabajo en altura';
+    const p = await prisma.proyecto.create({ data: { organizacionId: orgId, clienteId, nombre: 'Con restos', creadoPorId: di.id } });
+    const conRestos = await prisma.curso.create({ data: { organizacionId: orgId, proyectoId: p.id, versionEsquema: '0.2.0', documento: doc } });
+    const v = await como('instruccional').post(`/cursos/${conRestos.id}/validar`, { formato: 'SCORM12' });
+    expect(v.status).toBe(200);
+    expect(v.body.errores).toEqual([]);
+    expect(v.body.listaControl.map((i: { id: string }) => i.id)).toEqual(['nota', 'interacciones', 'suspend-data', 'sin-sonido-automatico', 'peso-medios', 'restos-otros-cursos', 'tipografias', 'subtitulos', 'privacidad']);
+    const restos = v.body.listaControl.find((i: { id: string }) => i.id === 'restos-otros-cursos');
+    expect(restos).toMatchObject({ estado: 'falla', detalle: 'Aparecen títulos de otros cursos del cliente: «Trabajo en altura».', arreglo: expect.stringContaining('reemplázalos') });
+    // El curso original no tiene restos de ningún otro curso del cliente.
+    const limpio = await como('instruccional').post(`/cursos/${cursoId}/validar`, { formato: 'SCORM12' });
+    expect(limpio.body.listaControl.find((i: { id: string }) => i.id === 'restos-otros-cursos').estado).toBe('ok');
   });
 
   it('HU-0804 · ES + EN con todo traducido: validar sin errores (los desbordes advierten) y exportar SCORM 1.2 y HTML en 202', async () => {

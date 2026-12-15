@@ -83,7 +83,7 @@ describe('paquete SCORM 1.2 del caso LOTO (CP-091)', () => {
     expect(paquete.idioma).toBe('es');
     expect(paquete.faltantes).toEqual([]);
     expect(paquete.archivos).not.toContain('recursos/doc-pets-seg-014.pdf');
-    expect(paquete.archivos.filter((a) => a.startsWith('recursos/'))).toHaveLength(67);
+    expect(paquete.archivos.filter((a) => a.startsWith('recursos/'))).toHaveLength(68);
   });
 
   it('HU-1204 · lleva el modo diagnóstico por defecto; con incluirDiagnostico: false se desactiva en los datos', async () => {

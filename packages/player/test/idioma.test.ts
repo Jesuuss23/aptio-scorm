@@ -23,7 +23,8 @@ function lotoBilingue(): CursoReproductor {
     if (!v || typeof v !== 'object') return;
     const o = v as Record<string, unknown>;
     if (typeof o.es === 'string' && Object.keys(o).every((k) => k === 'es' || k === 'en')) { o.en = `[EN] ${o.es}`; return; }
-    Object.values(o).forEach(visitar);
+    // Los subtítulos de un video son ids por idioma, no textos.
+    Object.entries(o).forEach(([k, x]) => k !== 'subtitulos' && visitar(x));
   };
   visitar(curso);
   curso.idiomas = ['es', 'en'];

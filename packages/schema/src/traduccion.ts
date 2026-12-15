@@ -94,7 +94,8 @@ export function textosDe(doc: unknown): TextoCurso[] {
     if (!v || typeof v !== 'object') return;
     const o = v as Record<string, unknown>;
     const propia = esPantalla && typeof o.id === 'string' ? o.id : pantallaId;
-    for (const [k, x] of Object.entries(o)) visitar(x, `${ruta}/${escapar(k)}`, propia, k === 'pantallas');
+    // Los subtítulos de un video (`{ es: id, en: id }`) son recursos por idioma, no textos que traducir (HU-2015, HU-2017).
+    for (const [k, x] of Object.entries(o)) if (k !== 'subtitulos') visitar(x, `${ruta}/${escapar(k)}`, propia, k === 'pantallas');
   };
   visitar(doc, '', null, false);
   return salida;

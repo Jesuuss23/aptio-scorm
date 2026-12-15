@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.32 · 15 de diciembre de 2026**
+**Versión 1.33 · 15 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -644,6 +644,7 @@ sequenceDiagram
 2. Si `entry` no es `ab-initio`, el `suspend_data` es válido (v1, o v2 con la huella de este curso) y la pantalla guardada existe y no es la primera, pregunta «¿Continuar donde lo dejaste?» según `navegacion.reanudar` del curso (preguntar, automatica o no). Lo inválido se descarta y el curso empieza en p01 (SUP-53).
 3. Mientras pregunta no escribe `lesson_location` ni `suspend_data` ni hace commit. Continuar restaura vistas, resultados, puntos e intentos; Empezar de nuevo vuelve a p01 sin avance (SUP-54).
 4. Lo informado no baja: un `lesson_status` cerrado nunca pasa a uno menor y, con «mejor nota», `score.raw` no baja.
+5. Cada intento terminado de una actividad sumativa se escribe en `cmi.interactions.n` (`id`, `type`, `weighting` y `result`), a continuación de `cmi.interactions._count` (HU-2017). El LMS debe admitir interacciones de SCORM 1.2. Si alguno no las acepta, la llamada falla sin detener el curso y queda en el diagnóstico.
 
 ### B.3.0 Regeneración en cascada desde Revisión
 
@@ -1155,6 +1156,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.33 | 15-12-2026 | Respuestas de la evaluación en `cmi.interactions` (B.3.1, HU-2017). |
 | 1.32 | 15-12-2026 | Voces diseñadas (HU-2016): tabla `VozDisenada` (migración `20261215180000_voz_disenada`) y tarea `fal-voz-disenada`; sin variables nuevas. |
 | 1.31 | 15-12-2026 | Clips hablados (HU-2015): tabla `ClipAvatar` (migración `20261215160000_clip_avatar`) y tarea `fal-clip-avatar`; sin variables nuevas. |
 | 1.30 | 15-12-2026 | Ficha del personaje (HU-2013): tablas `FichaPersonaje` y `FichaPersonajeToma` (migración `20261215140000_ficha_personaje`) y tarea `fal-ficha-personaje`; sin variables nuevas. |

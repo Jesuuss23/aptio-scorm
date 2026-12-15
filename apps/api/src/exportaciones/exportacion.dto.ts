@@ -110,6 +110,15 @@ export class TextosInglesDto {
   @ApiProperty() total: number;
 }
 
+/** HU-2017 · Un punto de la lista de control del paquete. */
+export class ItemControlDto {
+  @ApiProperty({ enum: ['nota', 'interacciones', 'suspend-data', 'sin-sonido-automatico', 'peso-medios', 'restos-otros-cursos', 'tipografias', 'subtitulos', 'privacidad'] }) id: string;
+  @ApiProperty({ example: 'Subtítulos en todo audio y video' }) titulo: string;
+  @ApiProperty({ enum: ['ok', 'falla', 'no-aplica'] }) estado: 'ok' | 'falla' | 'no-aplica';
+  @ApiProperty({ description: 'Qué se revisó y qué se encontró' }) detalle: string;
+  @ApiPropertyOptional({ description: 'Cómo arreglarlo (solo si falla)' }) arreglo?: string;
+}
+
 export class ValidacionDto {
   @ApiProperty({ enum: ['SCORM12', 'SCORM12_DINAMICO', 'HTML', 'VIDEO'] }) formato: 'SCORM12' | 'SCORM12_DINAMICO' | 'HTML' | 'VIDEO';
   @ApiProperty({ type: [String], description: 'Impiden exportar (el curso no cumple el esquema)' }) errores: string[];
@@ -128,6 +137,7 @@ export class ValidacionDto {
   @ApiProperty({ enum: ['unico', 'mismo-paquete'], description: 'HU-0804 · Idiomas del paquete validado' }) modoIdioma: 'unico' | 'mismo-paquete';
   @ApiProperty({ type: TextosInglesDto, nullable: true, description: 'HU-0804 · En el paquete bilingüe, cuántos textos tienen su inglés; null con un solo idioma' }) textosIngles: TextosInglesDto | null;
   @ApiProperty({ description: 'HU-1001 · Objetivos con alertas de alineación; advierte, no bloquea' }) objetivosSinAlinear: number;
+  @ApiProperty({ type: [ItemControlDto], description: 'HU-2017 · Lista de control del paquete: cada punto en ok, falla (con su arreglo) o no aplica. No bloquea' }) listaControl: ItemControlDto[];
   @ApiProperty({ type: CreditosDto, nullable: true, description: 'HU-1406 · Créditos de IA tal como saldrán en el paquete; null si ningún recurso es de IA' }) creditos: CreditosDto | null;
   @ApiPropertyOptional({ nullable: true, type: Number, description: 'HU-1816 · Solo en VIDEO: duración estimada del video en segundos (null si el curso tiene errores)' }) duracionS?: number | null;
 }

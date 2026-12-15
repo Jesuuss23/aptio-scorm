@@ -6066,6 +6066,9 @@
                   "id": "p18-video",
                   "tipo": "video",
                   "recursoId": "vid-procedimiento",
+                  "subtitulos": {
+                    "es": "vtt-video-procedimiento-es"
+                  },
                   "marcadores": [
                     {
                       "id": "vm-1",
@@ -10954,6 +10957,14 @@
       "origen": "cliente",
       "nombre": "procedimiento-loto.mp4",
       "mime": "video/mp4"
+    },
+    {
+      "id": "vtt-video-procedimiento-es",
+      "tipo": "subtitulos",
+      "origen": "generado",
+      "nombre": "procedimiento-loto-es.vtt",
+      "mime": "text/vtt",
+      "idioma": "es"
     },
     {
       "id": "aud-p18-es",
