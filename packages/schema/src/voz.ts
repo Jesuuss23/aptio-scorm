@@ -146,3 +146,46 @@ export function textoOrigen(documento: unknown, ruta: string): string | null {
   if (v && typeof v === 'object' && typeof (v as { es?: unknown }).es === 'string') return (v as { es: string }).es;
   return null;
 }
+
+// ---------- HU-2007 (ADR-025) · Voces del kit con Eleven v4 en fal ----------
+
+/** Proveedores de voz que el kit puede elegir. `eleven-v4` es ElevenLabs Eleven v4 por la cuenta de fal de Aptio. */
+export const PROVEEDORES_VOZ_KIT = ['google', 'azure', 'elevenlabs', 'eleven-v4'] as const;
+export type ProveedorVozKit = (typeof PROVEEDORES_VOZ_KIT)[number];
+
+/**
+ * Voces por defecto de Aptio para Eleven v4 (mercado inicial: Perú; `docs/ia-multimedia/04-videos-audio-voz.md`): la
+ * principal y la de respaldo son de la biblioteca de ElevenLabs (su dueño puede retirarlas); el último recurso es del
+ * catálogo básico. Velocidad 0,9 en cursos (Roxas lee a 166 ppm) y 1 en videos.
+ */
+/** Nombre visible de cada proveedor de voz del kit. */
+export const NOMBRE_PROVEEDOR_VOZ: Record<ProveedorVozKit, string> = {
+  google: 'Google Text-to-Speech',
+  azure: 'Azure Speech',
+  elevenlabs: 'ElevenLabs',
+  'eleven-v4': 'Eleven v4 (fal.ai)',
+};
+
+export const VOCES_APTIO = {
+  principal: { id: 's5zKfpvYZTWsQohmzZSj', nombre: 'Roxas - Latino Narrator' },
+  respaldo: { id: 'ztwZnGFc2Casuvd49Dzj', nombre: 'Mark' },
+  ultimoRecurso: { id: 'Aria', nombre: 'Aria' },
+  velocidadCursos: 0.9,
+  velocidadVideos: 1,
+} as const;
+
+/** La voz de un idioma en el kit. Con Eleven v4 guarda además la de respaldo, la de último recurso y la velocidad en videos. */
+export interface VozKit {
+  proveedor: ProveedorVozKit;
+  voz: string;
+  velocidad?: number;
+  nombre?: string;
+  respaldo?: string;
+  ultimoRecurso?: string;
+  velocidadVideos?: number;
+}
+
+/** La cadena de voces que se prueba en orden: principal, respaldo y último recurso (sin repetir ni vacías). */
+export function cadenaDeVoces(v: Pick<VozKit, 'voz' | 'respaldo' | 'ultimoRecurso'>): string[] {
+  return [...new Set([v.voz, v.respaldo, v.ultimoRecurso].map((x) => x?.trim()).filter((x): x is string => Boolean(x)))];
+}

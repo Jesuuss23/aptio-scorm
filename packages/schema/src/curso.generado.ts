@@ -323,7 +323,7 @@ export interface AudioNarracion {
   estado: 'pendiente' | 'generado' | 'desactualizado';
   recursoAudioId?: Id;
   voz: {
-    proveedor: 'google' | 'azure' | 'elevenlabs' | 'cliente';
+    proveedor: 'google' | 'azure' | 'elevenlabs' | 'eleven-v4' | 'cliente';
     voz: string;
     velocidad?: number;
   };

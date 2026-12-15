@@ -13998,20 +13998,50 @@ components:
           pattern: ^#[0-9A-Fa-f]{6}$
     Voz:
       type: object
+      description: >-
+        HU-2007 (ADR-025, SUP-419). Con `eleven-v4` (ElevenLabs Eleven v4 en fal.ai) el kit guarda además la voz de
+        respaldo y la de último recurso: si una voz deja de estar disponible, todo el curso se vuelve a narrar con la
+        siguiente y se avisa al administrador.
       required:
       - proveedor
       - voz
       properties:
         proveedor:
           type: string
+          enum:
+          - google
+          - azure
+          - elevenlabs
+          - eleven-v4
           example: google
         voz:
           type: string
+          maxLength: 80
           example: es-US-Neural2-A
         velocidad:
           type: number
           minimum: 0.5
           maximum: 2
+        nombre:
+          type: string
+          maxLength: 80
+          description: HU-2007 · Nombre visible de la voz principal
+          example: Roxas - Latino Narrator
+        respaldo:
+          type: string
+          maxLength: 80
+          description: HU-2007 · Voz de respaldo
+          example: ztwZnGFc2Casuvd49Dzj
+        ultimoRecurso:
+          type: string
+          maxLength: 80
+          description: HU-2007 · Voz de último recurso
+          example: Aria
+        velocidadVideos:
+          type: number
+          minimum: 0.5
+          maximum: 2
+          description: HU-2007 · Velocidad para los clips de video; se guarda y se usa con el avatar
     DireccionArte:
       type: object
       description: >-

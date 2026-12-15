@@ -5,9 +5,10 @@ import { LIMITES_DIRECCION, MAX_REFERENCIAS_ACTIVAS, MODOS_TONOS_SVG, ORIGENES_R
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
+import { PROVEEDORES_VOZ_KIT } from '@aptio/schema/voz';
 import { DisenoPersonajeDto } from './personaje-ia.dto.js';
 
-export const PROVEEDORES_VOZ = ['google', 'azure', 'elevenlabs'] as const;
+export const PROVEEDORES_VOZ = PROVEEDORES_VOZ_KIT;
 const hex = { message: '$property debe ser un color #RRGGBB' };
 
 export class PaletaDto {
@@ -27,6 +28,10 @@ export class VozDto {
   @ApiProperty({ enum: PROVEEDORES_VOZ, example: 'google' }) @IsIn(PROVEEDORES_VOZ) proveedor: string;
   @ApiProperty({ example: 'es-US-Neural2-A' }) @IsString() @MaxLength(80) voz: string;
   @ApiPropertyOptional({ minimum: 0.5, maximum: 2, default: 1 }) @IsOptional() @IsNumber() @Min(0.5) @Max(2) velocidad?: number;
+  @ApiPropertyOptional({ example: 'Roxas - Latino Narrator', description: 'HU-2007 · Nombre visible de la voz principal' }) @IsOptional() @IsString() @MaxLength(80) nombre?: string;
+  @ApiPropertyOptional({ example: 'ztwZnGFc2Casuvd49Dzj', description: 'HU-2007 · Voz de respaldo si la principal deja de estar disponible' }) @IsOptional() @IsString() @MaxLength(80) respaldo?: string;
+  @ApiPropertyOptional({ example: 'Aria', description: 'HU-2007 · Voz de último recurso' }) @IsOptional() @IsString() @MaxLength(80) ultimoRecurso?: string;
+  @ApiPropertyOptional({ minimum: 0.5, maximum: 2, default: 1, description: 'HU-2007 · Velocidad para los clips de video (se guarda; se usa con el avatar)' }) @IsOptional() @IsNumber() @Min(0.5) @Max(2) velocidadVideos?: number;
 }
 
 export class VocesDto {

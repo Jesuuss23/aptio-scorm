@@ -3157,6 +3157,45 @@ Y el bloque no tiene violaciones de axe
 
 Pruebas de lógica: `apps/worker/test/vectorial/paleta-svg.test.ts` y `proporciones.test.ts` (las 19 del zip), `packages/schema/test/direccion-vectorial.test.ts`, el worker con PostgreSQL (`apps/worker/test/recraft-vectorial.test.ts`) y la API (`apps/api/test/referencias-estilo.e2e.test.ts`). Flujo: `apps/web/e2e/recraft-vectorial.spec.ts`.
 
+### HU-2007 · Voz Eleven v4 por fal (ADR-025)
+
+**CP-235 · Conector Eleven v4 y cadena de voces**
+
+```gherkin
+Dado un texto de LOTO y la voz principal del kit con velocidad 0,9
+Cuando se sintetiza con Eleven v4
+Entonces el pedido a elevenlabs/tts/eleven-v4 lleva stability 0,5, similarity_boost 0,75, speed 0,9, el idioma, timestamps y mp3_44100_128
+Y vuelve el audio, los tiempos por palabra y el request_id, con un costo de US$ 0,08 por cada 1.000 caracteres
+Y una voz inexistente es «voz retirada», un error temporal es «voz no disponible» y un rechazo de contenido no es ninguno de los dos
+Y la cadena del kit es principal, respaldo y último recurso, sin repetidas ni vacías (Roxas, Mark y Aria por defecto)
+```
+
+**CP-236 · Narración de LOTO con la voz del kit y su respaldo**
+
+```gherkin
+Dado LOTO con Eleven v4 en el kit
+Cuando se narra el curso
+Entonces cada pantalla usa la voz principal con los parámetros probados y el audio guarda voz, velocidad, request_id y tiempos
+Cuando la voz principal fue retirada
+Entonces todo el curso sale con la voz de respaldo, sin mezclar voces
+Y la auditoría registra VOZ_RETIRADA, el administrador recibe un correo y la etapa dice qué voz se usó
+Cuando ninguna voz de la cadena está disponible
+Entonces la etapa se detiene con «La voz Aria no está disponible…»
+```
+
+**CP-237 · Elegir Eleven v4 en el kit**
+
+```gherkin
+Dado el kit de un cliente con la voz de Google
+Cuando el diseñador gráfico elige «Eleven v4 (fal.ai)» y pulsa «Usar las voces de Aptio»
+Entonces aparecen la voz principal Roxas, el respaldo Mark, el último recurso Aria, velocidad 0,9 y 1 en videos
+Cuando guarda el kit
+Entonces la API guarda esos campos y, al recargar, siguen ahí
+Y una velocidad en videos fuera de 0,5 a 2 o un proveedor fuera de la lista responde 422
+```
+
+Pruebas de lógica: `packages/ai/test/eleven-v4.test.ts`, `packages/schema/test/voces-kit.test.ts`, el worker con PostgreSQL (`apps/worker/test/voz-eleven.test.ts`) y la API (`apps/api/test/kit.e2e.test.ts`). Flujo: `apps/web/e2e/voz-eleven.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
