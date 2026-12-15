@@ -55,6 +55,7 @@ import { calculadorBocasDesdeEntorno } from './extraer/rhubarb.js';
 import { cerrarOcr, ocrTesseract } from './extraer/ocr.js';
 import { crearGenerador } from './generar.js';
 import { mediosFfmpeg } from './extraer/medios.js';
+import { audioPaqueteFfmpeg } from './extraer/audio-paquete.js';
 import { crearExtractor, TAREA_EXTRAER } from './material.js';
 import { crearExportador } from './exportar.js';
 import { crearProcesador, type TrabajoEnCola } from './procesar.js';
@@ -126,7 +127,8 @@ const traducir = crearTraductor({ bd: prisma, redis, proveedor: proveedorDesdeEn
 // El control de calidad (HU-0505): reglas e IA-12 por lotes, con «✦ Revisar con IA» y en la etapa 10.
 const revisarCalidad = crearRevisorCalidad({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 // La exportación SCORM 1.2 (HU-1202) lee los recursos del almacenamiento y guarda el ZIP como recurso PAQUETE.
-const exportar = crearExportador({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
+// HU-2009 · Las narraciones del paquete en MP3 mono de 64 kbps a -16 LUFS (ffmpeg en dos pasadas).
+const exportar = crearExportador({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), audioPaquete: audioPaqueteFfmpeg });
 // El audio del cliente (HU-0704): la grabación como narración (cola voz) y la limpieza de ruido (cola media), con ffmpeg.
 const grabacion = crearGrabacion({ bd: prisma, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), calcular: calculadorBocasDesdeEntorno(process.env) });
 const limpiarAudio = crearLimpieza({ bd: prisma, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });

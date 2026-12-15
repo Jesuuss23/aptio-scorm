@@ -28,6 +28,7 @@ import type { TrabajoEnCola } from './procesar.js';
 import { construirVideo, type OpcionesVideo, type VideoArmado } from './video.js';
 import { type CursoDoc } from '@aptio/schema/revision';
 import { erroresGuionCorto, type Relacion, relacionEnNombre } from '@aptio/schema/video-corto';
+import { AUDIO_PAQUETE, VERSION_AUDIO_PAQUETE } from './extraer/audio-paquete.js';
 
 export const MIME_ZIP = 'application/zip';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,7 +46,16 @@ export interface DependenciasExportar {
   api?: string;
   /** HU-1816 · Arma el MP4 desde el contenido del paquete HTML; por defecto, Chromium y ffmpeg (`construirVideo`). */
   video?: (contenido: ContenidoPaquete, progreso: (fraccion: number) => Promise<void>, corto?: OpcionesVideo['corto']) => Promise<VideoArmado>;
+  /**
+   * HU-2009 · La narración para el paquete (MP3 mono de 64 kbps a -16 LUFS; en el worker, `audioPaqueteFfmpeg`). Se hace
+   * una vez por audio y queda guardada junto al original. Sin él, el audio va tal cual (pruebas).
+   */
+  audioPaquete?: (original: Uint8Array) => Promise<{ datos: Uint8Array; lufsOriginal: number | null }>;
 }
+
+/** HU-2009 · Dónde queda guardada la narración del paquete, junto al original. */
+export const claveAudioPaquete = (claveS3: string) => `${claveS3}.paquete-v${VERSION_AUDIO_PAQUETE}.mp3`;
+const comoMp3 = (nombre: string) => nombre.replace(/\.[A-Za-z0-9]{1,5}$/, '') + '.mp3';
 
 /** HU-1815 · Los recursos que el reproductor recibe como texto dentro de los datos: SVG del personaje y WebVTT. */
 const esTextoEnDatos = (f: { tipo: string; mime: string; nombre: string }) =>
@@ -68,7 +78,7 @@ const esLmsKit = (x: string): x is LmsKit => (LMS_KIT as readonly string[]).incl
 
 const videoPorDefecto: NonNullable<DependenciasExportar['video']> = (contenido, progreso, corto) => construirVideo(contenido, { progreso, ...(corto ? { corto } : {}) });
 
-export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica(), video = videoPorDefecto }: DependenciasExportar) {
+export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica(), video = videoPorDefecto, audioPaquete }: DependenciasExportar) {
   return async function exportar(trabajo: TrabajoEnCola): Promise<{ recursoId: string }> {
     const { trabajoId: exportacionId, organizacionId, tarea } = trabajo.data;
     const emitir = (estado: EventoTrabajo['estado'], progreso: number, mensaje?: string) =>
@@ -222,8 +232,30 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       // HU-1815 · El SCORM dinámico solo lee los SVG y los WebVTT, que van como texto en los datos; el resto lo sirve el
       // servidor desde el almacenamiento.
       const dinamico = exp.formato === 'SCORM12_DINAMICO';
+      // HU-2009 · Las narraciones del paquete van en MP3 mono liviano y al mismo volumen. El video narrado no: su mezcla
+      // se normaliza aparte (M5). Si un audio no se puede convertir, va el original y el informe lo dice.
+      const conAudioPaquete = audioPaquete && exp.formato !== 'VIDEO' && exp.formato !== 'VIDEO_CORTO';
+      const avisosAudio: string[] = [];
+      const audioListo = new Map<string, { clave: string; nombre: string; datos: Uint8Array | null }>();
+      const prepararAudio = async (f: { id: string; nombre: string; claveS3: string }, conDatos: boolean) => {
+        const clave = claveAudioPaquete(f.claveS3);
+        const guardado = await leer(clave).catch(() => null);
+        if (guardado) return audioListo.set(f.id, { clave, nombre: comoMp3(f.nombre), datos: conDatos ? guardado : null });
+        try {
+          const r = await audioPaquete!(await leer(f.claveS3));
+          await subir(clave, r.datos, 'audio/mpeg');
+          audioListo.set(f.id, { clave, nombre: comoMp3(f.nombre), datos: conDatos ? r.datos : null });
+        } catch (e) {
+          avisosAudio.push(`La narración «${f.nombre}» va sin convertir a MP3 liviano: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      };
+      if (conAudioPaquete) {
+        for (const f of filas.filter((x) => x.tipo === 'AUDIO')) await prepararAudio(f, !dinamico);
+      }
       const recursos = await Promise.all(filas.map(async (f) => {
         try {
+          const audio = audioListo.get(f.id);
+          if (audio) return { id: f.id, nombre: audio.nombre, datos: audio.datos ?? new Uint8Array() };
           if (dinamico && !esTextoEnDatos(f)) return { id: f.id, nombre: f.nombre, datos: new Uint8Array() };
           return { id: f.id, nombre: f.nombre, datos: await leer(f.claveS3) };
         } catch (e) {
@@ -245,7 +277,7 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const creditos = armarCreditos(filas.filter((f) => delIdioma.has(f.id)), organizacion?.nombre ?? '', idioma);
       const comun = { curso, recursos, reproductor: await reproductor(), creditos, modoIdioma: bilingue ? 'mismo-paquete' as const : 'unico' as const, ...(kit ? { kit } : {}) };
       const proyecto = exp.curso.proyecto;
-      if (dinamico) return await publicarDinamico(comun, filas);
+      if (dinamico) return await publicarDinamico(comun, filas.map((f) => ({ ...f, claveS3: audioListo.get(f.id)?.clave ?? f.claveS3 })));
       if (exp.formato === 'VIDEO' || exp.formato === 'VIDEO_CORTO') return await guardarVideo(comun);
       const paquete = exp.formato === 'HTML' ? await construirHtml(comun) : await construirScorm12({ ...comun, incluirDiagnostico: exp.incluirDiagnostico });
 
@@ -255,7 +287,8 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const nombres = new Map(curso.recursos.map((r) => [r.id, r.nombre]));
       const informe = {
         errores: [] as string[],
-        advertencias: paquete.faltantes.map((id) => `Falta el archivo de «${nombres.get(id) ?? id}»: el paquete muestra su texto alternativo.`),
+        advertencias: [...paquete.faltantes.map((id) => `Falta el archivo de «${nombres.get(id) ?? id}»: el paquete muestra su texto alternativo.`), ...avisosAudio],
+        ...(conAudioPaquete ? { audio: { narraciones: audioListo.size, formato: `MP3 mono ${AUDIO_PAQUETE.kbps} kbps`, lufs: AUDIO_PAQUETE.lufs } } : {}),
         recursosFaltantes: paquete.faltantes,
         idioma: paquete.idioma,
         idiomas: paquete.idiomas,

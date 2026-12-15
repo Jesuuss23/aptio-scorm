@@ -3225,6 +3225,32 @@ Entonces se reparte por letras como antes
 
 Pruebas de lógica: `packages/ai/test/tiempos-subtitulos.test.ts` (las 13 del zip y 4 más), `packages/schema/test/voz.test.ts` y el worker con PostgreSQL (`apps/worker/test/subtitulos-palabra.test.ts`).
 
+### HU-2009 · Audio del paquete (ADR-025)
+
+**CP-240 · Narración en MP3 mono a -16 LUFS**
+
+```gherkin
+Dado un minuto de narración en WAV estéreo
+Cuando se convierte para el paquete
+Entonces sale en MP3 mono de 64 kbps a 44,1 kHz, pesa menos de 720 KB y suena a -16 LUFS (±1)
+Y dos narraciones grabadas con más de 20 dB de diferencia salen al mismo volumen
+Y un silencio se convierte sin normalizar y un archivo ilegible da «No se pudo leer el audio de la narración»
+```
+
+**CP-241 · El paquete lleva la narración liviana**
+
+```gherkin
+Dado LOTO con la narración de la pantalla 2
+Cuando se exporta en SCORM 1.2 y en HTML
+Entonces el paquete lleva la narración liviana como .mp3 y el informe dice «MP3 mono 64 kbps» a -16 LUFS
+Y la copia se hace una sola vez y queda junto al original
+Y ningún archivo del paquete reproduce el audio solo
+Cuando la narración no se puede convertir
+Entonces va la original y el informe lo advierte
+```
+
+Pruebas de lógica: `apps/worker/test/audio-paquete.test.ts` (ffmpeg real) y `apps/worker/test/exportar.test.ts` (PostgreSQL).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
