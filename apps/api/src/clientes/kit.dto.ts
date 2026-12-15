@@ -6,6 +6,7 @@ import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
 import { PROVEEDORES_VOZ_KIT } from '@aptio/schema/voz';
+import { LICENCIAS_PERSONAJE, LIMITES_PERSONAJE, ORIGENES_VOZ_PERSONAJE, VISTAS_PERSONAJE } from '@aptio/schema/personaje-kit';
 import { DisenoPersonajeDto } from './personaje-ia.dto.js';
 
 export const PROVEEDORES_VOZ = PROVEEDORES_VOZ_KIT;
@@ -134,6 +135,42 @@ export class ReferenciasEstiloEntradaDto {
   @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
 }
 
+/** HU-2012 (ADR-025) · Una imagen del personaje del cliente. */
+export class ReferenciaPersonajeDto {
+  @ApiProperty({ format: 'uuid', description: 'Imagen de la biblioteca del cliente' }) @IsUUID() recursoId: string;
+  @ApiProperty({ enum: VISTAS_PERSONAJE }) @IsIn(VISTAS_PERSONAJE) vista: (typeof VISTAS_PERSONAJE)[number];
+  @ApiPropertyOptional({ description: 'Solo en la respuesta: URL firmada de la imagen' }) @IsOptional() @IsString() url?: string;
+}
+export class VozPersonajeDto {
+  @ApiProperty({ maxLength: LIMITES_PERSONAJE.voz, example: 'roxas' }) @IsString() @MaxLength(LIMITES_PERSONAJE.voz) id: string;
+  @ApiProperty({ maxLength: LIMITES_PERSONAJE.voz, example: 'Roxas' }) @IsString() @MaxLength(LIMITES_PERSONAJE.voz) nombre: string;
+  @ApiProperty({ enum: ORIGENES_VOZ_PERSONAJE }) @IsIn(ORIGENES_VOZ_PERSONAJE) origen: (typeof ORIGENES_VOZ_PERSONAJE)[number];
+}
+export class DerechosPersonajeDto {
+  @ApiProperty({ maxLength: LIMITES_PERSONAJE.titular, description: 'Quién es dueño del personaje' }) @IsString() @MaxLength(LIMITES_PERSONAJE.titular) titular: string;
+  @ApiProperty({ enum: LICENCIAS_PERSONAJE }) @IsIn(LICENCIAS_PERSONAJE) licencia: (typeof LICENCIAS_PERSONAJE)[number];
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: 'Contrato o licencia, en la biblioteca del cliente' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() evidenciaRecursoId?: string | null;
+  @ApiProperty() @IsBoolean() basadoEnPersonaReal: boolean;
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: 'Obligatorio si está basado en una persona real: el consentimiento firmado' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() consentimientoRecursoId?: string | null;
+}
+/** HU-2012 (ADR-025) · El personaje propio del cliente (su avatar). */
+export class PersonajeClienteDto {
+  @ApiProperty({ maxLength: LIMITES_PERSONAJE.nombre, example: 'Presentadora SUNAT' }) @IsString() @MaxLength(LIMITES_PERSONAJE.nombre) nombre: string;
+  @ApiProperty({ maxLength: LIMITES_PERSONAJE.rasgos, description: 'Rasgos fijos en inglés que van en cada prompt' }) @IsString() @MaxLength(LIMITES_PERSONAJE.rasgos) descripcionPrompt: string;
+  @ApiProperty({ type: [ReferenciaPersonajeDto], description: 'De 1 a 4; la primera es la principal' }) @IsArray() @ArrayMaxSize(LIMITES_PERSONAJE.referencias) @ValidateNested({ each: true }) @Type(() => ReferenciaPersonajeDto) referencias: ReferenciaPersonajeDto[];
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: 'La escena típica del cliente' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() escenarioRecursoId?: string | null;
+  @ApiPropertyOptional({ description: 'Solo en la respuesta: URL firmada del escenario' }) @IsOptional() @IsString() escenarioUrl?: string;
+  @ApiProperty({ type: VozPersonajeDto, nullable: true }) @ValidateIf((_o, v) => v !== null) @ValidateNested() @Type(() => VozPersonajeDto) voz: VozPersonajeDto | null;
+  @ApiProperty({ enum: [true], description: 'Siempre verdadero: los logos van como capa, la IA no los genera' }) @IsBoolean() logosComoCapa: true;
+  @ApiProperty({ type: DerechosPersonajeDto }) @ValidateNested() @Type(() => DerechosPersonajeDto) derechos: DerechosPersonajeDto;
+  @ApiPropertyOptional({ description: 'HU-2013 · Solo en la respuesta: la ficha está aprobada. Al guardar vuelve a falso' }) @IsOptional() @IsBoolean() fichaAprobada?: boolean;
+  @ApiPropertyOptional({ type: [String], description: 'Solo en la respuesta: avisos que no impiden guardar (licencia de banco de imágenes)' }) @IsOptional() @IsArray() @IsString({ each: true }) avisos?: string[];
+}
+export class PersonajeClienteEntradaDto {
+  @ApiProperty({ type: PersonajeClienteDto, nullable: true, description: 'null quita el personaje del cliente' }) @ValidateIf((_o, v) => v !== null) @ValidateNested() @Type(() => PersonajeClienteDto) personaje: PersonajeClienteDto | null;
+  @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
+}
+
 export class KitDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) clienteId: string;
@@ -150,6 +187,7 @@ export class KitDto {
   direccionSugerida: DireccionArteDto;
   @ApiProperty({ enum: NIVELES_CALIDAD, description: 'HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente' }) nivelCalidad: string;
   @ApiProperty({ type: [ReferenciaEstiloDto], description: 'HU-2004 (ADR-025) · Referencias de estilo para Nano Banana Pro' }) referenciasEstilo: ReferenciaEstiloDto[];
+  @ApiProperty({ type: PersonajeClienteDto, nullable: true, description: 'HU-2012 (ADR-025) · Personaje propio del cliente (su avatar); null si no tiene' }) personajeCliente: PersonajeClienteDto | null;
   @ApiProperty() version: number;
   @ApiProperty() actualizadoEn: string;
   @ApiProperty({ type: ContrasteDto }) contraste: ContrasteDto;

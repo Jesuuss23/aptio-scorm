@@ -9,6 +9,7 @@ import { BOCAS, ESTILOS_KIT, FUENTES_KIT, KIT_INICIAL, type Paleta, revisarPalet
 import { DireccionArteKit } from './DireccionArteKit';
 import { NivelCalidadKit } from './NivelCalidad';
 import { ReferenciasEstiloKit } from './ReferenciasEstiloKit';
+import { PersonajeClienteKit } from './PersonajeClienteKit';
 import { PantallasModelo } from './PantallasModelo';
 import { PropuestaKitPanel } from './PropuestaKit';
 import { api, EDITAN_KIT, ErrorApi, type Kit, type KitEntrada, type Rol, type Voz } from '../api';
@@ -225,6 +226,17 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
           />
 
           <ReferenciasEstiloKit
+            clienteId={clienteId}
+            kit={kit}
+            puedeEditar={puedeEditar}
+            alGuardar={(k) => {
+              setKit(k);
+              setDatos({ ...datos, version: k.version });
+            }}
+            alConflicto={() => setConflicto(true)}
+          />
+
+          <PersonajeClienteKit
             clienteId={clienteId}
             kit={kit}
             puedeEditar={puedeEditar}

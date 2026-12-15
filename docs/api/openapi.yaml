@@ -4237,6 +4237,61 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/personaje-cliente:
+    put:
+      tags:
+      - Clientes y kits
+      summary: Guardar o quitar el personaje propio del cliente (HU-2012, CP-252)
+      operationId: put_clientes_clienteId_kit_personaje_cliente
+      description: >-
+        HU-2012 (ADR-025). Guarda el avatar propio del cliente: de 1 a 4 imágenes con su vista (la primera es la
+        principal), el escenario, la voz, los rasgos fijos en inglés que van en cada prompt y los derechos. Sin titular
+        o licencia, o basado en una persona real sin su consentimiento firmado, 422 PERSONAJE_NO_VALIDO; las imágenes y
+        los documentos deben ser de la biblioteca de este cliente. Con null lo quita. Al guardar, la ficha vuelve a no
+        aprobada (HU-2013). Administración, diseño instruccional y diseño gráfico; versión del kit (409 si cambió); sin
+        kit, 404 SIN_KIT. Auditoría PERSONAJE_CLIENTE_GUARDADO o PERSONAJE_CLIENTE_QUITADO.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - personaje
+              - version
+              properties:
+                personaje:
+                  type: object
+                  allOf:
+                  - $ref: '#/components/schemas/PersonajeCliente'
+                  nullable: true
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KitMarca'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/nivel-calidad:
     put:
       tags:
@@ -14400,6 +14455,90 @@ components:
         url:
           type: string
           readOnly: true
+    PersonajeCliente:
+      type: object
+      description: HU-2012 (ADR-025) · El personaje propio del cliente (su avatar)
+      required: [nombre, descripcionPrompt, referencias, voz, logosComoCapa, derechos]
+      properties:
+        nombre:
+          type: string
+          maxLength: 80
+          example: Presentadora SUNAT
+        descripcionPrompt:
+          type: string
+          maxLength: 600
+          description: Rasgos fijos en inglés que van en cada prompt
+        referencias:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: object
+            required: [recursoId, vista]
+            properties:
+              recursoId:
+                type: string
+                format: uuid
+              vista:
+                type: string
+                enum: [frente, perfil, espalda, expresion, cuerpo_entero, escena_original]
+              url:
+                type: string
+                description: Solo en la respuesta, URL firmada
+        escenarioRecursoId:
+          type: string
+          format: uuid
+          nullable: true
+        escenarioUrl:
+          type: string
+          description: Solo en la respuesta, URL firmada del escenario
+        voz:
+          type: object
+          nullable: true
+          required: [id, nombre, origen]
+          properties:
+            id:
+              type: string
+              maxLength: 80
+            nombre:
+              type: string
+              maxLength: 80
+            origen:
+              type: string
+              enum: [biblioteca, catalogo, disenada]
+        logosComoCapa:
+          type: boolean
+          enum: [true]
+          description: Los logos van como capa, la IA no los genera
+        derechos:
+          type: object
+          required: [titular, licencia, basadoEnPersonaReal]
+          properties:
+            titular:
+              type: string
+              maxLength: 120
+            licencia:
+              type: string
+              enum: [propio, licenciado, stock]
+            evidenciaRecursoId:
+              type: string
+              format: uuid
+              nullable: true
+            basadoEnPersonaReal:
+              type: boolean
+            consentimientoRecursoId:
+              type: string
+              format: uuid
+              nullable: true
+              description: Obligatorio si está basado en una persona real
+        fichaAprobada:
+          type: boolean
+          description: HU-2013 · Solo en la respuesta; al guardar vuelve a falso
+        avisos:
+          type: array
+          items:
+            type: string
+          description: Solo en la respuesta, avisos que no impiden guardar (licencia de stock)
     KitMarca:
       type: object
       required:
@@ -14498,6 +14637,12 @@ components:
           description: HU-2006 · Propuesta desde el estilo del kit; Nano Banana Pro si hay referencias activas, Recraft si no.
         nivelCalidad:
           $ref: '#/components/schemas/NivelCalidad'
+        personajeCliente:
+          type: object
+          allOf:
+          - $ref: '#/components/schemas/PersonajeCliente'
+          nullable: true
+          description: HU-2012 · El personaje propio del cliente; null si no tiene
         referenciasEstilo:
           type: array
           description: HU-2004 · Referencias de estilo de Nano Banana Pro (hasta 3 activas).
