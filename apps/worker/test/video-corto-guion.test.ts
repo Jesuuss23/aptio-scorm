@@ -53,13 +53,15 @@ describe.skipIf(!baseLista && !process.env.CI)('guion de video corto (HU-1901)',
     expect(p).toMatchObject({ cursoId, pantallaId: null, tipo: 'video-corto', titulo: 'Video corto: 6 pantallas, 43 s', descripcion: grabada.resumen, versionBase: 3, estado: 'PENDIENTE', trabajoIAId: trabajoId });
     expect(p.cambios).toMatchObject({
       duracionObjetivoS: 45, duracionS: 42.9, huella: null,
-      guion: { titulo: grabada.titulo, gancho: grabada.gancho, cierre: grabada.cierre, escenas: grabada.escenas.map((x: { pantallaId: string; rotulo: string | null }) => ({ pantallaId: x.pantallaId, rotulo: x.rotulo })) },
+      // HU-2011 · CP-249 · IA-24 v3 propone el tono de la música y el guion lo guarda.
+      guion: { tonoMusica: 'tension', titulo: grabada.titulo, gancho: grabada.gancho, cierre: grabada.cierre, escenas: grabada.escenas.map((x: { pantallaId: string; rotulo: string | null }) => ({ pantallaId: x.pantallaId, rotulo: x.rotulo })) },
       motivos: { p04: grabada.escenas[0].motivo },
     });
     expect((await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento).toEqual(loto());
-    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v2', intentos: 1 });
+    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v3', intentos: 1 });
     // El prompt lleva solo las pantallas que pueden ir en un video, dentro de <material_cliente>, y lo que queda para ellas.
     const mensaje = proveedor.llamadas[0]!.mensajes[0]!.texto;
+    expect(mensaje).toContain('"tonoMusica": el tono de la música de fondo');
     expect(mensaje).toContain('cerca de 40 s');
     expect(mensaje).toMatch(/p04 · 7\.0 s · Apagado no es lo mismo que seguro · /);
     expect(mensaje).not.toMatch(/^p07 · /m);
@@ -91,7 +93,7 @@ describe.skipIf(!baseLista && !process.env.CI)('guion de video corto (HU-1901)',
     expect(proveedor.llamadas[1]!.mensajes.at(-1)!.texto).toContain('Mito o realidad: el rótulo de la primera pantalla empieza con «Mito»');
     expect(p.titulo).toBe('Video corto · Mito o realidad: 5 pantallas, 37 s');
     expect(p.cambios).toMatchObject({ plantilla: 'mito-realidad', guion: { plantilla: 'mito-realidad', gancho: mito.gancho, escenas: [{ pantallaId: 'p04', rotulo: mito.escenas[0].rotulo }, {}, {}, {}, {}] } });
-    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v2', intentos: 2 });
+    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v3', intentos: 2 });
   });
 
   it('sin plantilla el prompt dice «libre» y el guion no la guarda', async () => {

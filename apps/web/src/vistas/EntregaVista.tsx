@@ -23,6 +23,8 @@ import { navegar } from '../ruta';
 import { CreditosLicencias } from './CreditosLicencias';
 import { KitGamificacion } from './KitGamificacion';
 import { VideoCorto } from './VideoCorto';
+import { ElegirMusica } from './ElegirMusica';
+import type { TonoMusica } from '@aptio/schema/biblioteca-audio';
 import { duracion, esAvisoIngles, esFaltaIngles, EXPLICA_FORMATO, FORMATOS, LIMITE_SUSPEND, mb, megas, MODOS_IDIOMA, NOMBRE_FORMATO, PERFILES } from './entrega';
 
 const CONSULTA_MS = 2000;
@@ -60,6 +62,9 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   const dinamico = formato === 'SCORM12_DINAMICO';
   // HU-1816 · El video no va a un LMS y se arma en un solo idioma.
   const video = formato === 'VIDEO';
+  // HU-2011 · La música del video del curso: «Corporativo» por defecto y la pista aprobada que se elija.
+  const [tonoVideo, setTonoVideo] = useState<TonoMusica>('corporativo');
+  const [musicaVideo, setMusicaVideo] = useState<string | null>(null);
   const sinLms = html || video;
   const modo: ModoIdiomaExportacion = video ? 'unico' : modoIdioma;
   // En HTML y en el video el LMS no cambia nada: la validación es la misma para cualquier perfil.
@@ -145,7 +150,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
     setError('');
     setAviso('');
     try {
-      const nueva = await api.exportar(cursoId, { formato, perfilLms: sinLms ? 'generico' : perfil, modoIdioma: modo });
+      const nueva = await api.exportar(cursoId, { formato, perfilLms: sinLms ? 'generico' : perfil, modoIdioma: modo, ...(video ? { musica: { piezaId: musicaVideo } } : {}) });
       setLista((l) => [nueva, ...l]);
       setAviso(dinamico
         ? `Exportación pedida: se publica la versión ${nueva.versionCurso} del curso. Si el SCORM dinámico ya está en el LMS, no hace falta volver a subirlo.`
@@ -258,7 +263,9 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
           <p className="sec">{video ? 'El video se arma en el idioma del curso, con su voz y sus subtítulos.' : modo === 'mismo-paquete' ? 'El paquete abre en español y lleva un botón EN / ES para cambiar sin perder el avance.' : 'SCORM 2004 y un paquete separado por idioma llegan en las próximas entregas.'}</p>
           {html ? (
             <p className="nota" aria-live="polite" data-formato="HTML">Una carpeta que abre con doble clic en <span className="num">index.html</span>, sin internet y sin LMS. No guarda el avance ni la nota: para el seguimiento, exporta SCORM 1.2.</p>
-          ) : video ? null : (
+          ) : video ? (
+            <ElegirMusica tono={tonoVideo} alCambiarTono={setTonoVideo} alCambiarPieza={setMusicaVideo} />
+          ) : (
             <>
               <h2>LMS destino</h2>
               <div className="opciones" role="group" aria-label="LMS destino">

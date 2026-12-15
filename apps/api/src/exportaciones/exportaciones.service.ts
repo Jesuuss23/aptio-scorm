@@ -173,6 +173,13 @@ export class ExportacionesService {
         throw new UnprocessableEntityException({ codigo: 'ESQUEMA_NO_VALIDO', mensaje: 'El curso bilingüe no cumple el esquema: corrígelo antes de exportar', detalles: bilingues.slice(0, 10).map((e) => ({ mensaje: e })) });
       }
     }
+    // HU-2011 · La música del video: solo una pista de música aprobada de la organización.
+    const piezaId = dto.musica?.piezaId ?? null;
+    if (dto.musica && formato !== 'VIDEO' && !corto) throw new UnprocessableEntityException({ codigo: 'PIEZA_NO_APROBADA', mensaje: 'La música solo va en el video del curso y en el video corto' });
+    if (piezaId && !(await this.bd.piezaAudio.findFirst({ where: { id: piezaId, organizacionId: c.organizacionId, tipo: 'MUSICA', estado: 'APROBADA' }, select: { id: true } }))) {
+      throw new UnprocessableEntityException({ codigo: 'PIEZA_NO_APROBADA', mensaje: 'Elige una pista de música aprobada en Música y efectos' });
+    }
+    const musica = dto.musica ? { musica: { piezaId } } : {};
     let perfilLms: string = sinLms ? 'generico' : (dto.perfilLms ?? 'generico');
     if (kit && !dto.perfilLms) {
       const p = await this.bd.proyecto.findFirst({ where: { id: c.proyectoId }, select: { datosTecnicos: true } });
@@ -181,7 +188,8 @@ export class ExportacionesService {
     const exp = await this.bd.exportacion.create({
       data: {
         organizacionId: c.organizacionId, cursoId: c.id, versionCurso: c.version, formato, perfilLms, modoIdioma, incluirDiagnostico: sinLms || kit ? false : (dto.incluirDiagnostico ?? true), creadoPorId: u.id,
-        ...(corto && dto.videoCorto ? { opciones: { relacion: dto.videoCorto.relacion, guion: { ...(dto.videoCorto.guion.plantilla && dto.videoCorto.guion.plantilla !== 'libre' ? { plantilla: dto.videoCorto.guion.plantilla } : {}), titulo: dto.videoCorto.guion.titulo.trim(), gancho: dto.videoCorto.guion.gancho.trim(), cierre: dto.videoCorto.guion.cierre.trim(), escenas: dto.videoCorto.guion.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })) } } } : {}),
+        ...(formato === 'VIDEO' && dto.musica ? { opciones: musica } : {}),
+        ...(corto && dto.videoCorto ? { opciones: { ...musica, relacion: dto.videoCorto.relacion, guion: { ...(dto.videoCorto.guion.plantilla && dto.videoCorto.guion.plantilla !== 'libre' ? { plantilla: dto.videoCorto.guion.plantilla } : {}), ...(dto.videoCorto.guion.tonoMusica ? { tonoMusica: dto.videoCorto.guion.tonoMusica } : {}), titulo: dto.videoCorto.guion.titulo.trim(), gancho: dto.videoCorto.guion.gancho.trim(), cierre: dto.videoCorto.guion.cierre.trim(), escenas: dto.videoCorto.guion.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })) } } } : {}),
       },
     });
     await this.colas.encolar('export', { trabajoId: exp.id, organizacionId: c.organizacionId, tarea: TAREA_EXPORTAR });

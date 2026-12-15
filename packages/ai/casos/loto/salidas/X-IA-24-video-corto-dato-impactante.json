@@ -29,5 +29,6 @@
     }
   ],
   "cierre": "Bloquea las 6. Verifica antes de tocar.",
-  "resumen": "Abre con los seis tipos de energía del curso y los lleva a la verificación de energía cero."
+  "resumen": "Abre con los seis tipos de energía del curso y los lleva a la verificación de energía cero.",
+  "tonoMusica": "tension"
 }

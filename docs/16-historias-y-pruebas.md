@@ -3299,6 +3299,60 @@ Y la vista no tiene problemas de accesibilidad (axe)
 
 Pruebas: `packages/schema/test/biblioteca-audio.test.ts`, `apps/worker/test/biblioteca-audio.test.ts` y `apps/api/test/biblioteca-audio.e2e.test.ts` (PostgreSQL) y `apps/web/e2e/biblioteca-audio.spec.ts` (Playwright).
 
+### HU-2011 · Mezcla del video (ADR-025)
+
+**CP-246 · La curva de la música y los efectos salen del plan**
+
+```gherkin
+Dado el plan del video de LOTO
+Entonces la voz habla desde que empieza cada pantalla hasta que termina su narración, sin la pausa
+Y la música suena a -18 dB en las pausas y baja 12 dB mientras se habla, con una rampa de 0,3 s
+Y el video del curso va sin efectos; el video corto «Paso a paso» lleva clic al pasar de pantalla y pop en las tarjetas
+Y la mezcla se mide y se aplica en dos pasadas a -14 LUFS con los picos en -1 dB, copiando el video y los subtítulos
+```
+
+**CP-247 · La mezcla con ffmpeg real**
+
+```gherkin
+Dado un video con voz y una pista de música más corta que el video
+Cuando se mezcla
+Entonces la música se repite en bucle, el video queda a -14 LUFS (±1) y la imagen se copia sin volver a codificar
+Y la música baja al menos 8 dB mientras se habla
+Y un video en silencio, sin música ni efectos, queda como está
+```
+
+**CP-248 · Solo música aprobada**
+
+```gherkin
+Dado un video del curso con una pista de música aprobada
+Entonces el worker la mezcla y el informe dice su nombre, -14 LUFS y 12 dB de bajada
+Dada una pieza que no está aprobada, que es un efecto, que no existe o un formato que no es video
+Entonces la API responde 422 PIEZA_NO_APROBADA
+Y si la pista dejó de estar aprobada antes de armar el video, va sin música y se avisa
+Y si falta un efecto aprobado de la plantilla, el video sale sin ese efecto y se avisa
+```
+
+**CP-249 · La IA propone el tono**
+
+```gherkin
+Dado el guion de un video corto propuesto con IA-24 v3
+Entonces el guion trae el tono de la música («Tensión» en LOTO) y en Entrega aparece como «propuesto por la IA»
+Y el equipo puede elegir otro tono antes de exportar
+```
+
+**CP-250 · Elegir la música en Entrega**
+
+```gherkin
+Dado el video narrado en Entrega
+Entonces el tono es «Corporativo» y la pista es la primera aprobada de ese tono
+Cuando se cambia a «Tensión» y se exporta
+Entonces el pedido lleva esa pista
+Cuando no hay música aprobada del tono
+Entonces dice que el video va sin música y la vista no tiene problemas de accesibilidad (axe)
+```
+
+Pruebas: `packages/exporters/test/mezcla.test.ts`, `apps/worker/test/mezcla-video.test.ts` (ffmpeg real), `apps/worker/test/exportar.test.ts`, `apps/worker/test/video-corto-guion.test.ts` y `apps/api/test/exportaciones.e2e.test.ts` (PostgreSQL), y `apps/web/e2e/video-narrado.spec.ts` y `video-corto.spec.ts` (Playwright).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

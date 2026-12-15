@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aulaseducativas.local/esquemas/ia/IA-24.json",
-  "title": "IA-24 · Guion de video corto (salida, v1)",
+  "title": "IA-24 · Guion de video corto (salida, v1 a v3)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -70,6 +70,16 @@
       "minLength": 1,
       "maxLength": 300,
       "description": "En una o dos frases, la idea del video para el diseñador."
+    },
+    "tonoMusica": {
+      "enum": [
+        "tranquilo",
+        "corporativo",
+        "alegre",
+        "tension",
+        "inspirador"
+      ],
+      "description": "v3 (HU-2011) · El tono de la música de fondo que propone la IA; el equipo lo cambia."
     }
   }
 }

@@ -17214,6 +17214,10 @@ components:
       - escenas
       - cierre
       properties:
+        tonoMusica:
+          type: string
+          enum: [tranquilo, corporativo, alegre, tension, inspirador]
+          description: HU-2011 · El tono de la música que propone la IA (IA-24 v3); el equipo lo cambia
         plantilla:
           type: string
           enum:
@@ -18258,6 +18262,20 @@ components:
               - '16:9'
             guion:
               $ref: '#/components/schemas/GuionCorto'
+        musica:
+          type: object
+          description: |-
+            HU-2011 · Solo con VIDEO y VIDEO_CORTO: la pista de música aprobada de la organización. Baja 12 dB mientras se
+            habla y el video queda a -14 LUFS. Sin ella, el video va sin música. Con otro formato, o una pieza que no es
+            música APROBADA de la organización, 422 PIEZA_NO_APROBADA.
+          required:
+          - piezaId
+          properties:
+            piezaId:
+              type: string
+              format: uuid
+              nullable: true
+              description: null, sin música
     Validacion:
       type: object
       required:
@@ -18518,6 +18536,27 @@ components:
       - errores
       - advertencias
       properties:
+        audio:
+          type: object
+          description: HU-2011 · Solo videos, cómo quedó el audio
+          properties:
+            lufs:
+              type: number
+              nullable: true
+              description: -14, o null si el video es silencio
+            picoDbtp:
+              type: number
+              example: -1
+            musica:
+              type: string
+              nullable: true
+              description: Nombre de la pista, o null sin música
+            duckingDb:
+              type: number
+              nullable: true
+              description: Cuánto baja la música mientras se habla
+            efectos:
+              type: integer
         errores:
           type: array
           items:

@@ -24,6 +24,9 @@ import { AI, baseLista, escenario } from './apoyo-generacion.js';
 const redis = { publish: async () => 1 } as unknown as Redis;
 const ANA = readFileSync(new URL('../../../docs/diseno/personaje/plantilla-ana.svg', import.meta.url));
 
+/** HU-2011 · El audio de un video armado sin música ni efectos (la voz llevada a -14 LUFS). */
+const SOLO_VOZ = { lufs: -14, picoDbtp: -1, musica: false, duckingDb: null, efectos: 0 };
+
 describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', () => {
   const e = escenario('exportar');
   const almacen = new Map<string, Uint8Array>();
@@ -287,7 +290,7 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
       video: async (contenido, progreso) => {
         recibido.push({ rutas: [...contenido.contenido.keys()], diagnostico: contenido.datos.diagnostico, voz: contenido.contenido.has(`recursos/${ids.voz}.mp3`) });
         await progreso(0.5);
-        return { mp4, plan: { segmentos: [], duracionS: 162.4, subtitulos: 'WEBVTT\n\n', advertencias: [] }, advertencias: ['Las pantallas 7, 10 tienen una actividad o un video: en el video se ven quietas, sin responder.'] };
+        return { mp4, plan: { segmentos: [], duracionS: 162.4, subtitulos: 'WEBVTT\n\n', advertencias: [] }, advertencias: ['Las pantallas 7, 10 tienen una actividad o un video: en el video se ven quietas, sin responder.'], audio: SOLO_VOZ };
       },
     })({ data: { trabajoId: exp.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined });
     expect(recibido).toEqual([expect.objectContaining({ diagnostico: false, voz: true })]);
@@ -313,7 +316,7 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
       bd: prisma, redis, leer, subir,
       video: async (_contenido, _progreso, corto) => {
         recibido.push(corto);
-        return { mp4, plan: { segmentos: [{ ...segmento, numero: 1, tarjeta: { tipo: 'gancho', texto: 'g', pie: '' } }, segmento], duracionS: 42.9, subtitulos: 'WEBVTT\n\n', advertencias: [] }, advertencias: [] };
+        return { mp4, plan: { segmentos: [{ ...segmento, numero: 1, tarjeta: { tipo: 'gancho', texto: 'g', pie: '' } }, segmento], duracionS: 42.9, subtitulos: 'WEBVTT\n\n', advertencias: [] }, advertencias: [], audio: SOLO_VOZ };
       },
     })({ data: { trabajoId: exp.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined });
     expect(recibido).toEqual([opciones]);
@@ -329,6 +332,44 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
       data: { trabajoId: mala.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined,
     })).rejects.toThrow('El guion del video corto no vale para esta versión del curso: La pantalla «p07» no puede ir en el video');
     expect(await prisma.exportacion.findUniqueOrThrow({ where: { id: mala.id } })).toMatchObject({ estado: 'ERROR' });
+  }, 60_000);
+
+  it('CP-248 · el video lleva la pista aprobada que se eligió y los efectos aprobados de su plantilla; el informe dice el volumen', async () => {
+    const pieza = async (tipo: 'MUSICA' | 'EFECTO', estado: string, cuerpo: number, extra: { tono?: string; uso?: string }) => {
+      const recursoId = randomUUID();
+      await recurso(recursoId, 'AUDIO', `${tipo}-${cuerpo}.mp3`, 'audio/mpeg', new Uint8Array([cuerpo]), { proveedor: 'fal', modelo: 'fal-ai/minimax-music/v2', licencia: 'x' });
+      return prisma.piezaAudio.create({ data: { organizacionId: e.ids.orgId, creadoPorId: e.ids.usuarioId, tipo, ...extra, nombre: `${tipo} ${cuerpo}`, modelo: 'minimax-music', endpoint: 'x', prompt: 'x', duracionSeg: 90, estado, recursoId, aprobadaEn: new Date() } });
+    };
+    const pista = await pieza('MUSICA', 'APROBADA', 1, { tono: 'tension' });
+    const propuesta = await pieza('MUSICA', 'PROPUESTA', 2, { tono: 'tension' });
+    await pieza('EFECTO', 'APROBADA', 3, { uso: 'whoosh' });
+    const recibido: unknown[] = [];
+    const mp4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
+    const exportador = crearExportador({
+      bd: prisma, redis, leer, subir,
+      video: async (_c, _p, _corto, mezcla) => {
+        recibido.push(mezcla);
+        return { mp4, plan: { segmentos: [], duracionS: 10, subtitulos: 'WEBVTT\n\n', advertencias: [] }, advertencias: [], audio: { lufs: -14, picoDbtp: -1, musica: Boolean(mezcla?.musica), duckingDb: mezcla?.musica ? 12 : null, efectos: 0 } };
+      },
+    });
+    const correrCon = async (formato: 'VIDEO' | 'VIDEO_CORTO', opciones: object) => {
+      const exp = await prisma.exportacion.create({ data: { organizacionId: e.ids.orgId, cursoId, versionCurso: 3, formato, perfilLms: 'generico', modoIdioma: 'unico', creadoPorId: e.ids.usuarioId, opciones } });
+      await exportador({ data: { trabajoId: exp.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined });
+      return prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } });
+    };
+    // El video del curso: la pista elegida, sin efectos.
+    const curso = await correrCon('VIDEO', { musica: { piezaId: pista.id } });
+    expect(recibido[0]).toEqual({ musica: new Uint8Array([1]), efectos: { transicion: null, tarjeta: null } });
+    expect(curso.informe).toMatchObject({ audio: { lufs: -14, picoDbtp: -1, musica: 'MUSICA 1', duckingDb: 12 } });
+    // Una pista que no está aprobada no entra: el video va sin música y se avisa.
+    const sinAprobar = await correrCon('VIDEO', { musica: { piezaId: propuesta.id } });
+    expect(recibido[1]).toMatchObject({ musica: null });
+    expect(sinAprobar.informe).toMatchObject({ audio: { musica: null, duckingDb: null }, advertencias: expect.arrayContaining(['La música elegida ya no está aprobada o no se pudo leer: el video va sin música.']) });
+    // El video corto «libre» pide whoosh al pasar de pantalla y pop en las tarjetas; el pop no está aprobado.
+    const guion = JSON.parse(readFileSync(`${AI}/casos/loto/salidas/X-IA-24-video-corto.json`, 'utf8'));
+    const corto = await correrCon('VIDEO_CORTO', { relacion: '9:16', guion: { titulo: guion.titulo, gancho: guion.gancho, cierre: guion.cierre, escenas: guion.escenas.map((x: { pantallaId: string; rotulo: string | null }) => ({ pantallaId: x.pantallaId, rotulo: x.rotulo })) }, musica: { piezaId: null } });
+    expect(recibido[2]).toEqual({ musica: null, efectos: { transicion: new Uint8Array([3]), tarjeta: null } });
+    expect(corto.informe).toMatchObject({ advertencias: expect.arrayContaining(['La biblioteca no tiene un efecto «Aparición de texto (pop)» aprobado: el video va sin ese efecto.']) });
   }, 60_000);
 
   it('CP-241 · la narración va en el MP3 liviano del paquete, se convierte una sola vez y nada suena solo', async () => {

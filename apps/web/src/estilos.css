@@ -4346,3 +4346,14 @@ ul.fila-chips {
 .acciones-escena .boton { min-height: 32px; min-width: 32px; padding: 0 8px; }
 .agregar-escena { align-items: end; display: flex; flex-wrap: wrap; gap: 8px; }
 .agregar-escena .campo { flex: 1 1 240px; }
+
+/* HU-2011 · Música de fondo del video (Entrega y video corto). */
+.elegir-musica {
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 16px 0;
+  display: grid;
+  gap: 8px;
+}
+.elegir-musica legend { font-weight: 600; padding: 0 4px; }

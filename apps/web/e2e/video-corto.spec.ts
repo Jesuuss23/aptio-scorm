@@ -74,6 +74,11 @@ test('CP-200 · el guion del video corto se propone, se ajusta y se exporta en l
   }
   await expect(duracion).toContainText('Listo para exportar.');
 
+  // HU-2011 · CP-249 · La IA propuso «Tensión» para la música; sin pistas aprobadas, el video va sin música.
+  const musica = guion.getByRole('group', { name: 'Música de fondo' });
+  await expect(musica.getByLabel('Tono')).toHaveValue('tension');
+  await expect(musica.getByLabel('Tono').locator('option:checked')).toHaveText('Tensión (propuesto por la IA)');
+  await expect(musica).toContainText('No hay música aprobada con el tono «Tensión»');
   const axe = await new AxeBuilder({ page }).include('section.video-corto').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(axe.violations).toEqual([]);
 
@@ -84,7 +89,7 @@ test('CP-200 · el guion del video corto se propone, se ajusta y se exporta en l
   const escenasEsperadas = ['p05', 'p04', 'p08', 'p14', 'p19', 'p16'];
   expect(pedidos.map((p) => (p.videoCorto as { relacion: string }).relacion)).toEqual(['9:16', '16:9']);
   for (const p of pedidos) {
-    expect(p).toMatchObject({ formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', videoCorto: { guion: { gancho: '¿Apagado es seguro?', cierre: 'Bloquea, etiqueta y verifica. Siempre.' } } });
+    expect(p).toMatchObject({ formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', musica: { piezaId: null }, videoCorto: { guion: { tonoMusica: 'tension', gancho: '¿Apagado es seguro?', cierre: 'Bloquea, etiqueta y verifica. Siempre.' } } });
     expect((p.videoCorto as { guion: { escenas: { pantallaId: string }[] } }).guion.escenas.map((e) => e.pantallaId)).toEqual(escenasEsperadas);
   }
   const historial = page.getByRole('region', { name: 'Historial de exportaciones' });

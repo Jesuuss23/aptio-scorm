@@ -1,6 +1,7 @@
 // HU-1816 · CP-182 · Entrega: «Video narrado · MP4» se explica, no pide LMS ni ofrece ES + EN, muestra la duración y lo
 // que se ve distinto en el video, «Exportar video» lo pide en un idioma y el historial lo descarga como MP4. axe WCAG 2.2
 // A/AA sin violaciones. La API se simula.
+// HU-2011 · CP-250 · La música de fondo: el tono (Corporativo por defecto) y la pista aprobada de ese tono van en el pedido.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { simularApi } from './api-simulada';
@@ -83,7 +84,8 @@ test('CP-182 · el video narrado se explica, se exporta en un idioma y se descar
 
   await page.getByRole('button', { name: 'Exportar video' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'se arma el video con la versión 3 del curso' })).toBeVisible();
-  expect(pedidos).toEqual([{ formato: 'VIDEO', perfilLms: 'generico', modoIdioma: 'unico' }]);
+  // HU-2011 · Sin música aprobada en la biblioteca, el video va sin música.
+  expect(pedidos).toEqual([{ formato: 'VIDEO', perfilLms: 'generico', modoIdioma: 'unico', musica: { piezaId: null } }]);
 
   const fila = page.getByRole('region', { name: 'Historial de exportaciones' }).getByRole('row').nth(1);
   await expect(fila).toContainText('Video narrado');
@@ -91,4 +93,43 @@ test('CP-182 · el video narrado se explica, se exporta en un idioma y se descar
   const descarga = page.waitForEvent('download');
   await fila.getByRole('button', { name: 'Descargar bloqueo-y-etiquetado-video-v3.mp4' }).click();
   expect((await descarga).suggestedFilename()).toBe('bloqueo-y-etiquetado-video-v3.mp4');
+});
+
+test('CP-250 · el video lleva la pista aprobada del tono elegido, o ninguna (axe sin violaciones)', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true });
+  const pista = (id: string, tono: string, nombre: string) => ({
+    id, tipo: 'MUSICA', nombre, tono, uso: null, modelo: 'minimax-music', endpoint: 'fal-ai/minimax-music/v2', prompt: 'x', duracionSeg: 90, buclePerfecto: true, estado: 'APROBADA',
+    motivo: null, requestId: 'req', costoUsd: 0.03, url: '/audio-de-prueba.mp3', aprobadaPor: 'Ana', aprobadaEn: '2026-12-15T10:00:00.000Z', creadoEn: '2026-12-15T09:00:00.000Z',
+  });
+  const CORP = '00000000-0000-4000-8000-00000000a101';
+  const TENSION = '00000000-0000-4000-8000-00000000a102';
+  await page.route('**/api/v1/biblioteca-audio*', (r) => r.fulfill({ json: { piezas: [pista(CORP, 'corporativo', 'Corporativo · MiniMax Music 2.0'), pista(TENSION, 'tension', 'Tensión · MiniMax Music 2.0')], puedeAdministrar: false } }));
+  await page.route(`**/api/v1/cursos/${CURSO}/validar`, (r) => r.fulfill({ json: VIDEO }));
+  await page.route('**/api/v1/eventos', (r) => r.fulfill({ status: 204, body: '' }));
+  await page.route(`**/api/v1/cursos/${CURSO}/publicaciones`, (r) => r.fulfill({ json: [] }));
+  const pedidos: Record<string, unknown>[] = [];
+  await page.route(`**/api/v1/cursos/${CURSO}/exportaciones`, (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ json: [] });
+    pedidos.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill({ status: 202, json: { id: `00000000-0000-4000-8000-00000000e30${pedidos.length}`, cursoId: CURSO, formato: 'VIDEO', perfilLms: 'generico', modoIdioma: 'unico', versionCurso: 3, estado: 'EN_COLA', bytes: null, informe: null, motivo: null, nombreArchivo: null, descargaUrl: null, creadoEn: new Date().toISOString() } });
+  });
+
+  await page.goto(`/proyectos/${PROYECTO}/entrega`);
+  await page.getByRole('group', { name: 'Formato' }).getByRole('button', { name: 'Video narrado · MP4' }).click();
+  const musica = page.getByRole('group', { name: 'Música de fondo' });
+  await expect(musica.getByLabel('Tono')).toHaveValue('corporativo');
+  await expect(musica.getByLabel('Pista')).toHaveValue(CORP);
+  await expect(musica).toContainText('La música baja mientras se habla');
+  const axe = await new AxeBuilder({ page }).include('section[aria-label="Exportar"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(axe.violations).toEqual([]);
+
+  // Otro tono toma su pista; «Sin música» la quita.
+  await musica.getByLabel('Tono').selectOption('tension');
+  await expect(musica.getByLabel('Pista')).toHaveValue(TENSION);
+  await page.getByRole('button', { name: 'Exportar video' }).click();
+  await expect.poll(() => pedidos.length).toBe(1);
+  expect(pedidos[0]).toMatchObject({ formato: 'VIDEO', musica: { piezaId: TENSION } });
+  await musica.getByLabel('Tono').selectOption('alegre');
+  await expect(musica.getByLabel('Pista')).toHaveValue('');
+  await expect(musica).toContainText('No hay música aprobada con el tono «Alegre»');
 });

@@ -89,6 +89,7 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('exportar SCORM 1.2 (HU
     await cola.obliterate({ force: true });
     await cola.close();
     await prisma.proyecto.deleteMany({ where: { organizacionId: orgId } });
+    await prisma.piezaAudio.deleteMany({ where: { organizacionId: orgId } });
     await prisma.recurso.deleteMany({ where: { organizacionId: orgId } });
     await prisma.usuario.deleteMany({ where: { email: { endsWith: `-${sufijo}@prueba.test` } } });
     await prisma.cliente.deleteMany({ where: { organizacionId: orgId } });
@@ -374,6 +375,27 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('exportar SCORM 1.2 (HU
     const bilingue = await como('productor').post(`/cursos/${cursoId}/exportaciones`, { formato: 'VIDEO', modoIdioma: 'mismo-paquete' });
     expect({ status: bilingue.status, codigo: bilingue.body.codigo }).toEqual({ status: 422, codigo: 'IDIOMA_NO_DISPONIBLE' });
     expect((await como('grafico').post(`/cursos/${cursoId}/exportaciones`, { formato: 'VIDEO' })).status).toBe(403);
+  });
+
+  it('HU-2011 · CP-248 · el video lleva una pista de música aprobada de la organización; otra pieza o formato, 422', async () => {
+    const di = await prisma.usuario.findFirstOrThrow({ where: { email: correo('instruccional') } });
+    const pieza = (estado: string, tipo = 'MUSICA') => prisma.piezaAudio.create({ data: { organizacionId: orgId, creadoPorId: di.id, tipo, ...(tipo === 'MUSICA' ? { tono: 'tension' } : { uso: 'pop' }), nombre: 'Tensión', modelo: 'minimax-music', endpoint: 'x', prompt: 'x', duracionSeg: 90, estado } });
+    const aprobada = await pieza('APROBADA');
+    const r = await como('productor').post(`/cursos/${cursoId}/exportaciones`, { formato: 'VIDEO', musica: { piezaId: aprobada.id } });
+    expect(r.status).toBe(202);
+    expect((await prisma.exportacion.findUniqueOrThrow({ where: { id: r.body.id } })).opciones).toEqual({ musica: { piezaId: aprobada.id } });
+    const sin = await como('productor').post(`/cursos/${cursoId}/exportaciones`, { formato: 'VIDEO', musica: { piezaId: null } });
+    expect((await prisma.exportacion.findUniqueOrThrow({ where: { id: sin.body.id } })).opciones).toEqual({ musica: { piezaId: null } });
+    for (const [cuerpo, codigo] of [
+      [{ formato: 'VIDEO', musica: { piezaId: (await pieza('PROPUESTA')).id } }, 'PIEZA_NO_APROBADA'],
+      [{ formato: 'VIDEO', musica: { piezaId: (await pieza('APROBADA', 'EFECTO')).id } }, 'PIEZA_NO_APROBADA'],
+      [{ formato: 'VIDEO', musica: { piezaId: randomUUID() } }, 'PIEZA_NO_APROBADA'],
+      [{ formato: 'SCORM12', musica: { piezaId: aprobada.id } }, 'PIEZA_NO_APROBADA'],
+    ] as const) {
+      const x = await como('productor').post(`/cursos/${cursoId}/exportaciones`, cuerpo);
+      expect({ status: x.status, codigo: x.body.codigo }).toEqual({ status: 422, codigo });
+    }
+    expect((await como('productor').post(`/cursos/${cursoId}/exportaciones`, { formato: 'VIDEO', musica: { piezaId: 'no-es-uuid' } })).status).toBe(422);
   });
 
   it('HU-1815 · el envoltorio trae datos, reproductor, fuentes y recursos sin sesión; desactivar la publicación lo corta', async () => {
