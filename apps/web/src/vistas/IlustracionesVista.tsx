@@ -2,7 +2,7 @@
 // muestra se juzga la serie junta (SUP-380): aprobarla dibuja el lote; rehacerla con indicaciones dibuja otra muestra
 // sin cobrar el lote. Mientras corre, las imágenes listas aparecen sin esperar al resto.
 import { useEffect, useState } from 'react';
-import type { IlustracionesCurso } from '@aptio/schema/ilustraciones';
+import type { IlustracionesCurso, ProveedorImagen } from '@aptio/schema/ilustraciones';
 import { NOMBRE_PROVEEDOR_IMAGEN } from '@aptio/schema/ilustraciones';
 import { api, ErrorApi } from '../api';
 import { usd } from '../formato';
@@ -64,7 +64,7 @@ export function IlustracionesVista({ generacionId, clave }: { generacionId: stri
             <figure>
               {urls[x.recursoId] ? <img src={urls[x.recursoId]} alt={x.decorativa ? '' : x.alt} /> : <span className="ilustracion-cargando" aria-hidden="true" />}
               <figcaption>
-                <b>{x.pantallaId}</b> · {x.uso}{x.reutilizada ? <span className="chip">De la biblioteca</span> : null}
+                <b>{x.pantallaId}</b> · {x.uso}{x.reutilizada ? <span className="chip">De la biblioteca</span> : null}{x.respaldo ? <span className="chip aviso">Del respaldo: {NOMBRE_PROVEEDOR_IMAGEN[x.respaldo as ProveedorImagen] ?? x.respaldo}</span> : null}
                 <span className="sec">{x.alt}</span>
               </figcaption>
             </figure>

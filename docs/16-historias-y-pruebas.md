@@ -3078,6 +3078,44 @@ Y al elegir Nano Banana Pro en la dirección de arte aparecen el fondo libre y e
 
 Pruebas de lógica: `packages/ai/test/nano-banana.test.ts`, `packages/schema/test/referencias-estilo.test.ts`, el worker con PostgreSQL (`apps/worker/test/nano-banana.test.ts`) y la API (`apps/api/test/referencias-estilo.e2e.test.ts`). Flujo: `apps/web/e2e/referencias-estilo.spec.ts`.
 
+### HU-2005 · Respaldo en OpenAI (ADR-025)
+
+**CP-229 · Generador de GPT Image**
+
+```gherkin
+Dado un pedido con 2 referencias, la ilustración actual y 2 propuestas
+Cuando se pide a GPT Image en OpenAI
+Entonces envía el mismo prompt, las imágenes como archivos (la actual primero), 1536x1024, calidad alta, PNG y n = 2
+Y devuelve la imagen del base64 con los tokens de uso, y 1.000 de entrada y 10.000 de salida cuestan US$ 0,308
+Y un rechazo de moderación o de parámetros no es «no disponible»; un 500 o un 429 sí
+Y en modo simulado no cuesta; en modo real sin OPENAI_API_KEY no está disponible
+```
+
+**CP-230 · Paso automático al respaldo**
+
+```gherkin
+Dado LOTO con Nano Banana Pro y fal respondiendo 503
+Cuando se genera la muestra
+Entonces cada imagen se intenta 3 veces en Nano Banana Pro y sale de GPT Image con el mismo prompt y las mismas referencias
+Y el recurso guarda proveedor gpt-image, su modelo y licencia, plataforma openai, tokens, el motivo y el costo por tokens
+Y no queda petición de fal; la ilustración se marca con respaldo gpt-image
+Y un rechazo de contenido de Nano Banana Pro deja la etapa en error sin llamar al respaldo
+Y con GPT Image como principal en el kit todas las imágenes salen de GPT Image sin pasar por fal
+```
+
+**CP-231 · Elegir GPT Image y ver el respaldo**
+
+```gherkin
+Dado el kit del cliente
+Cuando elige GPT Image en la dirección de arte
+Entonces ve el fondo, el suelo y que su respaldo es Nano Banana Pro
+Cuando guarda Nano Banana Pro y genera el curso
+Entonces en la muestra el ícono del candado muestra «Del respaldo: GPT Image (OpenAI)» y ninguna otra imagen lo muestra
+Y el bloque no tiene violaciones de axe
+```
+
+Pruebas de lógica: `packages/ai/test/gpt-image.test.ts` y el worker con PostgreSQL (`apps/worker/test/respaldo-imagen.test.ts`). Flujo: `apps/web/e2e/respaldo-imagen.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
