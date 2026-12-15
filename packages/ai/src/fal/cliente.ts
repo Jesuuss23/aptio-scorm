@@ -57,6 +57,14 @@ const MP3_MINIMO = '//uQxAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAACcQCAgICAgICA
 export function salidaSimuladaFal(endpoint: string, input: Record<string, unknown>): Record<string, unknown> {
   // HU-2008 · La transcripción simulada no sabe qué se dijo: sin palabras, los subtítulos se reparten por letras.
   if (/speech-to-text/.test(endpoint)) return { text: '', words: [] };
+  // HU-2016 · El diseñador de voces: una vista previa y la voz guardada (id estable por nombre, para las pruebas).
+  if (/text-to-voice\/design/.test(endpoint)) {
+    const nombre = String(input.voice_name ?? 'voz');
+    return {
+      text: String(input.text ?? ''), seed: typeof input.seed === 'number' ? input.seed : 42, voice_id: `sim-voz-${nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      previews: [{ generated_voice_id: 'sim-previa-1', media_type: 'audio/mpeg', duration_seconds: 12, audio: { url: `data:audio/mpeg;base64,${MP3_MINIMO}`, content_type: 'audio/mpeg', file_name: 'preview.mp3' } }],
+    };
+  }
   if (/tts|speech|text-to-voice/.test(endpoint)) {
     const texto = String(input.text ?? '');
     return { audio: { url: `data:audio/mpeg;base64,${MP3_MINIMO}`, content_type: 'audio/mpeg', file_name: 'output.mp3' }, timestamps: texto ? [{ characters: [...texto], character_start_times_seconds: [...texto].map((_, i) => i * 0.06), character_end_times_seconds: [...texto].map((_, i) => (i + 1) * 0.06) }] : [] };
@@ -147,7 +155,9 @@ const tipoDeMime = (mime: string): ArchivoFal['tipo'] => (mime.startsWith('image
 export function archivosDeSalidaFal(salida: unknown): ArchivoFal[] {
   if (!salida || typeof salida !== 'object') return [];
   const s = salida as Record<string, unknown>;
-  const lista: unknown[] = [...(Array.isArray(s.images) ? s.images : []), s.image, s.audio, s.video].filter(Boolean);
+  // HU-2016 · El diseñador de voces devuelve el audio dentro de cada vista previa (`previews[].audio`).
+  const previas = Array.isArray(s.previews) ? s.previews.map((p) => (p && typeof p === 'object' ? (p as { audio?: unknown }).audio : null)) : [];
+  const lista: unknown[] = [...(Array.isArray(s.images) ? s.images : []), s.image, s.audio, s.video, ...previas].filter(Boolean);
   const archivos: ArchivoFal[] = [];
   for (const a of lista) {
     if (!a || typeof a !== 'object' || typeof (a as { url?: unknown }).url !== 'string') continue;

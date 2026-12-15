@@ -7,7 +7,7 @@ import {
   CADA_FAL_REVISAR_MS, COLA_AGENDA, COLA_COMPROBANTES, COLA_CRM, COLA_FAL, TAREA_FAL_REENVIAR, TAREA_FAL_REVISAR, COLA_SUSCRIPCIONES, COLAS, crearRedis, type DatosRespaldo, type DatosTrabajo, opcionesRedis, PATRON_RESPALDO, prefijoColas, TAREA_EXPORTAR, TAREA_RESPALDO, TAREA_PUBLICAR_PAGINAS, CADA_PUBLICAR_PAGINAS_MS,
   type DatosPrerender, idPrerender, idRehacerPrerender, TAREA_PRERENDER, CADA_BLOG_MS, type DatosBlog, TAREA_BLOG,
   CADA_RENOVAR_MS, CADA_CONSULTAR_COMPROBANTES_MS, TAREA_CONSULTAR_COMPROBANTES, type DatosComprobante, opcionesTareaComprobante, TAREA_EMITIR_COMPROBANTE, TAREA_RENOVAR_SUSCRIPCIONES,
-  PATRON_FAL_CONCILIAR, PATRON_FAL_TARIFAS, TAREA_FAL_CONCILIAR, TAREA_FAL_TARIFAS, type DatosFalPiezaAudio, TAREA_FAL_PIEZA_AUDIO, type DatosFalFichaPersonaje, TAREA_FAL_FICHA_PERSONAJE, type DatosFalClipAvatar, TAREA_FAL_CLIP_AVATAR,
+  PATRON_FAL_CONCILIAR, PATRON_FAL_TARIFAS, TAREA_FAL_CONCILIAR, TAREA_FAL_TARIFAS, type DatosFalPiezaAudio, TAREA_FAL_PIEZA_AUDIO, type DatosFalFichaPersonaje, TAREA_FAL_FICHA_PERSONAJE, type DatosFalClipAvatar, TAREA_FAL_CLIP_AVATAR, type DatosFalVozDisenada, TAREA_FAL_VOZ_DISENADA,
 } from '@aptio/colas';
 import { sincronizarBlog } from './blog.js';
 import { crearTrabajadorCrm } from './crm.js';
@@ -59,6 +59,7 @@ import { audioPaqueteFfmpeg } from './extraer/audio-paquete.js';
 import { alCompletarPieza, alFallarPieza, ETAPA_BIBLIOTECA_AUDIO, generarPiezaAudio } from './biblioteca-audio.js';
 import { alCompletarToma, alFallarToma, ETAPA_FICHA_PERSONAJE, generarFicha } from './ficha-personaje.js';
 import { crearAlCompletarClip, crearAlFallarClip, ETAPA_AVATAR_HABLADO, generarClip } from './avatar-hablado.js';
+import { alCompletarPruebaVoz, alFallarPruebaVoz, alFallarVoz, crearAlCompletarVoz, ETAPA_VOZ_DISENADA, ETAPA_VOZ_DISENADA_PRUEBA, generarVoz } from './voz-disenada.js';
 import { crearExtractor, TAREA_EXTRAER } from './material.js';
 import { crearExportador } from './exportar.js';
 import { crearProcesador, type TrabajoEnCola } from './procesar.js';
@@ -278,8 +279,11 @@ const depsFal: DependenciasFal = {
   // HU-2010 · Las piezas de la biblioteca de música y efectos.
   // HU-2013 · Las tomas de la ficha del personaje del cliente.
   // HU-2015 · Los clips hablados del personaje (si Pro falla, Standard).
-  alCompletar: { [ETAPA_BIBLIOTECA_AUDIO]: alCompletarPieza, [ETAPA_FICHA_PERSONAJE]: alCompletarToma, [ETAPA_AVATAR_HABLADO]: crearAlCompletarClip(almacen) },
-  alFallar: { [ETAPA_BIBLIOTECA_AUDIO]: alFallarPieza, [ETAPA_FICHA_PERSONAJE]: alFallarToma, [ETAPA_AVATAR_HABLADO]: crearAlFallarClip(() => ({ ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) })) },
+  // HU-2016 · La voz diseñada y su prueba en Eleven v4.
+  alCompletar: { [ETAPA_BIBLIOTECA_AUDIO]: alCompletarPieza, [ETAPA_FICHA_PERSONAJE]: alCompletarToma, [ETAPA_AVATAR_HABLADO]: crearAlCompletarClip(almacen),
+    [ETAPA_VOZ_DISENADA]: crearAlCompletarVoz(() => depsFal), [ETAPA_VOZ_DISENADA_PRUEBA]: alCompletarPruebaVoz },
+  alFallar: { [ETAPA_BIBLIOTECA_AUDIO]: alFallarPieza, [ETAPA_FICHA_PERSONAJE]: alFallarToma, [ETAPA_AVATAR_HABLADO]: crearAlFallarClip(() => ({ ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) })),
+    [ETAPA_VOZ_DISENADA]: alFallarVoz, [ETAPA_VOZ_DISENADA_PRUEBA]: alFallarPruebaVoz },
 };
 await colaFal.upsertJobScheduler(TAREA_FAL_REVISAR, { every: CADA_FAL_REVISAR_MS }, { name: TAREA_FAL_REVISAR, data: {} });
 // HU-2003 · Tarifas de fal cada día y conciliación con su uso cada lunes (sin FAL_KEY, quedan las de referencia).
@@ -293,6 +297,7 @@ const trabajadorFal = crearTrabajadorFal(prisma, depsFal, {
     [TAREA_FAL_PIEZA_AUDIO]: (datos) => generarPiezaAudio(prisma, depsFal, (datos as DatosFalPiezaAudio).piezaId),
     [TAREA_FAL_FICHA_PERSONAJE]: (datos) => generarFicha(prisma, { ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) }, (datos as DatosFalFichaPersonaje).fichaId),
     [TAREA_FAL_CLIP_AVATAR]: (datos) => generarClip(prisma, { ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) }, (datos as DatosFalClipAvatar).clipId),
+    [TAREA_FAL_VOZ_DISENADA]: (datos) => generarVoz(prisma, depsFal, (datos as DatosFalVozDisenada).vozId),
   },
 });
 trabajadorFal.on('failed', (job, err) => console.error(`[${COLA_FAL}] ${job?.name ?? 'tarea'} falló: ${err.message}`));

@@ -15,7 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
-| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 implementada (HU-2004 a HU-2006), M3 implementada (HU-2007 a HU-2009), M4 implementada (HU-2010 y HU-2011), M5 en curso (HU-2012 a HU-2015) |
+| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 implementada (HU-2004 a HU-2006), M3 implementada (HU-2007 a HU-2009), M4 implementada (HU-2010 y HU-2011), M5 cerrada en código (HU-2012 a HU-2016) |
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
 | ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
 | ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
@@ -289,6 +289,7 @@
 - **Implementado (2026-12-15):** HU-2013, la ficha del personaje del cliente: 4 imágenes de Nano Banana Pro (frente, plano medio, perfil y escenario) que se aprueban antes de usar al personaje.
 - **Implementado (2026-12-15):** HU-2014, el personaje del cliente en las ilustraciones: IA-11 v3 elige las escenas y su ficha aprobada y su escenario van como referencias, sin logos ni texto.
 - **Implementado (2026-12-15):** HU-2015, el avatar hablado: clips de Kling AI Avatar v2 a pedido por pantalla, con el modelo según el nivel, respaldo de Pro a Standard, posproceso con la narración original y entrada al curso con póster y subtítulos.
+- **Implementado (2026-12-15):** HU-2016, la voz diseñada desde una descripción, probada en Eleven v4 antes de ofrecerla y elegible como voz principal del kit.
 
 ## ADR-024 · Personaje articulado en SVG con Web Animations
 

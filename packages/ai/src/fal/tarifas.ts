@@ -25,6 +25,8 @@ export const TARIFAS_FAL_REFERENCIA: TarifaFal[] = [
   { endpoint: 'fal-ai/stable-audio-25/text-to-audio', unidad: 'generacion', precioUsd: 0.2 },
   { endpoint: 'fal-ai/kling-video/ai-avatar/v2/pro', unidad: 'segundo', precioUsd: 0.115 },
   { endpoint: 'fal-ai/kling-video/ai-avatar/v2/standard', unidad: 'segundo', precioUsd: 0.0562 },
+  // HU-2016 · Diseñador de voces (SUP-428: precio de la documentación de fal, sin verificar con llave).
+  { endpoint: 'fal-ai/elevenlabs/text-to-voice/design/eleven-v3', unidad: 'mil_caracteres', precioUsd: 0.1 },
 ];
 
 const redondear = (n: number) => Math.round(n * 10_000) / 10_000;

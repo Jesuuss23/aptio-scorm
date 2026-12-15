@@ -147,6 +147,8 @@ model Cliente {
   @@index([organizacionId])
   /// HU-2013 · Fichas del personaje del cliente (la última vigente).
   fichasPersonaje FichaPersonaje[]
+  /// HU-2016 · Voces diseñadas desde una descripción.
+  vocesDisenadas  VozDisenada[]
 }
 
 model KitMarca {
@@ -2143,4 +2145,34 @@ model ClipAvatar {
   curso Curso @relation(fields: [cursoId], references: [id], onDelete: Cascade)
 
   @@index([cursoId, pantallaId])
+}
+
+/// HU-2016 (ADR-025) · Voz diseñada desde una descripción con el diseñador de voces de ElevenLabs en fal. Queda LISTA
+/// solo después de comprobar que funciona en Eleven v4; desde ahí se puede elegir como voz del kit.
+model VozDisenada {
+  id                    String   @id @default(uuid()) @db.Uuid
+  organizacionId        String   @db.Uuid
+  clienteId             String   @db.Uuid
+  nombre                String
+  descripcion           String
+  texto                 String
+  /// GENERANDO | COMPROBANDO | LISTA | ERROR
+  estado                String   @default("GENERANDO")
+  /// La voz guardada en ElevenLabs (lo que va al kit).
+  voiceId               String?
+  semilla               Int?
+  /// Muestra del diseñador y frase dicha con Eleven v4.
+  muestraRecursoId      String?  @db.Uuid
+  pruebaRecursoId       String?  @db.Uuid
+  costoEstimadoUsd      Decimal  @db.Decimal(10, 4)
+  costoUsd              Decimal  @default(0) @db.Decimal(10, 4)
+  motivo                String?
+  peticionId            String?  @db.Uuid
+  pruebaPeticionId      String?  @db.Uuid
+  creadoPorId           String   @db.Uuid
+  creadoEn              DateTime @default(now())
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@index([clienteId, creadoEn])
 }

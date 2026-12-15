@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { sanearSvg } from '@aptio/almacen';
 import { type DisenoPersonaje, disenoDe, erroresDiseno, svgPersonajeDiseno, TAREA_PERSONAJE } from '@aptio/schema/personaje-ia';
 import { personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
+import { VOCES_APTIO, type VozKit } from '@aptio/schema/voz';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
@@ -274,6 +275,30 @@ export class KitService {
       ...(escenarioUrl ? { escenarioUrl } : {}),
       avisos: avisosPersonajeKit(p),
     } as KitDto['personajeCliente'];
+  }
+
+  /**
+   * HU-2016 (ADR-025) · Pone una voz diseñada LISTA (ya probada en Eleven v4) como voz principal del idioma en el kit. Si
+   * el idioma ya usaba Eleven v4 conserva su respaldo, su último recurso y sus velocidades; si no, toma los de Aptio.
+   */
+  async usarVozDisenada(u: UsuarioSesion, clienteId: string, vozId: string, idioma: 'es' | 'en', version: number): Promise<KitDto> {
+    const organizacionId = await this.cliente(u, clienteId);
+    const voz = await this.bd.vozDisenada.findFirst({ where: { id: vozId, clienteId } });
+    if (!voz) throw new NotFoundException('Voz no encontrada');
+    if (voz.estado !== 'LISTA' || !voz.voiceId) throw new ConflictException({ codigo: 'VOZ_NO_LISTA', mensaje: 'Solo se usa una voz diseñada que ya pasó la prueba en Eleven v4' });
+    const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true, voces: true } });
+    if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de elegir la voz' });
+    const voces = { ...((actual.voces ?? {}) as unknown as Record<string, VozKit>) };
+    const previa = voces[idioma];
+    const base = previa?.proveedor === 'eleven-v4'
+      ? previa
+      : { respaldo: VOCES_APTIO.respaldo.id, ultimoRecurso: VOCES_APTIO.ultimoRecurso.id, velocidad: VOCES_APTIO.velocidadCursos, velocidadVideos: VOCES_APTIO.velocidadVideos };
+    voces[idioma] = { ...base, proveedor: 'eleven-v4', voz: voz.voiceId, nombre: voz.nombre };
+    const { count } = await this.bd.kitMarca.updateMany({ where: { clienteId, version }, data: { voces: voces as unknown as Prisma.InputJsonValue, version: { increment: 1 } } });
+    if (count === 0) throw this.conflicto(actual.version);
+    const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+    await this.bd.auditoria.create({ data: { organizacionId, usuarioId: u.id, accion: 'VOZ_DISENADA_USADA', entidad: 'KitMarca', entidadId: kit.id, datos: { clienteId, vozDisenadaId: voz.id, idioma, voz: voz.voiceId, nombre: voz.nombre, version: kit.version } } });
+    return this.aDto(kit);
   }
 
   private conflicto(versionActual: number) {
