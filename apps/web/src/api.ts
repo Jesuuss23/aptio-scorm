@@ -6,6 +6,7 @@ import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, Nive
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
 import type { DecisionesImagenes, DireccionArte, ReferenciaEstilo } from '@aptio/schema/ilustraciones';
+import type { PersonajeKit, ReferenciaPersonaje } from '@aptio/schema/personaje-kit';
 import type { EdicionEtapa, Etapa, EstadoTrabajo, IndicacionesEtapa, VerificacionEtapa } from '@aptio/schema/generacion';
 import type { OperacionPatch } from '@aptio/schema/patch';
 import type { MarcadorVideo } from '@aptio/schema/marcadores';
@@ -151,9 +152,18 @@ export interface Kit extends KitEntrada {
   nivelCalidad: NivelCalidad;
   /** HU-2004 (ADR-025) · Referencias de estilo de Nano Banana Pro, con la URL de su imagen. */
   referenciasEstilo: ReferenciaEstiloKit[];
+  /** HU-2012 (ADR-025) · El personaje propio del cliente (null si no tiene), con las URL de sus imágenes. */
+  personajeCliente?: PersonajeClienteKit | null;
   actualizadoEn: string;
   contraste: { textoFondo: number; cumpleAA: boolean };
   advertencias: { codigo: string; mensaje: string; colores: string[]; relacion: number }[];
+}
+/** HU-2012 · El personaje del cliente como lo devuelve la API: con la URL de cada imagen y los avisos. */
+export interface PersonajeClienteKit extends Omit<PersonajeKit, 'referencias' | 'logosComoCapa'> {
+  referencias: (ReferenciaPersonaje & { url?: string })[];
+  logosComoCapa: true;
+  escenarioUrl?: string;
+  avisos?: string[];
 }
 /** HU-0206 · La propuesta de kit desde un curso anterior o un manual de marca (IA-18 v2). */
 export interface PropuestaKit {
@@ -1466,6 +1476,9 @@ export const api = {
   /** HU-2004 (ADR-025) · Referencias de estilo para Nano Banana Pro. */
   guardarReferenciasEstilo: (clienteId: string, referencias: ReferenciaEstilo[], version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/referencias-estilo`, json({ referencias, version }, 'PUT')),
+  /** HU-2012 (ADR-025) · El personaje propio del cliente; null lo quita. */
+  guardarPersonajeCliente: (clienteId: string, personaje: PersonajeKit | null, version: number) =>
+    pedir<Kit>(`/clientes/${clienteId}/kit/personaje-cliente`, json({ personaje, version }, 'PUT')),
   guardarDireccionArte: (clienteId: string, direccion: DireccionArte | null, version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/direccion-arte`, json({ direccion, version }, 'PUT')),
   // HU-0206 · Kit propuesto desde un curso anterior (ZIP) o un manual de marca (PDF).

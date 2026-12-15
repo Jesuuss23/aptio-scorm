@@ -23,6 +23,7 @@ import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
 import { aplicarEdiciones, contradiccionesIndicaciones, type EdicionEtapa, ETAPAS_CON_EDICION, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
 import { erroresActividad } from '@aptio/schema/actividad';
+import { erroresPersonajeKit, normalizarPersonaje, avisosPersonajeKit, type PersonajeKit } from '@aptio/schema/personaje-kit';
 import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, erroresReferencias, esProveedorRico, type IlustracionesCurso, respaldoDe, normalizarDireccion, type DireccionArte, type ReferenciaEstilo } from '@aptio/schema/ilustraciones';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { esNivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
@@ -2881,6 +2882,23 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const urlDe = new Map(((actual.referenciasEstilo as { recursoId: string; url?: string }[] | undefined) ?? []).map((r) => [r.recursoId, r.url]));
       const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#2E7D6B"/></svg>')}`;
       Object.assign(actual, { referenciasEstilo: referencias.map((r) => ({ ...r, licencia: r.licencia.trim(), nombre: subidas.get(r.recursoId)?.nombre, url: urlDe.get(r.recursoId) ?? svg })), version: (actual.version as number) + 1 });
+      return responder(200, conDireccion(actual));
+    }
+    // HU-2012 · El personaje propio del cliente.
+    const personajeKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje-cliente$/);
+    if (personajeKit && req.method() === 'PUT') {
+      const actual = kits.get(personajeKit[1]!);
+      if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de guardar el personaje del cliente' });
+      const { personaje, version } = req.postDataJSON() as { personaje: PersonajeKit | null; version: number };
+      if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
+      const errores = personaje ? erroresPersonajeKit(personaje) : [];
+      if (errores.length) return responder(422, { codigo: 'PERSONAJE_NO_VALIDO', mensaje: errores[0] });
+      const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#7A4E9C"/></svg>')}`;
+      const n = personaje ? normalizarPersonaje(personaje) : null;
+      Object.assign(actual, {
+        personajeCliente: n ? { ...n, referencias: n.referencias.map((r) => ({ ...r, url: svg })), ...(n.escenarioRecursoId ? { escenarioUrl: svg } : {}), avisos: avisosPersonajeKit(n) } : null,
+        version: (actual.version as number) + 1,
+      });
       return responder(200, conDireccion(actual));
     }
     const direccionKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/direccion-arte$/);

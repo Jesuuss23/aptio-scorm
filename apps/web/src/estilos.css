@@ -4357,3 +4357,10 @@ ul.fila-chips {
   gap: 8px;
 }
 .elegir-musica legend { font-weight: 600; padding: 0 4px; }
+
+/* HU-2012 · Escenario del personaje del cliente en el kit. */
+.escenario-personaje {
+  max-width: 240px;
+  border-radius: 8px;
+  border: 1px solid var(--color-borde);
+}

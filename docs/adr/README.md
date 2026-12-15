@@ -15,7 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
-| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 implementada (HU-2004 a HU-2006), M3 implementada (HU-2007 a HU-2009), M4 implementada (HU-2010 y HU-2011) |
+| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 implementada (HU-2004 a HU-2006), M3 implementada (HU-2007 a HU-2009), M4 implementada (HU-2010 y HU-2011), M5 en curso (HU-2012) |
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
 | ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
 | ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
@@ -285,6 +285,7 @@
 - **Implementado (2026-12-14):** HU-2009, el audio del paquete en MP3 mono de 64 kbps a -16 LUFS (ffmpeg en dos pasadas). Con ella la fase M3 queda en código.
 - **Implementado (2026-12-15):** HU-2010, las bibliotecas de música (MiniMax Music 2.0 y Stable Audio 2.5) y efectos (ElevenLabs Sound Effects V2) en fal, aprobadas por el administrador con su ficha.
 - **Implementado (2026-12-15):** HU-2011, la mezcla del video con la música aprobada (baja 12 dB mientras se habla), los efectos de la plantilla y el volumen de las redes (-14 LUFS); IA-24 v3 propone el tono. Con ella la fase M4 queda en código.
+- **Implementado (2026-12-15):** HU-2012, el personaje propio del cliente en el kit, con sus imágenes por vista, escenario, voz, rasgos y derechos (titular, licencia y consentimiento si es una persona real).
 
 ## ADR-024 · Personaje articulado en SVG con Web Animations
 

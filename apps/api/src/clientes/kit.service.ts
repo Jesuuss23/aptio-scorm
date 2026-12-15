@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { type KitMarca, Prisma } from '@aptio/db';
+import { avisosPersonajeKit, erroresPersonajeKit, normalizarPersonaje, type PersonajeKit, recursosPersonaje } from '@aptio/schema/personaje-kit';
 import { type DireccionArte, direccionDesdeKit, erroresDireccion, erroresReferencias, normalizarDireccion, type ReferenciaEstilo } from '@aptio/schema/ilustraciones';
 import { type Paleta, revisarPaleta, revisarPersonaje } from '@aptio/schema/marca';
 import { createHash, randomUUID } from 'node:crypto';
@@ -10,7 +11,7 @@ import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
-import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
+import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 
 /** Kit de marca del cliente (HU-0202). Cambiar la paleta no regenera contenido: el reproductor la aplica al mostrar (RN-02-1). */
 @Injectable()
@@ -220,6 +221,59 @@ export class KitService {
     return this.aDto(kit);
   }
 
+  /**
+   * HU-2012 (ADR-025) · Guarda el personaje propio del cliente (o lo quita con null). Sin titular y licencia, o basado en
+   * una persona real sin su consentimiento, responde 422 PERSONAJE_NO_VALIDO; las imágenes y los documentos deben ser de
+   * la biblioteca de este cliente. Al guardar, la ficha vuelve a no aprobada (HU-2013). Con licencia de stock, avisa.
+   */
+  async guardarPersonajeCliente(u: UsuarioSesion, clienteId: string, dto: PersonajeClienteEntradaDto): Promise<KitDto> {
+    const organizacionId = await this.cliente(u, clienteId);
+    const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true } });
+    if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de guardar el personaje del cliente' });
+    let personaje: PersonajeKit | null = null;
+    if (dto.personaje) {
+      const errores = erroresPersonajeKit(dto.personaje);
+      if (errores.length) throw new UnprocessableEntityException({ codigo: 'PERSONAJE_NO_VALIDO', mensaje: errores[0], detalles: errores.map((mensaje) => ({ mensaje })) });
+      personaje = normalizarPersonaje(dto.personaje as unknown as PersonajeKit);
+      const { imagenes, documentos } = recursosPersonaje(personaje);
+      const ids = [...new Set([...imagenes, ...documentos])];
+      const propios = await this.bd.recurso.findMany({ where: { id: { in: ids }, organizacionId, clienteId }, select: { id: true, tipo: true } });
+      const tipo = new Map(propios.map((r) => [r.id, r.tipo]));
+      if (imagenes.some((id) => tipo.get(id) !== 'IMAGEN') || documentos.some((id) => !tipo.has(id))) {
+        throw new UnprocessableEntityException({ codigo: 'PERSONAJE_NO_VALIDO', mensaje: 'Las imágenes y los documentos del personaje deben estar en la biblioteca de este cliente' });
+      }
+    }
+    const { count } = await this.bd.kitMarca.updateMany({
+      where: { clienteId, version: dto.version },
+      data: { personajeCliente: personaje ? (personaje as unknown as Prisma.InputJsonValue) : Prisma.DbNull, version: { increment: 1 } },
+    });
+    if (count === 0) throw this.conflicto(actual.version);
+    const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+    await this.bd.auditoria.create({
+      data: {
+        organizacionId, usuarioId: u.id, accion: personaje ? 'PERSONAJE_CLIENTE_GUARDADO' : 'PERSONAJE_CLIENTE_QUITADO', entidad: 'KitMarca', entidadId: kit.id,
+        datos: { clienteId, version: kit.version, ...(personaje ? { nombre: personaje.nombre, licencia: personaje.derechos.licencia, personaReal: personaje.derechos.basadoEnPersonaReal, imagenes: personaje.referencias.length } : {}) },
+      },
+    });
+    return this.aDto(kit);
+  }
+
+  /** El personaje del cliente con las URL de sus imágenes. */
+  private async personajeClienteDto(v: unknown): Promise<KitDto['personajeCliente']> {
+    if (!v || typeof v !== 'object') return null;
+    const p = v as PersonajeKit;
+    const ids = [...p.referencias.map((r) => r.recursoId), ...(p.escenarioRecursoId ? [p.escenarioRecursoId] : [])];
+    const recursos = await this.bd.recurso.findMany({ where: { id: { in: ids } }, select: { id: true, claveS3: true, nombre: true } });
+    const url = async (id: string) => { const r = recursos.find((x) => x.id === id); return r ? await this.almacenes.almacen.urlDescarga(r.claveS3, r.nombre) : undefined; };
+    const escenarioUrl = p.escenarioRecursoId ? await url(p.escenarioRecursoId) : undefined;
+    return {
+      ...p,
+      referencias: await Promise.all(p.referencias.map(async (r) => { const u = await url(r.recursoId); return u ? { ...r, url: u } : r; })),
+      ...(escenarioUrl ? { escenarioUrl } : {}),
+      avisos: avisosPersonajeKit(p),
+    } as KitDto['personajeCliente'];
+  }
+
   private conflicto(versionActual: number) {
     return new ConflictException({
       codigo: 'KIT_DESACTUALIZADO',
@@ -306,6 +360,7 @@ export class KitService {
       direccionSugerida: direccionDesdeKit(k),
       nivelCalidad: k.nivelCalidad,
       referenciasEstilo: await this.referenciasDto(k.referenciasEstilo),
+      personajeCliente: await this.personajeClienteDto(k.personajeCliente),
       version: k.version,
       actualizadoEn: k.actualizadoEn.toISOString(),
       contraste: { textoFondo, cumpleAA },

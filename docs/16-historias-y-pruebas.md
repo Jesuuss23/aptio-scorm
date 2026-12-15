@@ -3353,6 +3353,43 @@ Entonces dice que el video va sin música y la vista no tiene problemas de acces
 
 Pruebas: `packages/exporters/test/mezcla.test.ts`, `apps/worker/test/mezcla-video.test.ts` (ffmpeg real), `apps/worker/test/exportar.test.ts`, `apps/worker/test/video-corto-guion.test.ts` y `apps/api/test/exportaciones.e2e.test.ts` (PostgreSQL), y `apps/web/e2e/video-narrado.spec.ts` y `video-corto.spec.ts` (Playwright).
 
+### HU-2012 · Personaje del cliente en el kit (ADR-025)
+
+**CP-251 · Las reglas del personaje**
+
+```gherkin
+Dado un personaje con nombre, rasgos en inglés, de 1 a 4 imágenes con su vista, titular y licencia
+Entonces se guarda
+Y sin titular, sin licencia, sin imágenes, con más de 4 o con una repetida, no se guarda y dice por qué
+Y basado en una persona real sin el consentimiento firmado, no se guarda
+Y con licencia de banco de imágenes se guarda con el aviso de verificar la licencia
+Y al guardar, la ficha queda por aprobar
+```
+
+**CP-252 · El personaje en la API**
+
+```gherkin
+Dado el kit de un cliente
+Cuando se guarda el personaje con imágenes y documentos de su biblioteca
+Entonces responde con la URL de cada imagen y del escenario, el aviso de stock y la ficha por aprobar, y queda en la auditoría
+Y una imagen de otro cliente o un SVG, sin titular o sin consentimiento responde 422 PERSONAJE_NO_VALIDO
+Y sin kit 404 SIN_KIT, una versión vieja 409, el productor 403 y otra organización 404
+Y con null se quita
+```
+
+**CP-253 · El personaje en el kit (web)**
+
+```gherkin
+Dado el kit en la web
+Cuando se agrega el personaje, se suben sus imágenes y su escenario y se elige la vista de cada una
+Entonces sin titular, o basado en una persona real sin consentimiento, no deja guardar
+Y la licencia de stock avisa
+Y al guardar dice que la ficha queda por aprobar, y se puede quitar
+Y el productor lo ve sin poder agregarlo, con teclado y sin problemas de accesibilidad (axe)
+```
+
+Pruebas: `packages/schema/test/personaje-kit.test.ts`, `apps/api/test/personaje-cliente.e2e.test.ts` (PostgreSQL) y `apps/web/e2e/personaje-cliente.spec.ts` (Playwright).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

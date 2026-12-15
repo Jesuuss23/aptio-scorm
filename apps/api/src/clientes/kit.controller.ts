@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Put } from '@nestjs/common
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
-import { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
+import { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 import { KitService } from './kit.service.js';
 
 /** Permisos de docs/14-modulos.md: el productor ve el kit, el revisor del cliente no. */
@@ -75,5 +75,17 @@ export class KitController {
     @Body() dto: ReferenciasEstiloEntradaDto,
   ): Promise<KitDto> {
     return this.kits.guardarReferencias(u, clienteId, dto);
+  }
+
+  /** HU-2012 (ADR-025) · El personaje propio del cliente: imágenes, escenario, voz, rasgos y derechos. */
+  @Put('personaje-cliente')
+  @Roles('ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'DISENADOR_GRAFICO')
+  @ApiOkResponse({ type: KitDto })
+  guardarPersonajeCliente(
+    @UsuarioActual() u: UsuarioSesion,
+    @Param('clienteId', ParseUUIDPipe) clienteId: string,
+    @Body() dto: PersonajeClienteEntradaDto,
+  ): Promise<KitDto> {
+    return this.kits.guardarPersonajeCliente(u, clienteId, dto);
   }
 }

@@ -163,6 +163,8 @@ model KitMarca {
   nivelCalidad    String   @default("estandar")
   /// HU-2004 (ADR-025) · Imágenes que fijan el estilo de las ilustraciones de Nano Banana Pro: [{ recursoId, origen, licencia, activa }], hasta 3 activas.
   referenciasEstilo Json   @default("[]")
+  /// HU-2012 (ADR-025) · Personaje propio del cliente (su avatar): { nombre, descripcionPrompt, referencias[], escenarioRecursoId, voz, logosComoCapa, derechos, fichaAprobada }. null = sin personaje del cliente.
+  personajeCliente Json?
   version         Int      @default(1)
   actualizadoEn   DateTime @updatedAt
 

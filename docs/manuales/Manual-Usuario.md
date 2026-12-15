@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.38 · 15 de diciembre de 2026**
+**Versión 1.39 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -384,6 +384,19 @@ Ten en cuenta:
 - La IA propone y tú decides: revisa que el personaje represente bien a la gente del cliente antes de usarlo.
 
 **Personaje con gestos.** Si el dibujo trae su esqueleto (brazos, antebrazos, manos y cabeza que giran), el personaje no cambia de postura de golpe: hace gestos (saludar, señalar, enumerar, pensar, advertir, celebrar, asentir, negar, encogerse de hombros, mirar la pantalla o respirar en reposo) y pasa de uno a otro con suavidad mientras la boca sigue la voz. La plantilla de Ana ya lo trae. Un dibujo sin esqueleto funciona igual que siempre, con sus posturas fijas. Si alguien pide «reducir movimiento», el personaje cambia de postura sin animarse y solo mueve la boca y los ojos.
+
+**Personaje del cliente.** Si la empresa tiene su propio personaje (por ejemplo, su presentadora), regístralo en **Personaje del cliente** para que la IA lo use en las ilustraciones y, más adelante, lo haga hablar en clips cortos. Es distinto del narrador dibujado de las pantallas.
+
+1. Pulsa **Agregar personaje del cliente** y escribe su **nombre**.
+2. En **Rasgos fijos (en inglés)** describe lo que nunca cambia: cara, peinado, ropa y accesorios. Se repite en cada pedido a la IA para que siempre salga igual.
+3. Pulsa **Subir imagen del personaje** (de 1 a 4: de frente, de perfil, de espalda o con otra expresión) y elige la **vista** de cada una. La primera es la principal.
+4. Sube el **escenario**: la escena típica del cliente, como su oficina o su planta. Sin él, la IA inventa otro.
+5. Escribe la **voz** de Eleven v4 que tendrá al hablar.
+6. En **Derechos** indica el **titular** (quién es dueño del personaje) y la **licencia**: propio, licenciado o de un banco de imágenes. Puedes subir el contrato o la licencia como evidencia. Si eliges banco de imágenes, te recuerda verificar que la licencia permite usarlo como personaje de marca.
+7. Si el personaje está basado en una persona real, marca la casilla y sube su **consentimiento firmado**: sin él no se puede guardar.
+8. Pulsa **Guardar personaje**. Queda con la **ficha por aprobar**: hasta que el cliente la apruebe, no se genera nada con él. **Quitar personaje** lo borra del kit.
+
+Los logos del cliente nunca los dibuja la IA: van encima, como capa.
 
 ### 12.4 Pantallas modelo
 
@@ -2087,6 +2100,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.39 | 15-12-2026 | Personaje del cliente en el kit: imágenes por vista, escenario, voz, rasgos y derechos (12.3, HU-2012). |
 | 1.38 | 15-12-2026 | Música de fondo en el video narrado y el video corto, con efectos según la plantilla (16.9 y 16.10, HU-2011). |
 | 1.37 | 15-12-2026 | Música y efectos: generar, escuchar, aprobar y retirar pistas y efectos (17.4, HU-2010). |
 | 1.36 | 14-12-2026 | Narración liviana y al mismo volumen en el paquete (16.1, HU-2009). |
