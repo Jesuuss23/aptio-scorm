@@ -21,12 +21,16 @@ describe('CP-225 · Nano Banana Pro', () => {
     expect(licenciaImagen('nano-banana')).toContain('fal.ai');
   });
 
-  it('al rehacer, la ilustración actual va primero; sin ninguna imagen no envía nada', async () => {
+  it('al rehacer, la ilustración actual va primero; sin ninguna imagen usa texto a imagen (SUP-431)', async () => {
     const c = clienteFalSimulado();
     await generarNanoBanana({ ...pedido, editar: 'https://almacen/actual.png', variantes: 1, resolucion: '4K' }, { cliente: c, intervaloMs: 0 });
     expect(c.enviados[0]!.input).toMatchObject({ image_urls: ['https://almacen/actual.png', 'https://almacen/r1', 'https://almacen/r2'], resolution: '4K', num_images: 1 });
-    await expect(generarNanoBanana({ ...pedido, referencias: [] }, { cliente: c, intervaloMs: 0 })).rejects.toThrow('al menos una referencia de estilo');
-    expect(c.enviados).toHaveLength(1);
+    expect(c.enviados[0]!.endpoint).toBe('fal-ai/nano-banana-pro/edit');
+    const sinReferencias = await generarNanoBanana({ ...pedido, referencias: [] }, { cliente: c, intervaloMs: 0 });
+    expect(c.enviados[1]!.endpoint).toBe('fal-ai/nano-banana-pro');
+    expect(c.enviados[1]!.input).not.toHaveProperty('image_urls');
+    expect(c.enviados[1]!.input).toMatchObject({ aspect_ratio: pedido.relacionAspecto, output_format: 'png' });
+    expect(sinReferencias).toMatchObject({ proveedor: 'nano-banana', modelo: 'fal-ai/nano-banana-pro', fal: { endpoint: 'fal-ai/nano-banana-pro' } });
   });
 
   it('espera en la cola; el tiempo agotado y un 503 se reintentan, el filtro de contenido no', async () => {

@@ -57,9 +57,11 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 en el generador', () => 
     // Pantallas distintas: la muestra se reparte por el curso.
     expect(new Set(d.imagenes.map((x) => x.pantallaId)).size).toBe(TAMANO_MUESTRA);
     expect(pedidos).toHaveLength(TAMANO_MUESTRA);
-    // Sin kit: el estilo base, avisado.
+    // Sin kit: el estilo base, avisado. SUP-431: con Nano Banana Pro por fal.ai, el proveedor por defecto, y sin
+    // referencias de estilo, el estilo va en el texto del prompt y se avisa.
     expect(d.origenDireccion).toBe('base');
     expect(d.advertencias[0]).toMatch(/no tiene kit/);
+    expect(d.advertencias).toContain('El kit no tiene referencias de estilo: Nano Banana Pro dibuja solo con el texto y la serie puede salir menos pareja. Súbelas en Kit de marca › Referencias de estilo');
     // ADR-018: todas comparten la técnica, la luz, el escenario, la paleta exacta y las reglas.
     for (const p of pedidos) {
       expect(p.prompt).toContain(`Technique: ${DIRECCION_BASE.tecnica}`);
@@ -67,12 +69,14 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 en el generador', () => 
       expect(p.prompt).toContain(d.paleta.primario);
       expect(p.prompt).toContain('Sin texto, letras ni números dentro de la imagen');
       expect(p.fondo).toBe(d.paleta.fondo);
-      expect(p.proveedor).toBe('recraft');
+      expect(p.proveedor).toBe('nano-banana');
+      expect(p).toMatchObject({ formato: 'png', relacionAspecto: expect.stringMatching(/^(16:9|1:1)$/) });
+      expect(p.referencias ?? []).toEqual([]);
     }
     // ADR-010: cada imagen es un recurso con proveedor, modelo y licencia; y un TrabajoIA de tipo IMAGEN.
     const recursos = await prisma.recurso.findMany({ where: { id: { in: d.imagenes.map((x) => x.recursoId) } } });
     expect(recursos).toHaveLength(TAMANO_MUESTRA);
-    expect(recursos.every((r) => r.origen === 'GENERADO' && r.tipo === 'SVG' && r.proveedor === 'simulado' && r.modelo && r.licencia && subidos.has(r.claveS3))).toBe(true);
+    expect(recursos.every((r) => r.origen === 'GENERADO' && r.tipo === 'IMAGEN' && r.proveedor === 'simulado' && r.modelo && r.licencia && subidos.has(r.claveS3))).toBe(true);
     expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN', tarea: 'IMAGEN', imagenes: 1 } })).toBe(TAMANO_MUESTRA);
     expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-11' } })).versionPrompt).toBe('IA-11.v3');
     // El curso no cambia con la muestra.
@@ -166,13 +170,15 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 en el generador', () => 
 
     await decidir(generacionId, { rehacer: [{ pedidoId: a!.pedidoId, indicacion: 'Que el operario use casco amarillo', variantes: 3 }], reemplazar: [{ pedidoId: b!.pedidoId, recursoId: deBiblioteca.id }] });
     const rehecha = contar();
-    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: rehecha.g, subir, esperaMs: 0 }) });
+    // SUP-431 · Con Nano Banana Pro (por defecto) rehacer edita la ilustración actual, que va firmada como primera imagen.
+    const urlFirmada = async (clave: string) => `https://almacen.prueba/${clave}`;
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: rehecha.g, subir, urlFirmada, esperaMs: 0 }) });
     const d = await datosDe(generacionId);
     // Una sola llamada al proveedor, con 3 variantes; nada de IA-11 de nuevo.
     expect(rehecha.pedidos).toHaveLength(1);
     expect(rehecha.pedidos[0]).toMatchObject({ variantes: 3 });
-    expect(rehecha.pedidos[0]!.prompt).toContain('Requested changes: Que el operario use casco amarillo');
-    expect(rehecha.pedidos[0]!.prompt).toContain(a!.sujeto!);
+    expect(rehecha.pedidos[0]!.prompt).toContain('Edit the first image: Que el operario use casco amarillo');
+    expect(rehecha.pedidos[0]!.editar).toMatch(/^https:\/\/almacen\.prueba\//);
     expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN' } })).toBe(imagenesAntes + 1);
     expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN', imagenes: 3 } })).toBe(1);
     expect(await prisma.trabajoIA.count({ where: { generacionId, tarea: 'IA-11' } })).toBe(2);

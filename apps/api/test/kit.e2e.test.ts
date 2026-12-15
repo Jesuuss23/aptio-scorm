@@ -120,7 +120,7 @@ describe.skipIf(!hayBase && !process.env.CI)('kit de marca (HU-0202)', () => {
   it('HU-1808 · la dirección de arte se propone desde el estilo, se guarda con la versión del kit y se puede borrar', async () => {
     const leido = (await como('grafico').get(ruta())).body;
     expect(leido.direccionArte).toBeNull();
-    expect(leido.direccionSugerida).toMatchObject({ proveedor: 'recraft', reglas: expect.arrayContaining(['Sin personas reconocibles']) });
+    expect(leido.direccionSugerida).toMatchObject({ proveedor: 'nano-banana', reglas: expect.arrayContaining(['Sin personas reconocibles']) });
     const direccion = { tecnica: '  Vector plano  ', luz: 'Luz suave', escenario: 'Planta', reglas: ['Sin texto', ' '], proveedor: 'recraft' };
     const guardado = await como('grafico').put(`${ruta()}/direccion-arte`, { direccion, version: leido.version });
     expect(guardado.status).toBe(200);

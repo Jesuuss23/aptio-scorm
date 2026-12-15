@@ -87,17 +87,18 @@ const POR_ESTILO: Record<EstiloKit, Pick<DireccionArte, 'tecnica' | 'luz' | 'esc
 };
 
 /** Estilo base cuando el cliente no tiene kit (SUP-379: la vista lo avisa). */
-export const DIRECCION_BASE: DireccionArte = { ...POR_ESTILO.Corporativo, reglas: [...REGLAS_BASE], proveedor: 'recraft' };
+export const DIRECCION_BASE: DireccionArte = { ...POR_ESTILO.Corporativo, reglas: [...REGLAS_BASE], proveedor: 'nano-banana' };
 
 /** La dirección que se propone desde el estilo del kit, cuando el kit todavía no tiene una guardada. */
 /**
- * La dirección propuesta desde el estilo del kit. HU-2006 (ADR-025): con referencias de estilo activas propone Nano
- * Banana Pro (el estilo ilustrado es el principal); sin ellas, Recraft en SVG, el estilo plano opcional.
+ * La dirección propuesta desde el estilo del kit. ADR-025 y SUP-431: siempre Nano Banana Pro por fal.ai, el proveedor
+ * por defecto. Con referencias de estilo activas fija el estilo con ellas; sin ellas dibuja solo con el texto. Recraft
+ * (SVG plano) queda como opción que el equipo elige a mano en la dirección de arte.
  */
 export function direccionDesdeKit(kit: { estilo: string; referenciasEstilo?: unknown } | null | undefined): DireccionArte {
   if (!kit) return structuredClone(DIRECCION_BASE);
   const base = POR_ESTILO[kit.estilo as EstiloKit] ?? POR_ESTILO.Corporativo;
-  return { ...base, reglas: [...REGLAS_BASE], proveedor: referenciasActivas(kit.referenciasEstilo).length ? 'nano-banana' : 'recraft' };
+  return { ...base, reglas: [...REGLAS_BASE], proveedor: 'nano-banana' };
 }
 
 /** La dirección que usa un curso: la propia, la del kit, la derivada del kit o la base (en ese orden). */
@@ -165,6 +166,8 @@ export function estiloComun(d: DireccionArte, paleta: Paleta, notas: string[] = 
 
 /** Endpoint de edición de Nano Banana Pro en fal: recibe las referencias de estilo (y, al rehacer, la ilustración actual). */
 export const ENDPOINT_NANO_BANANA = 'fal-ai/nano-banana-pro/edit';
+/** SUP-431 · Endpoint de texto a imagen de Nano Banana Pro: sin referencias de estilo ni ilustración que rehacer. */
+export const ENDPOINT_NANO_BANANA_TEXTO = 'fal-ai/nano-banana-pro';
 /** Referencias de estilo activas que admite el kit (fal admite hasta 14; el anexo pide 1 a 3). */
 export const MAX_REFERENCIAS_ACTIVAS = 3;
 /** Ancho del WebP que va al paquete y peso máximo aceptado (anexo HU-1805, criterio 5). */
