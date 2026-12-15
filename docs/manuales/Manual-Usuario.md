@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.49 · 15 de diciembre de 2026**
+**Versión 1.50 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -693,7 +693,7 @@ Una grabación no se regenera con la voz de la IA, aunque regeneres las narracio
 2. Si el clip pasa de 30 s, marca **Confirmo el costo** para poder pedirlo.
 3. Pulsa **✦ Hacer el clip hablado**. Tarda unos minutos y puedes seguir trabajando: el clip aparece como **Haciéndose** y luego como **Listo**, con el video para verlo.
 
-El clip queda en su pantalla con una imagen fija de portada y los subtítulos de la narración. No se reproduce solo: el alumno pulsa reproducir. Esa pantalla ya no ofrece escuchar la narración aparte, porque el clip la trae. Si el modelo principal falla, el clip sale con el de respaldo y la tarjeta lo dice. Sin la ficha aprobada, la tarjeta explica qué falta.
+El clip queda en su pantalla con una imagen fija de portada y los subtítulos de la narración. No se reproduce solo: el alumno pulsa reproducir. Esa pantalla ya no ofrece escuchar la narración aparte, porque el clip la trae, y tampoco muestra el narrador dibujado del kit: el clip es el personaje de esa pantalla y ocupa su lugar principal. Si el modelo principal falla, el clip sale con el de respaldo y la tarjeta lo dice. Sin la ficha aprobada, la tarjeta explica qué falta.
 
 ## 15. Revisar y ajustar
 
@@ -2152,6 +2152,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
 | 1.46 | 15-12-2026 | Nano Banana Pro por fal.ai como proveedor por defecto de las ilustraciones (12.2 y 17.2). |
+| 1.50 | 15-12-2026 | Con el clip hablado del personaje del cliente, la pantalla ya no muestra al narrador dibujado al lado (14.2). |
 | 1.49 | 15-12-2026 | Idiomas: «Marcar todo como revisado» con confirmación; «Generar voz en inglés» se habilita sin recargar (15.8). |
 | 1.48 | 15-12-2026 | Quitar un material del proyecto; avance de la subida y de la lectura del material; aviso cuando la generación se queda en espera (13.4 y 14.1). |
 | 1.47 | 15-12-2026 | La ficha del personaje del kit se ve con los colores del kit, igual que la vista previa del editor. |
