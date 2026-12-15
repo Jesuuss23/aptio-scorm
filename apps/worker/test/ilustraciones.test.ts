@@ -74,7 +74,7 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 en el generador', () => 
     expect(recursos).toHaveLength(TAMANO_MUESTRA);
     expect(recursos.every((r) => r.origen === 'GENERADO' && r.tipo === 'SVG' && r.proveedor === 'simulado' && r.modelo && r.licencia && subidos.has(r.claveS3))).toBe(true);
     expect(await prisma.trabajoIA.count({ where: { generacionId, tipo: 'IMAGEN', tarea: 'IMAGEN', imagenes: 1 } })).toBe(TAMANO_MUESTRA);
-    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-11' } })).versionPrompt).toBe('IA-11.v2');
+    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-11' } })).versionPrompt).toBe('IA-11.v3');
     // El curso no cambia con la muestra.
     const doc = (await prisma.curso.findUniqueOrThrow({ where: { proyectoId } })).documento as unknown as Doc;
     expect(pantallas(doc).flatMap((p) => p.bloques).some((b) => b.tipo === 'imagen')).toBe(false);
