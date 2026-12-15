@@ -15,6 +15,7 @@ import { LEEME_HTML } from './html.ts';
 import { pesoFuentes } from './fuentes.ts';
 import { indexHtml, INICIAR_JS } from './scorm12.ts';
 import { manifiestoScorm12 } from './manifiesto.ts';
+import { type ItemControl, listaControl } from './lista-control.ts';
 
 /** Peso de un recurso del curso; `bytes: null` si no hay archivo (el paquete muestra su texto alternativo). */
 export interface PesoRecurso {
@@ -56,6 +57,8 @@ export interface ValidacionScorm12 {
   textosIngles: { traducidos: number; total: number } | null;
   /** HU-1001 · Objetivos con alertas de alineación (advertencia, no bloquea). */
   objetivosSinAlinear: number;
+  /** HU-2017 · Lista de control del paquete: cada punto en ok, falla (con su arreglo) o no aplica. No bloquea. */
+  listaControl: ItemControl[];
 }
 
 /** Opciones de la validación: el origen del límite (solo el texto), el idioma o el paquete bilingüe. */
@@ -67,6 +70,8 @@ export interface OpcionesValidacion {
   desbordes?: number;
   /** Tipografías del kit: sus archivos van en el paquete y suman al peso. Sin kit, las del kit inicial. */
   kit?: { tipografias?: { titulos?: string; textos?: string } } | null;
+  /** HU-2017 · Títulos de los otros cursos y proyectos del mismo cliente, para buscar restos en este. */
+  otrosCursos?: readonly string[];
 }
 
 export const MB = 1024 * 1024;
@@ -131,7 +136,7 @@ export function validarExportacion(
   const resultado: ValidacionScorm12 = {
     formato, errores, advertencias, pesoEstimadoBytes: 0, pesoEstimadoMb: 0, limiteMb: html ? null : limiteMb, superaLimite: false, alternativas: [],
     recursosPesados: [], suspendDataCaracteres: html ? null : 0, pantallasTotal: 0, pantallasSinAprobar: 0, recursosFaltantes: [],
-    modoIdioma: bilingue ? 'mismo-paquete' : 'unico', textosIngles, objetivosSinAlinear: 0,
+    modoIdioma: bilingue ? 'mismo-paquete' : 'unico', textosIngles, objetivosSinAlinear: 0, listaControl: [],
   };
   // Con errores de esquema se calcula lo que se pueda; si el documento no tiene ni la forma básica, solo los errores.
   let c: CursoReproductor;
@@ -224,5 +229,8 @@ export function validarExportacion(
   if (resultado.pantallasSinAprobar) {
     advertencias.push(`${resultado.pantallasSinAprobar} de ${resultado.pantallasTotal} pantallas sin aprobar: revísalas antes de entregar al cliente.`);
   }
+
+  // ---------- Lista de control del paquete (HU-2017): marca lo que falla con su arreglo, sin bloquear ----------
+  resultado.listaControl = listaControl(curso, { formato, idioma, pesos: pesosRecursos, suspendDataCaracteres: resultado.suspendDataCaracteres, kit: opciones.kit ?? null, otrosCursos: opciones.otrosCursos ?? [] });
   return resultado;
 }

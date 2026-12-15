@@ -93,7 +93,8 @@ jobs:
   flujos:
     name: Flujos de la web (Playwright)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Con 514 flujos la suite ya tarda unos 14 minutos en el runner: 15 no alcanzaba para la instalación y la suite.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

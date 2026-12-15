@@ -3567,6 +3567,52 @@ Y no hay violaciones de axe WCAG 2.2 A/AA
 
 Pruebas: `packages/schema/test/voz-disenada.test.ts`, `apps/worker/test/voz-disenada.test.ts` (PostgreSQL), `apps/api/test/voz-disenada.e2e.test.ts` y `apps/web/e2e/voces-disenadas.spec.ts`.
 
+### HU-2017 · Lista de control del paquete
+
+**CP-269 · Respuestas de la evaluación en cmi.interactions**
+
+```gherkin
+Dado un curso con actividades sumativas exportado en SCORM 1.2
+Cuando el alumno termina un intento de una de ellas
+Entonces el paquete escribe cmi.interactions.n con el id de la pantalla, el tipo de SCORM 1.2, peso 1 y el resultado
+Y el resultado es correct, wrong o el puntaje
+Y n sigue a las que el LMS ya tenía (cmi.interactions._count), y cada intento se reporta una sola vez
+Y las formativas y las actividades sin terminar no se reportan; en LOTO el reto final (INT-05) es «choice»
+```
+
+**CP-270 · La lista de control en la validación**
+
+```gherkin
+Dado el curso LOTO con sus recursos
+Cuando se valida para SCORM 1.2
+Entonces los 9 puntos de la lista de control quedan en orden y la validación no suma errores
+Y sin evaluación sumativa, con suspend_data largo, medios pesados, restos de otro curso del cliente, una tipografía fuera del catálogo o audio y video sin subtítulos, cada punto falla con su arreglo
+Y en HTML la nota, las respuestas y suspend_data no aplican
+```
+
+**CP-271 · La lista de control en Entrega**
+
+```gherkin
+Dado el diseñador en Entrega
+Cuando la validación trae la lista de control
+Entonces con LOTO ve «Los 9 puntos están en orden.»
+Y con puntos que fallan ve cuántos hay por arreglar y, en cada uno, «Cómo arreglarlo»
+Y puede exportar igual
+Y no hay violaciones de axe WCAG 2.2 A/AA
+```
+
+**CP-272 · La API busca restos de otros cursos del cliente**
+
+```gherkin
+Dado un cliente con otro proyecto llamado «Trabajo en altura»
+Cuando se valida un curso cuyo texto lo menciona
+Entonces validar responde 200, sin errores, con la lista de control
+Y el punto «Sin restos de otros cursos del cliente» falla con ese título y su arreglo
+Y el curso que no lo menciona queda en orden
+```
+
+Pruebas: `packages/player/test/interacciones.test.ts`, `packages/exporters/test/lista-control.test.ts`, `apps/web/e2e/lista-control.spec.ts` y `apps/api/test/exportaciones.e2e.test.ts` (CP-272).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

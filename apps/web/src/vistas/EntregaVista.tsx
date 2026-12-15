@@ -319,6 +319,23 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                       {sinAlinear ? <>{sinAlinear} {sinAlinear === 1 ? 'objetivo sin alinear' : 'objetivos sin alinear'}. Puedes exportar igual; revísalos antes de entregar al cliente. <a href={`/proyectos/${proyectoId}/alineacion`} onClick={(e) => { e.preventDefault(); navegar(`/proyectos/${proyectoId}/alineacion`); }}>Ir a Alineación</a></> : 'Todos los objetivos se presentan, se practican y se evalúan a su nivel'}
                     </Comprobacion>
                   </ul>
+                  {v.listaControl?.length ? (
+                    <div className="lista-control">
+                      <h3 id="lista-control-titulo">Lista de control del paquete</h3>
+                      <p className="sec" data-cifra="lista-control">
+                        {v.listaControl.filter((i) => i.estado === 'falla').length
+                          ? `${v.listaControl.filter((i) => i.estado === 'falla').length} de ${v.listaControl.length} puntos por arreglar. Puedes exportar igual; conviene arreglarlos antes de entregar.`
+                          : `Los ${v.listaControl.length} puntos están en orden.`}
+                      </p>
+                      <ul className="comprobaciones" aria-labelledby="lista-control-titulo">
+                        {v.listaControl.map((i) => (
+                          <Comprobacion key={i.id} ok={i.estado !== 'falla'}>
+                            <b>{i.titulo}{i.estado === 'no-aplica' ? ' (no aplica)' : ''}.</b> {i.detalle}{i.arreglo ? <> <span className="arreglo">Cómo arreglarlo: {i.arreglo}</span></> : null}
+                          </Comprobacion>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                   {v.superaLimite ? (
                     <div className="nota aviso alternativas-peso">
                       <p><b>Alternativas para un paquete pesado</b></p>

@@ -105,6 +105,21 @@ export interface OpcionesScorm12 {
   ahora?: () => number;
   /** HU-1204 · Registro del modo diagnóstico: anota cada llamada al LMS con su respuesta y su error. */
   registro?: RegistroDiagnostico;
+  /**
+   * HU-2017 · Actividades sumativas que se reportan en `cmi.interactions` (id de pantalla → tipo de SCORM 1.2), para que
+   * el LMS muestre qué respondió bien o mal cada alumno. Cada intento terminado se reporta una vez.
+   */
+  interacciones?: Readonly<Record<string, TipoInteraccionScorm>>;
+}
+
+/** Vocabulario de `cmi.interactions.n.type` en SCORM 1.2. */
+export type TipoInteraccionScorm = 'true-false' | 'choice' | 'fill-in' | 'matching' | 'performance' | 'sequencing' | 'likert' | 'numeric';
+
+/** HU-2017 · El resultado de una actividad para `cmi.interactions.n.result`: correct, wrong o el puntaje (0–100). */
+export function resultadoInteraccion(puntaje: number | null): string {
+  if (puntaje === null) return 'neutral';
+  const n = Math.round(puntaje);
+  return n >= 100 ? 'correct' : n <= 0 ? 'wrong' : String(n);
 }
 
 export interface ConexionScorm12 {
@@ -134,6 +149,9 @@ export function conectarScorm12(api: ApiScorm12 | null, opciones: OpcionesScorm1
   let idioma = opciones.idioma;
   let terminado = false;
   let avisoLargo = false;
+  /** HU-2017 · Intentos ya reportados en cmi.interactions (`pantalla#intento`) y el siguiente índice (null: sin leer). */
+  const reportadas = new Set<string>();
+  let siguienteInteraccion: number | null = null;
 
   const registro = opciones.registro;
   /** Revisa el último error del LMS después de una llamada; avisa y sigue. Las escrituras deben responder "true". */
@@ -214,6 +232,22 @@ export function conectarScorm12(api: ApiScorm12 | null, opciones: OpcionesScorm1
         cambio = escribir('cmi.core.score.min', '0') || cambio;
         cambio = escribir('cmi.core.score.max', '100') || cambio;
         cambio = escribir('cmi.core.score.raw', String(nota)) || cambio;
+      }
+      // HU-2017 · Cada intento terminado de una actividad sumativa, una vez, en cmi.interactions.
+      for (const [id, tipo] of Object.entries(opciones.interacciones ?? {})) {
+        const r = estado.resultados[id];
+        const clave = `${id}#${r?.intentos ?? 1}`;
+        if (!r?.completada || reportadas.has(clave)) continue;
+        reportadas.add(clave);
+        if (siguienteInteraccion === null) {
+          const leido = Number(leer('cmi.interactions._count'));
+          siguienteInteraccion = Number.isInteger(leido) && leido > 0 ? leido : 0;
+        }
+        const n = siguienteInteraccion++;
+        cambio = escribir(`cmi.interactions.${n}.id`, id) || cambio;
+        cambio = escribir(`cmi.interactions.${n}.type`, tipo) || cambio;
+        cambio = escribir(`cmi.interactions.${n}.weighting`, '1') || cambio;
+        cambio = escribir(`cmi.interactions.${n}.result`, resultadoInteraccion(r.puntaje)) || cambio;
       }
       const suspend = codificarSuspend(opciones.orden, { idioma, vistas: estado.vistas, resultados: estado.resultados }, huella);
       if (suspend.length <= LIMITE_SUSPEND) cambio = escribir('cmi.suspend_data', suspend) || cambio;

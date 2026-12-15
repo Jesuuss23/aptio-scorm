@@ -290,6 +290,7 @@
 - **Implementado (2026-12-15):** HU-2014, el personaje del cliente en las ilustraciones: IA-11 v3 elige las escenas y su ficha aprobada y su escenario van como referencias, sin logos ni texto.
 - **Implementado (2026-12-15):** HU-2015, el avatar hablado: clips de Kling AI Avatar v2 a pedido por pantalla, con el modelo según el nivel, respaldo de Pro a Standard, posproceso con la narración original y entrada al curso con póster y subtítulos.
 - **Implementado (2026-12-15):** HU-2016, la voz diseñada desde una descripción, probada en Eleven v4 antes de ofrecerla y elegible como voz principal del kit.
+- **Implementado (2026-12-15):** HU-2017, la lista de control del paquete en Entrega (9 puntos con su arreglo, sin bloquear) y las respuestas de la evaluación en `cmi.interactions`.
 
 ## ADR-024 · Personaje articulado en SVG con Web Animations
 

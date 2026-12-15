@@ -201,7 +201,8 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
       if (!v || typeof v !== 'object') return;
       const o = v as Record<string, unknown>;
       if (typeof o.es === 'string' && Object.keys(o).every((k) => k === 'es' || k === 'en')) { o.en = `[EN] ${o.es}`; return; }
-      Object.values(o).forEach(visitar);
+      // Los subtítulos de un video son ids por idioma, no textos.
+    Object.entries(o).forEach(([k, x]) => k !== 'subtitulos' && visitar(x));
     };
     visitar(doc);
     doc.recursos.push({ id: vozEn, tipo: 'audio', origen: 'generado', nombre: 'p01-en.mp3', mime: 'audio/mpeg', idioma: 'en' });

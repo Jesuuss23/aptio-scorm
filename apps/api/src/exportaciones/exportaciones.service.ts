@@ -105,7 +105,11 @@ export class ExportacionesService {
     const pesos = filas.map((r) => ({ id: r.id, nombre: r.nombre, bytes: Number(r.bytes) }));
     const bilingue = modoIdioma === 'mismo-paquete';
     const desbordes = bilingue ? await this.bd.traduccion.count({ where: { cursoId: c.id, idioma: 'en', estado: 'DESBORDE' } }) : 0;
-    const v = validarExportacion(formato, c.documento, pesos, await medirReproductor(), limiteMb, { origenLimite, modoIdioma, desbordes, kit: (proyecto?.cliente.kit ?? null) as { tipografias?: { titulos?: string; textos?: string } } | null });
+    // HU-2017 · Los nombres de los otros proyectos del cliente, para buscar restos de esos cursos en este.
+    const otrosCursos = proyecto
+      ? (await this.bd.proyecto.findMany({ where: { clienteId: proyecto.clienteId, organizacionId: c.organizacionId, id: { not: c.proyectoId } }, select: { nombre: true }, take: 200 })).map((x) => x.nombre)
+      : [];
+    const v = validarExportacion(formato, c.documento, pesos, await medirReproductor(), limiteMb, { origenLimite, modoIdioma, desbordes, otrosCursos, kit: (proyecto?.cliente.kit ?? null) as { tipografias?: { titulos?: string; textos?: string } } | null });
     // HU-1406 · Los créditos con las mismas reglas que el worker: recursos de los idiomas del paquete, sin documentos del
     // cliente. En el bilingüe van en español, el idioma con que abre (HU-0804).
     const idioma = bilingue ? 'es' : doc?.idiomas?.[0] === 'en' ? 'en' : 'es';

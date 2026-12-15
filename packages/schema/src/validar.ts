@@ -88,7 +88,7 @@ export function erroresCurso(documento: unknown): string[] {
         if (!idsRecursos.has(v)) errores.push(`recurso inexistente "${v}" en ${ruta}/${k}`);
       }
       if (k === 'poster' && nodo.tipo === 'video' && typeof v === 'string' && !idsRecursos.has(v)) errores.push(`póster inexistente "${v}" en ${ruta}`);
-      if (k === 'subtitulos' && esObjeto(v) && padre === 'video') {
+      if (k === 'subtitulos' && esObjeto(v) && (nodo.tipo === 'video' || padre === 'video')) {
         for (const [idioma, id] of Object.entries(v)) {
           if (!idsRecursos.has(id as string)) errores.push(`subtítulo inexistente "${String(id)}" (${idioma}) en ${ruta}`);
         }
@@ -98,6 +98,8 @@ export function erroresCurso(documento: unknown): string[] {
           if (!idsObjetivos.has(id as string)) errores.push(`objetivo inexistente "${String(id)}" en ${ruta}`);
         }
       }
+      // Los subtítulos de un video son ids por idioma, no un texto: no piden traducción (HU-2017).
+      if (k === 'subtitulos' && (nodo.tipo === 'video' || padre === 'video')) continue;
       recorrer(v, `${ruta}/${k}`, nodo.tipo ?? padre);
     }
   })(curso, '', null);

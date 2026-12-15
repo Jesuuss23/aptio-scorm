@@ -19056,6 +19056,7 @@ components:
       - recursosFaltantes
       - modoIdioma
       - textosIngles
+      - listaControl
       properties:
         formato:
           type: string
@@ -19157,11 +19158,56 @@ components:
           type: integer
           minimum: 0
           description: HU-1001 · Objetivos con alertas de alineación (PNT-18); advierte «N objetivos sin alinear», no bloquea
+        listaControl:
+          type: array
+          description: >-
+            HU-2017 · Lista de control del paquete (docs/ia-multimedia/08, apartado 5): nota, respuestas en
+            cmi.interactions, suspend_data, nada suena solo, peso de los medios, restos de otros cursos del cliente,
+            tipografías del kit, subtítulos y nombre del alumno. Cada punto en ok, falla (con su arreglo) o no-aplica. No
+            bloquea la exportación.
+          items:
+            $ref: '#/components/schemas/ItemControl'
         duracionS:
           type: number
           nullable: true
           description: HU-1816 · Solo en VIDEO, duración estimada del video en segundos (cada pantalla, su voz + 1 s o 3 s sin voz); null si el curso tiene errores
       description: Nunca bloquea por tamaño; solo advierte (RN-12-2, CP-090).
+    ItemControl:
+      type: object
+      description: HU-2017 · Un punto de la lista de control del paquete
+      required:
+      - id
+      - titulo
+      - estado
+      - detalle
+      properties:
+        id:
+          type: string
+          enum:
+          - nota
+          - interacciones
+          - suspend-data
+          - sin-sonido-automatico
+          - peso-medios
+          - restos-otros-cursos
+          - tipografias
+          - subtitulos
+          - privacidad
+        titulo:
+          type: string
+          example: Subtítulos en todo audio y video
+        estado:
+          type: string
+          enum:
+          - ok
+          - falla
+          - no-aplica
+        detalle:
+          type: string
+          description: Qué se revisó y qué se encontró
+        arreglo:
+          type: string
+          description: Cómo arreglarlo (solo si falla)
     Creditos:
       type: object
       description: HU-1406 · Créditos de IA del paquete (CP-107, REQ-062). Los recursos con proveedor `aptio` (lo que

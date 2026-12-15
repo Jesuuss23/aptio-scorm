@@ -665,6 +665,8 @@ export interface Validacion {
   textosIngles?: { traducidos: number; total: number } | null;
   /** HU-1001 · Objetivos con alertas de alineación (advierten, no bloquean). */
   objetivosSinAlinear?: number;
+  /** HU-2017 · Lista de control del paquete (no bloquea). */
+  listaControl?: { id: string; titulo: string; estado: 'ok' | 'falla' | 'no-aplica'; detalle: string; arreglo?: string }[];
   /** HU-1816 · Solo en VIDEO: duración estimada en segundos. */
   duracionS?: number | null;
 }
