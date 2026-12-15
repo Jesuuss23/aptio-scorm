@@ -20,7 +20,7 @@ import { opcionesRenderDesdeEnv } from '@aptio/sitio';
 import { bucketRespaldosDesdeEnv, crearRespaldo, purgarRespaldos } from '@aptio/respaldo';
 import { configurarAvisoLimite } from './conexiones.js';
 import { correoDesdeEntorno } from './correo.js';
-import { clienteFalDesdeEntorno, generadorImagenDesdeEntorno, proveedorDesdeEntorno, proveedorSimulado, sintetizadorDesdeEntorno, transcriptorDesdeEntorno } from '@aptio/ai';
+import { clienteFalDesdeEntorno, generadorImagenDesdeEntorno, proveedorDesdeEntorno, proveedorSimulado, sintetizadorDesdeEntorno, transcribirScribe, transcriptorDesdeEntorno } from '@aptio/ai';
 import { Almacen } from '@aptio/almacen';
 import { borrarLeadsVencidos, prisma, publicarProgramadas, ultimaVersion } from '@aptio/db';
 import { prerenderizarVersion, versionPendienteDePrerender } from './sitio-prerender.js';
@@ -98,7 +98,11 @@ const vozEs = crearEtapaVoz({ sintetizar: sintetizadorDesdeEntorno(process.env),
 // La etapa 7 (HU-0702) lee cada audio y calcula su boca con Rhubarb (modo real) o por letras (simulado).
 const boca = crearEtapaBoca({ calcular: calculadorBocasDesdeEntorno(process.env), leer: (clave) => almacen.leer(clave) });
 // La etapa 8 (HU-0801) escribe un WebVTT por narración y lo guarda en el almacenamiento.
-const subtitulos = crearEtapaSubtitulos({ subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
+// HU-2008 · Con Eleven v4 siguen la voz palabra a palabra; el plan B transcribe el audio con Scribe v2 en fal (solo con FAL_KEY).
+const subtitulos = crearEtapaSubtitulos({
+  subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime),
+  transcribir: async (clave, idioma) => transcribirScribe(await almacen.urlDescarga(clave), idioma, { cliente: clienteFalDesdeEntorno(process.env) }),
+});
 const generar = crearGenerador({
   bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()), ejecutores: { ...EJECUTORES, ILUSTRACIONES: ilustraciones, VOZ_ES: vozEs, BOCA: boca, SUBTITULOS: subtitulos, CONTROL_CALIDAD: controlCalidad },
 });

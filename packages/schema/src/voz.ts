@@ -84,6 +84,8 @@ export interface TextoPronunciado {
   /** Lo que dirá la voz, en texto llano, para mostrarlo junto a la muestra. */
   dicho: string;
   aplicados: string[];
+  /** HU-2008 · Cada reemplazo: el rango de `dicho` que dice la voz y el texto escrito, para devolverlo al subtítulo. */
+  rangos: { desde: number; hasta: number; escrito: string }[];
 }
 
 /** Aplica el diccionario del idioma al texto (CP-027: «LOTO» → «lo-to»). Gana el término más largo. */
@@ -92,24 +94,27 @@ export function aplicarPronunciacion(texto: string, diccionario: TerminoPronunci
     .filter((t) => t.idioma === idioma && t.escrito.trim() && t.pronunciado.trim())
     .sort((a, b) => b.escrito.trim().length - a.escrito.trim().length);
   const aplicados = new Set<string>();
-  if (!terminos.length) return { ssml: `<speak>${escaparXml(texto)}</speak>`, dicho: texto, aplicados: [] };
+  if (!terminos.length) return { ssml: `<speak>${escaparXml(texto)}</speak>`, dicho: texto, aplicados: [], rangos: [] };
 
   const porClave = new Map(terminos.map((t) => [clave(t.escrito), t]));
   const patron = new RegExp(terminos.map((t) => patronTermino(t.escrito).source).join('|'), 'giu');
   let ssml = '';
   let dicho = '';
   let desde = 0;
+  const rangos: TextoPronunciado['rangos'] = [];
   for (const m of texto.matchAll(patron)) {
     const t = porClave.get(clave(m[0]))!;
     const previo = texto.slice(desde, m.index);
     ssml += `${escaparXml(previo)}<sub alias="${escaparXml(t.pronunciado.trim())}">${escaparXml(m[0])}</sub>`;
-    dicho += `${previo}${t.pronunciado.trim()}`;
+    dicho += previo;
+    rangos.push({ desde: dicho.length, hasta: dicho.length + t.pronunciado.trim().length, escrito: m[0] });
+    dicho += t.pronunciado.trim();
     aplicados.add(t.escrito.trim());
     desde = m.index + m[0].length;
   }
   ssml += escaparXml(texto.slice(desde));
   dicho += texto.slice(desde);
-  return { ssml: `<speak>${ssml}</speak>`, dicho, aplicados: [...aplicados] };
+  return { ssml: `<speak>${ssml}</speak>`, dicho, aplicados: [...aplicados], rangos };
 }
 
 /** Texto de narración por pantalla (id → texto por idioma), recorriendo módulos, cápsulas y pantallas del curso. */

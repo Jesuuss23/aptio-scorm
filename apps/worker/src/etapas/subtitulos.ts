@@ -4,8 +4,15 @@
 // costo: no se registra como tarea de IA. Continuar no repite: lo que ya tiene subtítulos para su audio se conserva
 // (la etapa 6 los quita cuando hay un audio nuevo). HU-0804 · En inglés (`regenerarVoz.idioma: 'en'`) arma `pNN-en.vtt`
 // desde el texto en inglés y su audio.
+// HU-2008 · Con Eleven v4 los subtítulos siguen la voz palabra a palabra: los tiempos por carácter del audio se vuelven
+// palabras, el diccionario se deshace (se ve «EPP» aunque la voz diga «e pe pe») y se cortan con las reglas del zip. Si
+// el texto de los tiempos no coincide, el plan B transcribe el audio con Scribe v2; si tampoco se puede, se reparten por
+// letras como antes y la etapa lo dice.
 import { createHash, randomUUID } from 'node:crypto';
-import { aVtt, subtitulosDeNarracion } from '@aptio/ai';
+import {
+  aSubtitulosVtt, aVtt, type BloqueTiempos, costoScribe, ErrorTiemposVoz, type PalabraConPosicion, palabrasConPosicion, posicionarPalabras, type RangoPronunciacion,
+  REGLAS_HORIZONTAL, restaurarEscrito, segmentarSubtitulos, type Subtitulo, subtitulosDeNarracion, type Transcripcion,
+} from '@aptio/ai';
 import type { Prisma } from '@aptio/db';
 import { conProcedencia, PROCEDENCIA_SUBTITULOS } from '../procedencia.js';
 import { validarCurso } from '@aptio/schema';
@@ -22,16 +29,34 @@ export const MIME_VTT = 'text/vtt';
 
 export interface DependenciasSubtitulos {
   subir: (clave: string, cuerpo: Uint8Array, mime: string) => Promise<void>;
+  /** HU-2008 · Plan B: transcribe el audio (por su clave en el almacén) con Scribe v2. Sin él, se reparte por letras. */
+  transcribir?: (claveS3: string, idioma: IdiomaVoz) => Promise<Transcripcion>;
+}
+
+/** Cómo se sacaron los tiempos de cada subtítulo. */
+export type OrigenTiempos = 'voz' | 'transcripcion' | 'letras';
+type MetadatosAudio = { tiempos?: BloqueTiempos[]; texto?: string; rangos?: RangoPronunciacion[] };
+
+/** HU-2008 · Las palabras con tiempo de la voz, o null si el audio no trajo tiempos (voz de Google, grabación). */
+export function palabrasDeLaVoz(m: MetadatosAudio | null | undefined): PalabraConPosicion[] | null {
+  if (!m || !Array.isArray(m.tiempos) || typeof m.texto !== 'string') return null;
+  return palabrasConPosicion(m.tiempos, m.texto);
 }
 
 const pantallasDe = (d: CursoDoc) => d.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
 
-export function textoSubtitulos(listas: number, total: number, terminado: boolean, idioma: IdiomaVoz = 'es'): string {
+export function textoSubtitulos(listas: number, total: number, terminado: boolean, idioma: IdiomaVoz = 'es', origenes: Partial<Record<OrigenTiempos, number>> = {}): string {
   if (!terminado) return `${listas} de ${total} subtítulos${idioma === 'en' ? ' en inglés' : ''} listos`;
-  return `${total} ${total === 1 ? 'narración' : 'narraciones'} con subtítulos sincronizados · WebVTT en ${NOMBRE_IDIOMA[idioma]}`;
+  const base = `${total} ${total === 1 ? 'narración' : 'narraciones'} con subtítulos sincronizados · WebVTT en ${NOMBRE_IDIOMA[idioma]}`;
+  const partes = [
+    origenes.voz ? `${origenes.voz} palabra a palabra con la voz` : '',
+    origenes.transcripcion ? `${origenes.transcripcion} con la transcripción del audio` : '',
+    origenes.voz || origenes.transcripcion ? (origenes.letras ? `${origenes.letras} repartidos por letras` : '') : '',
+  ].filter(Boolean);
+  return partes.length ? `${base} · ${partes.join(' · ')}` : base;
 }
 
-export function crearEtapaSubtitulos({ subir }: DependenciasSubtitulos): EjecutorEtapa {
+export function crearEtapaSubtitulos({ subir, transcribir }: DependenciasSubtitulos): EjecutorEtapa {
   return async (ctx: ContextoEtapa) => {
     const idioma = idiomaDe(ctx);
     const proyecto = await ctx.bd.proyecto.findFirstOrThrow({ where: { id: ctx.proyectoId, organizacionId: ctx.organizacionId }, select: { id: true, clienteId: true } });
@@ -48,6 +73,7 @@ export function crearEtapaSubtitulos({ subir }: DependenciasSubtitulos): Ejecuto
     }
 
     const listas = new Map<string, { audioRecursoId: string; subtitulosId: string; pantallaId: string; bytes: number }>();
+    const origenes: Partial<Record<OrigenTiempos, number>> = {};
     const datos = (): SubtitulosCurso => ({ total: narradas.length, listas: listas.size, cursoId: curso.id, idioma });
     let cola = ctx.avance(textoSubtitulos(0, narradas.length, false, idioma), datos());
     const avisar = () => (cola = cola.then(() => ctx.avance(textoSubtitulos(listas.size, narradas.length, false, idioma), datos())));
@@ -64,10 +90,36 @@ export function crearEtapaSubtitulos({ subir }: DependenciasSubtitulos): Ejecuto
         }
       }
       await ctx.comprobar();
-      const audio = await ctx.bd.recurso.findFirst({ where: { id: audioRecursoId, organizacionId: ctx.organizacionId }, select: { duracionMs: true } });
+      const audio = await ctx.bd.recurso.findFirst({ where: { id: audioRecursoId, organizacionId: ctx.organizacionId }, select: { duracionMs: true, claveS3: true, metadatos: true } });
       if (!audio?.duracionMs) throw new Error(`Falta el audio de la pantalla ${p.id}: continúa desde la etapa 6`);
-      const cues = subtitulosDeNarracion(p.narracion!.texto[idioma]!, audio.duracionMs);
+      const m = audio.metadatos as MetadatosAudio | null;
+      let cues: Subtitulo[] = [];
+      let origen: OrigenTiempos = 'letras';
+      let transcripcion: Transcripcion | undefined;
+      try {
+        const deLaVoz = palabrasDeLaVoz(m);
+        if (deLaVoz) {
+          cues = aSubtitulosVtt(segmentarSubtitulos(restaurarEscrito(deLaVoz, m!.rangos ?? []), REGLAS_HORIZONTAL));
+          origen = 'voz';
+        }
+      } catch (e) {
+        if (!(e instanceof ErrorTiemposVoz)) throw e;
+        // Plan B: Scribe v2 sobre el audio generado, con sus palabras puestas sobre el texto enviado.
+        if (transcribir && typeof m?.texto === 'string') {
+          try {
+            await ctx.comprobar();
+            transcripcion = await transcribir(audio.claveS3, idioma);
+            cues = aSubtitulosVtt(segmentarSubtitulos(restaurarEscrito(posicionarPalabras(m.texto, transcripcion.palabras), m.rangos ?? []), REGLAS_HORIZONTAL));
+            origen = 'transcripcion';
+            await ctx.gastar(costoScribe(audio.duracionMs));
+          } catch (e2) {
+            if (!(e2 instanceof ErrorTiemposVoz)) throw e2;
+          }
+        }
+      }
+      if (!cues.length) cues = subtitulosDeNarracion(p.narracion!.texto[idioma]!, audio.duracionMs);
       if (!cues.length) throw new Error(`La narración de la pantalla ${p.id} no dio subtítulos`);
+      origenes[origen] = (origenes[origen] ?? 0) + 1;
       const cuerpo = new TextEncoder().encode(aVtt(cues));
 
       const recursoId = randomUUID();
@@ -78,9 +130,18 @@ export function crearEtapaSubtitulos({ subir }: DependenciasSubtitulos): Ejecuto
           data: conProcedencia({
             id: recursoId, organizacionId: ctx.organizacionId, clienteId: proyecto.clienteId, proyectoId: proyecto.id, tipo: 'SUBTITULO', origen: 'GENERADO',
             claveS3, mime: MIME_VTT, bytes: BigInt(cuerpo.byteLength), hash: createHash('sha256').update(cuerpo).digest('hex'),
-            nombre: `${p.id}-${idioma}.vtt`, ...PROCEDENCIA_SUBTITULOS,
+            nombre: `${p.id}-${idioma}.vtt`, ...PROCEDENCIA_SUBTITULOS, metadatos: { tiempos: origen } as Prisma.InputJsonValue,
           }),
         }),
+        // El plan B cuesta: la petición a fal queda para la conciliación (HU-2003).
+        ...(transcripcion ? [ctx.bd.peticionIA.create({
+          data: {
+            plataforma: 'fal', etapa: 'subtitulos', endpoint: transcripcion.endpoint, requestId: transcripcion.requestId, estado: 'COMPLETADA', organizacionId: ctx.organizacionId,
+            proyectoId: proyecto.id, entrada: { ...transcripcion.entrada, audio_url: audio.claveS3 } as Prisma.InputJsonValue,
+            referencia: { pantallaId: p.id, idioma, recursoId } as Prisma.InputJsonValue, archivos: [] as Prisma.InputJsonValue,
+            costoUsd: costoScribe(audio.duracionMs), costoEsEstimado: true, enviadaEn: new Date(), completadaEn: new Date(),
+          },
+        })] : []),
         ctx.bd.narracion.update({ where: { id: n.id }, data: { subtituloRecursoId: recursoId } }),
       ]);
       listas.set(p.id, { audioRecursoId, subtitulosId: recursoId, pantallaId: p.id, bytes: cuerpo.byteLength });
@@ -120,6 +181,6 @@ export function crearEtapaSubtitulos({ subir }: DependenciasSubtitulos): Ejecuto
       if (intento === 2) throw new Error('El curso cambió muchas veces mientras se guardaban los subtítulos; continúa la generación para reintentar');
     }
 
-    return { texto: textoSubtitulos(listas.size, narradas.length, true, idioma), datos: datos() };
+    return { texto: textoSubtitulos(listas.size, narradas.length, true, idioma, origenes), datos: datos() };
   };
 }

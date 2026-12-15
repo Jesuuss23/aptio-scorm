@@ -21,6 +21,12 @@ export {
 } from './boca.js';
 export { aVtt, MAX_CARACTERES_SUBTITULO, type Subtitulo, subtitulosDeNarracion, tiempoVtt } from './subtitulos.js';
 export {
+  aplanarBloques, type BloqueTiempos, ErrorTiemposVoz, MODELO_SCRIBE_V2, type PalabraConPosicion, type PalabraConTiempo, palabrasConPosicion, palabrasDesdeBloques,
+  palabrasDesdeScribe, posicionarPalabras, type RangoPronunciacion, restaurarEscrito,
+} from './narracion/tiempos-voz.js';
+export { costoScribe, TARIFA_SCRIBE_V2_USD_MINUTO, type Transcripcion, transcribirScribe } from './narracion/scribe.js';
+export { aSubtitulosVtt, aWebVtt, REGLAS_HORIZONTAL, REGLAS_VERTICAL, type ReglasSubtitulos, segmentarSubtitulos, type TramoSubtitulo } from './narracion/subtitulos-palabras.js';
+export {
   costoImagen, type GeneradorImagen, generadorImagenDesdeEntorno, costoGptImage, generarGptImage, generarNanoBanana, generarRecraft, gptImageSimulado, MODELO_GPT_IMAGE, PREVISTO_GPT_IMAGE_USD, TAMANO_GPT_IMAGE, TARIFA_GPT_IMAGE_USD_MILLON, MODELO_NANO_BANANA, type ImagenGenerada, ImagenNoDisponible, imagenSimulada, licenciaImagen,
   MODELO_RECRAFT, type PedidoImagenProveedor, type RelacionAspecto, TARIFA_RECRAFT_USD,
 } from './imagen.js';
