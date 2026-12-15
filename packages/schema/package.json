@@ -48,6 +48,7 @@
     "./personajes-base": "./src/personajes-base.ts",
     "./personaje-ia": "./src/personaje-ia.ts",
     "./biblioteca": "./src/biblioteca.ts",
+    "./biblioteca-audio": "./src/biblioteca-audio.ts",
     "./grabacion": "./src/grabacion.ts",
     "./extraccion-kit": "./src/extraccion-kit.ts",
     "./rentabilidad": "./src/rentabilidad.ts",

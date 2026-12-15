@@ -1,6 +1,6 @@
 import { Estructura } from '@aptio/ui';
 import { useCallback, useEffect, useState } from 'react';
-import { api, type Cobranza, type PruebaOrg, type ConexionesIA as ResumenConexiones, CREAN_PROYECTOS, ErrorApi, NOMBRE_ROL, type Usuario, VEN_CONEXIONES, VEN_COSTOS, VEN_OPERACION, VEN_SITIO } from './api';
+import { api, type Cobranza, type PruebaOrg, type ConexionesIA as ResumenConexiones, CREAN_PROYECTOS, ErrorApi, NOMBRE_ROL, type Usuario, VEN_BIBLIOTECA_AUDIO, VEN_CONEXIONES, VEN_COSTOS, VEN_OPERACION, VEN_SITIO } from './api';
 import { GRUPOS_SUPERADMIN, MENU, resolverVista } from './menu';
 import { navegar, useRuta } from './ruta';
 import { Ingreso, NuevaClave, Olvido, SegundoFactor } from './vistas/Acceso';
@@ -20,6 +20,7 @@ import { VideoVista } from './vistas/VideoVista';
 import { PersonajeVozVista } from './vistas/PersonajeVozVista';
 import { Rentabilidad } from './vistas/Rentabilidad';
 import { ConexionesIA } from './vistas/ConexionesIA';
+import { BibliotecaAudio } from './vistas/BibliotecaAudio';
 import { OperacionVista } from './vistas/OperacionVista';
 import { FacturacionOrg } from './vistas/FacturacionOrg';
 import { PlanSuscripcion } from './vistas/PlanSuscripcion';
@@ -65,6 +66,7 @@ export function App() {
   const [vuelta, setVuelta] = useState(0);
   const refrescarMedidor = useCallback(() => setVuelta((n) => n + 1), []);
   const veConexiones = Boolean(usuario && VEN_CONEXIONES.includes(usuario.rol));
+  const veBibliotecaAudio = Boolean(usuario && VEN_BIBLIOTECA_AUDIO.includes(usuario.rol));
 
   useEffect(() => {
     api.yo().then(setUsuario, (e: unknown) => {
@@ -149,7 +151,7 @@ export function App() {
   const vePlan = usuario.rol === 'ADMINISTRADOR';
   // Nuevo SCORM y Rentabilidad solo aparecen a quien puede usarlos (RN-01-2: la API también lo valida).
   // HU-1501 · El superadmin ve solo «Sitio web»; el resto de los roles nunca lo ve (CP-109).
-  const menu = MENU.filter((g) => GRUPOS_SUPERADMIN.includes(g.nombre) === veSitio).map((g) => ({ ...g, items: g.items.filter((i) => (i.ruta !== '/nuevo' || puedeCrear) && (i.ruta !== '/rentabilidad' || venCostos) && (i.ruta !== '/conexiones-ia' || veConexiones) && (i.ruta !== '/operacion' || veOperacion) && (!['/plan', '/facturacion'].includes(i.ruta) || vePlan)) })).filter((g) => g.items.length);
+  const menu = MENU.filter((g) => GRUPOS_SUPERADMIN.includes(g.nombre) === veSitio).map((g) => ({ ...g, items: g.items.filter((i) => (i.ruta !== '/nuevo' || puedeCrear) && (i.ruta !== '/rentabilidad' || venCostos) && (i.ruta !== '/conexiones-ia' || veConexiones) && (i.ruta !== '/biblioteca-audio' || veBibliotecaAudio) && (i.ruta !== '/operacion' || veOperacion) && (!['/plan', '/facturacion'].includes(i.ruta) || vePlan)) })).filter((g) => g.items.length);
   return (
     <CobranzaContexto.Provider value={cobranza}>
     <PruebaContexto.Provider value={prueba}>
@@ -230,6 +232,8 @@ export function App() {
         <FacturacionOrg />
       ) : vista?.activo === '/operacion' && veOperacion ? (
         <OperacionVista />
+      ) : vista?.activo === '/biblioteca-audio' && veBibliotecaAudio ? (
+        <BibliotecaAudio />
       ) : vista?.activo === '/conexiones-ia' && veConexiones ? (
         <ConexionesIA alCambiar={refrescarMedidor} />
       ) : vista?.activo === '/rentabilidad' && venCostos ? (

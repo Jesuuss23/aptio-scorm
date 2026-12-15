@@ -713,6 +713,31 @@ export interface ResumenCostos {
 export const EDITAN_PARAMETROS: Rol[] = ['ADMINISTRADOR'];
 /** HU-1304 · Empresa › Conexiones IA y el medidor del mes: solo administración (la API responde 403 al resto). */
 export const VEN_CONEXIONES: Rol[] = ['ADMINISTRADOR'];
+/** HU-2010 · Música y efectos: administración la arma; diseño y producción ven las piezas aprobadas. */
+export const VEN_BIBLIOTECA_AUDIO: Rol[] = ['ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'DISENADOR_GRAFICO', 'PRODUCTOR'];
+
+/** HU-2010 · Una pieza de la biblioteca de música y efectos, con su ficha. */
+export interface PiezaAudio {
+  id: string;
+  tipo: 'MUSICA' | 'EFECTO';
+  nombre: string;
+  tono: string | null;
+  uso: string | null;
+  modelo: string;
+  endpoint: string;
+  prompt: string;
+  duracionSeg: number;
+  buclePerfecto: boolean;
+  estado: 'GENERANDO' | 'PROPUESTA' | 'APROBADA' | 'DESCARTADA' | 'ERROR';
+  motivo: string | null;
+  requestId: string | null;
+  costoUsd: number;
+  url: string | null;
+  aprobadaPor: string | null;
+  aprobadaEn: string | null;
+  creadoEn: string;
+}
+export interface PedidoPieza { tipo: 'MUSICA' | 'EFECTO'; modelo: string; tono?: string; uso?: string; detalle?: string; duracionSeg?: number }
 /** HU-1403 · Empresa › Operación (errores, colas, etapas y copias de seguridad): solo administración. */
 export const VEN_OPERACION: Rol[] = ['ADMINISTRADOR'];
 /** HU-1501 · El grupo «Sitio web» es solo del superadmin de plataforma (ADR-011, CP-109). */
@@ -1196,6 +1221,11 @@ export const api = {
     return pedir<ResumenCostos>(`/costos${q ? `?${q}` : ''}`);
   },
   conexionesIA: () => pedir<ConexionesIA>('/conexiones-ia'),
+  // HU-2010 · Biblioteca de música y efectos.
+  bibliotecaAudio: (tipo?: 'MUSICA' | 'EFECTO') => pedir<{ piezas: PiezaAudio[]; puedeAdministrar: boolean }>(`/biblioteca-audio${tipo ? `?tipo=${tipo}` : ''}`),
+  generarPiezaAudio: (pedido: PedidoPieza) => pedir<PiezaAudio>('/biblioteca-audio', json(pedido)),
+  aprobarPiezaAudio: (id: string, datos: { buclePerfecto?: boolean; nombre?: string } = {}) => pedir<PiezaAudio>(`/biblioteca-audio/${id}/aprobar`, json(datos)),
+  descartarPiezaAudio: (id: string, motivo?: string) => pedir<PiezaAudio>(`/biblioteca-audio/${id}/descartar`, json(motivo ? { motivo } : {})),
   operacion: () => pedir<Operacion>('/operacion'),
   paginasSitio: () => pedir<PaginaSitio[]>('/sitio/paginas'),
   crearPaginaSitio: (datos: PaginaSitioEntrada) => pedir<PaginaSitio>('/sitio/paginas', json(datos)),

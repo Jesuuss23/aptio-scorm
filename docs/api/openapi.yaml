@@ -9937,6 +9937,158 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /biblioteca-audio:
+    get:
+      tags:
+      - Recursos
+      summary: Música y efectos de la organización (HU-2010, CP-244)
+      operationId: get_biblioteca_audio
+      description: |-
+        ADMINISTRADOR, DISENADOR_INSTRUCCIONAL, DISENADOR_GRAFICO y PRODUCTOR. Quien no administra ve solo las piezas
+        APROBADA; administración ve todas menos las DESCARTADA, salvo que filtre por estado. Cada pieza trae su ficha
+        (modelo, prompt, duración, costo, request_id de fal) y una URL firmada de 15 minutos del audio.
+      parameters:
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [MUSICA, EFECTO]
+      - name: estado
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [GENERANDO, PROPUESTA, APROBADA, DESCARTADA, ERROR]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PiezasAudio'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+    post:
+      tags:
+      - Recursos
+      summary: Generar una pista de música o un efecto con fal.ai (HU-2010, CP-243, CP-244)
+      operationId: post_biblioteca_audio
+      description: |-
+        Solo ADMINISTRADOR. Arma el prompt desde el tono (música) o el uso (efecto) más el detalle opcional, crea la pieza
+        GENERANDO (auditoría PIEZA_AUDIO_GENERADA) y la encola en la cola fal. Al completarse queda como recurso AUDIO con
+        proveedor, modelo y licencia, y la pieza pasa a PROPUESTA; si fal falla, a ERROR con el motivo. Música de 60 a
+        120 s y efectos de 1 a 5 s (supuesto SUP-422: endpoints y entradas de fal no verificados con una llamada real).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerarPiezaAudio'
+      responses:
+        '201':
+          description: Pieza creada y encolada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PiezaAudio'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /biblioteca-audio/{id}/aprobar:
+    post:
+      tags:
+      - Recursos
+      summary: Aprobar una pieza propuesta para que el equipo la pueda elegir (HU-2010)
+      operationId: post_biblioteca_audio_id_aprobar
+      description: |-
+        Solo ADMINISTRADOR y solo piezas PROPUESTA de su organización (otra organización, 404). Guarda quién y cuándo
+        aprobó, si el final empalma con el inicio y, opcionalmente, un nombre nuevo. Auditoría PIEZA_AUDIO_APROBADA. 409
+        PIEZA_NO_PROPUESTA si no está propuesta.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AprobarPiezaAudio'
+      responses:
+        '200':
+          description: Aprobada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PiezaAudio'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /biblioteca-audio/{id}/descartar:
+    post:
+      tags:
+      - Recursos
+      summary: Descartar una pieza o retirar una aprobada (HU-2010)
+      operationId: post_biblioteca_audio_id_descartar
+      description: |-
+        Solo ADMINISTRADOR. Pasa a DESCARTADA con el motivo opcional (auditoría PIEZA_AUDIO_DESCARTADA); las cápsulas
+        que ya la usan no cambian. 409 PIEZA_NO_PROPUESTA si está generándose o ya descartada.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DescartarPiezaAudio'
+      responses:
+        '200':
+          description: Descartada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PiezaAudio'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
 components:
   securitySchemes:
     cookieSesion:
@@ -14042,6 +14194,119 @@ components:
           minimum: 0.5
           maximum: 2
           description: HU-2007 · Velocidad para los clips de video; se guarda y se usa con el avatar
+    PiezaAudio:
+      type: object
+      required: [id, tipo, nombre, modelo, endpoint, prompt, duracionSeg, buclePerfecto, estado, costoUsd, creadoEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          type: string
+          enum: [MUSICA, EFECTO]
+        nombre:
+          type: string
+          example: Corporativo · MiniMax Music 2.0
+        tono:
+          type: string
+          nullable: true
+          enum: [tranquilo, corporativo, alegre, tension, inspirador, null]
+        uso:
+          type: string
+          nullable: true
+          enum: [whoosh, pop, clic, campana, alerta, null]
+        modelo:
+          type: string
+          enum: [minimax-music, stable-audio, sound-effects]
+        endpoint:
+          type: string
+          example: fal-ai/minimax-music/v2
+        prompt:
+          type: string
+        duracionSeg:
+          type: integer
+        buclePerfecto:
+          type: boolean
+        estado:
+          type: string
+          enum: [GENERANDO, PROPUESTA, APROBADA, DESCARTADA, ERROR]
+        motivo:
+          type: string
+          nullable: true
+        requestId:
+          type: string
+          nullable: true
+          description: request_id de fal
+        costoUsd:
+          type: number
+          example: 0.03
+        url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL firmada de 15 minutos del audio
+        aprobadaPor:
+          type: string
+          nullable: true
+        aprobadaEn:
+          type: string
+          format: date-time
+          nullable: true
+        creadoEn:
+          type: string
+          format: date-time
+    PiezasAudio:
+      type: object
+      required: [piezas, puedeAdministrar]
+      properties:
+        piezas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PiezaAudio'
+        puedeAdministrar:
+          type: boolean
+          description: Quien consulta puede generar, aprobar y descartar
+    GenerarPiezaAudio:
+      type: object
+      required: [tipo, modelo]
+      properties:
+        tipo:
+          type: string
+          enum: [MUSICA, EFECTO]
+        modelo:
+          type: string
+          enum: [minimax-music, stable-audio, sound-effects]
+        tono:
+          type: string
+          description: Con música
+        uso:
+          type: string
+          description: Con efectos
+        detalle:
+          type: string
+          maxLength: 300
+          description: Se agrega a las instrucciones base (en inglés)
+        duracionSeg:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Música de 60 a 120 s; efectos de 1 a 5 s
+    AprobarPiezaAudio:
+      type: object
+      properties:
+        buclePerfecto:
+          type: boolean
+          description: El final empalma con el inicio
+        nombre:
+          type: string
+          maxLength: 80
+    DescartarPiezaAudio:
+      type: object
+      properties:
+        motivo:
+          type: string
+          maxLength: 200
+          example: Tiene voces
     DireccionArte:
       type: object
       description: >-

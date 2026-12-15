@@ -20,6 +20,7 @@ import { NavegacionModule } from './navegacion/navegacion.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
 import { VozModule } from './voz/voz.module.js';
 import { CostosModule } from './costos/costos.module.js';
+import { BibliotecaAudioModule } from './biblioteca-audio/biblioteca-audio.module.js';
 import { NegocioModule } from './negocio/negocio.module.js';
 import { ConexionesModule } from './conexiones/conexiones.module.js';
 import { OperacionModule } from './operacion/operacion.module.js';
@@ -57,6 +58,7 @@ import { FalModule } from './fal/fal.module.js';
     SaludModule,
     VozModule,
     CostosModule,
+    BibliotecaAudioModule,
     NegocioModule,
     ConexionesModule,
     OperacionModule,

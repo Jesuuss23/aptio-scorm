@@ -271,6 +271,9 @@ export const PATRON_FAL_TARIFAS = '30 4 * * *';
 export const TAREA_FAL_CONCILIAR = 'fal-conciliar';
 export const PATRON_FAL_CONCILIAR = '0 5 * * 1';
 export interface DatosFalResultado { requestId: string; cuerpo: string }
+/** HU-2010 · Generar una pieza de la biblioteca de música y efectos (la API la crea en GENERANDO y encola su id). */
+export const TAREA_FAL_PIEZA_AUDIO = 'fal-pieza-audio';
+export interface DatosFalPiezaAudio { piezaId: string }
 export interface DatosFalReenviar { peticionId: string }
 /** Un id por entrega del webhook: fal puede mandar el mismo `request_id` más de una vez; el manejador es idempotente. */
 export const idFalResultado = (requestId: string) => `fal-resultado-${requestId}`;

@@ -11,7 +11,7 @@ import type { PrismaClient } from '@aptio/db';
 import { avisarSinBloquear, type EnviarCorreo } from './correo.js';
 
 const PLATAFORMA = 'fal';
-const UNIDADES: UnidadTarifa[] = ['imagen', 'mil_caracteres', 'segundo', 'minuto'];
+const UNIDADES: UnidadTarifa[] = ['imagen', 'mil_caracteres', 'segundo', 'minuto', 'generacion'];
 const esUnidad = (u: string | null): u is UnidadTarifa => u !== null && (UNIDADES as string[]).includes(u);
 
 /**

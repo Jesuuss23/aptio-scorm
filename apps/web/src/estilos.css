@@ -199,6 +199,43 @@ ul.fila-chips {
 .kit-fila > .campo {
   flex: 1 1 160px;
 }
+/* HU-2010 · Biblioteca de música y efectos. */
+.piezas-audio {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.piezas-audio > li {
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+.pieza-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.piezas-audio audio {
+  width: 100%;
+}
+.pieza-ficha {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.pieza-ficha dt {
+  font-weight: 600;
+}
+.pieza-ficha dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 /* HU-2007 · Voz del kit con Eleven v4: respaldo, último recurso y velocidad en videos. */
 .kit-voz + .kit-voz {
   margin-top: 16px;

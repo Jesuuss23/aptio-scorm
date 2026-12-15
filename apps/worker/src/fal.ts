@@ -5,6 +5,7 @@
 // Un error temporal se reintenta 2 veces (30 s y 2 min); el contenido rechazado va a revisión humana; un error de
 // validación es de programación y alerta; agotados los reintentos, la etapa puede pasar al respaldo (HU-2005).
 // El manejador es idempotente: fal puede entregar el mismo request_id más de una vez.
+import { createHash } from 'node:crypto';
 import {
   archivosDeSalidaFal, type ClienteFal, clasificarErrorFal, costoFal, extensionDeMime, leerWebhookFal, politicaErrorFal, type TarifaFal, type TipoErrorFal,
 } from '@aptio/ai';
@@ -15,7 +16,7 @@ import { actualizarTarifasFal, conciliarFal, type DependenciasTarifas, previstoP
 
 export type PeticionFal = Prisma.PeticionIAGetPayload<object>;
 
-export interface ArchivoGuardado { clave: string; mime: string; tipo: string; bytes: number; ancho?: number; alto?: number }
+export interface ArchivoGuardado { clave: string; mime: string; tipo: string; bytes: number; ancho?: number; alto?: number; /** HU-2010 · sha256 del archivo copiado. */ hash?: string }
 
 /** Lo que hace la etapa cuando su petición termina; se registra por etapa. */
 export type AlCompletarFal = (bd: PrismaClient, p: PeticionFal, archivos: ArchivoGuardado[]) => Promise<void>;
@@ -132,7 +133,7 @@ async function completar(bd: PrismaClient, deps: DependenciasFal, p: PeticionFal
       const bytes = await descargar(a.url);
       const clave = `ia/${p.organizacionId ?? 'plataforma'}/fal/${p.id}/${i + 1}.${extensionDeMime(a.mime)}`;
       await deps.subir(clave, bytes, a.mime);
-      archivos.push({ clave, mime: a.mime, tipo: a.tipo, bytes: bytes.length, ...(a.ancho ? { ancho: a.ancho } : {}), ...(a.alto ? { alto: a.alto } : {}) });
+      archivos.push({ clave, mime: a.mime, tipo: a.tipo, bytes: bytes.length, hash: createHash('sha256').update(bytes).digest('hex'), ...(a.ancho ? { ancho: a.ancho } : {}), ...(a.alto ? { alto: a.alto } : {}) });
     }
   } catch (e) {
     // Sin copia no hay resultado: vuelve a ENVIADA para que la consulta de respaldo lo intente antes de que caduque.
@@ -194,7 +195,10 @@ export async function revisarPendientesFal(bd: PrismaClient, deps: DependenciasF
 }
 
 /** La cola `fal`: resultado del webhook, consulta de respaldo, reenvíos y, desde HU-2003, tarifas y conciliación. */
-export function crearTrabajadorFal(bd: PrismaClient, deps: DependenciasFal, opciones: { connection: ConnectionOptions; prefix: string; concurrencia?: number; tarifas?: DependenciasTarifas }): Worker {
+export function crearTrabajadorFal(
+  bd: PrismaClient, deps: DependenciasFal,
+  opciones: { connection: ConnectionOptions; prefix: string; concurrencia?: number; tarifas?: DependenciasTarifas; /** HU-2010 · Otras tareas de la cola (la pieza de la biblioteca de audio). */ otras?: Partial<Record<string, (datos: unknown) => Promise<unknown>>> },
+): Worker {
   return new Worker(
     COLA_FAL,
     async (job) => {
@@ -203,6 +207,8 @@ export function crearTrabajadorFal(bd: PrismaClient, deps: DependenciasFal, opci
       if (job.name === TAREA_FAL_REVISAR) return revisarPendientesFal(bd, deps);
       if (job.name === TAREA_FAL_TARIFAS) return actualizarTarifasFal(bd, opciones.tarifas ?? {});
       if (job.name === TAREA_FAL_CONCILIAR) return conciliarFal(bd, opciones.tarifas ?? {});
+      const otra = opciones.otras?.[job.name];
+      if (otra) return otra(job.data);
       return null;
     },
     { connection: opciones.connection, prefix: opciones.prefix, concurrency: opciones.concurrencia ?? 4 },
