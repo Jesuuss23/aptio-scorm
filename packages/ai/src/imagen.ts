@@ -4,6 +4,7 @@
 // simulado: falta probarla con una clave real (SUP-392). Adobe Firefly queda para el cliente que exija indemnización
 // y todavía no está conectado.
 import { createHash } from 'node:crypto';
+import OpenAI, { toFile } from 'openai';
 import { archivosDeSalidaFal, type ClienteFal, clasificarErrorFal, clienteFalSdk, clienteFalSimulado } from './fal/cliente.js';
 
 export type RelacionAspecto = '1:1' | '4:3' | '16:9' | '3:4' | '9:16';
@@ -38,6 +39,8 @@ export interface ImagenGenerada {
   extras?: Uint8Array[];
   /** HU-2004 · La petición a fal: request_id, endpoint y la entrada (para registrar el costo y la trazabilidad). */
   fal?: { requestId: string; endpoint: string; entrada: Record<string, unknown> };
+  /** HU-2005 · La llamada directa a OpenAI: tamaño pedido y tokens de uso que trae la respuesta (el costo sale de ellos). */
+  openai?: { tamano: string; tokens: { entrada: number; salida: number } };
 }
 
 export type GeneradorImagen = (pedido: PedidoImagenProveedor) => Promise<ImagenGenerada>;
@@ -62,6 +65,7 @@ export function costoImagen(formato: 'svg' | 'png', proveedor: string, imagenes 
 export function licenciaImagen(proveedor: string): string {
   if (proveedor === 'simulado') return 'Imagen simulada de prueba';
   if (proveedor === 'nano-banana') return 'Nano Banana Pro en fal.ai · uso comercial (plan de pago)';
+  if (proveedor === 'gpt-image') return 'GPT Image en OpenAI · uso comercial (plan de pago)';
   if (proveedor === 'firefly') return 'Adobe Firefly · uso comercial con indemnización (plan de pago)';
   return 'Recraft · uso comercial (plan de pago)';
 }
@@ -190,6 +194,75 @@ export async function generarNanoBanana(
   };
 }
 
+/** HU-2005 · Modelo del respaldo de ilustraciones, directo en la cuenta de OpenAI de Aptio (endpoint de edición). */
+export const MODELO_GPT_IMAGE = 'gpt-image-2.6-sunburst';
+/**
+ * HU-2005 · Tamaño que se pide siempre (por defecto sale cuadrada). Supuesto SUP-417: los tamaños horizontales y
+ * verticales que documenta la API de imágenes; el WebP del paquete recorta luego a la proporción exacta.
+ */
+export const TAMANO_GPT_IMAGE: Record<RelacionAspecto, string> = { '16:9': '1536x1024', '4:3': '1536x1024', '1:1': '1024x1024', '3:4': '1024x1536', '9:16': '1024x1536' };
+/** HU-2005 · US$ por millón de tokens de GPT Image (diciembre de 2026, `docs/ia-multimedia/00-ADR`). */
+export const TARIFA_GPT_IMAGE_USD_MILLON = { entrada: 8, salida: 30 } as const;
+
+export function costoGptImage(tokens: { entrada: number; salida: number }): number {
+  return Math.round(((tokens.entrada * TARIFA_GPT_IMAGE_USD_MILLON.entrada + tokens.salida * TARIFA_GPT_IMAGE_USD_MILLON.salida) / 1_000_000) * 10_000) / 10_000;
+}
+/** HU-2005 · Costo previsto de una imagen de GPT Image en calidad alta (la prueba en fal: unos US$ 0.12 a 2K). */
+export const PREVISTO_GPT_IMAGE_USD = 0.12;
+
+/** PNG de 1 × 1 que devuelve el respaldo simulado. */
+const PNG_SIMULADO = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqP9fDwAEIgGXUjCqfwAAAABJRU5ErkJggg==', 'base64'));
+
+/**
+ * HU-2005 (ADR-025) · GPT Image directo en OpenAI, el respaldo de Nano Banana Pro: el mismo prompt base, las mismas
+ * referencias (descargadas y enviadas como archivos al endpoint de edición), el tamaño horizontal siempre indicado y
+ * `quality: high`. La imagen llega en base64 y el costo sale de los tokens de uso. Un rechazo de moderación o de
+ * parámetros no se reintenta; un error temporal, de conexión o de límite de velocidad es `ImagenNoDisponible`.
+ */
+export async function generarGptImage(
+  pedido: PedidoImagenProveedor,
+  o: { cliente: Pick<OpenAI, 'images'>; descargar?: (url: string) => Promise<Uint8Array> },
+): Promise<ImagenGenerada> {
+  const urls = [...(pedido.editar ? [pedido.editar] : []), ...(pedido.referencias ?? [])];
+  if (!urls.length) throw new Error('GPT Image necesita al menos una referencia de estilo en el kit del cliente');
+  const descargar = o.descargar ?? (async (url: string) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new ImagenNoDisponible(`No se pudo leer una referencia del almacén (${r.status})`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  const imagenes = await Promise.all(urls.slice(0, 16).map(async (u, i) => toFile(await descargar(u), `referencia-${i + 1}.png`, { type: 'image/png' })));
+  const tamano = TAMANO_GPT_IMAGE[pedido.relacionAspecto];
+  let r: OpenAI.ImagesResponse;
+  try {
+    r = await o.cliente.images.edit({
+      model: MODELO_GPT_IMAGE, prompt: pedido.prompt.slice(0, 32_000), image: imagenes, size: tamano, quality: 'high', output_format: 'png',
+      n: Math.min(4, Math.max(1, pedido.variantes ?? 1)),
+    });
+  } catch (e) {
+    const estado = (e as { status?: number }).status;
+    const codigo = (e as { code?: string }).code;
+    const texto = e instanceof Error ? e.message : String(e);
+    if (codigo === 'moderation_blocked' || /safety|moderation/i.test(texto)) throw new Error(`El filtro de contenido de GPT Image rechazó la ilustración: revisa el asunto (${texto})`);
+    if (estado === 400 || estado === 404 || estado === 422) throw new Error(`GPT Image rechazó los parámetros: ${texto}`);
+    throw new ImagenNoDisponible(`GPT Image no respondió: ${texto}`);
+  }
+  const [datos, ...extras] = (r.data ?? []).filter((d) => d.b64_json).map((d) => Uint8Array.from(Buffer.from(d.b64_json!, 'base64')));
+  if (!datos?.byteLength) throw new ImagenNoDisponible('GPT Image no devolvió una imagen');
+  return {
+    datos, mime: 'image/png', proveedor: 'gpt-image', modelo: MODELO_GPT_IMAGE, simulada: false, extras,
+    openai: { tamano, tokens: { entrada: r.usage?.input_tokens ?? 0, salida: r.usage?.output_tokens ?? 0 } },
+  };
+}
+
+/** HU-2005 · GPT Image simulado: un PNG pequeño por imagen pedida, sin red ni costo. */
+export function gptImageSimulado(pedido: PedidoImagenProveedor): ImagenGenerada {
+  const n = Math.min(4, Math.max(1, pedido.variantes ?? 1));
+  return {
+    datos: PNG_SIMULADO, mime: 'image/png', proveedor: 'gpt-image', modelo: MODELO_GPT_IMAGE, simulada: true, extras: Array.from({ length: n - 1 }, () => PNG_SIMULADO),
+    openai: { tamano: TAMANO_GPT_IMAGE[pedido.relacionAspecto], tokens: { entrada: 0, salida: 0 } },
+  };
+}
+
 /**
  * El generador del entorno: simulado por defecto; en modo real, Recraft con `RECRAFT_API_KEY` (leída en cada pedido,
  * nunca guardada). Adobe Firefly todavía no está conectado.
@@ -197,13 +270,18 @@ export async function generarNanoBanana(
 export function generadorImagenDesdeEntorno(env: NodeJS.ProcessEnv, opciones: { fetch?: typeof fetch } = {}): GeneradorImagen {
   if ((env.PROVEEDORES_MODO ?? 'simulado') === 'simulado') {
     const falSimulado = clienteFalSimulado();
-    return async (p) => (p.proveedor === 'nano-banana' ? generarNanoBanana(p, { cliente: falSimulado, intervaloMs: 0 }) : imagenSimulada(p));
+    return async (p) => (p.proveedor === 'nano-banana' ? generarNanoBanana(p, { cliente: falSimulado, intervaloMs: 0 }) : p.proveedor === 'gpt-image' ? gptImageSimulado(p) : imagenSimulada(p));
   }
   return async (p) => {
     // HU-2004 · Nano Banana Pro por la cola de fal, con la FAL_KEY leída en cada pedido.
     if (p.proveedor === 'nano-banana') {
       if (!env.FAL_KEY) throw new ImagenNoDisponible('Las ilustraciones de Nano Banana Pro no están configuradas en este entorno (FAL_KEY)');
       return generarNanoBanana(p, { cliente: clienteFalSdk({ apiKey: env.FAL_KEY, ...(opciones.fetch ? { fetch: opciones.fetch } : {}) }) });
+    }
+    // HU-2005 · GPT Image directo en OpenAI, con OPENAI_API_KEY leída en cada pedido.
+    if (p.proveedor === 'gpt-image') {
+      if (!env.OPENAI_API_KEY) throw new ImagenNoDisponible('El respaldo de ilustraciones en OpenAI no está configurado en este entorno (OPENAI_API_KEY)');
+      return generarGptImage(p, { cliente: new OpenAI({ apiKey: env.OPENAI_API_KEY, maxRetries: 0, timeout: 120_000, ...(opciones.fetch ? { fetch: opciones.fetch } : {}) }) });
     }
     if (p.proveedor === 'firefly') throw new ImagenNoDisponible('Adobe Firefly todavía no está conectado: usa Recraft en la dirección de arte');
     const apiKey = env.RECRAFT_API_KEY;

@@ -23,7 +23,7 @@ import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
 import { aplicarEdiciones, contradiccionesIndicaciones, type EdicionEtapa, ETAPAS_CON_EDICION, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
 import { erroresActividad } from '@aptio/schema/actividad';
-import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, erroresReferencias, type IlustracionesCurso, normalizarDireccion, type DireccionArte, type ReferenciaEstilo } from '@aptio/schema/ilustraciones';
+import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, erroresReferencias, esProveedorRico, type IlustracionesCurso, respaldoDe, normalizarDireccion, type DireccionArte, type ReferenciaEstilo } from '@aptio/schema/ilustraciones';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { esNivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
@@ -459,6 +459,8 @@ function ilustracionesSim(fase: 'muestra' | 'lote', notas: string[], direccion: 
     pedidoId: `${pantallaId}-${uso === 'principal' ? 'imagen' : uso}`, pantallaId, uso, descripcion,
     recursoId: `00000000-0000-4000-8000-0000000009${String(i + 10 + notas.length * 10)}`, mime: 'image/svg+xml', prompt: `${descripcion}. Technique: ${direccion.tecnica}`,
     alt: descripcion, decorativa: false, reutilizada: false, costoUsd: 0.08,
+    // HU-2005 · Con un proveedor rico, el ícono del candado salió del respaldo (fal no respondió).
+    ...(pantallaId === 'p11' && esProveedorRico(direccion.proveedor) ? { respaldo: respaldoDe(direccion.proveedor)! } : {}),
   }));
   return {
     fase, direccion, origenDireccion: origen, paleta: { primario: '#12355B', secundario: '#2E7D6B', acento: '#F2A900', fondo: '#F5F7FA', texto: '#102033' }, notas,

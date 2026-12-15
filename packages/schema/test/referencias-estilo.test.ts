@@ -30,7 +30,7 @@ describe('CP-225 · referencias de estilo', () => {
     expect(normalizarDireccion(d as never)).toMatchObject({ proveedor: 'nano-banana', fondo: 'light beige', suelo: 'soil' });
     expect(normalizarDireccion({ ...DIRECCION_BASE, fondo: '  ' } as never)).not.toHaveProperty('fondo');
     expect(erroresDireccion({ ...d, suelo: 'x'.repeat(61) })).toEqual(['El suelo debe ser un texto de hasta 60 caracteres']);
-    expect(erroresDireccion({ ...d, proveedor: 'midjourney' })).toEqual(['El proveedor de imágenes debe ser Nano Banana Pro, Recraft o Adobe Firefly']);
+    expect(erroresDireccion({ ...d, proveedor: 'midjourney' })).toEqual(['El proveedor de imágenes debe ser Nano Banana Pro, GPT Image, Recraft o Adobe Firefly']);
   });
 });
 

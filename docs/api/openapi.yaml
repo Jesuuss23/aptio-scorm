@@ -14047,9 +14047,13 @@ components:
           - Sin texto, letras ni números dentro de la imagen
         proveedor:
           type: string
-          description: HU-2004 · nano-banana es Nano Banana Pro en fal.ai y necesita referencias de estilo activas en el kit.
+          description: >-
+            HU-2004 · nano-banana es Nano Banana Pro en fal.ai y necesita referencias de estilo activas en el kit.
+            HU-2005 · gpt-image es GPT Image directo en OpenAI, con las mismas referencias. Cada uno es el respaldo
+            automático del otro.
           enum:
           - nano-banana
+          - gpt-image
           - recraft
           - firefly
         fondo:

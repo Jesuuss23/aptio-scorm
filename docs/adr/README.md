@@ -15,7 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
-| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 en curso (HU-2004) |
+| ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 en curso (HU-2004 y HU-2005) |
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
 | ADR-023 | Video del curso (captura por pantalla y ffmpeg) antes del video para redes | Aceptada (2026-12-11), sin implementar |
 | ADR-022 | Entorno del piloto interno en un VPS en lugar de AWS, con Backblaze B2 y sin LocalStack | Aceptada (2026-12-11); credenciales y compose aplicados |
@@ -278,6 +278,7 @@
 - **Implementado (2026-12-14):** HU-2002, la conexión con fal: cliente de la cola (`@aptio/ai`, `clienteFalDesdeEntorno`), tabla `PeticionIA`, cola `fal` en el worker con consulta de respaldo y reintentos por tipo de error, y `POST /webhooks/fal` con la firma Ed25519. Las etapas de imagen, voz, audio y avatar se conectan en M2 a M5.
 - **Implementado (2026-12-14):** HU-2003, el control de costo: tarifas leídas a diario de la API de fal (`TarifaIA`, aviso si cambian), costo previsto y registrado con las vigentes, conciliación semanal con aviso sobre el 5 % y topes de IA por curso y por video en cada plan. Con ella la fase M1 queda en código.
 - **Implementado (2026-12-14):** HU-2004, Nano Banana Pro en la etapa de ilustraciones (`generarNanoBanana`, referencias de estilo del kit, PNG original y WebP de 1920 px para el paquete). Recraft sigue por defecto hasta HU-2006.
+- **Implementado (2026-12-14):** HU-2005, el respaldo de ilustraciones: GPT Image directo en OpenAI (`generarGptImage`) cuando Nano Banana Pro sigue fallando tras los reintentos, con la trazabilidad del cambio; GPT Image también se elige como principal en la dirección de arte.
 
 ## ADR-024 · Personaje articulado en SVG con Web Animations
 
