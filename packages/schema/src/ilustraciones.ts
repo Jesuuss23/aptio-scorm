@@ -35,10 +35,18 @@ export interface DireccionArte {
    */
   fondo?: string;
   suelo?: string;
+  /**
+   * HU-2006 · Solo Recraft (SVG): cómo se normaliza la paleta. `aplanar` (por defecto): todo color termina siendo uno
+   * del kit. `derivar`: las sombras y los brillos conservan su luminosidad con el matiz del kit.
+   */
+  tonos?: ModoTonosSvg;
 }
 
 /** De dónde sale la dirección que usa un curso. */
 export type OrigenDireccion = 'curso' | 'kit' | 'derivada' | 'base';
+
+export const MODOS_TONOS_SVG = ['aplanar', 'derivar'] as const;
+export type ModoTonosSvg = (typeof MODOS_TONOS_SVG)[number];
 
 export const LIMITES_DIRECCION = { campo: 300, regla: 160, reglas: 8 } as const;
 
@@ -82,10 +90,14 @@ const POR_ESTILO: Record<EstiloKit, Pick<DireccionArte, 'tecnica' | 'luz' | 'esc
 export const DIRECCION_BASE: DireccionArte = { ...POR_ESTILO.Corporativo, reglas: [...REGLAS_BASE], proveedor: 'recraft' };
 
 /** La dirección que se propone desde el estilo del kit, cuando el kit todavía no tiene una guardada. */
-export function direccionDesdeKit(kit: { estilo: string } | null | undefined): DireccionArte {
+/**
+ * La dirección propuesta desde el estilo del kit. HU-2006 (ADR-025): con referencias de estilo activas propone Nano
+ * Banana Pro (el estilo ilustrado es el principal); sin ellas, Recraft en SVG, el estilo plano opcional.
+ */
+export function direccionDesdeKit(kit: { estilo: string; referenciasEstilo?: unknown } | null | undefined): DireccionArte {
   if (!kit) return structuredClone(DIRECCION_BASE);
   const base = POR_ESTILO[kit.estilo as EstiloKit] ?? POR_ESTILO.Corporativo;
-  return { ...base, reglas: [...REGLAS_BASE], proveedor: 'recraft' };
+  return { ...base, reglas: [...REGLAS_BASE], proveedor: referenciasActivas(kit.referenciasEstilo).length ? 'nano-banana' : 'recraft' };
 }
 
 /** La dirección que usa un curso: la propia, la del kit, la derivada del kit o la base (en ese orden). */
@@ -100,6 +112,7 @@ export function normalizarDireccion(d: DireccionArte): DireccionArte {
     tecnica: d.tecnica.trim(), luz: d.luz.trim(), escenario: d.escenario.trim(),
     reglas: d.reglas.map((r) => r.trim()).filter(Boolean), proveedor: d.proveedor,
     ...(d.fondo?.trim() ? { fondo: d.fondo.trim() } : {}), ...(d.suelo?.trim() ? { suelo: d.suelo.trim() } : {}),
+    ...(d.tonos ? { tonos: d.tonos } : {}),
   };
 }
 
@@ -122,7 +135,8 @@ export function erroresDireccion(d: unknown): string[] {
     if (reglas.some((r) => r.length > LIMITES_DIRECCION.regla)) errores.push(`Una regla pasa de ${LIMITES_DIRECCION.regla} caracteres`);
   }
   if (!PROVEEDORES_IMAGEN.includes(x.proveedor as ProveedorImagen)) errores.push('El proveedor de imágenes debe ser Nano Banana Pro, GPT Image, Recraft o Adobe Firefly');
-  const y = d as { fondo?: unknown; suelo?: unknown };
+  const y = d as { fondo?: unknown; suelo?: unknown; tonos?: unknown };
+  if (y.tonos !== undefined && !MODOS_TONOS_SVG.includes(y.tonos as ModoTonosSvg)) errores.push('Los tonos del SVG deben ser «aplanar» o «derivar»');
   for (const [campo, nombre] of [['fondo', 'El fondo libre'], ['suelo', 'El suelo']] as const) {
     const v = y[campo];
     if (v !== undefined && (typeof v !== 'string' || v.trim().length > 60)) errores.push(`${nombre} debe ser un texto de hasta 60 caracteres`);
@@ -259,7 +273,14 @@ export interface ImagenIlustracion {
   referencias?: string[];
   /** HU-2005 · Si salió del respaldo (el principal siguió fallando), el proveedor que la dibujó. */
   respaldo?: string;
+  /** HU-2006 · Recraft: el SVG original del proveedor (evidencia C2PA) y el reparto de color por rol del normalizado. */
+  proporciones?: RepartoColor;
+  /** HU-2006 · Por qué el reparto se aleja del de la muestra (no bloquea: lo decide el revisor, ADR-017). */
+  revisarColor?: string[];
 }
+
+/** HU-2006 · Fracción de la imagen que ocupa cada rol de color del kit (suma 1). */
+export type RepartoColor = Record<'fondo' | 'estructura' | 'acento' | 'detalle', number>;
 
 export interface IlustracionesCurso {
   /** `muestra`: espera que se apruebe la serie de prueba; `lote`: todas dibujadas. */
@@ -281,6 +302,8 @@ export interface IlustracionesCurso {
   sinTocar?: string[];
   /** HU-1807 · Decisiones por imagen que la API dejó para que el worker las aplique. */
   pendientes?: DecisionesImagenes;
+  /** HU-2006 · Recraft: el reparto de color de la muestra aprobada, contra el que se compara el lote. */
+  repartoReferencia?: RepartoColor;
 }
 
 // ---------- Aprobación por imagen, variantes y gasto previsto (ADR-019) ----------

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { LIMITES_DIRECCION, MAX_REFERENCIAS_ACTIVAS, ORIGENES_REFERENCIA, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
+import { LIMITES_DIRECCION, MAX_REFERENCIAS_ACTIVAS, MODOS_TONOS_SVG, ORIGENES_REFERENCIA, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
@@ -98,6 +98,8 @@ export class DireccionArteDto {
   @IsOptional() @IsString() @MaxLength(60) fondo?: string;
   @ApiPropertyOptional({ maxLength: 60, example: 'soil', description: 'HU-2004 · Nano Banana Pro: la franja de suelo que se repite en la serie (vacío: sin suelo)' })
   @IsOptional() @IsString() @MaxLength(60) suelo?: string;
+  @ApiPropertyOptional({ enum: MODOS_TONOS_SVG, description: 'HU-2006 · Recraft (SVG): aplanar a los colores del kit (por defecto) o derivar las sombras con su matiz' })
+  @IsOptional() @IsIn(MODOS_TONOS_SVG) tonos?: (typeof MODOS_TONOS_SVG)[number];
 }
 
 export class DireccionArteEntradaDto {

@@ -110,6 +110,9 @@ describe.skipIf(!hayBase && !process.env.CI)('referencias de estilo (HU-2004)', 
     const auditoria = await prisma.auditoria.findFirstOrThrow({ where: { organizacionId: orgId, accion: 'REFERENCIAS_ESTILO_GUARDADAS' } });
     expect(auditoria.datos).toMatchObject({ clienteId, total: 4, activas: 3 });
     expect((await como('instruccional').get(`/clientes/${clienteId}/kit`)).body.referenciasEstilo).toHaveLength(4);
+    // HU-2006 · Con referencias activas la dirección propuesta es Nano Banana Pro; sin ellas, Recraft en SVG.
+    expect(kit.body.direccionSugerida.proveedor).toBe('recraft');
+    expect(ok.body.direccionSugerida.proveedor).toBe('nano-banana');
 
     // La dirección de arte acepta Nano Banana Pro con su fondo y su suelo.
     const dir = await como('instruccional').put(`/clientes/${clienteId}/kit/direccion-arte`, {
@@ -117,5 +120,9 @@ describe.skipIf(!hayBase && !process.env.CI)('referencias de estilo (HU-2004)', 
     });
     expect(dir.status).toBe(200);
     expect(dir.body.direccionArte).toMatchObject({ proveedor: 'nano-banana', fondo: 'blanco limpio', suelo: 'sombra suave bajo los objetos' });
+    // HU-2006 · Recraft con sus tonos; un modo que no existe, 422.
+    const svg = await como('instruccional').put(`/clientes/${clienteId}/kit/direccion-arte`, { direccion: { ...kit.body.direccionSugerida, proveedor: 'recraft', tonos: 'derivar' }, version: v + 2 });
+    expect(svg.body.direccionArte).toMatchObject({ proveedor: 'recraft', tonos: 'derivar' });
+    expect((await como('instruccional').put(`/clientes/${clienteId}/kit/direccion-arte`, { direccion: { ...kit.body.direccionSugerida, tonos: 'pastel' }, version: v + 3 })).status).toBe(422);
   });
 });

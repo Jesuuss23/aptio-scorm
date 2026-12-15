@@ -57,6 +57,9 @@ test('CP-228 · el kit guarda hasta 3 referencias activas con su licencia y la d
 
   // Dirección de arte con Nano Banana Pro: fondo libre y suelo.
   const direccion = page.getByRole('group', { name: 'Dirección de arte' });
+  // HU-2006 · Con referencias activas la dirección propuesta ya es Nano Banana Pro, con sus campos.
+  await expect(direccion.getByLabel('Proveedor')).toHaveValue('nano-banana');
+  await direccion.getByLabel('Proveedor').selectOption('recraft');
   await expect(direccion.getByLabel('Fondo libre para el texto')).toHaveCount(0);
   await direccion.getByLabel('Proveedor').selectOption('nano-banana');
   await direccion.getByLabel('Fondo libre para el texto').fill('light beige');

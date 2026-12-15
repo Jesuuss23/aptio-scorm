@@ -65,7 +65,9 @@ export function IlustracionesVista({ generacionId, clave }: { generacionId: stri
               {urls[x.recursoId] ? <img src={urls[x.recursoId]} alt={x.decorativa ? '' : x.alt} /> : <span className="ilustracion-cargando" aria-hidden="true" />}
               <figcaption>
                 <b>{x.pantallaId}</b> · {x.uso}{x.reutilizada ? <span className="chip">De la biblioteca</span> : null}{x.respaldo ? <span className="chip aviso">Del respaldo: {NOMBRE_PROVEEDOR_IMAGEN[x.respaldo as ProveedorImagen] ?? x.respaldo}</span> : null}
+                {x.revisarColor?.length ? <span className="chip aviso">Revisar color</span> : null}
                 <span className="sec">{x.alt}</span>
+                {x.revisarColor?.map((m) => <span key={m} className="sec">{m}</span>)}
               </figcaption>
             </figure>
           </li>

@@ -15,7 +15,7 @@ import { validarCurso } from '@aptio/schema';
 import { numerarIndicaciones, type PantallasCurso } from '@aptio/schema/generacion';
 import {
   type DecisionesImagenes, type DireccionArte, direccionDelCurso, elegirMuestra, estiloComun, type IlustracionesCurso, type ImagenIlustracion, MAX_REHECHOS_IMAGEN, type OrigenDireccion,
-  type PedidoIlustracion, pedidosDelCurso, textoIlustraciones,
+  type PedidoIlustracion, pedidosDelCurso, type RepartoColor, textoIlustraciones,
 } from '@aptio/schema/ilustraciones';
 import type { Paleta } from '@aptio/schema/marca';
 import { CATALOGO_CALIDAD } from '@aptio/schema/nivel-calidad';
@@ -27,6 +27,7 @@ import { previstoPeticion, tarifasVigentesFal, vigilarLimitePlanIa } from '../ta
 import { type ContextoEtapa, type EjecutorEtapa, GeneracionCancelada } from '../generar.js';
 import { conProcedencia } from '../procedencia.js';
 import { enParalelo } from './voz.js';
+import { coloresConRol, medirProporciones, normalizarPaletaSvg, rasterizarSvg, repartoMedio, revisarSerie } from './vectorial/index.js';
 
 /** Imágenes que se piden a la vez. */
 export const EN_PARALELO_IMAGEN = 3;
@@ -126,10 +127,22 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       for (const x of previo.imagenes ?? []) if (objetivo.some((p) => p.pedidoId === x.pedidoId)) listas.set(x.pedidoId, x);
     }
     let simulada = previo && !ctx.indicaciones ? previo.simulada : false;
-    const datos = (): IlustracionesCurso => ({
-      fase: lote ? 'lote' : 'muestra', direccion, origenDireccion, paleta, notas, total: pedidos.length, muestraIds,
-      imagenes: objetivo.flatMap((p) => listas.get(p.pedidoId) ?? []), simulada, advertencias,
-    });
+    const datos = (): IlustracionesCurso => {
+      // HU-2006 · Recraft: cada imagen se compara con el reparto de color de la muestra (aprobada, en el lote) y se marca
+      // para el revisor si se aleja; no bloquea (ADR-017).
+      const imagenes = objetivo.flatMap((p) => listas.get(p.pedidoId) ?? []);
+      const deLaMuestra = imagenes.filter((x) => muestraIds.includes(x.pedidoId) && x.proporciones).map((x) => x.proporciones!);
+      const referencia: RepartoColor | undefined = lote ? (previo?.repartoReferencia ?? repartoMedio(deLaMuestra)) : repartoMedio(deLaMuestra);
+      const marcas = revisarSerie(referencia, imagenes.map((x) => ({ id: x.pedidoId, ...(x.proporciones ? { proporciones: x.proporciones } : {}) })));
+      return {
+        fase: lote ? 'lote' : 'muestra', direccion, origenDireccion, paleta, notas, total: pedidos.length, muestraIds,
+        imagenes: imagenes.map(({ revisarColor: _r, ...x }) => (marcas.has(x.pedidoId) ? { ...x, revisarColor: marcas.get(x.pedidoId)! } : x)),
+        simulada, advertencias: [...advertencias, ...(fueraDePaleta.size ? [`Recraft usó ${fueraDePaleta.size === 1 ? 'un color' : `${fueraDePaleta.size} colores`} fuera de la paleta (${[...fueraDePaleta].slice(0, 5).join(', ')}): se ${fueraDePaleta.size === 1 ? 'llevó' : 'llevaron'} al color del kit más cercano`] : [])],
+        ...(lote && referencia ? { repartoReferencia: referencia } : {}),
+      };
+    };
+    const fueraDePaleta = new Set<string>();
+    const coloresKit = coloresConRol(paleta);
 
     if (!pedidos.length) {
       const d: IlustracionesCurso = { ...datos(), fase: 'lote' };
@@ -219,7 +232,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       }
       if (!imagen) throw new Error(`La imagen ${p.pedidoId} falló ${INTENTOS_IMAGEN} veces${respaldo ? ` y también su respaldo (${respaldo})` : ''}: ${ultimoError}`);
       if (imagen.simulada) simulada = true;
-      const variantes: { recursoId: string; mime: string; original?: string }[] = [];
+      const variantes: { recursoId: string; mime: string; original?: string; proporciones?: RepartoColor }[] = [];
       for (const [i, generado] of [imagen.datos, ...(imagen.extras ?? [])].entries()) {
         const recursoId = randomUUID();
         const claveS3 = `org/${ctx.organizacionId}/${proyecto.clienteId}/${recursoId}`;
@@ -228,7 +241,19 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         let mime = imagen.mime;
         let original: string | undefined;
         let medidas: { ancho: number; alto: number; calidad: number } | undefined;
-        if (fal) {
+        let vector: { proporciones: RepartoColor; ajustados: number; fueraDePaleta: string[]; c2pa: string; tonos: string } | undefined;
+        if (!fal && mime === 'image/svg+xml' && direccion.proveedor === 'recraft') {
+          // HU-2006 · El SVG del proveedor queda intacto como evidencia (con su C2PA); al curso va el normalizado a los
+          // colores exactos del kit, con su reparto de color medido a 256 px.
+          original = `${claveS3}.original.svg`;
+          await subir(original, generado, mime);
+          const tonos = direccion.tonos ?? 'aplanar';
+          const n = normalizarPaletaSvg(new TextDecoder().decode(generado), coloresKit, { tonos });
+          cuerpo = new TextEncoder().encode(n.svg);
+          const raster = await rasterizarSvg(n.svg);
+          vector = { proporciones: medirProporciones(raster.pixeles, coloresKit, n.mapaRoles), ajustados: n.cambios.filter((c) => c.clase !== 'exacto').length, fueraDePaleta: n.fueraDePaleta, c2pa: n.c2pa, tonos };
+          for (const f of n.fueraDePaleta) fueraDePaleta.add(f);
+        } else if (fal) {
           original = `${claveS3}.original.png`;
           await subir(original, generado, imagen.mime);
           const w = await aWebpPaquete(generado, pedido.relacionAspecto);
@@ -252,10 +277,11 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
                 original, referencias: referencias.map((r) => r.recursoId),
                 costoUsd: Math.round((costo / (1 + (imagen.extras?.length ?? 0))) * 10_000) / 10_000, ...medidas, ...(pedido.editarClave ? { editadaDe: pedido.editarClave } : {}),
               } : {}),
+              ...(vector ? { original, proporciones: vector.proporciones, paleta: { tonos: vector.tonos, ajustados: vector.ajustados, fueraDePaleta: vector.fueraDePaleta, c2pa: vector.c2pa } } : {}),
             } as Prisma.InputJsonValue,
           }),
         });
-        variantes.push({ recursoId, mime, ...(original ? { original } : {}) });
+        variantes.push({ recursoId, mime, ...(original ? { original } : {}), ...(vector ? { proporciones: vector.proporciones } : {}) });
       }
       if (imagen.fal) {
         // La petición queda en el registro de fal: es lo que suma la conciliación semanal (HU-2003).
@@ -272,7 +298,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       }
       return {
         recursoId: variantes[0]!.recursoId, mime: variantes[0]!.mime, costo, variantes: variantes.map(({ recursoId, mime }) => ({ recursoId, mime })), original: variantes[0]!.original,
-        requestId: imagen.fal?.requestId, proveedor: imagen.proveedor, ...(motivoRespaldo !== undefined ? { respaldo: true } : {}),
+        requestId: imagen.fal?.requestId, proveedor: imagen.proveedor, proporciones: variantes[0]!.proporciones, ...(motivoRespaldo !== undefined ? { respaldo: true } : {}),
       };
     };
 
@@ -294,7 +320,12 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       for (const e of quedan.elegir ?? []) {
         const x = listas.get(e.pedidoId);
         const v = x?.variantes?.find((y) => y.recursoId === e.recursoId);
-        if (x && v) listas.set(e.pedidoId, { ...x, recursoId: v.recursoId, mime: v.mime });
+        if (x && v) {
+          // HU-2006 · El reparto de color de la variante elegida (lo guardó su recurso).
+          const { proporciones: _q, ...resto } = x;
+          const m = (await ctx.bd.recurso.findUnique({ where: { id: v.recursoId }, select: { metadatos: true } }))?.metadatos as { proporciones?: RepartoColor } | null;
+          listas.set(e.pedidoId, { ...resto, recursoId: v.recursoId, mime: v.mime, ...(m?.proporciones ? { proporciones: m.proporciones } : {}) });
+        }
       }
       quedan = { ...(quedan.rehacer?.length ? { rehacer: quedan.rehacer } : {}) };
       await avisar();
@@ -312,11 +343,11 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         const formato = fal ? 'png' : x.mime === 'image/svg+xml' ? 'svg' : 'png';
         const relacionAspecto: RelacionAspecto = fal ? (x.uso === 'icono' ? '1:1' : '16:9') : (x.relacionAspecto ?? (x.uso === 'icono' ? '1:1' : '4:3'));
         const d = await dibujar(x, { prompt, formato, relacionAspecto, alt: x.alt, variantes: r.variantes ?? 1, ...(editarClave ? { editarClave } : {}) });
-        const { variantes: _v, original: _o, requestId: _r, referencias: _f, respaldo: _p, ...resto } = x;
+        const { variantes: _v, original: _o, requestId: _r, referencias: _f, respaldo: _p, proporciones: _q, ...resto } = x;
         listas.set(r.pedidoId, {
           ...resto, recursoId: d.recursoId, mime: d.mime, prompt, sujeto, relacionAspecto, reutilizada: false, rehechos: (x.rehechos ?? 0) + 1, indicaciones,
           costoUsd: Math.round((x.costoUsd + d.costo) * 10_000) / 10_000, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
-          ...(d.original ? { original: d.original, referencias: referencias.map((y) => y.recursoId) } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}),
+          ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: referencias.map((y) => y.recursoId) } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
         });
         quedan = { rehacer: (quedan?.rehacer ?? []).filter((y) => y.pedidoId !== r.pedidoId) };
         await avisar();
@@ -374,7 +405,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       listas.set(p.pedidoId, {
         pedidoId: p.pedidoId, pantallaId: p.pantallaId, uso: p.uso, descripcion: p.descripcion, recursoId: d.recursoId, mime: d.mime, prompt, sujeto, relacionAspecto,
         alt, decorativa, reutilizada: false, costoUsd: d.costo, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
-        ...(d.original ? { original: d.original, referencias: referencias.map((y) => y.recursoId) } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}),
+        ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: referencias.map((y) => y.recursoId) } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
       });
       await avisar();
     });

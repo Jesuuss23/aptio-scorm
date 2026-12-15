@@ -3116,6 +3116,47 @@ Y el bloque no tiene violaciones de axe
 
 Pruebas de lógica: `packages/ai/test/gpt-image.test.ts` y el worker con PostgreSQL (`apps/worker/test/respaldo-imagen.test.ts`). Flujo: `apps/web/e2e/respaldo-imagen.spec.ts`.
 
+### HU-2006 · Estilo vectorial opcional con Recraft (ADR-025)
+
+**CP-232 · Normalización de paleta, reparto de color y dirección propuesta**
+
+```gherkin
+Dado el kit de la prueba del zip (crema, azul, naranja y grafito)
+Cuando se normaliza un SVG de Recraft
+Entonces los colores parecidos pasan al hex exacto, el casi negro queda fuera de paleta, se quita el C2PA y no se deforma
+Y el reparto por rol suma 1, la distancia entre repartos va de 0 a 1 y una inversión de roles se marca para revisar
+Y la dirección propuesta es Nano Banana Pro con referencias activas y Recraft sin ellas
+Y los tonos del SVG son «aplanar» o «derivar»
+```
+
+**CP-233 · Etapa de ilustraciones con Recraft en SVG**
+
+```gherkin
+Dado LOTO con Recraft en la dirección de arte y un proveedor que devuelve colores parecidos, un casi negro y C2PA
+Cuando se genera la muestra
+Entonces cada SVG del curso usa solo los 4 colores del kit, sin C2PA y con xMidYMid slice
+Y el original queda intacto con su manifiesto y el recurso guarda el reparto, los tonos y lo que quedó fuera de paleta
+Y la imagen con el acento en la mitad se marca con «Reparto de color distinto a la muestra…» y las demás no
+Y la etapa observa «Recraft usó un color fuera de la paleta (#19191A)…»
+Cuando se aprueba la muestra y se dibuja el lote
+Entonces el reparto de la muestra queda como referencia y las imágenes del lote que la siguen no se marcan
+Y en modo «derivar» un azul claro queda como tono del azul del kit
+```
+
+**CP-234 · Colores del SVG y «Revisar color»**
+
+```gherkin
+Dado un kit sin referencias de estilo
+Cuando abre la dirección de arte
+Entonces la propuesta es Recraft con «Colores del SVG» en «Solo los colores del kit»
+Cuando elige «con sus sombras y brillos» y guarda
+Entonces se guarda tonos derivar; con Nano Banana Pro la opción no aparece
+Y en la muestra solo el ícono del trofeo muestra «Revisar color» con el motivo
+Y el bloque no tiene violaciones de axe
+```
+
+Pruebas de lógica: `apps/worker/test/vectorial/paleta-svg.test.ts` y `proporciones.test.ts` (las 19 del zip), `packages/schema/test/direccion-vectorial.test.ts`, el worker con PostgreSQL (`apps/worker/test/recraft-vectorial.test.ts`) y la API (`apps/api/test/referencias-estilo.e2e.test.ts`). Flujo: `apps/web/e2e/recraft-vectorial.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

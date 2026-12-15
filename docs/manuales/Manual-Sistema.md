@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.22 · 14 de diciembre de 2026**
+**Versión 1.23 · 14 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -1155,6 +1155,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.23 | 14-12-2026 | Estilo vectorial con Recraft (HU-2006): el worker rasteriza los SVG con sharp (librsvg incluido) para medir su reparto de color; sin cambios de base de datos ni variables. |
 | 1.22 | 14-12-2026 | Respaldo de ilustraciones en OpenAI (HU-2005): el worker necesita `OPENAI_API_KEY` y salida HTTPS a `api.openai.com`. |
 | 1.21 | 14-12-2026 | Nano Banana Pro (HU-2004): columna `KitMarca.referenciasEstilo` (migración `referencias_estilo`), sharp en el worker para el WebP del paquete y salida hacia fal para las imágenes. |
 | 1.20 | 14-12-2026 | Tarifas y control de costo de fal (HU-2003): tabla `TarifaIA` y topes de IA en `Plan` (migración `tarifas_ia`), tareas diarias y semanales en la cola `fal`, avisos al superadmin. |
