@@ -53,6 +53,17 @@ export interface ContextoVideo {
 
 const ESPERA_ACIERTO_MS = 900;
 
+/**
+ * HU-2015 · El `<video>` con su póster y sus subtítulos del idioma (pista `captions` activa). Nunca se reproduce solo:
+ * los navegadores lo silencian, así que el alumno pulsa reproducir.
+ */
+export function elementoVideo(b: BloqueVideo, url: string, ctx: Pick<ContextoVideo, 'urlRecurso' | 'idioma' | 'tx'>): HTMLVideoElement {
+  const poster = b.poster ? ctx.urlRecurso(b.poster) : undefined;
+  const vtt = b.subtitulos?.[ctx.idioma] ? ctx.urlRecurso(b.subtitulos[ctx.idioma]!) : undefined;
+  return h('video', { src: url, poster, controls: true, preload: 'metadata', playsinline: true },
+    vtt ? h('track', { kind: 'captions', srclang: ctx.idioma, label: ctx.tx.subtitulos, src: vtt, default: true }) : null);
+}
+
 /** El bloque de video con sus preguntas encima. */
 export function videoInteractivo(b: BloqueVideo, ctx: ContextoVideo): HTMLElement {
   const url = ctx.urlRecurso(b.recursoId);
@@ -65,7 +76,7 @@ export function videoInteractivo(b: BloqueVideo, ctx: ContextoVideo): HTMLElemen
   }
   const marcadores = b.marcadores ?? [];
   const resueltas = new Set<string>();
-  const video = h('video', { src: url, controls: true, preload: 'metadata', playsinline: true });
+  const video = elementoVideo(b, url, ctx);
   const capa = h('div', { class: 'ap-video-capa' });
   // Aviso de «no puedes adelantar»: región viva que el lector de pantalla anuncia al bloquear (HU-0902).
   const aviso = h('p', { class: 'ap-video-bloqueo', role: 'alert' });

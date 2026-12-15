@@ -166,6 +166,18 @@ export interface PersonajeClienteKit extends Omit<PersonajeKit, 'referencias' | 
   avisos?: string[];
 }
 /** HU-2013 · La ficha del personaje del cliente: 4 imágenes generadas que se aprueban antes de usarlo. */
+/** HU-2015 (ADR-025) · Clip hablado del personaje del cliente (Kling AI Avatar). */
+export interface ClipAvatar {
+  id: string; pantallaId: string; idioma: string; estado: 'GENERANDO' | 'LISTO' | 'ERROR'; modelo: string; respaldo: boolean;
+  motivoRespaldo: string | null; duracionS: number; costoEstimadoUsd: number; costoUsd: number; motivo: string | null;
+  url: string | null; posterUrl: string | null; bytes: number | null; creadoEn: string;
+}
+export interface ClipsAvatar {
+  disponible: boolean; motivo: string | null; modelo: string; costoSegUsd: number;
+  pantallas: { pantallaId: string; titulo: string; duracionS: number; costoEstimadoUsd: number }[];
+  clips: ClipAvatar[];
+}
+
 export interface FichaPersonaje {
   id: string;
   estado: 'GENERANDO' | 'PROPUESTA' | 'APROBADA' | 'ERROR' | 'REEMPLAZADA';
@@ -1492,6 +1504,10 @@ export const api = {
   fichaPersonaje: (clienteId: string) => pedir<{ ficha: FichaPersonaje | null }>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`),
   generarFichaPersonaje: (clienteId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`, { method: 'POST' }),
   aprobarFichaPersonaje: (clienteId: string, fichaId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha/${fichaId}/aprobar`, { method: 'POST' }),
+  /** HU-2015 (ADR-025) · Clips hablados del personaje por pantalla. */
+  clipsAvatar: (cursoId: string) => pedir<ClipsAvatar>(`/cursos/${cursoId}/clips-avatar`),
+  pedirClipAvatar: (cursoId: string, datos: { pantallaId: string; confirmarCosto?: boolean }) =>
+    pedir<ClipAvatar>(`/cursos/${cursoId}/clips-avatar`, json(datos)),
   guardarDireccionArte: (clienteId: string, direccion: DireccionArte | null, version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/direccion-arte`, json({ direccion, version }, 'PUT')),
   // HU-0206 · Kit propuesto desde un curso anterior (ZIP) o un manual de marca (PDF).

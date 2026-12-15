@@ -286,6 +286,8 @@ export interface OpcionesSimulacion {
   navegacionCurso?: () => Record<string, unknown>;
   /** HU-0704 · El proyecto tiene la grabación del gerente transcrita («Grabacion_gerente.wav», 3 s) en Material del cliente. */
   conAudioCliente?: boolean;
+  /** HU-2015 · Clips hablados del personaje: sin la opción, la tarjeta no aparece; «sin-ficha» la muestra sin poder pedir. */
+  clipsAvatar?: 'sin-ficha' | 'con-ficha';
 }
 
 /** HU-0704 · El audio del cliente de la simulación y su transcripción. */
@@ -564,7 +566,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, clipsAvatar, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -777,6 +779,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   let ajena = generacion === 'ajena';
   const kits = new Map<string, Record<string, unknown>>([[CLIENTE_ID, structuredClone(KIT_MINERA)]]);
   const fichasPersonaje = new Map<string, Record<string, unknown>>();
+  const clipsSim: Record<string, unknown>[] = [];
   const subidas = new Map<string, { nombre: string; mime: string; proyectoId?: string }>();
   // HU-0206 · La propuesta de kit por cliente: «procesando» en la primera consulta y luego lista (o el error del material).
   const propuestasKit = new Map<string, { trabajoId: string; recursoId: string; nombreArchivo: string; consultas: number }>();
@@ -2340,6 +2343,45 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const { resuelto } = req.postDataJSON() as { resuelto: boolean };
       Object.assign(c, resuelto ? { resuelto, resueltoPor: usuario.nombre, resueltoEn: new Date().toISOString() } : { resuelto, resueltoPor: null, resueltoEn: null });
       return responder(200, c);
+    }
+    // HU-2015 · Clips hablados: el clip pedido queda «Haciéndose» y la siguiente consulta lo trae listo (Pro, 720p).
+    if (ruta === `/cursos/${CURSO_ID}/clips-avatar` && clipsAvatar) {
+      const pantallas = [{ pantallaId: 'p01', titulo: 'Bienvenida', duracionS: 18.4 }, { pantallaId: 'p30', titulo: 'Cierre', duracionS: 34 }]
+        .map((p) => ({ ...p, costoEstimadoUsd: Math.round(p.duracionS * 0.115 * 100) / 100 }));
+      const base = { modelo: 'pro', costoSegUsd: 0.115 };
+      if (clipsAvatar === 'sin-ficha') {
+        if (req.method() === 'POST') return responder(409, { codigo: 'SIN_FICHA_APROBADA', mensaje: 'Aprueba la ficha del personaje en el kit antes de hacer clips' });
+        return responder(200, { ...base, disponible: false, motivo: 'El kit del cliente no tiene la ficha del personaje aprobada', pantallas: [], clips: [] });
+      }
+      if (req.method() === 'GET') {
+        const origen = new URL(req.url()).origin;
+        const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#7A4E9C"/></svg>')}`;
+        for (const c of clipsSim) {
+          if (c.estado !== 'GENERANDO') continue;
+          c.consultas = (c.consultas as number) + 1;
+          if ((c.consultas as number) >= 2) {
+            Object.assign(c, { estado: 'LISTO', costoUsd: c.costoEstimadoUsd, url: `${origen}/s3-simulado/video-60s.webm`, posterUrl: svg, bytes: 1_520_000 });
+          }
+        }
+        return responder(200, { ...base, disponible: true, motivo: null, pantallas, clips: clipsSim.map(({ consultas: _c, ...c }) => c) });
+      }
+      if (req.method() === 'POST') {
+        if (rol === 'REVISOR_CLIENTE' || rol === 'DISENADOR_GRAFICO') return responder(403, { mensaje: 'Tu rol no puede pedir clips' });
+        const { pantallaId, confirmarCosto } = req.postDataJSON() as { pantallaId: string; confirmarCosto?: boolean };
+        const p = pantallas.find((x) => x.pantallaId === pantallaId);
+        if (!p) return responder(422, { codigo: 'SIN_NARRACION', mensaje: `La pantalla ${pantallaId} no tiene su narración lista` });
+        if (clipsSim.some((c) => c.pantallaId === pantallaId && c.estado === 'GENERANDO')) return responder(409, { codigo: 'CLIP_EN_CURSO', mensaje: `Ya se está haciendo el clip de ${pantallaId}` });
+        if (p.duracionS > 30 && !confirmarCosto) {
+          return responder(409, { codigo: 'CONFIRMAR_COSTO', mensaje: `El clip dura ${p.duracionS.toFixed(1)} s (más de 30 s) y costaría unos US$ ${p.costoEstimadoUsd.toFixed(2)}: confírmalo para seguir` });
+        }
+        const nuevo = {
+          id: `00000000-0000-4000-8000-0000000c1${String(clipsSim.length).padStart(3, '0')}`, pantallaId, idioma: 'es', estado: 'GENERANDO', modelo: 'pro', respaldo: false, motivoRespaldo: null,
+          duracionS: p.duracionS, costoEstimadoUsd: p.costoEstimadoUsd, costoUsd: 0, motivo: null, url: null, posterUrl: null, bytes: null, creadoEn: new Date().toISOString(), consultas: 0,
+        };
+        clipsSim.unshift(nuevo);
+        const { consultas: _c, ...cuerpo } = nuevo;
+        return responder(202, cuerpo);
+      }
     }
     // HU-0704 · Audio del cliente: la limpieza termina a la 2.ª consulta y la grabación, en la 2.ª consulta de narraciones.
     if (ruta === `/cursos/${CURSO_ID}/audios-cliente`) {

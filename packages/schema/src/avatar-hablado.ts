@@ -1,0 +1,53 @@
+// HU-2015 (ADR-025) · Clips hablados del personaje del cliente con Kling AI Avatar v2 en fal: la imagen en plano medio
+// de su ficha aprobada y la narración de la pantalla. Pro o Standard según el nivel de calidad; si Pro falla, Standard.
+// La duración la marca el audio; un clip de más de 30 s pide confirmar su costo. En el posproceso se descarta el audio
+// de Kling (llega 3 dB más bajo) y se usa la narración original normalizada, a 720p con `+faststart`
+// (docs/ia-multimedia/06-avatar-del-cliente.md §6).
+import type { NivelCalidad } from './nivel-calidad.js';
+
+export const MODELOS_KLING = ['pro', 'standard'] as const;
+export type ModeloKling = (typeof MODELOS_KLING)[number];
+export const ENDPOINT_KLING: Record<ModeloKling, string> = {
+  pro: 'fal-ai/kling-video/ai-avatar/v2/pro',
+  standard: 'fal-ai/kling-video/ai-avatar/v2/standard',
+};
+export const NOMBRE_KLING: Record<ModeloKling, string> = { pro: 'Kling Avatar v2 Pro', standard: 'Kling Avatar v2 Standard' };
+/** Se cobra por segundo de salida (tarifas de diciembre de 2026). */
+export const COSTO_SEG_KLING: Record<ModeloKling, number> = { pro: 0.115, standard: 0.0562 };
+/** Más de esto pide confirmar el costo; lo recomendado es de 10 a 30 s. */
+export const MAX_SEG_SIN_CONFIRMAR = 30;
+/** El clip del SCORM debe pesar menos de esto por segundo (criterio de aceptación de HU-2015). */
+export const MAX_KB_POR_SEG = 100;
+export const ESTADOS_CLIP = ['GENERANDO', 'LISTO', 'ERROR'] as const;
+export type EstadoClip = (typeof ESTADOS_CLIP)[number];
+
+/** Estándar usa Standard; alto y máximo, Pro (ADR-026: la calidad la elige el cliente). */
+export const modeloKlingDe = (nivel: NivelCalidad): ModeloKling => (nivel === 'estandar' ? 'standard' : 'pro');
+
+export const costoClipUsd = (segundos: number, modelo: ModeloKling): number => Math.round(Math.max(0, segundos) * COSTO_SEG_KLING[modelo] * 100) / 100;
+
+/** El id del bloque de video del clip en su pantalla (uno por pantalla: rehacerlo lo reemplaza). */
+export const bloqueClipId = (pantallaId: string): string => `${pantallaId}-avatar`;
+
+/** El prompt de Kling (§4): habla con naturalidad, sin salir del estilo, con el fondo quieto. */
+export function promptKling(): string {
+  return 'The character talks naturally and warmly to the viewer, clear lip movements matching the speech, small friendly hand gestures. Keep the same flat illustrated style, the background stays still.';
+}
+
+/** La entrada de fal: la imagen en plano medio, la narración (marca la duración) y el prompt. */
+export function entradaKling(modelo: ModeloKling, urls: { imagen: string; audio: string }) {
+  return { endpoint: ENDPOINT_KLING[modelo], entrada: { image_url: urls.imagen, audio_url: urls.audio, prompt: promptKling() } };
+}
+
+/**
+ * El posproceso para el SCORM (§6, probado con ffmpeg 6.1): el video de Kling a 1280 × 720 (corrige el 1072 de Pro),
+ * con la narración original normalizada a -16 LUFS en lugar del audio de Kling, `apad` + `-shortest` para conservar la
+ * duración del video y `+faststart` para que empiece a verse antes de descargarse entero.
+ */
+export function argsPosprocesoClip(video: string, narracion: string, salida: string): string[] {
+  return [
+    '-y', '-i', video, '-i', narracion, '-map', '0:v', '-map', '1:a',
+    '-vf', 'scale=1280:720:flags=lanczos,setsar=1', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '450k', '-bufsize', '900k', '-pix_fmt', 'yuv420p',
+    '-af', 'loudnorm=I=-16:TP=-1:LRA=11,apad', '-shortest', '-ar', '48000', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', salida,
+  ];
+}

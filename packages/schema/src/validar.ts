@@ -87,6 +87,7 @@ export function erroresCurso(documento: unknown): string[] {
       if (claveRecurso.has(k) && typeof v === 'string') {
         if (!idsRecursos.has(v)) errores.push(`recurso inexistente "${v}" en ${ruta}/${k}`);
       }
+      if (k === 'poster' && nodo.tipo === 'video' && typeof v === 'string' && !idsRecursos.has(v)) errores.push(`póster inexistente "${v}" en ${ruta}`);
       if (k === 'subtitulos' && esObjeto(v) && padre === 'video') {
         for (const [idioma, id] of Object.entries(v)) {
           if (!idsRecursos.has(id as string)) errores.push(`subtítulo inexistente "${String(id)}" (${idioma}) en ${ruta}`);

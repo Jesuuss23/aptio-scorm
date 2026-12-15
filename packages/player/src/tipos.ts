@@ -25,7 +25,11 @@ export interface MarcadorVideo {
   titulo?: TextoI18n;
   contenido?: TextoI18n;
 }
-export type BloqueVideo = { id: string; tipo: 'video'; recursoId: string; marcadores?: MarcadorVideo[]; reglas?: { impedirAdelantar: boolean; porcentajeMinimo: number } };
+export type BloqueVideo = {
+  id: string; tipo: 'video'; recursoId: string; marcadores?: MarcadorVideo[]; reglas?: { impedirAdelantar: boolean; porcentajeMinimo: number };
+  /** HU-2015 · Póster (WebP), subtítulos por idioma y si trae la narración de la pantalla (clip hablado). */
+  poster?: string; subtitulos?: Partial<Record<Idioma, string>>; narracionIncluida?: boolean;
+};
 export type Bloque = BloqueTexto | BloqueImagen | BloquePersonaje | BloqueInteraccion | BloqueVideo;
 
 export type TipoInteraccion = 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08' | 'INT-09';

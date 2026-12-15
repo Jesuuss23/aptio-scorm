@@ -86,6 +86,7 @@
     "./comprobantes": "./src/comprobantes.ts",
     "./nivel-calidad": "./src/nivel-calidad.ts",
     "./personaje-kit": "./src/personaje-kit.ts",
-    "./ficha-personaje": "./src/ficha-personaje.ts"
+    "./ficha-personaje": "./src/ficha-personaje.ts",
+    "./avatar-hablado": "./src/avatar-hablado.ts"
   }
 }

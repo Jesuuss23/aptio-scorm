@@ -1735,6 +1735,14 @@
               "recursoId": {
                 "$ref": "#/$defs/id"
               },
+              "poster": {
+                "$ref": "#/$defs/id",
+                "description": "HU-2015 · Imagen que se ve antes de reproducir (WebP)."
+              },
+              "narracionIncluida": {
+                "type": "boolean",
+                "description": "HU-2015 · El video trae la narración de la pantalla (clip hablado del personaje): la pantalla no la reproduce aparte."
+              },
               "subtitulos": {
                 "type": "object",
                 "additionalProperties": false,

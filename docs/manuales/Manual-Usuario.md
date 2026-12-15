@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.41 · 15 de diciembre de 2026**
+**Versión 1.42 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -669,6 +669,13 @@ Si el cliente mandó una grabación (por ejemplo, la voz del gerente), súbela a
 Si prefieres que la diga la voz del kit, pulsa **✦ Re-locutar con voz IA**: lo que dice la grabación pasa al texto de la narración y la voz de la IA lo dice de nuevo. **↶ Deshacer** vuelve al texto anterior.
 
 Una grabación no se regenera con la voz de la IA, aunque regeneres las narraciones o corrijas su texto. Para cambiarla, usa otra grabación o re-locútala. El revisor del cliente escucha las narraciones pero no ve esta tarjeta.
+
+**Clips hablados del personaje.** Si el kit tiene el personaje del cliente con su ficha aprobada, la tarjeta **Clips hablados del personaje** hace que esa persona diga la narración de una pantalla en video, por ejemplo en la bienvenida o el cierre:
+1. Elige la **Pantalla del clip**. Solo aparecen las que tienen su narración lista. Debajo ves la duración, el modelo y lo que costará: depende del nivel de calidad del cliente y se cobra por segundo, así que conviene que dure de 10 a 30 s.
+2. Si el clip pasa de 30 s, marca **Confirmo el costo** para poder pedirlo.
+3. Pulsa **✦ Hacer el clip hablado**. Tarda unos minutos y puedes seguir trabajando: el clip aparece como **Haciéndose** y luego como **Listo**, con el video para verlo.
+
+El clip queda en su pantalla con una imagen fija de portada y los subtítulos de la narración. No se reproduce solo: el alumno pulsa reproducir. Esa pantalla ya no ofrece escuchar la narración aparte, porque el clip la trae. Si el modelo principal falla, el clip sale con el de respaldo y la tarjeta lo dice. Sin la ficha aprobada, la tarjeta explica qué falta.
 
 ## 15. Revisar y ajustar
 
@@ -2110,6 +2117,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.42 | 15-12-2026 | Clips hablados del personaje en Personaje y voz (14.2, HU-2015). |
 | 1.41 | 15-12-2026 | El personaje del cliente en las ilustraciones (12.3, HU-2014). |
 | 1.40 | 15-12-2026 | Ficha del personaje del cliente: generarla, revisarla y aprobarla (12.3, HU-2013). |
 | 1.39 | 15-12-2026 | Personaje del cliente en el kit: imágenes por vista, escenario, voz, rasgos y derechos (12.3, HU-2012). |

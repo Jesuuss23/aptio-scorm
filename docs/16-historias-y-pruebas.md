@@ -3462,6 +3462,63 @@ Y sin la ficha aprobada ninguna lleva al personaje; con Recraft avisa que va sin
 
 Pruebas: `packages/schema/test/ilustraciones-personaje.test.ts` y `apps/worker/test/personaje-ilustraciones.test.ts` (PostgreSQL).
 
+### HU-2015 · Avatar hablado (ADR-025)
+
+**CP-260 · Modelo, costo y posproceso del clip**
+
+```gherkin
+Dado el nivel de calidad del cliente
+Cuando se arma el pedido a Kling AI Avatar v2
+Entonces el nivel estándar usa Standard y los niveles alto y máximo usan Pro
+Y el costo estimado es la duración por la tarifa por segundo del modelo
+Y el posproceso pide 720p, la narración original a -16 LUFS, tope de bitrate y +faststart
+```
+
+**CP-261 · El clip en el reproductor**
+
+```gherkin
+Dado una pantalla con un clip hablado que trae su narración
+Cuando el alumno la abre
+Entonces el video muestra su póster y la pista de subtítulos del idioma activa, y no se reproduce solo
+Y la pantalla no ofrece «Escuchar» aparte; sin la narración incluida, sí
+```
+
+**CP-262 · El worker hace el clip**
+
+```gherkin
+Dado el kit con la ficha del personaje aprobada y la narración de una pantalla
+Cuando Kling Pro entrega el video
+Entonces el clip queda en 720p con la narración original, pesa menos de 100 KB por segundo y tiene el índice al principio
+Y entra a la pantalla como bloque video con póster y subtítulos, y su costo es el de los segundos reales
+Y si Pro falla, se pide una vez a Standard y el clip queda marcado como respaldo
+```
+
+**CP-263 · La API de clips**
+
+```gherkin
+Dado un curso con narraciones listas
+Cuando se pide un clip
+Entonces sin la ficha aprobada responde 409 SIN_FICHA_APROBADA
+Y una pantalla sin narración responde 422 SIN_NARRACION
+Y un clip de más de 30 s sin confirmar responde 409 CONFIRMAR_COSTO
+Y un segundo pedido de la misma pantalla mientras se hace responde 409 CLIP_EN_CURSO
+Y el revisor del cliente no puede pedirlo (403)
+```
+
+**CP-264 · La tarjeta «Clips hablados del personaje»**
+
+```gherkin
+Dado el diseñador en «Personaje y voz»
+Cuando elige una pantalla
+Entonces ve la duración, el modelo y el costo antes de pedir
+Y un clip de más de 30 s solo se pide tras marcar «Confirmo el costo»
+Y el clip pedido pasa de «Haciéndose» a «Listo» con su video y su póster
+Y sin la ficha aprobada la tarjeta lo explica y no deja pedir
+Y no hay violaciones de axe WCAG 2.2 A/AA
+```
+
+Pruebas: `packages/schema/test/avatar-hablado.test.ts`, `packages/player/test/clip-avatar.test.ts`, `apps/worker/test/avatar-hablado.test.ts` (PostgreSQL y ffmpeg), `apps/api/test/clip-avatar.e2e.test.ts` y `apps/web/e2e/clips-avatar.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

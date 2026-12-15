@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type AudioCliente, type Curso, EDITAN_PANTALLAS, ErrorApi, type Narracion, type Proyecto, type Rol } from '../api';
 import { navegar } from '../ruta';
 import { AnaHablando } from './VozVista';
+import { ClipsAvatar } from './ClipsAvatar';
 
 type Pista = { estado: string; voz?: { proveedor: string }; bocas?: MarcasBoca };
 type PantallaDoc = { id: string; titulo: { es?: string }; narracion?: { texto: { es?: string }; porIdioma: { es?: Pista } } };
@@ -32,6 +33,9 @@ function estadoNarracion(n: Pick<Narracion, 'estado'> | undefined): { texto: str
 }
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** HU-2015 · Quienes piden clips hablados del personaje (los mismos roles que la API). */
+const HACEN_CLIPS: Rol[] = ['ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'PRODUCTOR'];
 
 export function PersonajeVozVista({ proyectoId, pantallaId, rol, alCargar }: { proyectoId: string; pantallaId: string | null; rol: Rol; alCargar: (nombre: string) => void }) {
   const [proyecto, setProyecto] = useState<Proyecto | null>(null);
@@ -262,6 +266,7 @@ export function PersonajeVozVista({ proyectoId, pantallaId, rol, alCargar }: { p
               {error ? <div className="nota error" role="alert">{error}</div> : null}
             </section>
           ) : null}
+          {HACEN_CLIPS.includes(rol) ? <ClipsAvatar cursoId={curso.id} puedeGenerar /> : null}
         </div>
         <div className={svg ? 'voz-con-ana voz-columna' : 'voz-columna'}>
           {svg ? (
