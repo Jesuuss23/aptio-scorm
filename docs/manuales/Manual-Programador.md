@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.52 · 15 de diciembre de 2026**
+**Versión 1.53 · 15 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -719,6 +719,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.53 | 15-12-2026 | SUP-436: `POST /cursos/{id}/traducciones/revisar-todo` (`TraduccionesService.revisarTodo`, auditoría TRADUCCIONES_REVISADAS). SUP-437: IdiomasVista recarga el curso al terminar la traducción y al editar el inglés. |
 | 1.52 | 15-12-2026 | SUP-433: `MODELOS_RETIRADOS` y `modeloVigente` (gemini-4-argon → gemini-4-carbon). SUP-434: `DELETE /proyectos/{id}/materiales/{materialId}`, el worker deja de lado un material quitado, `api.subir` con avance (XHR) y `vistas/progreso.ts`. SUP-435: `ACCIONES_QUE_ENCOLAN` en generaciones, para que cada reencolado tenga un id de trabajo nuevo. |
 | 1.51 | 15-12-2026 | Nano Banana Pro por fal.ai por defecto en las ilustraciones, también sin referencias (SUP-431). |
 | 1.50 | 15-12-2026 | HU-2018: importar un curso anterior de Storyline como material (`extraer/storyline.ts`, `STORYLINE`). |

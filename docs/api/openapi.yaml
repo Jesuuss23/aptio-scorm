@@ -7123,6 +7123,48 @@ paths:
           $ref: '#/components/responses/SinPermiso'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+  /cursos/{cursoId}/traducciones/revisar-todo:
+    post:
+      tags:
+      - Idiomas
+      summary: Marcar todo lo traducido por la IA como revisado
+      operationId: post_cursos_cursoId_traducciones_revisar_todo
+      description: >-
+        SUP-436. Roles del equipo (el revisor del cliente recibe 403). Pasa a REVISADA de una vez todos los textos
+        TRADUCIDA_IA que tienen inglés en el curso, cuando el equipo decide no revisarlos uno por uno (la web pide
+        confirmación antes). Los DESBORDE quedan para decidir aparte y los PENDIENTE no cambian. Queda auditado
+        (TRADUCCIONES_REVISADAS) con cuántos se marcaron.
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revisadas, desbordes, pendientes]
+                properties:
+                  revisadas:
+                    type: integer
+                    description: Textos traducidos por la IA que pasaron a REVISADA
+                  desbordes:
+                    type: integer
+                    description: Textos en DESBORDE que quedan para decidir uno por uno
+                  pendientes:
+                    type: integer
+                    description: Textos sin inglés todavía
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
   /cursos/{cursoId}/traducciones/traducir:
     post:
       tags:

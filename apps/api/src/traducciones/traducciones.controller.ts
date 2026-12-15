@@ -4,7 +4,7 @@ import { EQUIPO } from '../comun/organizacion.js';
 import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
 import { Trabajo202Dto } from '../cursos/propuesta.dto.js';
-import { FiltroTraduccionesDto, TraduccionCambioDto, TraduccionDto } from './traduccion.dto.js';
+import { FiltroTraduccionesDto, RevisionMasivaDto, TraduccionCambioDto, TraduccionDto } from './traduccion.dto.js';
 import { TraduccionesService } from './traducciones.service.js';
 
 /** HU-0802 · Idiomas (PNT-11). El equipo traduce y revisa; el revisor del cliente solo consulta. */
@@ -27,6 +27,13 @@ export class TraduccionesController {
   @ApiAcceptedResponse({ type: Trabajo202Dto, description: 'Encola IA-10 con el glosario del cliente; no toca lo REVISADA' })
   traducir(@UsuarioActual() u: UsuarioSesion, @Param('cursoId', ParseUUIDPipe) id: string): Promise<Trabajo202Dto> {
     return this.traducciones.traducir(u, id);
+  }
+
+  @Post('cursos/:cursoId/traducciones/revisar-todo')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: RevisionMasivaDto, description: 'SUP-436 · Lo traducido por la IA pasa a REVISADA; los Desbordes y lo Pendiente no cambian' })
+  revisarTodo(@UsuarioActual() u: UsuarioSesion, @Param('cursoId', ParseUUIDPipe) id: string): Promise<RevisionMasivaDto> {
+    return this.traducciones.revisarTodo(u, id);
   }
 
   @Patch('traducciones/:traduccionId')

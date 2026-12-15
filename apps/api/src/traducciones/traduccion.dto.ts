@@ -18,6 +18,13 @@ export class TraduccionDto {
   @ApiPropertyOptional({ nullable: true, type: String, description: 'HU-0803 · Versión corta propuesta por la IA para un texto en Desborde' }) propuesta: string | null;
 }
 
+/** SUP-436 · Lo que dejó «Marcar todo como revisado». */
+export class RevisionMasivaDto {
+  @ApiProperty({ description: 'Textos traducidos por la IA que pasaron a Revisado' }) revisadas: number;
+  @ApiProperty({ description: 'Textos en Desborde que quedan para decidir uno por uno (no caben en su espacio)' }) desbordes: number;
+  @ApiProperty({ description: 'Textos sin inglés todavía (Pendientes)' }) pendientes: number;
+}
+
 export class FiltroTraduccionesDto {
   @ApiPropertyOptional({ enum: ESTADOS_TRADUCCION }) @IsOptional() @IsIn(ESTADOS_TRADUCCION) estado?: string;
 }

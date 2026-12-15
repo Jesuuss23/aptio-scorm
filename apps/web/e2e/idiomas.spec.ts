@@ -5,6 +5,7 @@
 // versión corta propuesta, contador en vivo y «Usar versión corta» la deja Revisada.
 import { desborda, NOMBRE_ESTADO, textosDe } from '@aptio/schema/traduccion';
 import { expect, type Page, test } from '@playwright/test';
+import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
 import { cursoLoto, simularApi } from './api-simulada';
 
 const PROYECTO = '00000000-0000-4000-8000-000000000701';
@@ -28,9 +29,18 @@ async function simularIdiomas(page: Page, preparar: (filas: Fila[]) => void = ()
   preparar(filas);
   const cambios: Record<string, unknown>[] = [];
   let traducciones = 0;
+  let revisarTodo = 0;
+  let terminada = false;
   let consultas = 0;
   await page.route('**/api/v1/clientes/*/glosario', (r) => r.fulfill({ json: GLOSARIO }));
   await page.route(`**/api/v1/cursos/${CURSO}/traducciones**`, (r) => {
+    if (r.request().method() === 'POST' && r.request().url().endsWith('/revisar-todo')) {
+      // SUP-436 · Lo traducido por la IA (con inglés) pasa a Revisado; Desbordes y Pendientes no cambian.
+      const marcadas = filas.filter((f) => f.estado === 'TRADUCIDA_IA' && f.en);
+      for (const f of marcadas) f.estado = 'REVISADA';
+      revisarTodo++;
+      return r.fulfill({ json: { revisadas: marcadas.length, desbordes: filas.filter((f) => f.estado === 'DESBORDE').length, pendientes: filas.filter((f) => f.estado === 'PENDIENTE').length } });
+    }
     if (r.request().method() === 'POST') {
       traducciones++;
       consultas = 0;
@@ -49,6 +59,7 @@ async function simularIdiomas(page: Page, preparar: (filas: Fila[]) => void = ()
     for (const f of pendientes) Object.assign(f, { en: f.ruta === TITULO ? 'Lockout/tagout' : `[EN] ${f.es}`, estado: 'TRADUCIDA_IA' });
     // Como el worker: lo que no cabe queda en Desborde con la versión corta.
     for (const f of pendientes) if (desborda(f.en, f.limite)) Object.assign(f, { estado: 'DESBORDE', propuesta: '[EN] Cilindros y' });
+    terminada = true;
     return r.fulfill({ json: { id: TRABAJO, estado: 'COMPLETADO', error: null } });
   });
   await page.route('**/api/v1/traducciones/*', (r) => {
@@ -60,7 +71,7 @@ async function simularIdiomas(page: Page, preparar: (filas: Fila[]) => void = ()
     Object.assign(f, { estado: largo ? 'DESBORDE' : 'REVISADA', propuesta: largo ? f.propuesta : null });
     return r.fulfill({ json: aJson(f) });
   });
-  return { filas, cambios, traducidas: () => traducciones };
+  return { filas, cambios, traducidas: () => traducciones, revisadasTodas: () => revisarTodo, terminada: () => terminada };
 }
 
 const fila = (page: Page, ruta: string) => page.locator(`tr[data-ruta="${ruta}"]`);
@@ -133,6 +144,52 @@ test('editar el inglés lo deja Revisado; «Marcar revisado» confirma el de la 
   await expect(page.locator('tr[data-estado]')).toHaveCount(289);
   await page.getByRole('button', { name: 'Todas' }).click();
   await expect(page.locator('tr[data-estado]')).toHaveCount(291);
+});
+
+test('CP-282 · «Marcar todo como revisado» pide confirmación, deja revisado lo de la IA y el desborde queda aparte', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true });
+  const { revisadasTodas } = await simularIdiomas(page, (filas) => {
+    for (const f of filas.slice(0, 6)) Object.assign(f, { en: `[EN] ${f.es}`, estado: 'TRADUCIDA_IA' });
+    Object.assign(filas.find((f) => f.ruta === TARJETA)!, { en: 'Cylinders and pressure hoses', estado: 'DESBORDE', propuesta: 'Cylinders and hoses' });
+  });
+  await page.goto(`/proyectos/${PROYECTO}/idiomas`);
+  await expect(page.getByText('291 textos · 284 pendientes · 6 traducidos por IA · 1 desbordes · 0 revisados')).toBeVisible();
+  await page.getByRole('button', { name: 'Marcar todo como revisado' }).click();
+  const confirmar = page.getByRole('alertdialog', { name: 'Confirmar marcar todo como revisado' });
+  await expect(confirmar).toContainText('¿Seguro que quieres marcar 6 textos traducidos por la IA como revisados sin leerlos uno por uno?');
+  await expect(confirmar).toContainText('El texto que no cabe en su espacio queda para revisar aparte.');
+  await expect(confirmar).toContainText('Lo que falta traducir (284) no cambia.');
+  // «Cancelar» no marca nada.
+  await confirmar.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(confirmar).toHaveCount(0);
+  expect(revisadasTodas()).toBe(0);
+  await page.getByRole('button', { name: 'Marcar todo como revisado' }).click();
+  await page.getByRole('button', { name: 'Sí, marcar 6 como revisados' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '6 textos quedaron revisados. 1 no cabe en su espacio y queda para revisar; 284 siguen sin traducir.' })).toBeVisible();
+  await expect(page.getByText('291 textos · 284 pendientes · 0 traducidos por IA · 1 desbordes · 6 revisados')).toBeVisible();
+  expect(revisadasTodas()).toBe(1);
+  await expect(fila(page, TARJETA).getByText('Desborde', { exact: true })).toBeVisible();
+  // Ya no queda nada de la IA por marcar.
+  await expect(page.getByRole('button', { name: 'Marcar todo como revisado' })).toHaveCount(0);
+});
+
+test('CP-283 · al terminar la traducción, «Generar voz en inglés» se habilita sin recargar la página', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true });
+  const { terminada } = await simularIdiomas(page);
+  // El curso trae el inglés de las narraciones cuando la traducción terminó (como el worker al guardar).
+  let base: { documento: Record<string, unknown> } | null = null;
+  page.on('response', async (res) => {
+    if (!base && res.url().endsWith(`/api/v1/proyectos/${PROYECTO}/curso`) && res.ok()) base = await res.json() as { documento: Record<string, unknown> };
+  });
+  await page.route(`**/api/v1/proyectos/${PROYECTO}/curso`, (r) =>
+    terminada() && base ? r.fulfill({ json: { ...base, documento: traducirLoto(base.documento) } }) : r.fallback());
+  await page.route((u) => u.pathname === `/api/v1/cursos/${CURSO}/narraciones`, (r) => r.fulfill({ json: [] }));
+  await page.goto(`/proyectos/${PROYECTO}/idiomas`);
+  const voz = page.getByRole('region', { name: 'Voz en inglés' });
+  await expect(voz.getByRole('button', { name: '✦ Generar voz en inglés' })).toBeDisabled();
+  await page.getByRole('button', { name: '✦ Traducir pendientes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Traducción terminada' })).toBeVisible({ timeout: 10_000 });
+  await expect(voz.getByRole('button', { name: '✦ Generar voz en inglés' })).toBeEnabled();
 });
 
 test('el revisor del cliente ve el inglés y los estados, pero no traduce ni edita', async ({ page }) => {

@@ -12,7 +12,7 @@ import type { UsuarioSesion } from '../comun/roles.js';
 import { CursosService } from '../cursos/cursos.service.js';
 import type { Trabajo202Dto } from '../cursos/propuesta.dto.js';
 import { ColasService } from '../trabajos/colas.service.js';
-import type { FiltroTraduccionesDto, TraduccionCambioDto, TraduccionDto } from './traduccion.dto.js';
+import type { FiltroTraduccionesDto, RevisionMasivaDto, TraduccionCambioDto, TraduccionDto } from './traduccion.dto.js';
 
 const IDIOMA = 'en';
 type Fila = { id: string; ruta: string; textoOrigenHash: string; estado: string; propuesta: string | null };
@@ -69,6 +69,30 @@ export class TraduccionesService {
       throw e;
     }
     return { id: t.id, estado: 'EN_COLA', eventos: '/api/v1/eventos' };
+  }
+
+  /**
+   * SUP-436 · «Marcar todo como revisado»: todo lo traducido por la IA pasa a Revisado de una vez, cuando el equipo
+   * decide no revisarlo texto por texto. Lo Pendiente (sin inglés) sigue Pendiente y los Desbordes quedan para decidir
+   * uno por uno, porque no caben en su espacio. Queda auditado con cuántos se marcaron.
+   */
+  async revisarTodo(u: UsuarioSesion, cursoId: string): Promise<RevisionMasivaDto> {
+    const c = await this.cursos.buscar(u, cursoId);
+    const textos = textosDe(c.documento);
+    await this.sincronizar(c.id, textos);
+    // Solo los que ya tienen inglés en el curso (lo mismo que exige «Marcar revisado» de a uno).
+    const conIngles = textos.filter((t) => t.en?.trim()).map((t) => t.ruta);
+    const { count: revisadas } = await this.bd.traduccion.updateMany({
+      where: { cursoId: c.id, idioma: IDIOMA, estado: 'TRADUCIDA_IA', ruta: { in: conIngles } }, data: { estado: 'REVISADA', propuesta: null },
+    });
+    const [desbordes, pendientes] = await Promise.all([
+      this.bd.traduccion.count({ where: { cursoId: c.id, idioma: IDIOMA, estado: 'DESBORDE' } }),
+      this.bd.traduccion.count({ where: { cursoId: c.id, idioma: IDIOMA, estado: 'PENDIENTE' } }),
+    ]);
+    await this.bd.auditoria.create({
+      data: { organizacionId: c.organizacionId, usuarioId: u.id, accion: 'TRADUCCIONES_REVISADAS', entidad: 'Curso', entidadId: c.id, datos: { idioma: IDIOMA, revisadas, desbordes, pendientes } },
+    });
+    return { revisadas, desbordes, pendientes };
   }
 
   /**

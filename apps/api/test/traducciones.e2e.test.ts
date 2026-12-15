@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import type { DatosTrabajo } from '@aptio/colas';
 import { hashearClave, prisma, Rol } from '@aptio/db';
 import { huellaTexto, textosDe } from '@aptio/schema/traduccion';
+import { resolverPuntero } from '@aptio/schema/voz';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configurarApp } from '../src/app.js';
@@ -189,5 +190,30 @@ describe.skipIf(!hayBase && !process.env.CI)('traducciones (HU-0802)', () => {
     // Un inglés de la IA que no cabe pasa a Desborde al listar.
     await prisma.traduccion.update({ where: { id: fila.id }, data: { estado: 'TRADUCIDA_IA' } });
     expect((await lista()).find((t) => t.ruta === TARJETA)?.estado).toBe('DESBORDE');
+  });
+  it('CP-282 · «Marcar todo como revisado» pasa a Revisado lo de la IA; Desbordes y Pendientes no cambian; el revisor no puede', async () => {
+    // Lo que deja el worker: el inglés de dos textos en el curso, Traducidos por IA; otro sin inglés todavía.
+    const doc = structuredClone((await curso()).documento) as Record<string, unknown>;
+    (resolverPuntero(doc, TITULO) as { en?: string }).en = 'Lockout and tagout';
+    (resolverPuntero(doc, SUBTITULO) as { en?: string }).en = 'Before you start';
+    await prisma.curso.update({ where: { id: cursoId }, data: { documento: doc as object } });
+    const filas = await lista();
+    const a = filas.find((t) => t.ruta === TITULO)!;
+    const b = filas.find((t) => t.ruta === SUBTITULO)!;
+    const [c, d, e] = filas.filter((t) => t.ruta !== TITULO && t.ruta !== SUBTITULO && !t.en).slice(0, 3);
+    await prisma.traduccion.updateMany({ where: { id: { in: [a.id, b.id, c!.id] } }, data: { estado: 'TRADUCIDA_IA' } });
+    await prisma.traduccion.update({ where: { id: d!.id }, data: { estado: 'DESBORDE', propuesta: 'Corto' } });
+    await prisma.traduccion.update({ where: { id: e!.id }, data: { estado: 'PENDIENTE' } });
+    expect((await como('revisor').post(`/cursos/${cursoId}/traducciones/revisar-todo`)).status).toBe(403);
+    const desbordes = await prisma.traduccion.count({ where: { cursoId, estado: 'DESBORDE' } });
+    const r = await como('productor').post(`/cursos/${cursoId}/traducciones/revisar-todo`).expect(200);
+    expect(r.body).toMatchObject({ revisadas: 2, desbordes });
+    expect(r.body.pendientes).toBeGreaterThanOrEqual(1);
+    const despues = new Map((await prisma.traduccion.findMany({ where: { id: { in: [a.id, b.id, c!.id, d!.id, e!.id] } } })).map((x) => [x.id, x.estado]));
+    // Sin inglés en el curso no se marca (igual que de a uno).
+    expect([a, b, c, d, e].map((x) => despues.get(x!.id))).toEqual(['REVISADA', 'REVISADA', 'TRADUCIDA_IA', 'DESBORDE', 'PENDIENTE']);
+    expect(await prisma.auditoria.findFirst({ where: { accion: 'TRADUCCIONES_REVISADAS', entidadId: cursoId }, orderBy: { creadoEn: 'desc' } })).toMatchObject({ datos: { idioma: 'en', revisadas: 2, desbordes } });
+    // Sin nada de la IA por revisar, no cambia nada.
+    expect((await como('productor').post(`/cursos/${cursoId}/traducciones/revisar-todo`).expect(200)).body.revisadas).toBe(0);
   });
 });
