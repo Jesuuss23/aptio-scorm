@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.48 · 15 de diciembre de 2026**
+**Versión 1.49 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -995,6 +995,10 @@ En el detalle del proyecto, **Idiomas** muestra cada texto del curso con su ingl
 **Traducir.** **✦ Traducir pendientes** manda a la IA solo los textos Pendientes, por lotes, con el glosario del cliente (lo ves a la derecha). Una barra muestra el avance («Lote 2 de 5 traducido») y la tabla se actualiza al terminar cada lote. Los textos Revisados nunca se mandan ni cambian. Si la IA no respeta el glosario (por ejemplo, traduce «LOTO» cuando está marcado «no traducir»), se le vuelve a pedir; si tras 3 intentos no lo cumple, el trabajo termina con error y ese lote no se guarda.
 
 **Revisar.** Escribe en la celda de inglés y sal de ella (o pulsa Enter): el texto queda **Revisado**. Si el inglés de la IA está bien, pulsa **Marcar revisado**. **Por revisar** oculta lo ya revisado. Cada cambio crea una versión del curso.
+
+**Marcar todo como revisado.** Cuando hay muchos textos y decides no revisarlos uno por uno, pulsa **Marcar todo como revisado**. Aparece un mensaje que pregunta si estás seguro y dice cuántos textos traducidos por la IA se van a marcar, cuántos no caben en su espacio y cuántos faltan traducir. Con **Sí, marcar N como revisados** todos los textos traducidos por la IA quedan Revisados; con **Cancelar** no cambia nada. Los Desbordes quedan para que los decidas aparte y lo que falta traducir sigue Pendiente. Después puedes corregir cualquier texto.
+
+**Voz en inglés.** Cuando termina la traducción o escribes un inglés a mano, el recuadro **Voz en inglés** se actualiza solo: **✦ Generar voz en inglés** se habilita sin recargar la página.
 
 **Desbordes: textos que no caben.** Cada texto en pantalla tiene un espacio según su componente (por ejemplo, un título 45 caracteres y una tarjeta de memoria 24). Bajo cada inglés verás el contador («19 / 24»), que cambia mientras escribes y avisa «no cabe». Si la IA traduce un texto que no cabe, queda en **Desborde** con el detalle («26 de 24 caracteres») y una **versión corta propuesta** por la IA. Puedes:
 
@@ -2148,6 +2152,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
 | 1.46 | 15-12-2026 | Nano Banana Pro por fal.ai como proveedor por defecto de las ilustraciones (12.2 y 17.2). |
+| 1.49 | 15-12-2026 | Idiomas: «Marcar todo como revisado» con confirmación; «Generar voz en inglés» se habilita sin recargar (15.8). |
 | 1.48 | 15-12-2026 | Quitar un material del proyecto; avance de la subida y de la lectura del material; aviso cuando la generación se queda en espera (13.4 y 14.1). |
 | 1.47 | 15-12-2026 | La ficha del personaje del kit se ve con los colores del kit, igual que la vista previa del editor. |
 | 1.45 | 15-12-2026 | Subir un curso anterior de Storyline como material (HU-2018). |

@@ -3716,6 +3716,30 @@ Y un material que lleva más de 2 minutos en cola muestra qué hacer
 
 Pruebas: `apps/web/src/vistas/progreso.test.ts` y `apps/web/e2e/material-quitar.spec.ts`.
 
+**CP-282 · Marcar todo como revisado en Idiomas (SUP-436)**
+
+```gherkin
+Dado un curso con 6 textos traducidos por la IA, 1 en Desborde y el resto Pendientes
+Cuando el productor pulsa «Marcar todo como revisado»
+Entonces un mensaje pregunta si está seguro y dice cuántos se marcan, el desborde que queda aparte y lo que falta traducir
+Y con «Cancelar» no cambia nada
+Y con «Sí, marcar 6 como revisados» los 6 quedan Revisados, el Desborde sigue en Desborde y los Pendientes no cambian
+Y un texto Traducido por IA sin inglés en el curso no se marca
+Y el revisor del cliente no puede hacerlo (403)
+```
+
+Pruebas: `apps/api/test/traducciones.e2e.test.ts` y `apps/web/e2e/idiomas.spec.ts`.
+
+**CP-283 · «Generar voz en inglés» se habilita sin recargar (SUP-437)**
+
+```gherkin
+Dado un curso sin inglés en Idiomas
+Cuando termina «✦ Traducir pendientes»
+Entonces «✦ Generar voz en inglés» se habilita sin recargar la página
+```
+
+Pruebas: `apps/web/e2e/idiomas.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
