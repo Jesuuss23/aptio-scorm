@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.33 · 15 de diciembre de 2026**
+**Versión 1.34 · 15 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -552,7 +552,8 @@ sequenceDiagram
 
 - **Documentos:** texto por página. Una página con menos de 25 caracteres se trata como escaneada y pasa por OCR (Tesseract, español e inglés).
 - **Video y audio:** ffmpeg extrae el audio en tramos de 55 s (FLAC mono, 16 kHz). Cada tramo se transcribe y los tiempos se ajustan al inicio del tramo. Se guardan los fragmentos `{desde, hasta, texto}` y la duración.
-- En ambos casos, el texto que parece una orden para la IA se marca como `posibleInstruccion` (CP-102).
+- **Curso anterior de Storyline (.zip, HU-2018):** se leen `html5/data/js/data.js` y los archivos de datos de cada diapositiva como texto, con los topes del ZIP del kit (5000 entradas, 2 MB por archivo, 20 MB en total, 400 archivos, sin rutas con `..`). El literal de `globalProvideData` se decodifica a mano y se lee con `JSON.parse`: el JavaScript del paquete nunca se ejecuta. Queda una página por diapositiva con sus textos y los nombres de sus medios.
+- En todos los casos, el texto que parece una orden para la IA se marca como `posibleInstruccion` (CP-102).
 
 ### B.2 Generar un SCORM
 
@@ -1156,6 +1157,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.34 | 15-12-2026 | Lectura de un curso de Storyline como material (B.1, HU-2018). |
 | 1.33 | 15-12-2026 | Respuestas de la evaluación en `cmi.interactions` (B.3.1, HU-2017). |
 | 1.32 | 15-12-2026 | Voces diseñadas (HU-2016): tabla `VozDisenada` (migración `20261215180000_voz_disenada`) y tarea `fal-voz-disenada`; sin variables nuevas. |
 | 1.31 | 15-12-2026 | Clips hablados (HU-2015): tabla `ClipAvatar` (migración `20261215160000_clip_avatar`) y tarea `fal-clip-avatar`; sin variables nuevas. |

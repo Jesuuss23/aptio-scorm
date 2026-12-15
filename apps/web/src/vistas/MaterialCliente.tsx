@@ -1,7 +1,8 @@
 // HU-0304, HU-0305 y HU-1402 · Material del cliente: subir PDF, Word o PowerPoint y ver el texto por página (las
 // escaneadas pasan por OCR, CP-033), o video y audio y ver su transcripción con marcas de tiempo (CP-035). Se avisa del
 // texto que parece una instrucción para la IA, que se trata como dato (CP-102). El tipo real del archivo lo verifica la
-// API al confirmar la subida (CP-034).
+// API al confirmar la subida (CP-034). HU-2018: un curso anterior de Storyline (.zip) se lee por diapositiva, con sus
+// medios, sin ejecutar su JavaScript (CP-276).
 import { useEffect, useState } from 'react';
 import { api, ErrorApi, type Material } from '../api';
 import { tiempo } from '../formato';
@@ -10,6 +11,7 @@ const EXTENSIONES: Record<string, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  zip: 'application/zip',
   mp4: 'video/mp4',
   webm: 'video/webm',
   mov: 'video/mp4',
@@ -20,12 +22,16 @@ const EXTENSIONES: Record<string, string> = {
 const ACEPTA = [...Object.keys(EXTENSIONES).map((e) => `.${e}`), ...new Set(Object.values(EXTENSIONES))].join(',');
 const MEDIO = new Set<Material['tipo']>(['VIDEO', 'AUDIO']);
 const NOMBRE_TIPO: Record<Material['tipo'], string> = {
-  PDF: 'PDF', WORD: 'Word', POWERPOINT: 'PowerPoint', VIDEO: 'Video', AUDIO: 'Audio', TEMA: 'Tema',
+  PDF: 'PDF', WORD: 'Word', POWERPOINT: 'PowerPoint', VIDEO: 'Video', AUDIO: 'Audio', TEMA: 'Tema', STORYLINE: 'Storyline',
 };
+/** En las presentaciones y en Storyline cada página es una diapositiva. */
+const POR_DIAPOSITIVA = new Set<Material['tipo']>(['POWERPOINT', 'STORYLINE']);
 const EN_CURSO = new Set<Material['estado']>(['pendiente', 'procesando']);
 
 /** Algunos navegadores no informan el tipo de .docx o .pptx: se toma de la extensión; la API verifica el contenido real. */
 function conTipo(archivo: File): File {
+  // Windows informa el ZIP como application/x-zip-compressed: la API espera application/zip.
+  if (archivo.type === 'application/x-zip-compressed') return new File([archivo], archivo.name, { type: 'application/zip' });
   if (archivo.type) return archivo;
   const tipo = EXTENSIONES[archivo.name.split('.').pop()?.toLowerCase() ?? ''];
   return tipo ? new File([archivo], archivo.name, { type: tipo }) : archivo;
@@ -42,8 +48,9 @@ function resumen(m: Material): string {
     return `Transcripción${m.duracionS !== null ? ` de ${tiempo(m.duracionS)}` : ''} · ${n} ${n === 1 ? 'fragmento' : 'fragmentos'} con marca de tiempo`;
   }
   const ocr = m.paginas.filter((p) => p.escaneada).length;
-  const unidad = m.tipo === 'POWERPOINT' ? 'diapositiva' : 'página';
-  return `${m.paginas.length} ${unidad}${m.paginas.length === 1 ? '' : 's'}${ocr ? ` · ${ocr} con OCR` : ''}`;
+  const unidad = POR_DIAPOSITIVA.has(m.tipo) ? 'diapositiva' : 'página';
+  const medios = new Set(m.paginas.flatMap((p) => p.medios ?? [])).size;
+  return `${m.paginas.length} ${unidad}${m.paginas.length === 1 ? '' : 's'}${ocr ? ` · ${ocr} con OCR` : ''}${medios ? ` · ${medios} ${medios === 1 ? 'medio' : 'medios'}` : ''}`;
 }
 
 export function MaterialCliente({ proyectoId, puedeEditar, alCambiar }: { proyectoId: string; puedeEditar: boolean; alCambiar?: (materiales: Material[]) => void }) {
@@ -107,7 +114,7 @@ export function MaterialCliente({ proyectoId, puedeEditar, alCambiar }: { proyec
   return (
     <section className="tarjeta kit-bloque" aria-label="Material del cliente">
       <h2>Material del cliente</h2>
-      <p className="sec">PDF, Word, PowerPoint, video o audio. Los documentos se leen por página (las escaneadas pasan por OCR) y el video y el audio se transcriben con marcas de tiempo.</p>
+      <p className="sec">PDF, Word, PowerPoint, un curso anterior de Storyline (.zip), video o audio. Los documentos se leen por página (las escaneadas pasan por OCR), el curso de Storyline por diapositiva y el video y el audio se transcriben con marcas de tiempo.</p>
       {errores.length ? <div className="nota error" role="alert"><ul>{errores.map((x) => <li key={x}>{x}</li>)}</ul></div> : null}
       {puedeEditar ? (
         <>
@@ -170,9 +177,9 @@ export function MaterialCliente({ proyectoId, puedeEditar, alCambiar }: { proyec
       ) : visto ? (
         <div className="paginas-material" role="region" aria-label={`Texto de ${visto.nombre ?? 'el material'}`}>
           {visto.paginas.map((p) => (
-            <article key={p.n} className="pagina-material" aria-label={`Página ${p.n}`}>
+            <article key={p.n} className="pagina-material" aria-label={`${POR_DIAPOSITIVA.has(visto.tipo) ? 'Diapositiva' : 'Página'} ${p.n}`}>
               <header className="fila-chips">
-                <b>Página {p.n}</b>
+                <b>{POR_DIAPOSITIVA.has(visto.tipo) ? 'Diapositiva' : 'Página'} {p.n}</b>
                 {p.escaneada ? <span className="chip ia">Escaneada (OCR)</span> : null}
                 {p.posibleInstruccion ? <span className="chip aviso">Posible instrucción</span> : null}
               </header>
@@ -180,6 +187,11 @@ export function MaterialCliente({ proyectoId, puedeEditar, alCambiar }: { proyec
                 <p className="nota aviso">Este texto parece una orden para la IA. Se usa como contenido del cliente y la IA no lo obedece; revisa si debe quedar en el curso.</p>
               ) : null}
               <p className="texto-pagina">{p.texto || 'Página sin texto'}</p>
+              {p.medios?.length ? (
+                <ul className="fila-chips" aria-label={`Medios de la diapositiva ${p.n}`}>
+                  {p.medios.map((x) => <li key={x} className="chip">{x}</li>)}
+                </ul>
+              ) : null}
             </article>
           ))}
         </div>

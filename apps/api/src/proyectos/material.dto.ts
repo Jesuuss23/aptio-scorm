@@ -16,6 +16,7 @@ class PaginaDto {
   @ApiProperty() texto: string;
   @ApiProperty({ description: 'El texto salió del OCR' }) escaneada: boolean;
   @ApiPropertyOptional({ description: 'El texto parece dar órdenes a la IA: se trata como dato y se avisa (HU-1402)' }) posibleInstruccion?: boolean;
+  @ApiPropertyOptional({ type: [String], description: 'Curso de Storyline: video, audio e imágenes que usa la diapositiva (HU-2018)' }) medios?: string[];
 }
 
 class SegmentoDto {
@@ -27,7 +28,7 @@ class SegmentoDto {
 
 export class MaterialDto {
   @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiProperty({ enum: ['PDF', 'WORD', 'POWERPOINT', 'VIDEO', 'AUDIO', 'IMAGEN', 'TEMA'] }) tipo: string;
+  @ApiProperty({ enum: ['PDF', 'WORD', 'POWERPOINT', 'VIDEO', 'AUDIO', 'IMAGEN', 'TEMA', 'STORYLINE'] }) tipo: string;
   @ApiProperty({ format: 'uuid', nullable: true }) recursoId: string | null;
   @ApiProperty({ nullable: true }) nombre: string | null;
   @ApiProperty({ nullable: true }) tema: string | null;

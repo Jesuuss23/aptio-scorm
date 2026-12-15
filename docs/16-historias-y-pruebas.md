@@ -3613,6 +3613,49 @@ Y el curso que no lo menciona queda en orden
 
 Pruebas: `packages/player/test/interacciones.test.ts`, `packages/exporters/test/lista-control.test.ts`, `apps/web/e2e/lista-control.spec.ts` y `apps/api/test/exportaciones.e2e.test.ts` (CP-272).
 
+### HU-2018 · Importar curso anterior de Storyline
+
+**CP-273 · El paquete de Storyline se lee sin ejecutarlo**
+
+```gherkin
+Dado un .zip publicado con Storyline 3 (html5/data/js/data.js y un archivo de datos por diapositiva)
+Cuando el worker lo lee
+Entonces deja una página por diapositiva, en el orden de las escenas, con «Escena · Título», sus textos sin HTML y los medios que usa
+Y el JavaScript del paquete nunca se ejecuta: el código puesto antes de los datos no corre ni aparece como texto
+Y la publicación dentro de una carpeta también se lee
+Y un ZIP que no es de Storyline, un archivo que no es ZIP o uno que pasa los topes se rechazan con su motivo
+```
+
+**CP-274 · La API acepta el curso de Storyline como material**
+
+```gherkin
+Dado un .zip del proyecto subido por el productor
+Cuando lo agrega como material
+Entonces queda de tipo STORYLINE, pendiente, y se encola EXTRAER_TEXTO en la cola media
+Y al terminar devuelve sus páginas con los medios
+```
+
+**CP-275 · El worker deja el material listo o en error**
+
+```gherkin
+Dado un material STORYLINE
+Cuando el worker extrae el texto
+Entonces queda listo con una página por diapositiva y sus medios
+Y un ZIP que no es de Storyline queda en error con «El ZIP no es una publicación de Storyline: falta html5/data/js/data.js»
+```
+
+**CP-276 · El curso de Storyline en Material del cliente**
+
+```gherkin
+Dado el diseñador en el proyecto
+Cuando sube el .zip de un curso de Storyline (también si el navegador lo informa como application/x-zip-compressed)
+Entonces ve «Storyline» y «3 diapositivas · 3 medios»
+Y en «Ver texto» cada diapositiva muestra su texto y la lista de sus medios
+Y un ZIP que no es de Storyline muestra el motivo del error
+```
+
+Pruebas: `apps/worker/test/storyline.test.ts`, `apps/worker/test/material.test.ts` (CP-275), `apps/api/test/materiales.e2e.test.ts` (CP-274) y `apps/web/e2e/storyline.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

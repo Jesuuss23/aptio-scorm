@@ -16,6 +16,8 @@ const TIPO_POR_MIME: Record<string, TipoMaterial> = {
   'application/pdf': 'PDF',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'WORD',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'POWERPOINT',
+  // HU-2018 · Un curso anterior publicado con Storyline (SCORM o HTML5): el worker lee sus datos sin ejecutarlos.
+  'application/zip': 'STORYLINE',
 };
 
 const rechazo = (codigo: string, mensaje: string) => new UnprocessableEntityException({ codigo, mensaje });
@@ -70,7 +72,7 @@ export class MaterialesService {
     // HU-0305: el video y el audio se transcriben con marcas de tiempo; los documentos se leen por página.
     const medio = recurso.tipo === 'AUDIO' || recurso.tipo === 'VIDEO';
     const tipo: TipoMaterial | undefined = medio ? recurso.tipo as TipoMaterial : TIPO_POR_MIME[recurso.mime];
-    if (!tipo) throw rechazo('TIPO_NO_PERMITIDO', 'El material debe ser PDF, Word (.docx), PowerPoint (.pptx), video o audio');
+    if (!tipo) throw rechazo('TIPO_NO_PERMITIDO', 'El material debe ser PDF, Word (.docx), PowerPoint (.pptx), un curso de Storyline (.zip), video o audio');
     const existente = await this.bd.materialFuente.findFirst({ where: { proyectoId, recursoId: recurso.id } });
     if (existente) return aDto(existente, recurso);
 
