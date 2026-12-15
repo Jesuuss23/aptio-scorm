@@ -5,6 +5,7 @@ import { NOMBRE_ESTILO_PERSONAJE, PERSONAJES_BASE, svgConColores, svgPersonajeBa
 import type { DisenoPersonaje } from '@aptio/schema/personaje-ia';
 import { NOMBRE_PROVEEDOR_VOZ, VOCES_APTIO } from '@aptio/schema/voz';
 import { PersonajeIA } from './PersonajeIA';
+import { imagenPersonajeKit } from './personaje-kit';
 import { BOCAS, ESTILOS_KIT, FUENTES_KIT, KIT_INICIAL, type Paleta, revisarPaleta, type RolColor } from '@aptio/schema/marca';
 import { DireccionArteKit } from './DireccionArteKit';
 import { NivelCalidadKit } from './NivelCalidad';
@@ -367,6 +368,8 @@ function PersonajeKit({ clienteId, kit, paleta, alGuardar, alConflicto }: { clie
   const [errores, setErrores] = useState<string[]>([]);
   const [saneado, setSaneado] = useState<string[]>([]);
   const p = kit?.personaje ?? null;
+  // SUP-432 · Con los colores del kit, como en la vista previa del editor (el SVG guardado lleva los marcadores).
+  const imagenP = p ? imagenPersonajeKit(p, paleta) : undefined;
 
   async function subir(archivo: File | undefined) {
     if (!archivo || !kit) return;
@@ -432,7 +435,7 @@ function PersonajeKit({ clienteId, kit, paleta, alGuardar, alConflicto }: { clie
       ) : null}
       {saneado.length ? <div className="nota aviso">Se quitó del SVG por seguridad: {saneado.join(', ')}.</div> : null}
       <div className="kit-personaje">
-        {p?.url ? <img src={p.url} alt={`Personaje ${p.nombre}`} /> : null}
+        {p && imagenP ? <img src={imagenP} alt={`Personaje ${p.nombre}`} /> : null}
         <div className="kit-bloque">
           {p ? <b>{p.nombre}{p.baseId ? ' · personaje base' : p.generadoConIa ? ' · generado con IA' : p.diseno ? ' · armado con piezas' : ''}</b> : <span className="sec">{kit ? 'Sin personaje' : 'Guarda el kit antes de subir el personaje'}</span>}
           {p ? (

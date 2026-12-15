@@ -58,6 +58,10 @@ test('CP-210 · el diseñador gráfico genera 3 personajes con IA, ajusta uno y 
   await expect(ia.getByRole('status').filter({ hasText: 'Julio César es ahora el personaje del kit.' })).toBeVisible();
   const personaje = page.getByRole('group', { name: 'Personaje' });
   await expect(personaje.getByText('Julio César · generado con IA')).toBeVisible();
+  // SUP-432 (CP-277) · La imagen guardada se ve con los colores del kit, como en la vista previa, no con los marcadores.
+  const imagenGuardada = decodeURIComponent((await personaje.getByRole('img', { name: 'Personaje Julio César' }).getAttribute('src')) ?? '');
+  expect(imagenGuardada.startsWith('data:image/svg+xml,')).toBe(true);
+  expect(imagenGuardada).not.toMatch(/#(0000FE|00FE00|FE0000)/i);
   const bocas = personaje.getByRole('list', { name: 'Bocas' });
   for (const b of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'X']) await expect(bocas.getByText(`${b} ✓`)).toBeVisible();
   await expect(kit.getByText('Versión 4')).toBeVisible();
