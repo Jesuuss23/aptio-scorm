@@ -461,6 +461,8 @@ function ilustracionesSim(fase: 'muestra' | 'lote', notas: string[], direccion: 
     alt: descripcion, decorativa: false, reutilizada: false, costoUsd: 0.08,
     // HU-2005 · Con un proveedor rico, el ícono del candado salió del respaldo (fal no respondió).
     ...(pantallaId === 'p11' && esProveedorRico(direccion.proveedor) ? { respaldo: respaldoDe(direccion.proveedor)! } : {}),
+    // HU-2006 · Con Recraft guardado en el kit, el ícono del trofeo se aleja del reparto de color de la muestra.
+    ...(pantallaId === 'p30' && direccion.proveedor === 'recraft' && direccion.tonos ? { revisarColor: ['Reparto de color distinto a la muestra (distancia 0.30 > 0.15); el mayor cambio es acento 20.0 % → 50.0 %'] } : {}),
   }));
   return {
     fase, direccion, origenDireccion: origen, paleta: { primario: '#12355B', secundario: '#2E7D6B', acento: '#F2A900', fondo: '#F5F7FA', texto: '#102033' }, notas,

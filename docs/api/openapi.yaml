@@ -14066,6 +14066,14 @@ components:
           maxLength: 60
           description: HU-2004 · Solo Nano Banana Pro. Franja de suelo que se repite en la serie; vacío si no hay.
           example: soil
+        tonos:
+          type: string
+          enum:
+          - aplanar
+          - derivar
+          description: >-
+            HU-2006 · Solo Recraft (SVG). aplanar (por defecto) lleva todo color a uno del kit; derivar conserva las
+            sombras y los brillos con el matiz del kit.
     ReferenciaEstilo:
       type: object
       description: >-
@@ -14190,7 +14198,9 @@ components:
           nullable: true
           description: HU-1808 · Dirección de arte guardada; null si todavía se deriva del estilo.
         direccionSugerida:
-          $ref: '#/components/schemas/DireccionArte'
+          allOf:
+          - $ref: '#/components/schemas/DireccionArte'
+          description: HU-2006 · Propuesta desde el estilo del kit; Nano Banana Pro si hay referencias activas, Recraft si no.
         nivelCalidad:
           $ref: '#/components/schemas/NivelCalidad'
         referenciasEstilo:

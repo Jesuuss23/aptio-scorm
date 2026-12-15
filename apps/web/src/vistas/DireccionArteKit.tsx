@@ -2,7 +2,7 @@
 // ilustraciones. Se propone desde el estilo del kit; guardada, la heredan los cursos siguientes del cliente. Cambiarla
 // no rehace las imágenes de un curso ya generado: ese curso rehace su muestra si quiere la nueva.
 import { useEffect, useState } from 'react';
-import { type DireccionArte, esProveedorRico, LIMITES_DIRECCION, NOMBRE_PROVEEDOR_IMAGEN, PROVEEDORES_IMAGEN, type ProveedorImagen } from '@aptio/schema/ilustraciones';
+import { type DireccionArte, esProveedorRico, LIMITES_DIRECCION, type ModoTonosSvg, NOMBRE_PROVEEDOR_IMAGEN, PROVEEDORES_IMAGEN, type ProveedorImagen } from '@aptio/schema/ilustraciones';
 import { api, ErrorApi, type Kit } from '../api';
 
 export function DireccionArteKit({ clienteId, kit, alGuardar, alConflicto }: { clienteId: string; kit: Kit | null; alGuardar: (k: Kit) => void; alConflicto: () => void }) {
@@ -76,6 +76,18 @@ export function DireccionArteKit({ clienteId, kit, alGuardar, alConflicto }: { c
           {PROVEEDORES_IMAGEN.map((p) => <option key={p} value={p}>{NOMBRE_PROVEEDOR_IMAGEN[p]}{p === 'firefly' ? ' (solo con indemnización, todavía no conectado)' : ''}</option>)}
         </select>
       </label>
+      {d.proveedor === 'recraft' ? (
+        <label className="campo">
+          Colores del SVG
+          <select value={d.tonos ?? 'aplanar'} onChange={(e) => cambiar({ tonos: e.target.value as ModoTonosSvg })}>
+            <option value="aplanar">Solo los colores del kit (más plano, marca estricta)</option>
+            <option value="derivar">Colores del kit con sus sombras y brillos</option>
+          </select>
+        </label>
+      ) : null}
+      {d.proveedor === 'recraft' ? (
+        <p className="sec">El estilo plano en SVG pesa poco. Cada imagen se ajusta a los colores exactos del kit y se marca para revisar si su reparto de color se aleja del de la muestra.</p>
+      ) : null}
       {esProveedorRico(d.proveedor) ? (
         <>
           <label className="campo">
