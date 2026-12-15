@@ -6594,6 +6594,105 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /cursos/{cursoId}/clips-avatar:
+    get:
+      tags:
+      - Personaje y voz
+      summary: Ver los clips hablados del personaje del cliente (HU-2015, CP-263)
+      operationId: get_cursos_cursoId_clips_avatar
+      description: >-
+        HU-2015 (ADR-025). Si se pueden hacer (el kit tiene personaje con la ficha aprobada y su plano medio) o por qué
+        no; el modelo según el nivel de calidad (estándar usa Kling Avatar v2 Standard; alto y máximo, Pro) con su costo
+        por segundo; las pantallas con la narración lista en el idioma, con su duración y costo estimado; y los clips
+        pedidos, con la URL del MP4 y del póster cuando están listos. Administración, diseño instruccional y producción.
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: idioma
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - es
+          - en
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClipsAvatar'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+    post:
+      tags:
+      - Personaje y voz
+      summary: Pedir un clip hablado del personaje del cliente (HU-2015, CP-263)
+      operationId: post_cursos_cursoId_clips_avatar
+      description: >-
+        HU-2015 (ADR-025). Encola el clip en fal (Kling AI Avatar v2) con la imagen en plano medio de la ficha aprobada y
+        la narración de la pantalla. Al terminar, el worker descarta el audio de Kling, deja la narración original
+        normalizada en un MP4 de 720p con `+faststart`, hace el póster en WebP y pone el clip en la pantalla como bloque
+        de video con sus subtítulos y `narracionIncluida`. Si Pro falla, sale con Standard y queda registrado. Sin
+        ficha aprobada, 409 SIN_FICHA_APROBADA; más de 30 s sin `confirmarCosto`, 409 CONFIRMAR_COSTO; otro clip de la
+        misma pantalla en curso, 409 CLIP_EN_CURSO; sin narración lista, 422 SIN_NARRACION. Auditoría CLIP_AVATAR_PEDIDO.
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - pantallaId
+              properties:
+                pantallaId:
+                  type: string
+                  example: p01
+                idioma:
+                  type: string
+                  enum:
+                  - es
+                  - en
+                  default: es
+                confirmarCosto:
+                  type: boolean
+      responses:
+        '202':
+          description: Clip encolado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClipAvatar'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /cursos/{cursoId}/audios-cliente:
     get:
       tags:
@@ -18035,6 +18134,119 @@ components:
         autorizadoEn:
           type: string
           format: date-time
+    ClipAvatar:
+      type: object
+      description: HU-2015 · Clip hablado del personaje del cliente en una pantalla
+      required:
+      - id
+      - pantallaId
+      - idioma
+      - estado
+      - modelo
+      - respaldo
+      - motivoRespaldo
+      - duracionS
+      - costoEstimadoUsd
+      - costoUsd
+      - motivo
+      - url
+      - posterUrl
+      - bytes
+      - creadoEn
+      properties:
+        id:
+          type: string
+          format: uuid
+        pantallaId:
+          type: string
+        idioma:
+          type: string
+          enum:
+          - es
+          - en
+        estado:
+          type: string
+          enum:
+          - GENERANDO
+          - LISTO
+          - ERROR
+        modelo:
+          type: string
+          enum:
+          - pro
+          - standard
+        respaldo:
+          type: boolean
+          description: Salió con Standard porque Pro falló
+        motivoRespaldo:
+          type: string
+          nullable: true
+        duracionS:
+          type: number
+        costoEstimadoUsd:
+          type: number
+        costoUsd:
+          type: number
+        motivo:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        posterUrl:
+          type: string
+          nullable: true
+        bytes:
+          type: integer
+          nullable: true
+        creadoEn:
+          type: string
+          format: date-time
+    ClipsAvatar:
+      type: object
+      required:
+      - disponible
+      - motivo
+      - modelo
+      - costoSegUsd
+      - pantallas
+      - clips
+      properties:
+        disponible:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+        modelo:
+          type: string
+          enum:
+          - pro
+          - standard
+        costoSegUsd:
+          type: number
+          example: 0.115
+        pantallas:
+          type: array
+          items:
+            type: object
+            required:
+            - pantallaId
+            - titulo
+            - duracionS
+            - costoEstimadoUsd
+            properties:
+              pantallaId:
+                type: string
+              titulo:
+                type: string
+              duracionS:
+                type: number
+              costoEstimadoUsd:
+                type: number
+        clips:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClipAvatar'
     AudioCliente:
       type: object
       required:

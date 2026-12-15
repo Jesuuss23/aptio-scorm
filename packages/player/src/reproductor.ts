@@ -239,7 +239,12 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     };
     paso();
   };
-  const audioDe = (i: number): AudioNarracion | undefined => pantallas[i]?.pantalla.narracion?.porIdioma?.[idioma];
+  // HU-2015 · Con un clip hablado que trae la narración, la pantalla no la reproduce aparte (sonaría dos veces).
+  const audioDe = (i: number): AudioNarracion | undefined => {
+    const p = pantallas[i]?.pantalla;
+    if (p?.bloques.some((b) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida)) return undefined;
+    return p?.narracion?.porIdioma?.[idioma];
+  };
   const urlAudio = (i: number) => {
     const id = audioDe(i)?.recursoAudioId;
     return id ? urlRecurso(id) : undefined;

@@ -6,6 +6,7 @@ import { h } from './dom.ts';
 import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepararEsqueleto } from './gestos.ts';
 import { t, type Textos } from './textos.ts';
 import { esPieza, piezaSvg } from './biblioteca.ts';
+import { elementoVideo } from './video.ts';
 import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, Idioma, Pantalla, RolColor } from './tipos.ts';
 
 export interface ContextoPantalla {
@@ -219,7 +220,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
       else {
         const url = ctx.urlRecurso(b.recursoId);
         medios.push(h('figure', { class: 'ap-video', 'data-bloque': b.id },
-          url ? h('video', { src: url, controls: true, preload: 'metadata', playsinline: true }) : h('span', { class: 'ap-sin-imagen' }, ctx.tx.videoPendiente)));
+          url ? elementoVideo(b, url, { urlRecurso: ctx.urlRecurso, idioma: ctx.idioma, tx: ctx.tx }) : h('span', { class: 'ap-sin-imagen' }, ctx.tx.videoPendiente)));
       }
     } else if (b.tipo === 'interaccion') {
       actividades.push(h('div', { class: 'ap-actividad', 'data-bloque': b.id, 'data-interaccion': b.interaccion.tipo },

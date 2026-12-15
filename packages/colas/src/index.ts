@@ -277,6 +277,9 @@ export interface DatosFalPiezaAudio { piezaId: string }
 /** HU-2013 · Generar las tomas de la ficha del personaje del cliente. */
 export const TAREA_FAL_FICHA_PERSONAJE = 'fal-ficha-personaje';
 export interface DatosFalFichaPersonaje { fichaId: string }
+/** HU-2015 (ADR-025) · Clip hablado del personaje del cliente (Kling AI Avatar v2). */
+export const TAREA_FAL_CLIP_AVATAR = 'fal-clip-avatar';
+export interface DatosFalClipAvatar { clipId: string }
 export interface DatosFalReenviar { peticionId: string }
 /** Un id por entrega del webhook: fal puede mandar el mismo `request_id` más de una vez; el manejador es idempotente. */
 export const idFalResultado = (requestId: string) => `fal-resultado-${requestId}`;
