@@ -3750,6 +3750,29 @@ Y sin el clip, el personaje del kit sí aparece
 ```
 
 Pruebas: `packages/player/test/clip-avatar.test.ts`.
+**CP-285 · El kit de marca por secciones con índice lateral (SUP-439)**
+
+```gherkin
+Dado el kit de marca de un cliente
+Cuando lo abre el diseñador gráfico
+Entonces ve un índice con 7 secciones y solo «Identidad» abierta
+Y al tocar «Voces de la narración» en el índice esa sección se abre con el foco en su título
+Y una sección se cierra con el teclado desde su título
+Y al recargar la página siguen abiertas las mismas secciones
+Y «Abrir todo» y «Contraer todo» las abren o cierran todas
+```
+
+Pruebas: `apps/web/src/vistas/secciones-kit.test.ts` y `apps/web/e2e/kit-secciones.spec.ts`.
+
+**CP-286 · Quien solo ve el kit abre sus secciones sin poder editarlas (SUP-439)**
+
+```gherkin
+Dado el productor en el kit de marca
+Cuando abre «Voces de la narración»
+Entonces ve sus campos desactivados
+```
+
+Pruebas: `apps/web/e2e/kit-secciones.spec.ts`.
 
 ## Trazabilidad requisito → historia
 

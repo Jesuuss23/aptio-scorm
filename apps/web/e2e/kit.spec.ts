@@ -1,6 +1,7 @@
 // HU-0202 · Kit de marca en la web (CP-020, CP-021, CP-022) contra la API simulada.
 import { expect, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
@@ -81,6 +82,7 @@ test('el revisor del cliente no ve el kit', async ({ page }) => {
 test('CP-023 · al subir el personaje sin la boca G se marca «G falta» y se reemplaza por B', async ({ page }) => {
   await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Narrador animado');
   const personaje = page.getByRole('group', { name: 'Personaje' });
   await expect(personaje.getByText('Sin personaje')).toBeVisible();
   await personaje.getByLabel('Archivo del personaje').setInputFiles({
@@ -97,6 +99,7 @@ test('CP-023 · al subir el personaje sin la boca G se marca «G falta» y se re
 test('CP-193 · un personaje propio sin capas obligatorias muestra qué falta', async ({ page }) => {
   await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Narrador animado');
   const personaje = page.getByRole('group', { name: 'Personaje' });
   await personaje.getByLabel('Archivo del personaje').setInputFiles({
     name: 'boceto.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),

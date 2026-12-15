@@ -4,10 +4,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 test('CP-192 · el diseñador gráfico elige a Rosa entre los 4 personajes base, con los colores del kit', async ({ page }) => {
   await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Narrador animado');
   const kit = page.getByRole('region', { name: 'Kit de marca' });
   await expect(kit.getByText('Versión 3')).toBeVisible();
   const personaje = page.getByRole('group', { name: 'Personaje' });

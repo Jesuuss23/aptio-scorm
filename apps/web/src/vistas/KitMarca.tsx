@@ -1,6 +1,6 @@
 // HU-0202 · Kit de marca con vista previa en vivo (CP-020) y advertencia de contraste que no bloquea (CP-021).
 import './fuentes-kit';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { NOMBRE_ESTILO_PERSONAJE, PERSONAJES_BASE, svgConColores, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import type { DisenoPersonaje } from '@aptio/schema/personaje-ia';
 import { NOMBRE_PROVEEDOR_VOZ, VOCES_APTIO } from '@aptio/schema/voz';
@@ -14,6 +14,9 @@ import { PersonajeClienteKit } from './PersonajeClienteKit';
 import { VocesDisenadasKit } from './VocesDisenadasKit';
 import { PantallasModelo } from './PantallasModelo';
 import { PropuestaKitPanel } from './PropuestaKit';
+import { IndiceKit, SeccionKitPlegable } from './SeccionesKit';
+import { idSeccionKit, type SeccionKit, useSeccionesKit } from './secciones-kit';
+import { CATALOGO_CALIDAD } from '@aptio/schema/nivel-calidad';
 import { api, EDITAN_KIT, ErrorApi, type Kit, type KitEntrada, type Rol, type Voz } from '../api';
 
 const NOMBRE_COLOR: Record<RolColor, string> = {
@@ -41,6 +44,8 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
   const [conflicto, setConflicto] = useState(false);
   const [aviso, setAviso] = useState('');
   const puedeEditar = EDITAN_KIT.includes(rol);
+  // SUP-439 · Secciones que se contraen e índice lateral.
+  const secciones = useSeccionesKit();
 
   function aplicar(k: Kit | null) {
     setKit(k);
@@ -115,6 +120,28 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
   }
 
   const ocupado = estado !== 'listo';
+  const resumen: Partial<Record<SeccionKit, string>> = {
+    identidad: `${datos.estilo} · ${datos.tipografias.titulos}`,
+    narrador: kit?.personaje?.nombre || (kit?.personaje ? 'Elegido' : 'Sin narrador'),
+    cliente: kit?.personajeCliente?.nombre ?? 'Sin personaje propio',
+    voces: NOMBRE_PROVEEDOR_VOZ[datos.voces.es?.proveedor ?? 'google'],
+    calidad: kit?.nivelCalidad ? CATALOGO_CALIDAD[kit.nivelCalidad]?.nombre : undefined,
+  };
+  const bloqueado = !puedeEditar || ocupado;
+  const seccion = (id: SeccionKit, children: ReactNode) => (
+    <SeccionKitPlegable id={id} abierta={secciones.abiertas[id]} alAlternar={() => secciones.alternar(id)} resumen={resumen[id]} bloqueado={id !== 'pantallas' && bloqueado}>
+      {children}
+    </SeccionKitPlegable>
+  );
+  function ir(id: SeccionKit) {
+    secciones.abrir(id);
+    // Tras abrirla, ya visible: se lleva a la vista y el foco a su título.
+    requestAnimationFrame(() => {
+      const el = document.getElementById(idSeccionKit(id));
+      el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      el?.querySelector<HTMLButtonElement>('.kit-seccion-titulo button')?.focus({ preventScroll: true });
+    });
+  }
   return (
     <section className="tarjeta kit" aria-label="Kit de marca">
       <div className="kit-cabecera">
@@ -130,8 +157,12 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {aviso ? <div className="nota validado" role="status">{aviso}</div> : null}
 
+      <div className="kit-disposicion">
+      <IndiceKit abiertas={secciones.abiertas} alIr={ir} alTodas={secciones.todas} resumen={resumen} />
+      <div className="kit-principal">
       <div className="kit-columnas">
-        <fieldset className="sin-borde kit-campos" disabled={!puedeEditar || ocupado}>
+        <div className="kit-campos">
+          {seccion('identidad', <>
           {puedeEditar ? (
             <PropuestaKitPanel
               key={clienteId}
@@ -204,8 +235,9 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
             </div>
             <p className="sec">PNG, JPEG o WebP de hasta 20 MB.</p>
           </div>
+          </>)}
 
-          <PersonajeKit
+          {seccion('narrador', <PersonajeKit
             clienteId={clienteId}
             kit={kit}
             paleta={datos.paleta}
@@ -215,8 +247,21 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
               setDatos({ ...datos, version: k.version });
             }}
             alConflicto={() => setConflicto(true)}
-          />
+          />)}
 
+          {seccion('cliente', <PersonajeClienteKit
+            clienteId={clienteId}
+            kit={kit}
+            puedeEditar={puedeEditar}
+            puedeAprobar={rol === 'ADMINISTRADOR' || rol === 'DISENADOR_INSTRUCCIONAL'}
+            alGuardar={(k) => {
+              setKit(k);
+              setDatos({ ...datos, version: k.version });
+            }}
+            alConflicto={() => setConflicto(true)}
+          />)}
+
+          {seccion('ilustraciones', <>
           <DireccionArteKit
             clienteId={clienteId}
             kit={kit}
@@ -237,20 +282,9 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
             }}
             alConflicto={() => setConflicto(true)}
           />
+          </>)}
 
-          <PersonajeClienteKit
-            clienteId={clienteId}
-            kit={kit}
-            puedeEditar={puedeEditar}
-            puedeAprobar={rol === 'ADMINISTRADOR' || rol === 'DISENADOR_INSTRUCCIONAL'}
-            alGuardar={(k) => {
-              setKit(k);
-              setDatos({ ...datos, version: k.version });
-            }}
-            alConflicto={() => setConflicto(true)}
-          />
-
-          <NivelCalidadKit
+          {seccion('calidad', <NivelCalidadKit
             clienteId={clienteId}
             kit={kit}
             puedeEditar={puedeEditar}
@@ -259,8 +293,9 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
               setDatos({ ...datos, version: k.version });
             }}
             alConflicto={() => setConflicto(true)}
-          />
+          />)}
 
+          {seccion('voces', <>
           <div className="kit-bloque">
             <h3>Voz</h3>
             {(conIngles ? (['es', 'en'] as const) : (['es'] as const)).map((idioma) => {
@@ -339,9 +374,10 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
               alConflicto={() => setConflicto(true)}
             />
           ) : null}
+          </>)}
 
           {puedeEditar ? (
-            <div className="acciones-form">
+            <div className="acciones-form kit-guardar">
               <button className="boton primario" type="button" onClick={() => void guardar()} disabled={ocupado}>
                 {estado === 'guardando' ? 'Guardando…' : kit ? 'Guardar kit' : 'Crear kit'}
               </button>
@@ -349,11 +385,13 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
           ) : (
             <p className="sec">Tu rol puede ver el kit; lo editan diseño gráfico, diseño instruccional y administración.</p>
           )}
-        </fieldset>
+        </div>
 
         <VistaPrevia paleta={datos.paleta} titulos={datos.tipografias.titulos} textos={datos.tipografias.textos} logoUrl={logoUrl} />
       </div>
-      <PantallasModelo clienteId={clienteId} rol={rol} paleta={datos.paleta} titulos={datos.tipografias.titulos} textos={datos.tipografias.textos} hayKit={Boolean(kit)} />
+      {seccion('pantallas', <PantallasModelo clienteId={clienteId} rol={rol} paleta={datos.paleta} titulos={datos.tipografias.titulos} textos={datos.tipografias.textos} hayKit={Boolean(kit)} />)}
+      </div>
+      </div>
     </section>
   );
 }
@@ -510,7 +548,7 @@ function VistaPrevia({ paleta, titulos, textos, logoUrl }: { paleta: Paleta; tit
           <figcaption>Pregunta</figcaption>
         </figure>
       </div>
-      <p className="sec">Más abajo, las pantallas modelo del cliente con estos mismos colores.</p>
+      <p className="sec">En «Pantallas de ejemplo», las pantallas modelo del cliente con estos mismos colores.</p>
     </div>
   );
 }

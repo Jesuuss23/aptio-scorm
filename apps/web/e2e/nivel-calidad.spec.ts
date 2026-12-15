@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const PROYECTO = '00000000-0000-4000-8000-000000000701';
 const axe = (page: import('@playwright/test').Page, selector: string) =>
@@ -20,6 +21,7 @@ test('CP-215 · el cliente elige el nivel en su kit y el curso lo hereda o pide 
 
   // En el kit: los tres niveles con su costo; hoy, el estándar.
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Calidad y costo');
   const bloque = page.getByRole('group', { name: 'Nivel de calidad del cliente' });
   const opciones = bloque.getByRole('group', { name: 'Nivel de calidad' });
   await expect(opciones.getByRole('radio')).toHaveCount(3);

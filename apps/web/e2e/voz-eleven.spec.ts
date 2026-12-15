@@ -1,10 +1,12 @@
 // HU-2007 · Voz con Eleven v4 en el kit (CP-237) contra la API simulada.
 import { expect, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 test('CP-237 · elegir Eleven v4 con las voces de Aptio guarda la principal, el respaldo y el último recurso', async ({ page }) => {
   await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Voces de la narración');
   const kit = page.getByRole('region', { name: 'Kit de marca' });
   await expect(kit.getByText('Versión 3')).toBeVisible();
 

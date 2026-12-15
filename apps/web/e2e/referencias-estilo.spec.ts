@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -16,6 +17,7 @@ test('CP-228 · el kit guarda hasta 3 referencias activas con su licencia y la d
     if (r.method() === 'PUT' && r.url().endsWith(`/clientes/${CLIENTE_ID}/kit/direccion-arte`)) direcciones.push(r.postDataJSON() as Record<string, unknown>);
   });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Estilo de las ilustraciones');
   const bloque = page.getByRole('group', { name: 'Referencias de estilo' });
   await expect(bloque.getByText('Sin referencias: Nano Banana Pro no puede generar')).toBeVisible();
   await expect(bloque.getByText('0 de 3 activas')).toBeVisible();
