@@ -6,6 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { CLIENTE_ID, PROPUESTA_KIT, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const REGLAS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -25,6 +26,7 @@ test.describe('kit desde un curso anterior (HU-0206)', () => {
   test('CP-028 · extraer del ZIP, ver la propuesta, aplicarla en vivo y guardar el kit', async ({ page }) => {
     await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
     await page.goto(`/clientes/${CLIENTE_ID}`);
+    await abrirSeccionKit(page, 'Pantallas de ejemplo');
     const kit = page.getByRole('region', { name: 'Kit de marca' });
     await expect(kit.getByText('Versión 3')).toBeVisible();
     await expect(panel(page).getByText('✦ Extraer de un curso anterior')).toBeVisible();
@@ -77,6 +79,7 @@ test.describe('kit desde un curso anterior (HU-0206)', () => {
   test('Descartar quita la propuesta y el kit no cambia', async ({ page }) => {
     await simularApi(page, { conSesion: true, rol: 'DISENADOR_INSTRUCCIONAL' });
     await page.goto(`/clientes/${CLIENTE_ID}`);
+    await abrirSeccionKit(page, 'Pantallas de ejemplo');
     await extraer(page);
     const p = panel(page);
     await expect(p.getByText('Propuesta desde curso-anterior.zip')).toBeVisible();
@@ -93,6 +96,7 @@ test.describe('kit desde un curso anterior (HU-0206)', () => {
   test('un material sin colores o de otro tipo se explica', async ({ page }) => {
     await simularApi(page, { conSesion: true });
     await page.goto(`/clientes/${CLIENTE_ID}`);
+    await abrirSeccionKit(page, 'Pantallas de ejemplo');
     await extraer(page, { ...ZIP, name: 'sin-colores.zip' });
     await expect(panel(page).getByRole('alert')).toHaveText(/^No se pudo proponer el kit desde sin-colores\.zip: No se encontraron colores en los estilos del curso/);
     await panel(page).getByLabel('Curso anterior (ZIP) o manual de marca (PDF)').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('png') });
@@ -102,6 +106,7 @@ test.describe('kit desde un curso anterior (HU-0206)', () => {
   test('el productor ve el kit pero no puede extraer una propuesta', async ({ page }) => {
     await simularApi(page, { conSesion: true, rol: 'PRODUCTOR' });
     await page.goto(`/clientes/${CLIENTE_ID}`);
+    await abrirSeccionKit(page, 'Pantallas de ejemplo');
     await expect(page.getByRole('region', { name: 'Kit de marca' }).getByText('Versión 3')).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
   });

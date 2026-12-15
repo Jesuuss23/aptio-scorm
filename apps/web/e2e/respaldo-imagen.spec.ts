@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const PROYECTO = '/proyectos/00000000-0000-4000-8000-000000000702';
 const etapa = (gen: Locator, nombre: string) => gen.getByRole('listitem', { name: nombre });
@@ -12,6 +13,7 @@ const panel = (gen: Locator, nombre: string) => gen.getByRole('region', { name: 
 test('CP-231 · GPT Image se elige como principal y la ilustración que salió del respaldo se marca', async ({ page }) => {
   await simularApi(page, { conSesion: true, conProyectos: true, generacion: 'revision', conIlustraciones: true });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Estilo de las ilustraciones');
   const direccion = page.getByRole('group', { name: 'Dirección de arte' });
   await direccion.getByLabel('Proveedor').selectOption('gpt-image');
   await expect(direccion.getByLabel('Fondo libre para el texto')).toBeVisible();

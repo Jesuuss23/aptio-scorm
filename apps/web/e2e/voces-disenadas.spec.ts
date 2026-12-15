@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const REGLAS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 const kitDe = (page: Page) => page.getByRole('region', { name: 'Kit de marca' });
@@ -16,6 +17,7 @@ test.describe('voces diseñadas (HU-2016)', () => {
     const pedidos: unknown[] = [];
     page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/voces-disenadas')) pedidos.push({ ruta: new URL(r.url()).pathname, cuerpo: r.postDataJSON() }); });
     await page.goto(`/clientes/${CLIENTE_ID}`);
+    await abrirSeccionKit(page, 'Voces de la narración');
     await expect(kitDe(page).getByText('Versión 3')).toBeVisible();
     await expect(tarjeta(page).getByLabel('Cómo debe sonar')).toHaveValue(/^Peruvian woman in her mid-thirties/);
     const boton = tarjeta(page).getByRole('button', { name: /Diseñar la voz/ });
@@ -45,6 +47,7 @@ test.describe('voces diseñadas (HU-2016)', () => {
   test('CP-268 · si Eleven v4 rechaza la voz, queda en error con el motivo y no se puede usar', async ({ page }) => {
     await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO', vocesDisenadas: 'rechazada' });
     await page.goto(`/clientes/${CLIENTE_ID}`);
+    await abrirSeccionKit(page, 'Voces de la narración');
     await tarjeta(page).getByLabel('Nombre de la voz').fill('Rosa');
     await tarjeta(page).getByRole('button', { name: /Diseñar la voz/ }).click();
     const voz = tarjeta(page).getByRole('listitem', { name: 'Voz Rosa' });

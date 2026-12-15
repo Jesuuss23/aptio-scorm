@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.49 · 15 de diciembre de 2026**
+**Versión 1.51 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -326,12 +326,12 @@ En el detalle del cliente también se indica **cuántos días se guardan sus doc
 
 **Cómo se usa.**
 
-En el detalle del cliente, sección **Kit de marca**:
+En el detalle del cliente, sección **Kit de marca**. El kit está ordenado en 7 secciones: **Identidad: colores, letras y logo**, **Narrador animado**, **Personaje propio del cliente**, **Estilo de las ilustraciones**, **Calidad y costo**, **Voces de la narración** y **Pantallas de ejemplo**. A la izquierda tienes un índice que queda fijo mientras bajas: toca una sección para abrirla e ir a ella, y debajo de cada nombre ves un resumen (por ejemplo, el estilo y la letra o la voz elegida). Cada sección se abre y se cierra tocando su título, y **Abrir todo** o **Contraer todo** lo hace con todas a la vez. Al principio solo está abierta **Identidad**; la página recuerda en tu navegador cuáles dejaste abiertas. **Guardar kit** queda siempre a la vista al pie. En el celular el índice se ve arriba como una fila de botones.
 
 1. **Paleta:** elige los 5 colores (primario, secundario, acento, fondo y texto).
 2. **Estilo y tipografías:** elige el estilo (por ejemplo, Industrial o Corporativo) y las letras de títulos y textos.
 3. **Logo:** súbelo con **Subir logo**.
-4. **Voz:** elige la voz con la que se narrarán las cápsulas en cada idioma.
+4. **Voz** (en **Voces de la narración**): elige la voz con la que se narrarán las cápsulas en cada idioma.
    En **Proveedor** puedes dejar Google Text-to-Speech o elegir **Eleven v4 (fal.ai)**, una voz más natural. Con Eleven v4 aparecen **Voz de respaldo**, **Voz de último recurso** y **Velocidad en videos**; el botón **Usar las voces de Aptio** las completa con las voces recomendadas (Roxas como principal, Mark de respaldo y Aria de último recurso, a velocidad 0,9). Si la voz principal deja de estar disponible, el curso completo se narra con la de respaldo para que no se mezclen voces, la etapa **Voz en español** dice qué voz se usó y el administrador recibe un correo.
 5. Pulsa **Guardar kit**.
 
@@ -2152,6 +2152,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
 | 1.46 | 15-12-2026 | Nano Banana Pro por fal.ai como proveedor por defecto de las ilustraciones (12.2 y 17.2). |
+| 1.51 | 15-12-2026 | Kit de marca por secciones: índice lateral fijo, secciones que se abren y se cierran y «Guardar kit» siempre a la vista (12.2). |
 | 1.49 | 15-12-2026 | Idiomas: «Marcar todo como revisado» con confirmación; «Generar voz en inglés» se habilita sin recargar (15.8). |
 | 1.48 | 15-12-2026 | Quitar un material del proyecto; avance de la subida y de la lectura del material; aviso cuando la generación se queda en espera (13.4 y 14.1). |
 | 1.47 | 15-12-2026 | La ficha del personaje del kit se ve con los colores del kit, igual que la vista previa del editor. |

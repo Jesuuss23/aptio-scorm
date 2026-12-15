@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 test('CP-210 · el diseñador gráfico genera 3 personajes con IA, ajusta uno y lo usa en el kit', async ({ page }) => {
   await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
@@ -15,6 +16,7 @@ test('CP-210 · el diseñador gráfico genera 3 personajes con IA, ajusta uno y 
     if (r.method() === 'PUT' && r.url().endsWith(`/clientes/${CLIENTE_ID}/kit/personaje`)) guardados.push(r.postDataJSON() as Record<string, unknown>);
   });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Narrador animado');
   const kit = page.getByRole('region', { name: 'Kit de marca' });
   await expect(kit.getByText('Versión 3')).toBeVisible();
   const ia = page.getByRole('region', { name: '✦ Generar con IA' });

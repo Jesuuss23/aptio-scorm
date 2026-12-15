@@ -4472,3 +4472,156 @@ ul.fila-chips {
   display: block;
   margin-top: 4px;
 }
+
+/* SUP-439 · Kit de marca por secciones: índice lateral fijo, secciones que se contraen y «Guardar kit» siempre a mano. */
+.kit-disposicion {
+  /* Debajo de la barra superior fija (migas de pan), para que el índice no quede tapado. */
+  --kit-tope: 76px;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.kit-principal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.kit-indice {
+  position: sticky;
+  top: var(--kit-tope);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kit-indice ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 2px solid var(--color-borde);
+}
+.kit-indice a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  margin-left: -2px;
+  border-left: 2px solid transparent;
+  color: var(--color-texto);
+  text-decoration: none;
+  font-size: var(--texto-base);
+}
+.kit-indice a small {
+  color: var(--color-texto-sec);
+  font-size: var(--texto-sm);
+}
+.kit-indice a:hover {
+  background: var(--color-suave);
+}
+.kit-indice a[aria-current='true'] {
+  border-left-color: var(--color-cobalto);
+  color: var(--color-cobalto);
+  font-weight: 600;
+}
+.kit-seccion {
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-control);
+  background: var(--color-superficie);
+  scroll-margin-top: var(--kit-tope);
+}
+.kit-seccion-titulo {
+  margin: 0;
+  font-size: var(--titulo-panel);
+}
+.kit-seccion-titulo button {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 16px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.kit-seccion-titulo button:focus-visible {
+  outline: 3px solid var(--color-cobalto);
+  outline-offset: -3px;
+}
+.kit-seccion-titulo small {
+  font-weight: 400;
+  font-size: var(--texto-sm);
+}
+.kit-seccion-flecha {
+  color: var(--color-texto-sec);
+}
+.kit-seccion-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 4px 16px 16px;
+  border-top: 1px solid var(--color-borde);
+}
+.kit-seccion-cuerpo[hidden] {
+  display: none;
+}
+.kit-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kit-guardar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 12px 0;
+  background: var(--color-superficie);
+  border-top: 1px solid var(--color-borde);
+}
+@media (min-width: 1280px) {
+  .kit-columnas > .kit-vista {
+    position: sticky;
+    top: var(--kit-tope);
+  }
+}
+@media (max-width: 900px) {
+  /* En bloque, para que el índice quede fijo arriba mientras se recorren las secciones. */
+  .kit-disposicion {
+    display: block;
+    --kit-tope: 52px;
+  }
+  .kit-indice {
+    margin-bottom: 16px;
+    z-index: 2;
+    background: var(--color-superficie);
+    padding: 8px 0;
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+  }
+  .kit-indice ol {
+    flex-direction: row;
+    border-left: 0;
+    gap: 6px;
+  }
+  .kit-indice a {
+    margin-left: 0;
+    border: 1px solid var(--color-borde);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .kit-indice a small {
+    display: none;
+  }
+  .kit-indice a[aria-current='true'] {
+    border-color: var(--color-cobalto);
+  }
+  .kit-indice .boton {
+    white-space: nowrap;
+  }
+}

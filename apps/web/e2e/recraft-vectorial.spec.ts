@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const PROYECTO = '/proyectos/00000000-0000-4000-8000-000000000702';
 const etapa = (gen: Locator, nombre: string) => gen.getByRole('listitem', { name: nombre });
@@ -16,6 +17,7 @@ test('CP-234 · Recraft ajusta los colores del SVG al kit y marca la imagen que 
     if (r.method() === 'PUT' && r.url().endsWith(`/clientes/${CLIENTE_ID}/kit/direccion-arte`)) guardados.push(r.postDataJSON() as Record<string, unknown>);
   });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Estilo de las ilustraciones');
   const direccion = page.getByRole('group', { name: 'Dirección de arte' });
   // SUP-431 · Aun sin referencias de estilo, la propuesta es Nano Banana Pro por fal.ai; Recraft en SVG se elige a mano.
   await expect(direccion.getByLabel('Proveedor')).toHaveValue('nano-banana');

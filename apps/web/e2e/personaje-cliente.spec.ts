@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
@@ -16,6 +17,7 @@ test('CP-253 · el personaje del cliente se guarda con sus derechos y su ficha q
     if (r.method() === 'PUT' && r.url().endsWith(`/clientes/${CLIENTE_ID}/kit/personaje-cliente`)) guardados.push(r.postDataJSON() as Record<string, unknown>);
   });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Personaje propio del cliente');
   const bloque = page.getByRole('group', { name: 'Personaje del cliente' });
   await bloque.getByRole('button', { name: 'Agregar personaje del cliente' }).click();
   await expect(bloque.getByText('El personaje necesita un nombre')).toBeVisible();
@@ -69,6 +71,7 @@ test('CP-253 · el personaje del cliente se guarda con sus derechos y su ficha q
 test('CP-253 · el productor ve el kit sin poder agregar el personaje', async ({ page }) => {
   await simularApi(page, { conSesion: true, rol: 'PRODUCTOR' });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Personaje propio del cliente');
   const bloque = page.getByRole('group', { name: 'Personaje del cliente' });
   await expect(bloque.getByText('Este cliente no tiene personaje propio.')).toBeVisible();
   await expect(bloque.getByRole('button')).toHaveCount(0);
@@ -77,6 +80,7 @@ test('CP-253 · el productor ve el kit sin poder agregar el personaje', async ({
 /** Guarda un personaje mínimo y devuelve el bloque. */
 async function personajeGuardado(page: import('@playwright/test').Page) {
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Personaje propio del cliente');
   const bloque = page.getByRole('group', { name: 'Personaje del cliente' });
   await bloque.getByRole('button', { name: 'Agregar personaje del cliente' }).click();
   await bloque.getByLabel('Nombre del personaje').fill('Presentadora');

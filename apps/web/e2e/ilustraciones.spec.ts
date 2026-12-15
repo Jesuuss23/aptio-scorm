@@ -3,6 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { CLIENTE_ID, simularApi } from './api-simulada';
+import { abrirSeccionKit } from './kit-secciones';
 
 const PROYECTO = '/proyectos/00000000-0000-4000-8000-000000000702';
 const etapa = (gen: Locator, nombre: string) => gen.getByRole('listitem', { name: nombre });
@@ -25,6 +26,8 @@ async function hastaIlustraciones(page: Page) {
 }
 
 test('HU-1805 · la muestra se juzga junta, se rehace con indicaciones y, aprobada, se dibuja el lote', async ({ page }) => {
+  // Recorre la generación completa y termina en el kit: ya rozaba los 30 s por defecto.
+  test.setTimeout(60_000);
   const gen = await hastaIlustraciones(page);
   const ilustraciones = etapa(gen, 'Ilustraciones');
   const p = panel(gen, 'Ilustraciones');
@@ -62,6 +65,7 @@ test('HU-1805 · la muestra se juzga junta, se rehace con indicaciones y, aproba
 
   // HU-1808 · La dirección aprobada quedó guardada en el kit del cliente.
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Estilo de las ilustraciones');
   const direccion = page.getByRole('group', { name: 'Dirección de arte' });
   await expect(direccion).toContainText('Guardada en el kit');
   await expect(direccion.getByLabel('Escenario recurrente')).toHaveValue('Planta industrial con tableros, tuberías y equipos de seguridad');
@@ -116,6 +120,7 @@ test('HU-1807, HU-1806 y HU-1812 · en el lote cada imagen se rehace con sus var
 test('HU-1808 · el diseñador gráfico ajusta la dirección de arte del kit y puede volver a la propuesta del estilo', async ({ page }) => {
   await simularApi(page, { conSesion: true, rol: 'DISENADOR_GRAFICO' });
   await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Estilo de las ilustraciones');
   const kit = page.getByRole('region', { name: 'Kit de marca' });
   const direccion = kit.getByRole('group', { name: 'Dirección de arte' });
   await expect(direccion).toContainText('Propuesta desde el estilo Industrial');
