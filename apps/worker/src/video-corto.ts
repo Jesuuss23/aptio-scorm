@@ -16,7 +16,7 @@ import type { Redis } from 'ioredis';
 import { tareaRegistrada } from './ia.js';
 import type { TrabajoEnCola } from './procesar.js';
 
-export const VERSION_PROMPT = 'v2';
+export const VERSION_PROMPT = 'v3';
 
 /** La duración pedida, si es una de las que se ofrecen; si no, 45 s. */
 export const duracionPedida = (s: number | undefined): number => ((DURACIONES_OBJETIVO as readonly number[]).includes(s ?? 0) ? s! : DURACION_CORTO.porDefecto);

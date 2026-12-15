@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.37 · 15 de diciembre de 2026**
+**Versión 1.38 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1146,11 +1146,13 @@ Ten en cuenta:
 
 1. En **Entrega**, elige el formato **Video narrado · MP4**. No hay LMS destino y el video se arma en el idioma del curso (no hay opción de español e inglés juntos).
 2. La verificación muestra cuánto durará el video y avisa qué pantallas tienen una actividad o un video: en el video se ven quietas, sin responder.
-3. Pulsa **Exportar video**. Cuando el historial diga **Listo**, descarga `<proyecto>-video-v<versión>.mp4`.
+3. En **Música de fondo** elige el **Tono** (viene «Corporativo») y la **Pista**: solo aparecen las aprobadas en Empresa › Música y efectos (ver 17.4). Elige **Sin música** si no la quieres.
+4. Pulsa **Exportar video**. Cuando el historial diga **Listo**, descarga `<proyecto>-video-v<versión>.mp4`.
 
 Ten en cuenta:
 
 - Cada pantalla dura lo que dura su voz más un segundo; una pantalla sin voz dura 3 segundos en silencio.
+- La música baja mientras se habla y sube en las pausas, y todo el video queda al mismo volumen que usan las redes. El informe del historial dice qué pista lleva.
 - Los subtítulos van dentro del archivo como una pista que se activa en el reproductor de video (CC o Subtítulos); algunos reproductores no los muestran hasta activarlos.
 - El video no lleva actividades, evaluación ni seguimiento: para medir el avance y la nota, entrega el SCORM.
 - Si una pantalla tiene más contenido del que cabe en una pantalla de computadora, lo que sobra no se ve en el video.
@@ -1166,8 +1168,9 @@ Ten en cuenta:
 1. En **Entrega**, baja a **Video corto para redes** y elige la **plantilla** (ver abajo) y cuánto debe durar: 30, 45, 60 o 90 segundos.
 2. Pulsa **✦ Proponer guion**. En unos segundos aparece el guion: el **gancho** del inicio, las **pantallas** en el orden del video (cada una con su duración, un **rótulo** opcional y, con ✦, por qué la eligió la IA), el **cierre** y el **título de la publicación**.
 3. Ajústalo: cambia los textos, sube o baja una pantalla con ↑ y ↓, quítala con ✕ o agrega otra con **Agregar pantalla**. Debajo ves cuánto dura el video; si queda fuera de 30 a 90 segundos, o si algo no está bien, lo dice y no deja exportar.
-4. En **Formatos**, deja marcados los que necesitas (vienen los tres).
-5. Pulsa **Exportar video corto**. Cada formato aparece en el historial como **Video corto · 9:16**, **· 1:1** o **· 16:9**; cuando diga **Listo**, descarga `<proyecto>-corto-9x16-v<versión>.mp4` (o el formato que corresponda).
+4. En **Música de fondo**, el tono viene con el que propuso la IA (marcado «propuesto por la IA»); cámbialo si quieres y elige la pista aprobada, o **Sin música**. El video corto suma efectos suaves según la plantilla (al pasar de pantalla y al aparecer el gancho y el cierre), si están aprobados en Música y efectos.
+5. En **Formatos**, deja marcados los que necesitas (vienen los tres).
+6. Pulsa **Exportar video corto**. Cada formato aparece en el historial como **Video corto · 9:16**, **· 1:1** o **· 16:9**; cuando diga **Listo**, descarga `<proyecto>-corto-9x16-v<versión>.mp4` (o el formato que corresponda).
 
 Ten en cuenta:
 
@@ -2084,6 +2087,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.38 | 15-12-2026 | Música de fondo en el video narrado y el video corto, con efectos según la plantilla (16.9 y 16.10, HU-2011). |
 | 1.37 | 15-12-2026 | Música y efectos: generar, escuchar, aprobar y retirar pistas y efectos (17.4, HU-2010). |
 | 1.36 | 14-12-2026 | Narración liviana y al mismo volumen en el paquete (16.1, HU-2009). |
 | 1.35 | 14-12-2026 | Subtítulos con el tiempo de cada palabra cuando la voz es Eleven v4 (14, HU-2008). |

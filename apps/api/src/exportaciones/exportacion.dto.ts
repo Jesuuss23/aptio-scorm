@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ESTADOS_TRABAJO } from '@aptio/schema/generacion';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
+import { TONOS_MUSICA } from '@aptio/schema/biblioteca-audio';
 import { LARGO, PLANTILLAS, RELACIONES } from '@aptio/schema/video-corto';
 
 export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JSON', 'KIT_GAMIFICACION', 'VIDEO', 'VIDEO_CORTO'] as const;
@@ -14,6 +15,7 @@ export class EscenaCortoDto {
 /** HU-1901 · El guion revisado del video corto (el que propone IA-24, con los cambios del equipo). */
 export class GuionCortoDto {
   @ApiPropertyOptional({ enum: PLANTILLAS, description: 'HU-1902 · La plantilla del guion; al exportar se comprueban sus reglas. Sin ella, libre' }) @IsOptional() @IsIn(PLANTILLAS) plantilla?: (typeof PLANTILLAS)[number];
+  @ApiPropertyOptional({ enum: TONOS_MUSICA, description: 'HU-2011 · El tono de la música que propuso la IA (IA-24 v3)' }) @IsOptional() @IsIn(TONOS_MUSICA) tonoMusica?: (typeof TONOS_MUSICA)[number];
   @ApiProperty({ maxLength: LARGO.titulo }) @IsString() @MaxLength(LARGO.titulo) titulo: string;
   @ApiProperty({ maxLength: LARGO.gancho, description: 'La frase del inicio, sola en pantalla 2,5 s' }) @IsString() @MaxLength(LARGO.gancho) gancho: string;
   @ApiProperty({ type: [EscenaCortoDto], description: 'De 2 a 8 pantallas del curso, en el orden del video' }) @IsArray() @ArrayMaxSize(8) @ValidateNested({ each: true }) @Type(() => EscenaCortoDto) escenas: EscenaCortoDto[];
@@ -23,6 +25,10 @@ export class GuionCortoDto {
 export class VideoCortoEntradaDto {
   @ApiProperty({ enum: RELACIONES }) @IsIn(RELACIONES) relacion: (typeof RELACIONES)[number];
   @ApiProperty({ type: GuionCortoDto }) @ValidateNested() @Type(() => GuionCortoDto) guion: GuionCortoDto;
+}
+/** HU-2011 · La música del video: una pista aprobada de la biblioteca, o null para ir sin música. */
+export class MusicaVideoDto {
+  @ApiProperty({ type: String, format: 'uuid', nullable: true, description: 'Una pieza de música APROBADA de la organización; null: sin música' }) @ValidateIf((_o, v) => v !== null) @IsUUID() piezaId: string | null;
 }
 export const PERFILES_LMS = ['generico', 'moodle', 'blackboard', 'chamilo', 'canvas'] as const;
 export const MODOS_IDIOMA = ['unico', 'separados', 'mismo-paquete'] as const;
@@ -41,6 +47,8 @@ export class ExportacionEntradaDto {
   @IsOptional() @IsBoolean() incluirInforme?: boolean;
   @ApiPropertyOptional({ type: VideoCortoEntradaDto, description: 'HU-1901 · Obligatorio con VIDEO_CORTO: el formato (9:16, 1:1 o 16:9) y el guion revisado' })
   @IsOptional() @ValidateNested() @Type(() => VideoCortoEntradaDto) videoCorto?: VideoCortoEntradaDto;
+  @ApiPropertyOptional({ type: MusicaVideoDto, description: 'HU-2011 · Solo con VIDEO y VIDEO_CORTO: la pista de música aprobada (baja 12 dB mientras se habla). Sin ella, el video va sin música. Con otro formato o una pieza que no es música aprobada de la organización, 422 PIEZA_NO_APROBADA' })
+  @IsOptional() @ValidateNested() @Type(() => MusicaVideoDto) musica?: MusicaVideoDto;
 }
 
 export class InformeExportacionDto {
@@ -55,6 +63,7 @@ export class InformeExportacionDto {
   @ApiPropertyOptional({ description: 'HU-1816 y HU-1901 · Lo que dura el video, en segundos' }) duracionS?: number;
   @ApiPropertyOptional({ description: 'HU-1816 y HU-1901 · Pantallas del curso que salen en el video' }) pantallas?: number;
   @ApiPropertyOptional({ enum: RELACIONES, description: 'HU-1901 · Formato del video corto' }) relacion?: string;
+  @ApiPropertyOptional({ type: Object, description: 'HU-2011 · Videos: { lufs (-14, o null si es silencio), picoDbtp, musica (nombre de la pista o null), duckingDb, efectos }' }) audio?: Record<string, unknown>;
 }
 
 export class ExportacionDto {

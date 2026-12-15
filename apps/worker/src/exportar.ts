@@ -25,7 +25,8 @@ import type { Redis } from 'ioredis';
 import { pngDesdeSvg } from './insignias.js';
 import { conProcedencia, procedenciaPaquete } from './procedencia.js';
 import type { TrabajoEnCola } from './procesar.js';
-import { construirVideo, type OpcionesVideo, type VideoArmado } from './video.js';
+import { construirVideo, efectosDelVideo, type MezclaVideo, type OpcionesVideo, type VideoArmado } from './video.js';
+import { NOMBRE_USO, type UsoEfecto } from '@aptio/schema/biblioteca-audio';
 import { type CursoDoc } from '@aptio/schema/revision';
 import { erroresGuionCorto, type Relacion, relacionEnNombre } from '@aptio/schema/video-corto';
 import { AUDIO_PAQUETE, VERSION_AUDIO_PAQUETE } from './extraer/audio-paquete.js';
@@ -45,7 +46,7 @@ export interface DependenciasExportar {
   /** HU-1815 · La URL pública de la API que el envoltorio del SCORM dinámico llama; por defecto, `urlApiPublica()`. */
   api?: string;
   /** HU-1816 · Arma el MP4 desde el contenido del paquete HTML; por defecto, Chromium y ffmpeg (`construirVideo`). */
-  video?: (contenido: ContenidoPaquete, progreso: (fraccion: number) => Promise<void>, corto?: OpcionesVideo['corto']) => Promise<VideoArmado>;
+  video?: (contenido: ContenidoPaquete, progreso: (fraccion: number) => Promise<void>, corto?: OpcionesVideo['corto'], mezcla?: MezclaVideo) => Promise<VideoArmado>;
   /**
    * HU-2009 · La narración para el paquete (MP3 mono de 64 kbps a -16 LUFS; en el worker, `audioPaqueteFfmpeg`). Se hace
    * una vez por audio y queda guardada junto al original. Sin él, el audio va tal cual (pruebas).
@@ -76,7 +77,7 @@ export function nombrePaquete(proyecto: string, version: number, formato: string
 
 const esLmsKit = (x: string): x is LmsKit => (LMS_KIT as readonly string[]).includes(x);
 
-const videoPorDefecto: NonNullable<DependenciasExportar['video']> = (contenido, progreso, corto) => construirVideo(contenido, { progreso, ...(corto ? { corto } : {}) });
+const videoPorDefecto: NonNullable<DependenciasExportar['video']> = (contenido, progreso, corto, mezcla) => construirVideo(contenido, { progreso, ...(corto ? { corto } : {}), ...(mezcla ? { mezcla } : {}) });
 
 export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica(), video = videoPorDefecto, audioPaquete }: DependenciasExportar) {
   return async function exportar(trabajo: TrabajoEnCola): Promise<{ recursoId: string }> {
@@ -196,14 +197,32 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
           const errores = erroresGuionCorto(corto.guion, documento as unknown as CursoDoc, contenido.idioma === 'en' ? 'en' : 'es');
           if (errores.length) throw new Error(`El guion del video corto no vale para esta versión del curso: ${errores[0]}`);
         }
-        const armado = await video(contenido, (f) => emitir('EN_CURSO', 50 + Math.round(f * 45)), corto);
+        // HU-2011 · La música elegida (una pista aprobada de la biblioteca) y los efectos aprobados que pide la plantilla.
+        const avisosMezcla: string[] = [];
+        const audioDe = async (pieza: { recursoId: string | null } | null): Promise<Uint8Array | null> => {
+          const r = pieza?.recursoId ? await bd.recurso.findFirst({ where: { id: pieza.recursoId, organizacionId }, select: { claveS3: true } }) : null;
+          return r ? await leer(r.claveS3).catch(() => null) : null;
+        };
+        const pedida = (exp.opciones as { musica?: { piezaId?: string | null } } | null)?.musica?.piezaId ?? null;
+        const pista = pedida ? await bd.piezaAudio.findFirst({ where: { id: pedida, organizacionId, tipo: 'MUSICA', estado: 'APROBADA' } }) : null;
+        const musica = await audioDe(pista);
+        if (pedida && !musica) avisosMezcla.push('La música elegida ya no está aprobada o no se pudo leer: el video va sin música.');
+        const efectoDe = async (uso: UsoEfecto | null) => {
+          if (!uso) return null;
+          const datos = await audioDe(await bd.piezaAudio.findFirst({ where: { organizacionId, tipo: 'EFECTO', uso, estado: 'APROBADA' }, orderBy: { aprobadaEn: 'desc' } }));
+          if (!datos) avisosMezcla.push(`La biblioteca no tiene un efecto «${NOMBRE_USO[uso]}» aprobado: el video va sin ese efecto.`);
+          return datos;
+        };
+        const pide = efectosDelVideo(corto ?? undefined);
+        const mezcla: MezclaVideo = { musica, efectos: { transicion: await efectoDe(pide.transicion), tarjeta: await efectoDe(pide.tarjeta) } };
+        const armado = await video(contenido, (f) => emitir('EN_CURSO', 50 + Math.round(f * 45)), corto, mezcla);
         const recursoId = randomUUID();
         const claveS3 = `org/${organizacionId}/${proyecto.clienteId}/${recursoId}`;
         await subir(claveS3, armado.mp4, MIME_VIDEO);
         const nombres = new Map(curso.recursos.map((r) => [r.id, r.nombre]));
         const informe = {
           errores: [] as string[],
-          advertencias: [...contenido.faltantes.map((id) => `Falta el archivo de «${nombres.get(id) ?? id}»: el video muestra su texto alternativo.`), ...armado.advertencias],
+          advertencias: [...contenido.faltantes.map((id) => `Falta el archivo de «${nombres.get(id) ?? id}»: el video muestra su texto alternativo.`), ...armado.advertencias, ...avisosMezcla],
           recursosFaltantes: contenido.faltantes,
           idioma: contenido.idioma,
           idiomas: contenido.idiomas,
@@ -211,6 +230,8 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
           duracionS: armado.plan.duracionS,
           pantallas: armado.plan.segmentos.filter((s) => !s.tarjeta).length,
           ...(corto ? { relacion: corto.relacion } : {}),
+          // HU-2011 · El volumen final (null: silencio), la música y cuánto baja mientras se habla, y los efectos.
+          audio: { lufs: armado.audio.lufs, picoDbtp: armado.audio.picoDbtp, musica: armado.audio.musica && pista ? pista.nombre : null, duckingDb: armado.audio.duckingDb, efectos: armado.audio.efectos },
         };
         await bd.$transaction([
           bd.recurso.create({

@@ -14,8 +14,8 @@ describe('video narrado (HU-1816)', () => {
     const plan = planVideo({ curso, idioma: 'es', rutas: rutasDe(curso), subtitulos: {} });
     expect(plan.segmentos).toHaveLength(30);
     expect(plan.segmentos.slice(0, 3)).toEqual([
-      { pantallaId: 'p01', numero: 1, titulo: expect.any(String), duracionS: 5.48, inicioS: 0, audio: 'recursos/aud-p01-es.x', fundido: true },
-      { pantallaId: 'p02', numero: 2, titulo: expect.any(String), duracionS: 5.88, inicioS: 5.48, audio: 'recursos/aud-p02-es.x', fundido: true },
+      { pantallaId: 'p01', numero: 1, titulo: expect.any(String), duracionS: 5.48, inicioS: 0, audio: 'recursos/aud-p01-es.x', vozS: 4.485, fundido: true },
+      { pantallaId: 'p02', numero: 2, titulo: expect.any(String), duracionS: 5.88, inicioS: 5.48, audio: 'recursos/aud-p02-es.x', vozS: 4.875, fundido: true },
       expect.objectContaining({ pantallaId: 'p03', inicioS: 11.36 }),
     ]);
     // La duración total es la suma de los tramos y cada tramo empieza donde termina el anterior.

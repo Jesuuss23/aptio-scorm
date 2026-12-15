@@ -28,6 +28,8 @@ export interface SegmentoVideo {
   inicioS: number;
   /** Ruta del audio de la narración dentro del contenido del paquete; null si la pantalla no tiene voz. */
   audio: string | null;
+  /** HU-2011 · Lo que dura la voz de la pantalla (sin la pausa que la sigue); solo si tiene audio. La música baja mientras tanto. */
+  vozS?: number;
   /** Con «ninguna» la pantalla entra y sale sin fundido. */
   fundido: boolean;
   /** HU-1901 · Video corto: una tarjeta con texto y los colores del kit en lugar de una pantalla (el gancho o el cierre). */
@@ -63,6 +65,9 @@ const textoDe = (t: Partial<Record<string, string>> | undefined, idioma: string)
 /** Segundos a cuadros completos: así el plan, los subtítulos y los tramos de ffmpeg miden lo mismo. */
 export const aCuadros = (s: number, fps: number = VIDEO.fps): number => Math.max(1, Math.round(s * fps)) / fps;
 
+/** HU-2011 · `vozS` del segmento: lo que dura la narración, si la pantalla tiene su audio. */
+export const vozDe = (ruta: string | null, duracionMs: number | undefined): { vozS?: number } => (ruta && duracionMs && duracionMs > 0 ? { vozS: duracionMs / 1000 } : {});
+
 const ES_ACTIVIDAD = new Set(['interaccion', 'video']);
 
 /** HU-1816 · El plan del video: una pantalla tras otra, cada una lo que dura su voz (+1 s) o 3 s sin voz (RN-06-7). */
@@ -89,7 +94,7 @@ export function planVideo(datos: DatosVideo): PlanVideo {
       const hasta = Math.min(inicioS + c.finMs / 1000, inicioS + duracionS);
       if (hasta > desde) cues.push(`${tiempoVtt(desde)} --> ${tiempoVtt(hasta)}\n${escaparVtt(c.texto)}`);
     }
-    segmentos.push({ pantallaId: p.id, numero, titulo: textoDe(p.titulo, idioma) || p.id, duracionS, inicioS, audio: ruta, fundido: p.transicion !== 'ninguna' });
+    segmentos.push({ pantallaId: p.id, numero, titulo: textoDe(p.titulo, idioma) || p.id, duracionS, inicioS, audio: ruta, ...vozDe(ruta, voz?.duracionMs), fundido: p.transicion !== 'ninguna' });
     inicioS = Math.round((inicioS + duracionS) * 1000) / 1000;
   }
   const lista = (n: number[]) => n.join(', ');

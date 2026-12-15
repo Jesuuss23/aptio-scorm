@@ -5,7 +5,7 @@
 import { aplanar, duracionDe, leerVtt } from '@aptio/player';
 import type { GuionCorto, Relacion } from '@aptio/schema/video-corto';
 import { NOMBRE_PLANTILLA, TARJETA_S } from '@aptio/schema/video-corto';
-import { aCuadros, type DatosVideo, type FraseVideo, type PlanVideo, type SegmentoVideo, TASA_ESTIMADA_BPS, VIDEO } from './video.ts';
+import { aCuadros, type DatosVideo, type FraseVideo, type PlanVideo, type SegmentoVideo, TASA_ESTIMADA_BPS, VIDEO, vozDe } from './video.ts';
 
 /** El tamaño del video y la ventana donde se dibuja el reproductor (el celular primero: 9:16 usa la vista de teléfono). */
 export const FORMATOS_CORTO: Record<Relacion, { video: { ancho: number; alto: number; fps: number }; ventana: { ancho: number; alto: number } }> = {
@@ -47,7 +47,7 @@ export function planVideoCorto(datos: DatosVideo, guion: GuionCorto): PlanVideo 
     const frases: FraseVideo[] = (vtt ? leerVtt(vtt) : [])
       .map((c) => ({ desdeS: c.inicioMs / 1000, hastaS: Math.min(c.finMs / 1000, duracionS), texto: c.texto }))
       .filter((f) => f.hastaS > f.desdeS);
-    agregar({ pantallaId: p.id, titulo: textoDe(p.titulo, idioma) || p.id, duracionS, audio: ruta, fundido: true, rotulo: e.rotulo, frases });
+    agregar({ pantallaId: p.id, titulo: textoDe(p.titulo, idioma) || p.id, duracionS, audio: ruta, ...vozDe(ruta, voz?.duracionMs), fundido: true, rotulo: e.rotulo, frases });
   }
   agregar({ pantallaId: '', titulo: 'Cierre', duracionS: aCuadros(TARJETA_S.cierre), audio: null, fundido: true, tarjeta: { tipo: 'cierre', texto: guion.cierre, pie } });
   // Los subtítulos van dibujados en el video: no hace falta una pista aparte.

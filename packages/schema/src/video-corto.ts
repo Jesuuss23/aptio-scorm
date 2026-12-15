@@ -6,6 +6,7 @@
 // y el armado del video), la API (al exportar), la web (el editor del guion) y la API simulada de las pruebas.
 import { type CursoDoc, type PantallaDoc, pantallasDe } from './revision.js';
 import { duracionPantalla } from './tiempos.js';
+import type { TonoMusica } from './biblioteca-audio.js';
 
 type Tiempo = { retardoS?: number; finS?: number };
 
@@ -86,6 +87,8 @@ export interface EscenaCorto {
 export interface GuionCorto {
   /** HU-1902 · La plantilla con que se propuso; sin ella, «libre». */
   plantilla?: PlantillaCorto;
+  /** HU-2011 · IA-24 v3 · El tono de la música que propone la IA; el equipo elige la pista aprobada en Entrega. */
+  tonoMusica?: TonoMusica;
   titulo: string;
   gancho: string;
   escenas: EscenaCorto[];
@@ -211,6 +214,7 @@ export function formatoSegundos(s: number): string {
 export function guionDe(s: SalidaVideoCorto, plantilla: PlantillaCorto = 'libre'): GuionCorto {
   return {
     ...(plantilla !== 'libre' ? { plantilla } : {}),
+    ...(s.tonoMusica ? { tonoMusica: s.tonoMusica } : {}),
     titulo: s.titulo.trim(), gancho: s.gancho.trim(), cierre: s.cierre.trim(),
     escenas: s.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })),
   };

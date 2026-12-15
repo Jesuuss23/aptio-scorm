@@ -10,6 +10,8 @@ import {
 } from '@aptio/schema/video-corto';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Curso, ErrorApi, type Exportacion, type Propuesta } from '../api';
+import { ElegirMusica } from './ElegirMusica';
+import type { TonoMusica } from '@aptio/schema/biblioteca-audio';
 
 const CADA_MS = 1500;
 const LIMITE_MS = 3 * 60_000;
@@ -30,12 +32,16 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
   const [pedido, setPedido] = useState<{ trabajoId: string; desde: number } | null>(null);
   const [agregar, setAgregar] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // HU-2011 · La pista de música aprobada del tono del guion; null: sin música.
+  const [musica, setMusica] = useState<string | null>(null);
+  const [propuestoIa, setPropuestoIa] = useState<TonoMusica | undefined>(undefined);
   const [mensaje, setMensaje] = useState<{ error: boolean; texto: string } | null>(null);
 
   const cargar = (lista: Propuesta[]) => {
     const p = guionDe(lista);
     if (!p?.videoCorto) return false;
     setGuion(p.videoCorto.guion);
+    setPropuestoIa(p.videoCorto.guion.tonoMusica);
     setMotivos(p.videoCorto.motivos);
     setObjetivo(p.videoCorto.duracionObjetivoS);
     setPlantilla(p.videoCorto.plantilla ?? p.videoCorto.guion.plantilla ?? 'libre');
@@ -96,7 +102,7 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
     const pedidas: string[] = [];
     try {
       for (const relacion of relaciones) {
-        alPedir(await api.exportar(curso.id, { formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', videoCorto: { relacion, guion } }));
+        alPedir(await api.exportar(curso.id, { formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', videoCorto: { relacion, guion }, musica: { piezaId: musica } }));
         pedidas.push(relacion);
       }
       setMensaje({ error: false, texto: `Video corto pedido en ${pedidas.join(', ')} con la versión ${curso.version} del curso: aparece en el historial cuando esté listo.` });
@@ -187,6 +193,9 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
           <p className={errores.length ? 'nota aviso' : 'nota'} data-duracion={duracion} aria-live="polite">
             Dura <b>{formatoSegundos(duracion)}</b> (pediste {objetivo} s).{errores.length ? ` ${errores[0]}` : ' Listo para exportar.'}
           </p>
+          {puedeExportar ? (
+            <ElegirMusica tono={guion.tonoMusica ?? 'corporativo'} propuesto={propuestoIa} alCambiarTono={(t) => cambiar({ tonoMusica: t })} alCambiarPieza={setMusica} />
+          ) : null}
           <h3>Formatos</h3>
           <div className="opciones" role="group" aria-label="Formatos del video corto">
             {RELACIONES.map((r) => (
