@@ -3657,6 +3657,18 @@ Y un ZIP que no es de Storyline muestra el motivo del error
 
 Pruebas: `apps/worker/test/storyline.test.ts`, `apps/worker/test/material.test.ts` (CP-275), `apps/api/test/materiales.e2e.test.ts` (CP-274) y `apps/web/e2e/storyline.spec.ts`.
 
+**CP-277 · El personaje guardado se ve con los colores del kit (SUP-432)**
+
+```gherkin
+Dado un kit con primario, secundario y acento propios
+Cuando el diseñador usa un personaje armado con piezas o uno base del catálogo
+Entonces la ficha «Personaje» lo muestra con los colores del kit, igual que la vista previa del editor
+Y no aparecen los colores marcadores #0000FE, #00FE00 ni #FE0000
+Y un SVG subido por el cliente se muestra desde su archivo
+```
+
+Pruebas: `apps/web/src/vistas/personaje-kit.test.ts` y `apps/web/e2e/personaje-ia.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

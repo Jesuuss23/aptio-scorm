@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.46 · 15 de diciembre de 2026**
+**Versión 1.47 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -382,7 +382,7 @@ El personaje es quien narra la cápsula (por ejemplo, «Ana, supervisora de segu
 1. En **✦ Generar con IA**, escribe cómo debe ser (por ejemplo, «personal de planta de una minera, cercano y con equipo de seguridad») y elige el estilo: **Plano**, **Ilustrado** o **Que elija la IA**.
 2. Pulsa **✦ Generar con IA**. En unos segundos aparecen tres personajes con los colores del kit, cada uno con su nombre, quién es en los cursos y, con ✦, por qué la IA lo propone.
 3. Elige uno. Debajo puedes cambiar sus piezas: nombre, papel, estilo, piel, cabeza (casco, gorra, cabello corto, largo o rizado, moño, hiyab o sin cabello) y su color, el color de la ropa y del cuello, y un accesorio (lentes, chaleco reflectivo, auricular o insignia). La vista previa cambia al instante.
-4. Pulsa **Usar este personaje**. Queda como el personaje del kit, marcado «generado con IA», con todas sus bocas y sus gestos.
+4. Pulsa **Usar este personaje**. Queda como el personaje del kit, marcado «generado con IA», con todas sus bocas y sus gestos. La ficha **Personaje** lo muestra con los colores del kit, igual que la vista previa.
 
 Ten en cuenta:
 
@@ -2141,6 +2141,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
 | 1.46 | 15-12-2026 | Nano Banana Pro por fal.ai como proveedor por defecto de las ilustraciones (12.2 y 17.2). |
+| 1.47 | 15-12-2026 | La ficha del personaje del kit se ve con los colores del kit, igual que la vista previa del editor. |
 | 1.45 | 15-12-2026 | Subir un curso anterior de Storyline como material (HU-2018). |
 | 1.44 | 15-12-2026 | Lista de control del paquete en Entrega (16.1, HU-2017). |
 | 1.43 | 15-12-2026 | Voces diseñadas en el kit (12.2, HU-2016). |
