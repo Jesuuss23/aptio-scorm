@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.07 · 11 de diciembre de 2026**
+**Versión 1.08 · 15 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -51,7 +51,7 @@ Las pasarelas de pago tienen dos juegos de llaves, `*_PRUEBAS` y `*_PRODUCCION`.
 | --- | --- | --- | --- | --- |
 | Anthropic | IA de texto del generador y del chatbot | `ANTHROPIC_API_KEY` | Sí | Opus 5.5: $4 entrada / $20 salida por millón de tokens |
 | OpenAI (ChatGPT) | Alternativa de IA de texto, por tarea (ADR-014) | `OPENAI_API_KEY` | Opcional | gpt-6.2-astra: $8 entrada / $40 salida por millón de tokens (02-12-2026) |
-| Google Gemini | Alternativa de IA de texto, por tarea (ADR-015) | `GEMINI_API_KEY` | Opcional | gemini-4-argon: $4 entrada / $20 salida por millón de tokens (02-12-2026) |
+| Google Gemini | Alternativa de IA de texto, por tarea (ADR-015) | `GEMINI_API_KEY` | Opcional | gemini-4-carbon: $4 entrada / $20 salida por millón de tokens (15-12-2026) |
 | Google Text-to-Speech | Voz por defecto | `GOOGLE_TTS_API_KEY` | Sí | Neural2 $16 por millón de caracteres (1 millón gratis al mes) |
 | Google Speech-to-Text | Transcribir audio y video del cliente | `GOOGLE_STT_API_KEY` | Recomendada | V2 estándar $0,016 por minuto |
 | ElevenLabs | Voz alternativa | `ELEVENLABS_API_KEY` | Opcional | Planes desde $6 al mes |
@@ -131,7 +131,8 @@ MTok es un millón de tokens. La escritura de caché de 5 minutos cuesta $5 por 
 
 | Modelo | Entrada | Salida (incluye razonamiento) | Lectura de caché | Uso en Aptio |
 | --- | --- | --- | --- | --- |
-| `gemini-4-argon` | $4 / MTok | $20 / MTok | $0,20 / MTok | Modelo por defecto con Gemini. Tarifa desde el 01-12-2026 |
+| `gemini-4-carbon` | $4 / MTok | $20 / MTok | $0,20 / MTok | Modelo por defecto con Gemini desde el 15-12-2026 (SUP-433). Tarifa desde el 01-12-2026, tomada de guías de terceros que citan la tabla de Google; confirmar en ai.google.dev |
+| `gemini-4-argon` | $4 / MTok | $20 / MTok | $0,20 / MTok | **Retirado** para usuarios nuevos: Google responde 404 y pide usar `gemini-4-carbon`. Aptio lo cambia solo por `gemini-4-carbon` (conexiones guardadas y `GEMINI_MODEL_*`); la tarifa queda para los costos ya registrados |
 | `gemini-3.8-flash` | $1,50 / MTok | $7,50 / MTok | $0,15 / MTok (supuesto) | Alternativa más barata. Hasta el 31-12-2026 Google cobra $0,75 y $3,75; Aptio registra la tarifa de 2027 |
 | `gemini-3.5-flash-lite` | $0,30 / MTok | $2,50 / MTok | $0,03 / MTok (supuesto) | Tareas cortas |
 
@@ -409,6 +410,7 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.08 | 15-12-2026 | Gemini: `gemini-4-argon` quedó retirado (404 de Google); el modelo por defecto pasa a `gemini-4-carbon`, con la misma tarifa (SUP-433). |
 | 1.07 | 11-12-2026 | Recraft: variantes en una sola llamada (`n`, de 1 a 4) al rehacer una imagen (HU-1806, §6.1); solo las imágenes rehechas se cobran (HU-1807). |
 | 1.06 | 11-12-2026 | Recraft conectado en código para la etapa de ilustraciones (HU-1805, §6.1), con `RECRAFT_API_KEY`; sin probar todavía con una llave real (SUP-392). |
 | 1.05 | 11-12-2026 | Recraft elegido como proveedor de imágenes (DA-03), todavía sin conectar (HU-1805). |

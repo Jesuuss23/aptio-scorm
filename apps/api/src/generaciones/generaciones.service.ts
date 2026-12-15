@@ -32,6 +32,9 @@ function narracionesTraducidas(documento: unknown): string[] {
     .filter((p) => p.narracion?.texto?.es?.trim() && p.narracion.texto.en?.trim()).map((p) => p.id);
 }
 
+/** Las acciones auditadas que vuelven a encolar la generación (cada una da un id de trabajo nuevo). */
+export const ACCIONES_QUE_ENCOLAN = ['GENERACION_CONTINUADA', 'NARRACIONES_REGENERADAS', 'ETAPA_APROBADA', 'ETAPA_REHECHA', 'MUESTRA_APROBADA', 'IMAGENES_DECIDIDAS'];
+
 export function aDto(g: GeneracionCompleta): GeneracionDto {
   return {
     id: g.id, proyectoId: g.proyectoId, estado: g.estado, avance: avanceGeneracion(g.etapas), costoUsd: Number(g.costoUsd),
@@ -452,7 +455,9 @@ export class GeneracionesService {
 
   /** Número del próximo encolado de una generación (continuar o regenerar): el id del trabajo en la cola no se repite. */
   private async intento(generacionId: string): Promise<number> {
-    return (await this.bd.auditoria.count({ where: { entidadId: generacionId, accion: { in: ['GENERACION_CONTINUADA', 'NARRACIONES_REGENERADAS', 'ETAPA_APROBADA', 'ETAPA_REHECHA'] } } })) + 1;
+    // SUP-435 · Cuenta toda acción que vuelve a encolar: si falta una (la muestra aprobada, las imágenes decididas), el id
+    // del trabajo repite el de uno ya terminado, BullMQ lo descarta y la etapa se queda «En espera» para siempre.
+    return (await this.bd.auditoria.count({ where: { entidadId: generacionId, accion: { in: ACCIONES_QUE_ENCOLAN } } })) + 1;
   }
 
   private async encolar(g: GeneracionCompleta, intento: number) {

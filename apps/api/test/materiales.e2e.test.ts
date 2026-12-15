@@ -84,6 +84,7 @@ describe.skipIf(!hayBase && !process.env.CI)('material del cliente (HU-0304)', (
   const como = (quien: string) => ({
     get: (ruta: string) => request(servidor).get(`/api/v1${ruta}`).set('Cookie', cookies[quien]!),
     post: (ruta: string, datos: object) => request(servidor).post(`/api/v1${ruta}`).set('Cookie', cookies[quien]!).send(datos),
+    del: (ruta: string) => request(servidor).delete(`/api/v1${ruta}`).set('Cookie', cookies[quien]!),
   });
   const ruta = (id = proyectoId) => `/proyectos/${id}/materiales`;
 
@@ -167,5 +168,24 @@ describe.skipIf(!hayBase && !process.env.CI)('material del cliente (HU-0304)', (
     await prisma.materialFuente.update({ where: { id: res.body.id }, data: { estado: 'listo', paginas } });
     const visto = (await como('grafico').get(ruta())).body.find((m: { id: string }) => m.id === res.body.id);
     expect(visto).toMatchObject({ tipo: 'STORYLINE', estado: 'listo', paginas });
+  });
+  it('CP-279 · quitar un material subido por error; no se puede mientras una generación lo está leyendo', async () => {
+    const r = await recurso('Manual no relacionado.pdf', PDF, 'DOCUMENTO', otroProyectoId);
+    const m = (await como('productor').post(ruta(otroProyectoId), { recursoId: r.id }).expect(201)).body;
+    // El diseñador gráfico no lo puede quitar; otra organización no ve el proyecto.
+    expect((await como('grafico').del(`${ruta(otroProyectoId)}/${m.id}`)).status).toBe(403);
+    expect((await como('ajeno').del(`${ruta(otroProyectoId)}/${m.id}`)).status).toBe(404);
+    // Con una generación activa que todavía lee el material: 409.
+    const iniciadoPorId = (await prisma.usuario.findFirstOrThrow({ where: { email: correo('productor') } })).id;
+    const g = await prisma.generacion.create({
+      data: { organizacionId: orgId, proyectoId: otroProyectoId, estado: 'EN_CURSO', parametros: {}, iniciadoPorId, etapas: { create: [{ etapa: 'RESUMEN_MATERIAL', orden: 1, estado: 'EN_CURSO' }] } },
+    });
+    expect((await como('productor').del(`${ruta(otroProyectoId)}/${m.id}`).expect(409)).body).toMatchObject({ codigo: 'MATERIAL_EN_USO' });
+    await prisma.generacion.update({ where: { id: g.id }, data: { estado: 'CANCELADO' } });
+    // Sin generación leyendo, se quita, queda auditado y deja de aparecer.
+    await como('productor').del(`${ruta(otroProyectoId)}/${m.id}`).expect(204);
+    expect((await como('productor').get(ruta(otroProyectoId))).body.map((x: { id: string }) => x.id)).not.toContain(m.id);
+    expect(await prisma.auditoria.findFirst({ where: { organizacionId: orgId, accion: 'MATERIAL_QUITADO', entidadId: m.id } })).toMatchObject({ datos: { tipo: 'PDF', nombre: 'Manual no relacionado.pdf' } });
+    expect((await como('productor').del(`${ruta(otroProyectoId)}/${m.id}`).expect(404)).body).toMatchObject({ codigo: 'MATERIAL_NO_ENCONTRADO' });
   });
 });

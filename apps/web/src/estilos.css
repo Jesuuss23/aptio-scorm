@@ -737,6 +737,35 @@ ul.fila-chips {
 .texto-error {
   color: var(--color-error);
 }
+/* SUP-434 · Avance de la subida y de la lectura del material; aviso si se queda en cola. */
+.texto-aviso {
+  color: var(--color-aviso);
+}
+.subida-material {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 480px;
+}
+.material-nombre .barra {
+  margin-top: 4px;
+  max-width: 240px;
+}
+.barra.indeterminada > i {
+  width: 35%;
+  animation: barra-indeterminada 1.2s ease-in-out infinite;
+}
+@keyframes barra-indeterminada {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra.indeterminada > i {
+    width: 100%;
+    animation: none;
+    opacity: 0.5;
+  }
+}
 .paginas-material {
   display: flex;
   flex-direction: column;

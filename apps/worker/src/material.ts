@@ -32,7 +32,9 @@ export function crearExtractor({ bd, redis, leer, ocr }: DependenciasMaterial) {
       });
     // El material se busca con la organización del trabajo: nunca se procesa material de otra.
     const material = await bd.materialFuente.findFirst({ where: { id: materialId, proyecto: { organizacionId } } });
-    if (!material?.recursoId) throw new Error(`Material ${materialId} no existe en la organización`);
+    // SUP-434 · Si el equipo quitó el material antes de leerlo, no hay nada que hacer (ni reintentos).
+    if (!material) return { paginas: 0 };
+    if (!material.recursoId) throw new Error(`Material ${materialId} no existe en la organización`);
     const recurso = await bd.recurso.findFirst({ where: { id: material.recursoId, organizacionId } });
     if (!recurso) throw new Error(`El recurso del material ${materialId} ya no existe`);
 
@@ -59,7 +61,8 @@ export function crearExtractor({ bd, redis, leer, ocr }: DependenciasMaterial) {
       }
       // CP-102: lo que parece una orden a la IA se marca para que el equipo lo vea; nunca se obedece.
       const conAlertas = paginas.map((p) => (pareceInstruccion(p.texto) ? { ...p, posibleInstruccion: true } : p));
-      await bd.materialFuente.update({
+      // updateMany: si lo quitaron mientras se leía, no falla.
+      await bd.materialFuente.updateMany({
         where: { id: materialId },
         data: { estado: 'listo', paginas: conAlertas as unknown as Prisma.InputJsonValue, error: null },
       });
@@ -67,8 +70,9 @@ export function crearExtractor({ bd, redis, leer, ocr }: DependenciasMaterial) {
       return { paginas: paginas.length };
     } catch (e) {
       const mensaje = e instanceof Error ? e.message : String(e);
-      await bd.materialFuente.update({ where: { id: materialId }, data: { estado: 'error', error: `No se pudo leer el archivo: ${mensaje}` } });
+      const sigue = await bd.materialFuente.updateMany({ where: { id: materialId }, data: { estado: 'error', error: `No se pudo leer el archivo: ${mensaje}` } });
       await emitir('ERROR', 0, mensaje);
+      if (!sigue.count) return { paginas: 0 };
       throw e;
     }
   };

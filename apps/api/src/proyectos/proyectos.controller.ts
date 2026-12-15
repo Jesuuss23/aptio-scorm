@@ -85,4 +85,13 @@ export class ProyectosController {
   agregarMaterial(@UsuarioActual() u: UsuarioSesion, @Param('proyectoId', ParseUUIDPipe) id: string, @Body() dto: MaterialEntradaDto): Promise<MaterialDto> {
     return this.materiales.agregar(u, id, dto);
   }
+
+  @Delete(':proyectoId/materiales/:materialId')
+  @Roles(...CREAN)
+  @HttpCode(204)
+  @ApiNoContentResponse({ description: 'SUP-434 · Quita el material del proyecto; si se estaba leyendo, el worker lo deja de lado' })
+  @ApiConflictResponse({ description: 'MATERIAL_EN_USO: una generación activa todavía lee el material' })
+  quitarMaterial(@UsuarioActual() u: UsuarioSesion, @Param('proyectoId', ParseUUIDPipe) id: string, @Param('materialId', ParseUUIDPipe) materialId: string): Promise<void> {
+    return this.materiales.quitar(u, id, materialId);
+  }
 }

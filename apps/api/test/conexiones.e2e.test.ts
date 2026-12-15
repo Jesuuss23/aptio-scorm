@@ -185,10 +185,14 @@ describe.skipIf(!hayBase && !process.env.CI)('conexiones IA (HU-1304)', () => {
   it('ADR-015 · una tarea de texto puede usar Gemini con sus propios modelos', async () => {
     const r = await como('admin').get().expect(200);
     const texto = r.body.conexiones.find((c: { tarea: string }) => c.tarea === 'CALIDAD');
-    expect(texto.opciones[2]).toEqual({ proveedor: 'gemini', nombre: 'Gemini (Google)', modelos: ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] });
+    expect(texto.opciones[2]).toEqual({ proveedor: 'gemini', nombre: 'Gemini (Google)', modelos: ['gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] });
     const t = await como('admin').put('calidad', { proveedor: 'gemini' }).expect(200);
     sinSecretos(t.body);
-    expect(t.body).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-4-argon', modelos: ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] });
+    expect(t.body).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-4-carbon', modelos: ['gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] });
+    // SUP-433 (CP-278) · Una conexión guardada con el modelo retirado de Gemini se muestra y se guarda con su reemplazo.
+    await prisma.configProveedor.updateMany({ where: { tarea: 'CALIDAD', proveedor: 'gemini', organizacion: { nombre: 'Org conexiones' } }, data: { modelo: 'gemini-4-argon' } });
+    expect((await como('admin').get().expect(200)).body.conexiones.find((c: { tarea: string }) => c.tarea === 'CALIDAD')).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-4-carbon' });
+    expect((await como('admin').put('calidad', { limiteGastoMensualUsd: 50 }).expect(200)).body).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-4-carbon' });
     expect((await como('admin').put('calidad', { modelo: 'gpt-6-luna' }).expect(422)).body).toMatchObject({ codigo: 'MODELO_NO_VALIDO' });
     expect((await como('admin').put('calidad', { modelo: 'gemini-3.5-flash-lite' }).expect(200)).body).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-3.5-flash-lite' });
     const antes = process.env.GEMINI_API_KEY;

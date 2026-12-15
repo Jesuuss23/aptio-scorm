@@ -15,6 +15,7 @@ import { VozVista } from './VozVista';
 import { sinCodigoLimite } from './conexiones-ia';
 import { ResumenMaterialVista } from './ResumenMaterialVista';
 import { RevisionEtapa } from './RevisionEtapa';
+import { avisoGeneracionDetenida, claveEspera, enEspera } from './progreso';
 
 const ACTIVAS = new Set<Generacion['estado']>(['EN_COLA', 'EN_CURSO']);
 const NOMBRE_ESTADO: Record<Generacion['estado'], string> = {
@@ -22,6 +23,8 @@ const NOMBRE_ESTADO: Record<Generacion['estado'], string> = {
 };
 const CHIP: Partial<Record<Generacion['estado'], string>> = { EN_CURSO: 'ia', EN_REVISION: 'aviso', COMPLETADO: 'validado', ERROR: 'error', CANCELADO: 'aviso' };
 const CONSULTA_MS = 2000;
+/** SUP-435 · Cada cuánto se vuelve a mirar si la generación sigue en espera sin arrancar. */
+const RELOJ_MS = 15_000;
 /**
  * Etapas cuyo resultado se puede abrir desde la lista (cada historia agrega la suya). Las `enVivo` se muestran solas
  * mientras corren (CP-043) y se vuelven a pedir con cada avance (`clave`).
@@ -72,6 +75,20 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
   const activa = Boolean(g && ACTIVAS.has(g.estado));
   /** ADR-017: detenida esperando una revisión; sigue abierta (se puede cancelar, no lanzar otra). */
   const abiertaGen = activa || g?.estado === 'EN_REVISION';
+  // SUP-435 · Desde cuándo se ve en espera sin que ninguna etapa trabaje; si pasa de unos minutos, se avisa qué hacer.
+  const claveEsperaActual = g && activa && enEspera(g) ? claveEspera(g) : null;
+  const [espera, setEspera] = useState<{ clave: string; desde: number; ahora: number } | null>(null);
+  useEffect(() => {
+    if (!claveEsperaActual) return;
+    const marcar = () => setEspera((e) => {
+      const ahora = Date.now();
+      return e?.clave === claveEsperaActual ? { ...e, ahora } : { clave: claveEsperaActual, desde: ahora, ahora };
+    });
+    const primero = setTimeout(marcar, 0);
+    const t = setInterval(marcar, RELOJ_MS);
+    return () => { clearTimeout(primero); clearInterval(t); };
+  }, [claveEsperaActual]);
+  const detenida = g && espera && espera.clave === claveEsperaActual ? avisoGeneracionDetenida(g, espera.desde, espera.ahora) : null;
 
   useEffect(() => {
     api.generaciones(proyectoId).then((l) => setG(l[0] ?? null), (e: unknown) => {
@@ -156,6 +173,7 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {agotada ? <AvisoCuotaAgotada cuota={agotada} alAcreditar={(_c, m) => { setAgotada(null); setAviso(m); }} /> : null}
       {aviso ? <div className="nota aviso" role="status">{aviso}</div> : null}
+      {detenida ? <div className="nota aviso" role="alert">{detenida}</div> : null}
       {porLimite ? (
         <div className="nota aviso limite-gasto" role="alert">
           <span>

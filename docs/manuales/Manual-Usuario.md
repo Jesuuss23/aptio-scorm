@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.47 · 15 de diciembre de 2026**
+**Versión 1.48 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -539,12 +539,17 @@ Al abrir un proyecto ves su **resumen**, los **datos técnicos** (que puedes com
 #### Subir material
 
 1. Pulsa **Subir material** y elige uno o varios archivos.
-2. Cada archivo aparece en la lista con su estado: «En cola», «Extrayendo el texto…» o «Transcribiendo…».
-3. Cuando termina, verás el resumen: por ejemplo, «84 páginas · 1 con OCR» para un documento, o «Transcripción de 2:30 · 16 fragmentos con marca de tiempo» para un video.
+2. Mientras se sube, debajo del botón verás qué archivo va y cuánto lleva: «Subiendo «manual.pdf» (1 de 2) · 45 %», luego «Verificando…» y «Agregando al proyecto…», con su barra.
+3. Cada archivo aparece en la lista con su estado y una barra en movimiento mientras se lee: «En cola», «Extrayendo el texto…» o «Transcribiendo…». Si un archivo lleva más de 2 minutos en cola sin empezar, verás un aviso: el servidor de tareas puede estar ocupado o detenido. Si no avanza, quítalo y vuelve a subirlo, o avisa a Operación.
+4. Cuando termina, verás el resumen: por ejemplo, «84 páginas · 1 con OCR» para un documento, o «Transcripción de 2:30 · 16 fragmentos con marca de tiempo» para un video.
 
 Un curso de Storyline muestra, por ejemplo, «12 diapositivas · 8 medios». Si el .zip no es de Storyline, queda en error con el motivo.
 
 Para revisar lo leído, pulsa **Ver texto** (documentos) o **Ver transcripción** (video y audio). Las páginas escaneadas llevan la marca «Escaneada (OCR)». En la transcripción, cada frase muestra desde qué minuto y hasta cuál se dice.
+
+#### Quitar un material
+
+Si subiste un archivo por error o que no corresponde, pulsa **Quitar** en su fila y confirma con **Sí, quitar** (con **No** queda como estaba). Deja de usarse en las próximas generaciones; lo ya generado no cambia. Mientras una generación todavía está leyendo el material (su primera etapa), no se puede quitar: cancélala primero.
 
 > **Archivo rechazado:** Aptio SCORM revisa qué es realmente cada archivo. Si un programa se renombró como «.pdf», se rechaza y te explica el motivo.
 
@@ -648,6 +653,8 @@ Las pantallas que la IA agregó por su cuenta (una transición o un ejemplo) lle
 - **Generar de nuevo:** empieza una generación nueva.
 
 Si una etapa falla (por ejemplo, porque el servicio de IA no respondió), verás el motivo en rojo y podrás pulsar **Continuar** más tarde.
+
+Si la generación lleva más de 2 minutos **«En espera»** sin que ninguna etapa esté «Trabajando…», verás un aviso. Pulsa **Cancelar** y luego **Continuar**: sigue desde esa etapa sin repetir lo hecho ni volver a pagarlo. Si vuelve a quedarse en espera, avisa a Operación.
 
 **Narraciones «Por regenerar».** Una narración queda «Por regenerar» cuando cambia algo que afecta cómo suena: corriges su texto en Revisión o cambias la pronunciación de una palabra que usa. Si solo corriges el título, sigue «Lista». Al pulsar **Escuchar narraciones** verás un aviso amarillo con cuántas están así, y cada una lleva la marca «Por regenerar» en lugar de «Lista». Mientras tanto se sigue escuchando el audio anterior.
 
@@ -2141,6 +2148,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
 | 1.46 | 15-12-2026 | Nano Banana Pro por fal.ai como proveedor por defecto de las ilustraciones (12.2 y 17.2). |
+| 1.48 | 15-12-2026 | Quitar un material del proyecto; avance de la subida y de la lectura del material; aviso cuando la generación se queda en espera (13.4 y 14.1). |
 | 1.47 | 15-12-2026 | La ficha del personaje del kit se ve con los colores del kit, igual que la vista previa del editor. |
 | 1.45 | 15-12-2026 | Subir un curso anterior de Storyline como material (HU-2018). |
 | 1.44 | 15-12-2026 | Lista de control del paquete en Entrega (16.1, HU-2017). |

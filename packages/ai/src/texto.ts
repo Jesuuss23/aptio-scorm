@@ -171,10 +171,19 @@ export const TARIFAS: Record<string, { entrada: number; salida: number; cacheLec
   'gpt-6.2-astra': { entrada: 8, salida: 40, cacheLectura: 0.4 },
   'gpt-6.2-sol': { entrada: 2, salida: 10, cacheLectura: 0.1 },
   'gpt-6-luna': { entrada: 0.1, salida: 0.5, cacheLectura: 0.01 },
+  'gemini-4-carbon': { entrada: 4, salida: 20, cacheLectura: 0.2 },
+  // Retirado por Google para usuarios nuevos (SUP-433); la tarifa queda para los costos ya registrados.
   'gemini-4-argon': { entrada: 4, salida: 20, cacheLectura: 0.2 },
   'gemini-3.8-flash': { entrada: 1.5, salida: 7.5, cacheLectura: 0.15 },
   'gemini-3.5-flash-lite': { entrada: 0.3, salida: 2.5, cacheLectura: 0.03 },
 };
+
+/**
+ * SUP-433 · Modelos que el proveedor retiró y el que los reemplaza. Una conexión o una variable de entorno guardada con
+ * uno retirado usa el reemplazo, sin que la organización tenga que volver a elegir (Google respondía 404).
+ */
+export const MODELOS_RETIRADOS: Readonly<Record<string, string>> = { 'gemini-4-argon': 'gemini-4-carbon' };
+export const modeloVigente = (modelo: string): string => MODELOS_RETIRADOS[modelo] ?? modelo;
 
 /** Costo en USD de un consumo. La escritura de caché cuesta 1,25 veces la entrada. Un modelo sin tarifa conocida lanza error. */
 export function costoTexto(modelo: string, c: Consumo): number {

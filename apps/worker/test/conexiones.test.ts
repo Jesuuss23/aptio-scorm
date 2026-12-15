@@ -41,6 +41,8 @@ describe('conModeloDe', () => {
     const { p } = anthropicFalso();
     expect(conModeloDe(p, 'claude-sonnet-5-5').modeloPara('ANTHROPIC_MODEL_TEXTO')).toBe('claude-sonnet-5-5');
     expect(conModeloDe(p, null)).toBe(p);
+    // SUP-433 (CP-278) · Una conexión guardada con el modelo retirado de Gemini usa su reemplazo.
+    expect(conModeloDe(p, 'gemini-4-argon').modeloPara('ANTHROPIC_MODEL_TEXTO')).toBe('gemini-4-carbon');
     expect(() => conModeloDe(p, 'modelo-inventado')).toThrow(/No hay tarifa registrada para el modelo modelo-inventado/);
     // El modo simulado no llama a nadie: el modelo no cambia.
     const simulado = proveedorSimulado();

@@ -79,7 +79,7 @@ describe.skipIf(!baseLista && !process.env.CI)('registro de trabajos de IA', () 
     const base = proveedorSimulado();
     const llamados: string[] = [];
     const conConsumo = (nombre: string): ProveedorTexto => ({
-      nombre, modeloPara: () => (nombre === 'gemini' ? 'gemini-4-argon' : 'claude-opus-5-5'),
+      nombre, modeloPara: () => (nombre === 'gemini' ? 'gemini-4-carbon' : 'claude-opus-5-5'),
       completar: async (p) => { llamados.push(`${nombre}:${p.modelo}`); return { ...(await base.completar(p)), modelo: p.modelo, consumo: { tokensEntrada: 1_000_000, tokensSalida: 0, tokensCacheLeidos: 0, tokensCacheEscritos: 0 } }; },
     });
     const gemini = conConsumo('gemini');

@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.51 · 15 de diciembre de 2026**
+**Versión 1.52 · 15 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -680,7 +680,7 @@ En el reproductor, `packages/player/src/boca.ts` reúne `bocaEn`, `mostrarBoca`,
 | `PROVEEDORES_MODO` | api, worker | `simulado` o `real` |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL_*`, `ANTHROPIC_ESFUERZO` | worker | IA de texto |
 | `IA_TEXTO_PROVEEDOR`, `OPENAI_API_KEY`, `OPENAI_MODEL_*`, `OPENAI_ESFUERZO` | API y worker | ADR-014 · ChatGPT como alternativa de texto: `proveedorOpenAI` (`packages/ai/src/openai.ts`, API de Responses con `json_object`); `proveedorDesdeEntorno` da el proveedor por defecto y `con(nombre)` el otro, y el worker usa el que eligió la organización en Conexiones IA (`proveedorDe` en `apps/worker/src/ia.ts`). Los modelos nuevos necesitan su tarifa en `TARIFAS` y en `MODELOS_OPENAI` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL_*`, `GEMINI_ESFUERZO` | API y worker | ADR-015 · Gemini como alternativa de texto: `proveedorGemini` (`packages/ai/src/gemini.ts`, `generateContent` de `@google/genai` con `responseMimeType: application/json` y `thinkingLevel`). `IA_TEXTO_PROVEEDOR=gemini` lo vuelve el de por defecto. Los modelos nuevos necesitan su tarifa en `TARIFAS` y en `MODELOS_GEMINI` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL_*`, `GEMINI_ESFUERZO` | API y worker | ADR-015 · Gemini como alternativa de texto: `proveedorGemini` (`packages/ai/src/gemini.ts`, `generateContent` de `@google/genai` con `responseMimeType: application/json` y `thinkingLevel`). `IA_TEXTO_PROVEEDOR=gemini` lo vuelve el de por defecto. Los modelos nuevos necesitan su tarifa en `TARIFAS` y en `MODELOS_GEMINI`. Un modelo retirado por el proveedor va en `MODELOS_RETIRADOS` (`packages/ai/src/texto.ts`) con su reemplazo: `modeloVigente` lo cambia en el proveedor, en el worker y en Conexiones IA (SUP-433) |
 | `GOOGLE_STT_API_KEY`, `GOOGLE_STT_MODELO` | worker | Transcripción |
 | `RHUBARB_PATH` | worker | Ejecutable de Rhubarb Lip Sync para la boca en modo real (vacío = `rhubarb` del PATH) |
 | `GOOGLE_TTS_API_KEY` | api, worker | Muestra de voz (api) y narración de la etapa 6 en modo real (worker) |
@@ -719,6 +719,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.52 | 15-12-2026 | SUP-433: `MODELOS_RETIRADOS` y `modeloVigente` (gemini-4-argon → gemini-4-carbon). SUP-434: `DELETE /proyectos/{id}/materiales/{materialId}`, el worker deja de lado un material quitado, `api.subir` con avance (XHR) y `vistas/progreso.ts`. SUP-435: `ACCIONES_QUE_ENCOLAN` en generaciones, para que cada reencolado tenga un id de trabajo nuevo. |
 | 1.51 | 15-12-2026 | Nano Banana Pro por fal.ai por defecto en las ilustraciones, también sin referencias (SUP-431). |
 | 1.50 | 15-12-2026 | HU-2018: importar un curso anterior de Storyline como material (`extraer/storyline.ts`, `STORYLINE`). |
 | 1.49 | 15-12-2026 | HU-2017: lista de control del paquete y `cmi.interactions` en el reproductor. |

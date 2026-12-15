@@ -3669,6 +3669,53 @@ Y un SVG subido por el cliente se muestra desde su archivo
 
 Pruebas: `apps/web/src/vistas/personaje-kit.test.ts` y `apps/web/e2e/personaje-ia.spec.ts`.
 
+**CP-278 · El modelo retirado de Gemini se cambia por su reemplazo (SUP-433)**
+
+```gherkin
+Dada una conexión de texto guardada con Gemini y el modelo gemini-4-argon (o GEMINI_MODEL_TEXTO=gemini-4-argon)
+Cuando el worker ejecuta una tarea o el equipo abre Conexiones IA
+Entonces se usa y se muestra gemini-4-carbon, sin volver a elegirlo
+Y guardar otro cambio de la conexión no falla por el modelo retirado
+```
+
+Pruebas: `packages/ai/test/gemini.test.ts`, `apps/worker/test/conexiones.test.ts` y `apps/api/test/conexiones.e2e.test.ts`.
+
+**CP-279 · Quitar un material subido por error (SUP-434)**
+
+```gherkin
+Dado un proyecto con un PDF que no corresponde
+Cuando el productor pulsa «Quitar» en su fila y confirma con «Sí, quitar»
+Entonces el material deja de aparecer y queda auditado como MATERIAL_QUITADO
+Y si una generación activa todavía lee el material responde 409 MATERIAL_EN_USO
+Y el diseñador gráfico no puede quitarlo (403)
+Y si el worker recibe un material ya quitado, lo deja de lado sin error
+```
+
+Pruebas: `apps/api/test/materiales.e2e.test.ts`, `apps/worker/test/material.test.ts` y `apps/web/e2e/material-quitar.spec.ts`.
+
+**CP-280 · La generación no se queda en espera tras aprobar la muestra (SUP-435)**
+
+```gherkin
+Dada una generación con otra etapa ya aprobada y la muestra de ilustraciones en revisión
+Cuando el equipo aprueba la muestra
+Entonces se encola un trabajo con un id nuevo, distinto del anterior
+Y si una generación lleva más de 2 minutos en espera sin etapa trabajando, la pantalla avisa que se cancele y se continúe
+```
+
+Pruebas: `apps/api/test/generaciones.e2e.test.ts` (HU-1805), `apps/web/src/vistas/progreso.test.ts` y `apps/web/e2e/generacion.spec.ts`.
+
+**CP-281 · La subida y la lectura del material muestran su avance (SUP-434)**
+
+```gherkin
+Dado el productor en el proyecto
+Cuando sube dos archivos
+Entonces ve cuál se sube, cuál de cuántos y el porcentaje, luego «Verificando…» y «Agregando al proyecto…», con su barra
+Y cada material en lectura muestra una barra
+Y un material que lleva más de 2 minutos en cola muestra qué hacer
+```
+
+Pruebas: `apps/web/src/vistas/progreso.test.ts` y `apps/web/e2e/material-quitar.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
