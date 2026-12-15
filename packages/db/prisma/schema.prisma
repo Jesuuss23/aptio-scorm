@@ -56,6 +56,7 @@ model Organizacion {
   renovaciones      Renovacion[]
   datosFacturacion  DatosFacturacionOrg?
   prueba            PruebaGratuita?
+  piezasAudio       PiezaAudio[]
 }
 
 // ---------- Personas y acceso ----------
@@ -472,7 +473,7 @@ model TarifaIA {
   id            String   @id @default(uuid()) @db.Uuid
   plataforma    String
   endpoint      String
-  /// imagen | mil_caracteres | segundo | minuto (la de Aptio); null si la unidad de fal no se reconoce
+  /// imagen | mil_caracteres | segundo | minuto | generacion (la de Aptio); null si la unidad de fal no se reconoce
   unidad        String?
   /// La unidad tal como la informa la plataforma
   unidadOrigen  String
@@ -484,6 +485,42 @@ model TarifaIA {
   actualizadaEn DateTime @default(now())
 
   @@unique([plataforma, endpoint])
+}
+
+/// HU-2010 (ADR-025) · Pieza de la biblioteca de música y efectos de la organización. Se genera una vez en fal, se
+/// escucha y se aprueba con su ficha antes de que se pueda elegir en un video (docs/ia-multimedia/04-videos-audio-voz.md).
+model PiezaAudio {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizacionId String    @db.Uuid
+  /// MUSICA | EFECTO
+  tipo           String
+  nombre         String
+  /// Música: tranquilo | corporativo | alegre | tension | inspirador
+  tono           String?
+  /// Efecto: whoosh | pop | clic | campana | alerta
+  uso            String?
+  /// minimax-music | stable-audio | sound-effects
+  modelo         String
+  endpoint       String
+  prompt         String
+  duracionSeg    Int
+  /// Si el final empalma con el inicio (lo marca quien la aprueba).
+  buclePerfecto  Boolean   @default(false)
+  /// GENERANDO | PROPUESTA | APROBADA | DESCARTADA | ERROR
+  estado         String    @default("GENERANDO")
+  motivo         String?
+  peticionId     String?   @db.Uuid
+  requestId      String?
+  recursoId      String?   @db.Uuid
+  costoUsd       Decimal   @default(0) @db.Decimal(10, 4)
+  creadoPorId    String    @db.Uuid
+  aprobadaPorId  String?   @db.Uuid
+  aprobadaEn     DateTime?
+  creadoEn       DateTime  @default(now())
+
+  organizacion Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+
+  @@index([organizacionId, tipo, estado])
 }
 
 model PeticionIA {

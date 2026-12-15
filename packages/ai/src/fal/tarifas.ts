@@ -2,8 +2,8 @@
 // las medidas en diciembre de 2026 (docs/ia-multimedia/00-ADR-proveedores-ia-multimedia.md); en producción las
 // reemplaza la tabla que la tarea diaria lee de la API de fal (HU-2003), así que nunca quedan fijas en el código.
 
-/** Cómo cobra un endpoint: por imagen, por 1.000 caracteres, por segundo de salida o por minuto de audio. */
-export type UnidadTarifa = 'imagen' | 'mil_caracteres' | 'segundo' | 'minuto';
+/** Cómo cobra un endpoint: por imagen, por 1.000 caracteres, por segundo de salida, por minuto de audio o por pedido (HU-2010, música). */
+export type UnidadTarifa = 'imagen' | 'mil_caracteres' | 'segundo' | 'minuto' | 'generacion';
 
 export interface TarifaFal {
   endpoint: string;
@@ -20,6 +20,9 @@ export const TARIFAS_FAL_REFERENCIA: TarifaFal[] = [
   { endpoint: 'elevenlabs/tts/eleven-v4', unidad: 'mil_caracteres', precioUsd: 0.08 },
   { endpoint: 'fal-ai/elevenlabs/speech-to-text/scribe-v2', unidad: 'minuto', precioUsd: 0.008 },
   { endpoint: 'fal-ai/elevenlabs/sound-effects/v2', unidad: 'segundo', precioUsd: 0.002 },
+  // HU-2010 · Música de la biblioteca (SUP-422: endpoints y precios de la documentación de fal, sin verificar con llave).
+  { endpoint: 'fal-ai/minimax-music/v2', unidad: 'generacion', precioUsd: 0.03 },
+  { endpoint: 'fal-ai/stable-audio-25/text-to-audio', unidad: 'generacion', precioUsd: 0.2 },
   { endpoint: 'fal-ai/kling-video/ai-avatar/v2/pro', unidad: 'segundo', precioUsd: 0.115 },
   { endpoint: 'fal-ai/kling-video/ai-avatar/v2/standard', unidad: 'segundo', precioUsd: 0.0562 },
 ];
@@ -29,7 +32,7 @@ const redondear = (n: number) => Math.round(n * 10_000) / 10_000;
 /** Segundos de un audio o video de la salida, si fal los informa (`duration`, `audio.duration`, `video.duration`). */
 function segundosDeSalida(salida: Record<string, unknown> | null, entrada: Record<string, unknown>): number {
   const de = (o: unknown) => (o && typeof o === 'object' && typeof (o as { duration?: unknown }).duration === 'number' ? (o as { duration: number }).duration : null);
-  return de(salida) ?? de(salida?.video) ?? de(salida?.audio) ?? (typeof entrada.duration === 'number' ? entrada.duration : typeof entrada.duracionSeg === 'number' ? entrada.duracionSeg : 0);
+  return de(salida) ?? de(salida?.video) ?? de(salida?.audio) ?? (typeof entrada.duration === 'number' ? entrada.duration : typeof entrada.duration_seconds === 'number' ? entrada.duration_seconds : typeof entrada.duracionSeg === 'number' ? entrada.duracionSeg : 0);
 }
 
 /**
@@ -49,6 +52,8 @@ export function unidadesFal(t: TarifaFal, entrada: Record<string, unknown>, sali
       return segundosMedidos ?? segundosDeSalida(s, entrada);
     case 'minuto':
       return (segundosMedidos ?? segundosDeSalida(s, entrada)) / 60;
+    case 'generacion':
+      return 1;
   }
 }
 
@@ -80,6 +85,7 @@ export function unidadDesdeFal(unidad: string): UnidadTarifa | null {
   if (/^(per )?(1k|1 ?000|thousand|mil) (characters?|chars?|caracteres)$/.test(u)) return 'mil_caracteres';
   if (/^(per )?(seconds?|secs?|s|segundos?)$/.test(u)) return 'segundo';
   if (/^(per )?(minutes?|mins?|minutos?)$/.test(u)) return 'minuto';
+  if (/^(per )?(generations?|requests?|generaci(o|ó)n(es)?)$/.test(u)) return 'generacion';
   return null;
 }
 

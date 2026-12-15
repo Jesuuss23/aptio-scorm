@@ -761,6 +761,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const propuestasSim: PropuestaSim[] = [];
   const historial = new Map<number, Record<string, unknown>>();
   let conflicto = Boolean(kitEnConflicto);
+  const piezasAudio: { id: string; estado: string; [clave: string]: unknown }[] = [];
   type RevisionSim = { ronda: number; decision: 'APROBADA' | 'REHACER'; indicaciones: IndicacionesEtapa | null; autorId: string; autor: string; creadoEn: string; verificacion: VerificacionEtapa | null; ediciones?: EdicionEtapa[] | null };
   // `corregidos`: la propuesta con los textos corregidos al aprobar (fase 3), que reemplaza a la grabada.
   type EtapaSim = { etapa: string; orden: number; estado: string; detalle: string | null; inicio: null; fin: null; costoUsd: number; rondas: number; revisiones?: RevisionSim[]; corregidos?: unknown; muestraAprobada?: boolean };
@@ -1867,6 +1868,39 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         return responder(202, { encolado: true });
       }
       return responder(200, operacionSim());
+    }
+    // HU-2010 · Biblioteca de música y efectos: administración genera, aprueba y descarta; los demás ven las aprobadas.
+    if (ruta === '/biblioteca-audio' || ruta.startsWith('/biblioteca-audio/')) {
+      const esAdmin = usuario.rol === 'ADMINISTRADOR';
+      if (!['ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'DISENADOR_GRAFICO', 'PRODUCTOR'].includes(usuario.rol)) return responder(403, { codigo: 'SIN_PERMISO', mensaje: 'No tienes permiso para esta acción' });
+      if (ruta === '/biblioteca-audio' && req.method() === 'GET') {
+        // Lo que estaba generándose ya terminó: queda para escuchar.
+        for (const p of piezasAudio) if (p.estado === 'GENERANDO') Object.assign(p, { estado: 'PROPUESTA', url: '/audio-de-prueba.mp3', requestId: `req-${p.id.slice(-4)}` });
+        return responder(200, { piezas: piezasAudio.filter((p) => (esAdmin ? p.estado !== 'DESCARTADA' : p.estado === 'APROBADA')), puedeAdministrar: esAdmin });
+      }
+      if (!esAdmin) return responder(403, { codigo: 'SIN_PERMISO', mensaje: 'No tienes permiso para esta acción' });
+      if (ruta === '/biblioteca-audio' && req.method() === 'POST') {
+        const d = req.postDataJSON() as { tipo: 'MUSICA' | 'EFECTO'; modelo: string; tono?: string; uso?: string; detalle?: string; duracionSeg?: number };
+        const nombres: Record<string, string> = { 'minimax-music': 'MiniMax Music 2.0', 'stable-audio': 'Stable Audio 2.5', 'sound-effects': 'ElevenLabs Sound Effects V2' };
+        const tonos: Record<string, string> = { tranquilo: 'Tranquilo', corporativo: 'Corporativo', alegre: 'Alegre', tension: 'Tensión', inspirador: 'Inspirador' };
+        const pieza = {
+          id: `00000000-0000-4000-8000-00000000a${String(piezasAudio.length + 1).padStart(3, '0')}`, tipo: d.tipo, nombre: `${d.tono ? tonos[d.tono] : d.uso} · ${nombres[d.modelo]}`,
+          tono: d.tono ?? null, uso: d.uso ?? null, modelo: d.modelo, endpoint: d.modelo === 'minimax-music' ? 'fal-ai/minimax-music/v2' : d.modelo === 'stable-audio' ? 'fal-ai/stable-audio-25/text-to-audio' : 'fal-ai/elevenlabs/sound-effects/v2',
+          prompt: `Instrumental background music, no vocals${d.detalle ? `. ${d.detalle}` : ''}`, duracionSeg: d.duracionSeg ?? 90, buclePerfecto: false, estado: 'GENERANDO', motivo: null,
+          requestId: null, costoUsd: d.modelo === 'stable-audio' ? 0.2 : 0.03, url: null, aprobadaPor: null, aprobadaEn: null, creadoEn: new Date().toISOString(),
+        };
+        piezasAudio.unshift(pieza);
+        return responder(201, pieza);
+      }
+      const accionPieza = ruta.match(/^\/biblioteca-audio\/([0-9a-f-]+)\/(aprobar|descartar)$/);
+      const pieza = accionPieza ? piezasAudio.find((p) => p.id === accionPieza[1]) : undefined;
+      if (!pieza) return responder(404, { codigo: 'NO_ENCONTRADO', mensaje: 'Pieza no encontrada' });
+      const d = (req.postDataJSON() ?? {}) as { buclePerfecto?: boolean; motivo?: string };
+      if (accionPieza![2] === 'aprobar') {
+        if (pieza.estado !== 'PROPUESTA') return responder(409, { codigo: 'PIEZA_NO_PROPUESTA', mensaje: 'Solo se aprueba una pieza generada' });
+        Object.assign(pieza, { estado: 'APROBADA', buclePerfecto: d.buclePerfecto ?? false, aprobadaPor: usuario.nombre, aprobadaEn: '2026-12-15T10:00:00.000Z' });
+      } else Object.assign(pieza, { estado: 'DESCARTADA', motivo: d.motivo ?? null });
+      return responder(200, pieza);
     }
     // HU-1304 · Conexiones IA: solo administración; nunca devuelven claves.
     if (ruta.startsWith('/conexiones-ia')) {

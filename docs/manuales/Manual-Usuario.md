@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.36 · 14 de diciembre de 2026**
+**Versión 1.37 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1256,6 +1256,25 @@ En **Empresa → Operación** (solo administración) ves en una sola página có
 
 Para recuperar una copia, pide a quien administra el servidor que la restaure: se restaura siempre en una base y un lugar de archivos nuevos, nunca encima de los que están en uso.
 
+### 17.4 Música y efectos
+
+**Qué es.** La biblioteca de pistas de música de fondo y de efectos de sonido de tu empresa, generadas con IA y aprobadas por la administración.
+
+**Por qué.** El equipo solo elige entre piezas que alguien escuchó y aprobó: nada suena con voces, cortes o un tono que no va con la marca.
+
+**Cómo se usa.**
+
+En **Empresa → Música y efectos** la administración genera y aprueba; el diseñador instruccional, el diseñador gráfico y el productor solo ven las piezas aprobadas.
+
+1. En **Generar pieza** elige el **Tipo**. Para **Música**, elige el **Tono** (tranquilo, corporativo, alegre, tensión o inspirador), el **Modelo** y la **Duración**, de 60 a 120 segundos. Para **Efecto**, elige el **Uso** (whoosh, pop, clic, campana o alerta) y la duración, de 1 a 5 segundos.
+2. Si quieres afinar el resultado, escribe un **Detalle**, en inglés (por ejemplo, «industrial plant ambience»). La música sale siempre sin voz.
+3. Antes de pedirla ves el **Costo previsto**. Pulsa **Generar**: la pieza aparece como **Generando** y, en menos de un minuto, como **Propuesta**.
+4. Escúchala. Su ficha dice el modelo, las instrucciones que se usaron, la duración, el costo y la referencia de la petición.
+5. Si al repetirse el final empalma con el inicio sin corte, marca **El final empalma con el inicio**. Pulsa **Aprobar** para que el equipo la pueda elegir; la ficha guarda quién la aprobó y cuándo. Si no sirve, pulsa **Descartar**.
+6. Una pieza aprobada se puede **Retirar**: deja de aparecer para elegir, pero las cápsulas que ya la usan no cambian.
+
+Si la generación falla, la pieza queda en **Error** con el motivo y puedes **Quitarla** de la lista.
+
 ## 18. Sitio web (superadmin)
 
 ### 18.1 Sitio web: resumen, páginas y contenido
@@ -2065,6 +2084,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.37 | 15-12-2026 | Música y efectos: generar, escuchar, aprobar y retirar pistas y efectos (17.4, HU-2010). |
 | 1.36 | 14-12-2026 | Narración liviana y al mismo volumen en el paquete (16.1, HU-2009). |
 | 1.35 | 14-12-2026 | Subtítulos con el tiempo de cada palabra cuando la voz es Eleven v4 (14, HU-2008). |
 | 1.34 | 14-12-2026 | Voz Eleven v4 en el kit: voz de respaldo y de último recurso, velocidad en videos y «Usar las voces de Aptio» (12.2, HU-2007). |

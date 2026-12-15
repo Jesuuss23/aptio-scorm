@@ -50,7 +50,7 @@ Decisiones: **ADR-025** (proveedores multimedia a través de fal.ai) y **ADR-026
 
 | Historia | Qué hace | Se acepta cuando |
 | --- | --- | --- |
-| HU-2010 · Bibliotecas de música y efectos | Tarea del administrador que genera pistas (MiniMax Music, Stable Audio) y efectos (ElevenLabs Sound Effects V2) en fal; cada pieza se escucha y se aprueba con su ficha (`PistaMusica`) antes de entrar | Solo las pistas aprobadas aparecen para elegir; cada una guarda modelo, prompt, petición y quién la aprobó |
+| HU-2010 · Bibliotecas de música y efectos | Tarea del administrador que genera pistas (MiniMax Music, Stable Audio) y efectos (ElevenLabs Sound Effects V2) en fal; cada pieza se escucha y se aprueba con su ficha (`PistaMusica`) antes de entrar | Solo las pistas aprobadas aparecen para elegir; cada una guarda modelo, prompt, petición y quién la aprobó **Hecha (2026-12-15, CP-242 a CP-245)** |
 | HU-2011 · Mezcla del video | En el video del curso y el video corto: voz por escenas con pausa, música en bucle con ducking, efectos según la plantilla y normalización en dos pasadas a -14 LUFS y -1 dBTP; la IA del guion propone el tono de la música y el revisor la cambia | El video de LOTO mide -14 LUFS ± 1 y la música baja al menos 8 dB mientras se habla |
 
 ## M5 · Avatar del cliente

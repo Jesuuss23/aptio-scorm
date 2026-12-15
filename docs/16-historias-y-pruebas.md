@@ -3251,6 +3251,54 @@ Entonces va la original y el informe lo advierte
 
 Pruebas de lógica: `apps/worker/test/audio-paquete.test.ts` (ffmpeg real) y `apps/worker/test/exportar.test.ts` (PostgreSQL).
 
+### HU-2010 · Bibliotecas de música y efectos (ADR-025)
+
+**CP-242 · El pedido arma el prompt y el costo previsto**
+
+```gherkin
+Dado un pedido de música con tono «corporativo» y MiniMax Music 2.0
+Entonces el prompt es instrumental y en inglés, la duración va de 60 a 120 s y el costo previsto es US$ 0,03
+Dado un pedido de música sin tono, con Sound Effects, de 30 s o con un detalle de más de 300 caracteres
+Entonces se rechaza con el motivo
+```
+
+**CP-243 · La pieza se genera en fal y queda propuesta con su ficha**
+
+```gherkin
+Dada una pieza en GENERANDO
+Cuando fal la completa (al momento o por el webhook)
+Entonces queda como recurso AUDIO con proveedor, modelo, licencia y duración, con el costo y la petición registrados
+Y la pieza pasa a PROPUESTA; si ya se envió, no se envía otra vez
+Cuando fal la rechaza
+Entonces la pieza queda en ERROR con el motivo
+```
+
+**CP-244 · Solo lo aprobado se puede elegir**
+
+```gherkin
+Dado el administrador
+Cuando genera una pieza
+Entonces nace en GENERANDO, se encola y queda en la auditoría
+Y solo una pieza PROPUESTA se aprueba (si no, 409 PIEZA_NO_PROPUESTA), guardando quién y cuándo
+Dado el diseñador instruccional, el gráfico o el productor
+Entonces solo ve las piezas aprobadas y no puede generar, aprobar ni descartar
+Y el revisor del cliente no entra y otra organización no ve las piezas
+```
+
+**CP-245 · Música y efectos en la web**
+
+```gherkin
+Dado el administrador en Empresa › Música y efectos
+Cuando pide una pista con su tono y modelo
+Entonces ve el costo previsto, la pieza se genera, se escucha con su ficha y se aprueba marcando si empalma
+Y puede descartar otra
+Dado el diseñador gráfico
+Entonces solo ve las aprobadas, sin el formulario
+Y la vista no tiene problemas de accesibilidad (axe)
+```
+
+Pruebas: `packages/schema/test/biblioteca-audio.test.ts`, `apps/worker/test/biblioteca-audio.test.ts` y `apps/api/test/biblioteca-audio.e2e.test.ts` (PostgreSQL) y `apps/web/e2e/biblioteca-audio.spec.ts` (Playwright).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
