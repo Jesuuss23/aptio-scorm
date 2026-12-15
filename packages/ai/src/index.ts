@@ -21,7 +21,7 @@ export {
 } from './boca.js';
 export { aVtt, MAX_CARACTERES_SUBTITULO, type Subtitulo, subtitulosDeNarracion, tiempoVtt } from './subtitulos.js';
 export {
-  costoImagen, type GeneradorImagen, generadorImagenDesdeEntorno, generarRecraft, type ImagenGenerada, ImagenNoDisponible, imagenSimulada, licenciaImagen,
+  costoImagen, type GeneradorImagen, generadorImagenDesdeEntorno, generarNanoBanana, generarRecraft, MODELO_NANO_BANANA, type ImagenGenerada, ImagenNoDisponible, imagenSimulada, licenciaImagen,
   MODELO_RECRAFT, type PedidoImagenProveedor, type RelacionAspecto, TARIFA_RECRAFT_USD,
 } from './imagen.js';
 // HU-2002 y HU-2003 (ADR-025) · Conexión con fal: cola, webhook firmado, archivos y tarifas.

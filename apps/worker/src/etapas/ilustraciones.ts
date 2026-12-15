@@ -9,7 +9,7 @@
 // límite de gasto revisado antes de cada una. IA-11 v2 escribe el sujeto y la escena; el estilo común lo agrega el código.
 // HU-1808 · La dirección sale del curso, del kit o se deriva de su estilo (`direccionDelCurso`).
 import { createHash, randomUUID } from 'node:crypto';
-import { costoImagen, type GeneradorImagen, type ImagenGenerada, ImagenNoDisponible, licenciaImagen, neutralizar, type RelacionAspecto } from '@aptio/ai';
+import { costoFal, costoImagen, type GeneradorImagen, type ImagenGenerada, ImagenNoDisponible, licenciaImagen, MODELO_NANO_BANANA, neutralizar, type RelacionAspecto } from '@aptio/ai';
 import type { Prisma } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
 import { numerarIndicaciones, type PantallasCurso } from '@aptio/schema/generacion';
@@ -18,7 +18,12 @@ import {
   type PedidoIlustracion, pedidosDelCurso, textoIlustraciones,
 } from '@aptio/schema/ilustraciones';
 import type { Paleta } from '@aptio/schema/marca';
+import { CATALOGO_CALIDAD } from '@aptio/schema/nivel-calidad';
+import { ANCHO_WEBP_PAQUETE, PESO_MAX_WEBP, promptNanoBanana, promptRehacerNanoBanana, referenciasActivas } from '@aptio/schema/ilustraciones';
+import sharp from 'sharp';
 import { vigilarLimite } from '../conexiones.js';
+import { nivelDelContexto } from '../ia.js';
+import { previstoPeticion, tarifasVigentesFal, vigilarLimitePlanIa } from '../tarifas-fal.js';
 import { type ContextoEtapa, type EjecutorEtapa, GeneracionCancelada } from '../generar.js';
 import { conProcedencia } from '../procedencia.js';
 import { enParalelo } from './voz.js';
@@ -33,8 +38,28 @@ export const PEDIDOS_POR_LLAMADA = 40;
 export interface DependenciasIlustraciones {
   generar: GeneradorImagen;
   subir: (clave: string, cuerpo: Uint8Array, mime: string) => Promise<void>;
+  /** HU-2004 · URL firmada de un objeto del almacén: las referencias del kit y la ilustración que se rehace van así a fal. */
+  urlFirmada?: (clave: string) => Promise<string>;
   /** Espera entre intentos (en las pruebas, 0). */
   esperaMs?: number;
+}
+
+/**
+ * HU-2004 · El WebP del paquete: 1920 px de ancho en la proporción pedida y menos de 200 KB, bajando la calidad
+ * de 80 a 50 si hace falta. El PNG original queda aparte como evidencia (ADR-010).
+ */
+export async function aWebpPaquete(png: Uint8Array, relacion: RelacionAspecto = '16:9'): Promise<{ datos: Uint8Array; ancho: number; alto: number; calidad: number }> {
+  // La proporción pedida se respeta siempre: 2752 × 1536 (casi 16:9) se recorta al centro a 1920 × 1080.
+  const [a, b] = relacion.split(':').map(Number) as [number, number];
+  const ancho = a >= b ? ANCHO_WEBP_PAQUETE : Math.round((ANCHO_WEBP_PAQUETE * a) / b);
+  const alto = Math.round((ancho * b) / a);
+  let ultimo: { datos: Uint8Array; ancho: number; alto: number; calidad: number } | undefined;
+  for (const calidad of [80, 70, 60, 50]) {
+    const { data, info } = await sharp(png).resize({ width: ancho, height: alto, fit: 'cover' }).webp({ quality: calidad }).toBuffer({ resolveWithObject: true });
+    ultimo = { datos: new Uint8Array(data), ancho: info.width, alto: info.height, calidad };
+    if (data.byteLength <= PESO_MAX_WEBP) break;
+  }
+  return ultimo!;
 }
 
 type SalidaIa11 = {
@@ -61,13 +86,13 @@ export function notasDeIndicaciones(ctx: Pick<ContextoEtapa, 'indicaciones'>): s
 /** Prompt cuando IA-11 no devolvió el pedido: sujeto y escena desde la descripción de IA-15 (en español; el estilo va aparte). */
 export const promptLocal = (p: PedidoIlustracion) => `${p.uso === 'icono' ? 'Simple icon of' : 'Illustration of'}: ${p.descripcion.replace(/[\r\n]+/g, ' ')}`;
 
-export function crearEtapaIlustraciones({ generar, subir, esperaMs = 1000 }: DependenciasIlustraciones): EjecutorEtapa {
+export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs = 1000 }: DependenciasIlustraciones): EjecutorEtapa {
   return async (ctx: ContextoEtapa) => {
     const pantallasEtapa = ctx.anteriores.PANTALLAS as PantallasCurso | undefined;
     if (!pantallasEtapa?.pantallas) throw new Error('Falta la etapa 4 (Pantallas con el kit): las ilustraciones salen de sus pedidos de imagen');
     const proyecto = await ctx.bd.proyecto.findFirstOrThrow({
       where: { id: ctx.proyectoId, organizacionId: ctx.organizacionId },
-      select: { id: true, clienteId: true, cliente: { select: { kit: { select: { estilo: true, paleta: true, direccionArte: true, logoRecursoId: true, personaje: true } } } } },
+      select: { id: true, clienteId: true, cliente: { select: { kit: { select: { estilo: true, paleta: true, direccionArte: true, logoRecursoId: true, personaje: true, referenciasEstilo: true } } } } },
     });
     const kit = proyecto.cliente.kit;
     const curso = await ctx.bd.curso.findUnique({ where: { proyectoId: proyecto.id } });
@@ -120,25 +145,53 @@ export function crearEtapaIlustraciones({ generar, subir, esperaMs = 1000 }: Dep
     const avisar = () => (cola = cola.then(() => ctx.avance(textoIlustraciones(datos(), false), conPendientes())));
     const estilo = estiloComun(direccion, paleta, notas);
 
+    // HU-2004 (ADR-025) · Nano Banana Pro: el estilo lo fijan las referencias del kit (según el nivel: cuántas, cuántas
+    // propuestas por pantalla y la resolución); el prompt es el base del anexo con el asunto de IA-11.
+    const fal = direccion.proveedor === 'nano-banana';
+    const nivelCalidad = await nivelDelContexto(ctx.bd, { organizacionId: ctx.organizacionId, proyectoId: proyecto.id });
+    const nivel = CATALOGO_CALIDAD[nivelCalidad].ilustraciones;
+    const referencias: { recursoId: string; claveS3: string }[] = [];
+    if (fal) {
+      const activas = referenciasActivas(kit?.referenciasEstilo).slice(0, nivel.referencias);
+      const filas = activas.length ? await ctx.bd.recurso.findMany({ where: { id: { in: activas.map((r) => r.recursoId) }, organizacionId: ctx.organizacionId, clienteId: proyecto.clienteId }, select: { id: true, claveS3: true } }) : [];
+      for (const r of activas) {
+        const f = filas.find((x) => x.id === r.recursoId);
+        if (f) referencias.push({ recursoId: f.id, claveS3: f.claveS3 });
+      }
+      if (!referencias.length) throw new Error('Nano Banana Pro necesita al menos una referencia de estilo activa en el kit del cliente: súbela en Kit de marca › Referencias de estilo');
+      if (!urlFirmada) throw new Error('El worker no puede firmar las URLs de las referencias del kit');
+    }
+    const urlsReferencias = async () => Promise.all(referencias.map((r) => urlFirmada!(r.claveS3)));
+    const tarifas = fal ? await tarifasVigentesFal(ctx.bd) : [];
+
     /** Una llamada al proveedor (con sus variantes), con reintentos, costo, TrabajoIA y un Recurso por imagen. */
-    const dibujar = async (p: Pick<PedidoIlustracion, 'pedidoId'>, pedido: { prompt: string; evitar?: string; formato: 'svg' | 'png'; relacionAspecto: RelacionAspecto; alt: string; variantes?: number }) => {
+    const dibujar = async (p: Pick<PedidoIlustracion, 'pedidoId'>, pedido: { prompt: string; evitar?: string; formato: 'svg' | 'png'; relacionAspecto: RelacionAspecto; alt: string; variantes?: number; editarClave?: string }) => {
       let imagen: ImagenGenerada | undefined;
       let ultimoError = '';
       let costo = 0;
+      let trabajoId: string | undefined;
       for (let intento = 1; intento <= INTENTOS_IMAGEN && !imagen; intento++) {
         await ctx.comprobar();
         await vigilarLimite(ctx.bd, ctx.organizacionId, 'IMAGEN', { proyectoId: proyecto.id, generacionId: ctx.generacionId || null });
+        if (fal) {
+          // HU-2003 · El tope de IA del plan, con el costo previsto según las tarifas vigentes.
+          const previstoUsd = previstoPeticion(MODELO_NANO_BANANA, { num_images: pedido.variantes ?? 1, resolution: nivel.resolucion }, tarifas);
+          await vigilarLimitePlanIa(ctx.bd, { organizacionId: ctx.organizacionId, proyectoId: proyecto.id, previstoUsd });
+        }
         const inicio = Date.now();
         try {
           imagen = await generar({
             prompt: pedido.prompt, ...(pedido.evitar ? { evitar: pedido.evitar } : {}), formato: pedido.formato, relacionAspecto: pedido.relacionAspecto, proveedor: direccion.proveedor,
             colores: [paleta.primario, paleta.secundario, paleta.acento, paleta.texto], fondo: paleta.fondo, ...(pedido.variantes && pedido.variantes > 1 ? { variantes: pedido.variantes } : {}),
+            ...(fal ? { referencias: await urlsReferencias(), resolucion: nivel.resolucion, ...(pedido.editarClave ? { editar: await urlFirmada!(pedido.editarClave) } : {}) } : {}),
           });
           const cantidad = 1 + (imagen.extras?.length ?? 0);
-          costo = costoImagen(pedido.formato, imagen.proveedor, cantidad);
+          costo = imagen.fal ? (costoFal(imagen.fal.endpoint, imagen.fal.entrada, { images: Array.from({ length: cantidad }) }, tarifas) ?? 0) : costoImagen(pedido.formato, imagen.proveedor, cantidad);
+          if (imagen.simulada) costo = 0;
+          trabajoId = randomUUID();
           await ctx.bd.trabajoIA.create({
             data: {
-              organizacionId: ctx.organizacionId, proyectoId: proyecto.id, generacionId: ctx.generacionId || null, tarea: 'IMAGEN', tipo: 'IMAGEN',
+              id: trabajoId, organizacionId: ctx.organizacionId, proyectoId: proyecto.id, generacionId: ctx.generacionId || null, tarea: 'IMAGEN', tipo: 'IMAGEN',
               proveedor: imagen.proveedor, modelo: imagen.modelo, imagenes: cantidad, costoUsd: costo, estado: 'COMPLETADO', intentos: intento, duracionMs: Date.now() - inicio,
             },
           });
@@ -152,23 +205,55 @@ export function crearEtapaIlustraciones({ generar, subir, esperaMs = 1000 }: Dep
       }
       if (!imagen) throw new Error(`La imagen ${p.pedidoId} falló ${INTENTOS_IMAGEN} veces: ${ultimoError}`);
       if (imagen.simulada) simulada = true;
-      const variantes: { recursoId: string; mime: string }[] = [];
-      for (const [i, cuerpo] of [imagen.datos, ...(imagen.extras ?? [])].entries()) {
+      const variantes: { recursoId: string; mime: string; original?: string }[] = [];
+      for (const [i, generado] of [imagen.datos, ...(imagen.extras ?? [])].entries()) {
         const recursoId = randomUUID();
         const claveS3 = `org/${ctx.organizacionId}/${proyecto.clienteId}/${recursoId}`;
-        await subir(claveS3, cuerpo, imagen.mime);
+        // HU-2004 · De fal llega un PNG: se guarda como evidencia y al curso va el WebP de 1920 px.
+        let cuerpo = generado;
+        let mime = imagen.mime;
+        let original: string | undefined;
+        let medidas: { ancho: number; alto: number; calidad: number } | undefined;
+        if (imagen.fal) {
+          original = `${claveS3}.original.png`;
+          await subir(original, generado, imagen.mime);
+          const w = await aWebpPaquete(generado, pedido.relacionAspecto);
+          cuerpo = w.datos;
+          mime = 'image/webp';
+          medidas = { ancho: w.ancho, alto: w.alto, calidad: w.calidad };
+        }
+        await subir(claveS3, cuerpo, mime);
         await ctx.bd.recurso.create({
           data: conProcedencia({
             id: recursoId, organizacionId: ctx.organizacionId, clienteId: proyecto.clienteId, proyectoId: proyecto.id,
-            tipo: imagen.mime === 'image/svg+xml' ? 'SVG' : 'IMAGEN', origen: 'GENERADO', claveS3, mime: imagen.mime, bytes: BigInt(cuerpo.byteLength),
-            hash: createHash('sha256').update(cuerpo).digest('hex'), nombre: `${p.pedidoId}${i ? `-v${i + 1}` : ''}.${extension(imagen.mime)}`, alt: { es: pedido.alt },
+            tipo: mime === 'image/svg+xml' ? 'SVG' : 'IMAGEN', origen: 'GENERADO', claveS3, mime, bytes: BigInt(cuerpo.byteLength),
+            hash: createHash('sha256').update(cuerpo).digest('hex'), nombre: `${p.pedidoId}${i ? `-v${i + 1}` : ''}.${extension(mime)}`, alt: { es: pedido.alt },
             proveedor: imagen.proveedor, modelo: imagen.modelo, licencia: licenciaImagen(imagen.simulada ? 'simulado' : imagen.proveedor),
-            metadatos: { prompt: pedido.prompt, pedidoId: p.pedidoId, formato: pedido.formato, relacionAspecto: pedido.relacionAspecto, ...(i ? { variante: i + 1 } : {}) } as Prisma.InputJsonValue,
+            metadatos: {
+              prompt: pedido.prompt, pedidoId: p.pedidoId, formato: pedido.formato, relacionAspecto: pedido.relacionAspecto, ...(i ? { variante: i + 1 } : {}),
+              ...(imagen.fal ? {
+                requestId: imagen.fal.requestId, original, resolucion: imagen.fal.entrada.resolution, referencias: referencias.map((r) => r.recursoId),
+                costoUsd: Math.round((costo / (1 + (imagen.extras?.length ?? 0))) * 10_000) / 10_000, ...medidas, ...(pedido.editarClave ? { editadaDe: pedido.editarClave } : {}),
+              } : {}),
+            } as Prisma.InputJsonValue,
           }),
         });
-        variantes.push({ recursoId, mime: imagen.mime });
+        variantes.push({ recursoId, mime, ...(original ? { original } : {}) });
       }
-      return { recursoId: variantes[0]!.recursoId, mime: imagen.mime, costo, variantes };
+      if (imagen.fal) {
+        // La petición queda en el registro de fal: es lo que suma la conciliación semanal (HU-2003).
+        await ctx.bd.peticionIA.create({
+          data: {
+            plataforma: 'fal', etapa: 'ilustraciones', endpoint: imagen.fal.endpoint, requestId: imagen.fal.requestId, estado: 'COMPLETADA',
+            organizacionId: ctx.organizacionId, proyectoId: proyecto.id, trabajoIAId: trabajoId ?? null, nivelCalidad,
+            entrada: { ...imagen.fal.entrada, image_urls: `${(imagen.fal.entrada.image_urls as unknown[]).length} imágenes firmadas` } as Prisma.InputJsonValue,
+            referencia: { pedidoId: p.pedidoId, recursos: variantes.map((v) => v.recursoId) } as Prisma.InputJsonValue,
+            archivos: variantes.map((v) => ({ clave: v.original, recursoId: v.recursoId })) as Prisma.InputJsonValue,
+            costoUsd: costo, costoEsEstimado: true, enviadaEn: new Date(), completadaEn: new Date(),
+          },
+        });
+      }
+      return { recursoId: variantes[0]!.recursoId, mime: variantes[0]!.mime, costo, variantes: variantes.map(({ recursoId, mime }) => ({ recursoId, mime })), original: variantes[0]!.original, requestId: imagen.fal?.requestId };
     };
 
     if (quedan) {
@@ -201,14 +286,17 @@ export function crearEtapaIlustraciones({ generar, subir, esperaMs = 1000 }: Dep
         const indicaciones = [...(x.indicaciones ?? []), r.indicacion.trim()].slice(-MAX_REHECHOS_IMAGEN);
         const sujeto = x.sujeto ?? promptLocal(pedido);
         const cambios = indicaciones.map((t) => neutralizar(t).replace(/[\r\n]+/g, ' ')).join('; ');
-        const prompt = `${sujeto}. Requested changes: ${cambios}. ${estilo}`;
-        const formato = x.mime === 'image/svg+xml' ? 'svg' : 'png';
-        const relacionAspecto: RelacionAspecto = x.relacionAspecto ?? (x.uso === 'icono' ? '1:1' : '4:3');
-        const d = await dibujar(x, { prompt, formato, relacionAspecto, alt: x.alt, variantes: r.variantes ?? 1 });
-        const { variantes: _v, ...resto } = x;
+        // HU-2004 · Con Nano Banana Pro se edita la ilustración actual (va como primera imagen) con la indicación del revisor.
+        const editarClave = fal && !x.reutilizada ? (x.original ?? (await ctx.bd.recurso.findUnique({ where: { id: x.recursoId }, select: { claveS3: true } }))?.claveS3) : undefined;
+        const prompt = editarClave ? promptRehacerNanoBanana(indicaciones) : fal ? promptNanoBanana({ asunto: `${sujeto}. Requested changes: ${cambios}`, fondo: direccion.fondo, suelo: direccion.suelo, notas }) : `${sujeto}. Requested changes: ${cambios}. ${estilo}`;
+        const formato = fal ? 'png' : x.mime === 'image/svg+xml' ? 'svg' : 'png';
+        const relacionAspecto: RelacionAspecto = fal ? (x.uso === 'icono' ? '1:1' : '16:9') : (x.relacionAspecto ?? (x.uso === 'icono' ? '1:1' : '4:3'));
+        const d = await dibujar(x, { prompt, formato, relacionAspecto, alt: x.alt, variantes: r.variantes ?? 1, ...(editarClave ? { editarClave } : {}) });
+        const { variantes: _v, original: _o, requestId: _r, referencias: _f, ...resto } = x;
         listas.set(r.pedidoId, {
           ...resto, recursoId: d.recursoId, mime: d.mime, prompt, sujeto, relacionAspecto, reutilizada: false, rehechos: (x.rehechos ?? 0) + 1, indicaciones,
-          costoUsd: Math.round((x.costoUsd + d.costo) * 100) / 100, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
+          costoUsd: Math.round((x.costoUsd + d.costo) * 10_000) / 10_000, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
+          ...(d.original ? { original: d.original } : {}), ...(d.requestId ? { requestId: d.requestId, referencias: referencias.map((y) => y.recursoId) } : {}),
         });
         quedan = { rehacer: (quedan?.rehacer ?? []).filter((y) => y.pedidoId !== r.pedidoId) };
         await avisar();
@@ -258,13 +346,15 @@ export function crearEtapaIlustraciones({ generar, subir, esperaMs = 1000 }: Dep
         return;
       }
       const sujeto = ia && ia.prompt.trim() !== 'reutilizar' ? ia.prompt.trim() : promptLocal(p);
-      const prompt = `${sujeto}. ${estilo}`;
-      const formato = ia?.formato ?? 'svg';
-      const relacionAspecto: RelacionAspecto = ia?.relacionAspecto ?? (p.uso === 'icono' ? '1:1' : '4:3');
-      const d = await dibujar(p, { prompt, ...(ia?.evitar ? { evitar: ia.evitar } : {}), formato, relacionAspecto, alt });
+      // HU-2004 · Nano Banana Pro: el prompt base del anexo, 16:9 (1:1 en íconos), PNG y las propuestas que da el nivel.
+      const prompt = fal ? promptNanoBanana({ asunto: sujeto, fondo: direccion.fondo, suelo: direccion.suelo, notas }) : `${sujeto}. ${estilo}`;
+      const formato = fal ? 'png' : (ia?.formato ?? 'svg');
+      const relacionAspecto: RelacionAspecto = fal ? (p.uso === 'icono' ? '1:1' : '16:9') : (ia?.relacionAspecto ?? (p.uso === 'icono' ? '1:1' : '4:3'));
+      const d = await dibujar(p, { prompt, ...(ia?.evitar && !fal ? { evitar: ia.evitar } : {}), formato, relacionAspecto, alt, ...(fal && nivel.propuestas > 1 ? { variantes: nivel.propuestas } : {}) });
       listas.set(p.pedidoId, {
         pedidoId: p.pedidoId, pantallaId: p.pantallaId, uso: p.uso, descripcion: p.descripcion, recursoId: d.recursoId, mime: d.mime, prompt, sujeto, relacionAspecto,
-        alt, decorativa, reutilizada: false, costoUsd: d.costo,
+        alt, decorativa, reutilizada: false, costoUsd: d.costo, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
+        ...(d.original ? { original: d.original } : {}), ...(d.requestId ? { requestId: d.requestId, referencias: referencias.map((y) => y.recursoId) } : {}),
       });
       await avisar();
     });

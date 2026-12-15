@@ -3029,6 +3029,55 @@ Y la página no tiene violaciones de axe ni desborde horizontal
 
 Pruebas de lógica: `packages/ai/test/fal/tarifas.test.ts`, el worker con PostgreSQL (`apps/worker/test/tarifas-fal.test.ts`) y la API (`apps/api/test/planes.casos.ts`). Flujo: `apps/web/e2e/ventas-planes.spec.ts`.
 
+### HU-2004 · Nano Banana Pro con referencias del kit (ADR-025)
+
+**CP-225 · Pedido y referencias de Nano Banana Pro**
+
+```gherkin
+Dado un pedido de ilustración con asunto, fondo y suelo de la dirección de arte
+Cuando se arma el pedido a fal-ai/nano-banana-pro/edit
+Entonces lleva el prompt base del anexo con el asunto, image_urls con las referencias, 16:9, la resolución del nivel y PNG
+Y un rechazo por contenido o por validación no se reintenta; un error temporal pasa al respaldo
+Y las referencias del kit validan licencia, origen, imágenes repetidas y hasta 3 activas
+```
+
+**CP-226 · Etapa de ilustraciones con Nano Banana Pro**
+
+```gherkin
+Dado LOTO con Nano Banana Pro en la dirección de arte, nivel alto y 3 referencias activas de 4
+Cuando se genera la muestra, se aprueba y se genera el lote
+Entonces cada imagen sale 16:9 en WebP de 1920 × 1080 y de menos de 200 KB, con el PNG original guardado
+Y el recurso guarda proveedor, modelo, prompt, las 3 referencias, request_id y costo, y queda una PeticionIA completada
+Cuando se rehace una con indicaciones
+Entonces se edita su original con una sola llamada y las demás no cambian
+Y sin referencias activas la etapa se detiene con «Nano Banana Pro necesita al menos una referencia de estilo activa…»
+```
+
+**CP-227 · API: referencias de estilo del kit**
+
+```gherkin
+Dado un cliente con kit y 4 imágenes en su biblioteca
+Cuando se guardan 4 referencias con 3 activas, una de origen «aprobada»
+Entonces el kit las devuelve con su URL, sube de versión y queda REFERENCIAS_ESTILO_GUARDADAS
+Y 4 activas, sin licencia, un SVG, una imagen de otro cliente u otro origen responden 422 REFERENCIAS_NO_VALIDAS
+Y sin kit 404 SIN_KIT, versión vieja 409, el productor 403 y otra organización 404
+Y la dirección de arte acepta nano-banana con fondo y suelo
+```
+
+**CP-228 · Subir las referencias de estilo en el kit**
+
+```gherkin
+Dado el diseño gráfico en el kit del cliente sin referencias
+Cuando sube 4 imágenes
+Entonces las 3 primeras quedan activas y la cuarta no se puede activar
+Y sin licencia ve el error y no puede guardar
+Cuando cambia una activa con el teclado, quita una y guarda
+Entonces ve «Referencias guardadas…» y el bloque no tiene violaciones de axe
+Y al elegir Nano Banana Pro en la dirección de arte aparecen el fondo libre y el suelo, y se guardan
+```
+
+Pruebas de lógica: `packages/ai/test/nano-banana.test.ts`, `packages/schema/test/referencias-estilo.test.ts`, el worker con PostgreSQL (`apps/worker/test/nano-banana.test.ts`) y la API (`apps/api/test/referencias-estilo.e2e.test.ts`). Flujo: `apps/web/e2e/referencias-estilo.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

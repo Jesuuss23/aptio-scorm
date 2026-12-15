@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { LIMITES_DIRECCION, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { LIMITES_DIRECCION, MAX_REFERENCIAS_ACTIVAS, ORIGENES_REFERENCIA, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
@@ -94,6 +94,10 @@ export class DireccionArteDto {
   @ApiProperty({ type: [String], maxItems: LIMITES_DIRECCION.reglas, example: ['Sin personas reconocibles', 'Sin texto dentro de la imagen'] })
   @IsArray() @ArrayMaxSize(LIMITES_DIRECCION.reglas) @IsString({ each: true }) @MaxLength(LIMITES_DIRECCION.regla, { each: true }) reglas: string[];
   @ApiProperty({ enum: PROVEEDORES_IMAGEN, example: 'recraft' }) @IsIn(PROVEEDORES_IMAGEN) proveedor: string;
+  @ApiPropertyOptional({ maxLength: 60, example: 'light beige', description: 'HU-2004 · Nano Banana Pro: el espacio libre a la izquierda para el texto («white» si falta)' })
+  @IsOptional() @IsString() @MaxLength(60) fondo?: string;
+  @ApiPropertyOptional({ maxLength: 60, example: 'soil', description: 'HU-2004 · Nano Banana Pro: la franja de suelo que se repite en la serie (vacío: sin suelo)' })
+  @IsOptional() @IsString() @MaxLength(60) suelo?: string;
 }
 
 export class DireccionArteEntradaDto {
@@ -105,6 +109,21 @@ export class DireccionArteEntradaDto {
 /** HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente. */
 export class NivelCalidadEntradaDto {
   @ApiProperty({ enum: NIVELES_CALIDAD }) @IsIn(NIVELES_CALIDAD) nivel: (typeof NIVELES_CALIDAD)[number];
+  @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
+}
+
+/** HU-2004 (ADR-025) · Una imagen que fija el estilo de las ilustraciones de Nano Banana Pro. */
+export class ReferenciaEstiloDto {
+  @ApiProperty({ format: 'uuid', description: 'Imagen de la biblioteca del cliente (PNG, JPEG o WebP)' }) @IsUUID() recursoId: string;
+  @ApiProperty({ enum: ORIGENES_REFERENCIA, description: 'Subida por el cliente o ilustración ya aprobada de un curso' }) @IsIn(ORIGENES_REFERENCIA) origen: (typeof ORIGENES_REFERENCIA)[number];
+  @ApiProperty({ maxLength: 200, example: 'Del cliente', description: 'Quién tiene los derechos (ADR-010)' }) @IsString() @MaxLength(200) licencia: string;
+  @ApiProperty({ description: `Hasta ${MAX_REFERENCIAS_ACTIVAS} activas` }) @IsBoolean() activa: boolean;
+  @ApiPropertyOptional({ description: 'Solo en la respuesta: nombre de la imagen' }) @IsOptional() @IsString() nombre?: string;
+  @ApiPropertyOptional({ description: 'Solo en la respuesta: URL firmada de la imagen' }) @IsOptional() @IsString() url?: string;
+}
+
+export class ReferenciasEstiloEntradaDto {
+  @ApiProperty({ type: [ReferenciaEstiloDto], maxItems: 12 }) @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => ReferenciaEstiloDto) referencias: ReferenciaEstiloDto[];
   @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
 }
 
@@ -123,6 +142,7 @@ export class KitDto {
   @ApiProperty({ type: DireccionArteDto, description: 'La que se propone desde el estilo del kit (la usa un curso cuando el kit no tiene una guardada)' })
   direccionSugerida: DireccionArteDto;
   @ApiProperty({ enum: NIVELES_CALIDAD, description: 'HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente' }) nivelCalidad: string;
+  @ApiProperty({ type: [ReferenciaEstiloDto], description: 'HU-2004 (ADR-025) · Referencias de estilo para Nano Banana Pro' }) referenciasEstilo: ReferenciaEstiloDto[];
   @ApiProperty() version: number;
   @ApiProperty() actualizadoEn: string;
   @ApiProperty({ type: ContrasteDto }) contraste: ContrasteDto;

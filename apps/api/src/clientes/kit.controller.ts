@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Put } from '@nestjs/common
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
-import { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeEntradaDto } from './kit.dto.js';
+import { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 import { KitService } from './kit.service.js';
 
 /** Permisos de docs/14-modulos.md: el productor ve el kit, el revisor del cliente no. */
@@ -63,5 +63,17 @@ export class KitController {
     @Body() dto: NivelCalidadEntradaDto,
   ): Promise<KitDto> {
     return this.kits.guardarNivelCalidad(u, clienteId, dto);
+  }
+
+  /** HU-2004 (ADR-025) · Referencias de estilo que Nano Banana Pro recibe con cada ilustración del cliente. */
+  @Put('referencias-estilo')
+  @Roles('ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'DISENADOR_GRAFICO')
+  @ApiOkResponse({ type: KitDto })
+  guardarReferencias(
+    @UsuarioActual() u: UsuarioSesion,
+    @Param('clienteId', ParseUUIDPipe) clienteId: string,
+    @Body() dto: ReferenciasEstiloEntradaDto,
+  ): Promise<KitDto> {
+    return this.kits.guardarReferencias(u, clienteId, dto);
   }
 }

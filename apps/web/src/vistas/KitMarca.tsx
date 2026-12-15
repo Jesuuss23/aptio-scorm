@@ -7,6 +7,7 @@ import { PersonajeIA } from './PersonajeIA';
 import { BOCAS, ESTILOS_KIT, FUENTES_KIT, KIT_INICIAL, type Paleta, revisarPaleta, type RolColor } from '@aptio/schema/marca';
 import { DireccionArteKit } from './DireccionArteKit';
 import { NivelCalidadKit } from './NivelCalidad';
+import { ReferenciasEstiloKit } from './ReferenciasEstiloKit';
 import { PantallasModelo } from './PantallasModelo';
 import { PropuestaKitPanel } from './PropuestaKit';
 import { api, EDITAN_KIT, ErrorApi, type Kit, type KitEntrada, type Rol, type Voz } from '../api';
@@ -215,6 +216,17 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
           <DireccionArteKit
             clienteId={clienteId}
             kit={kit}
+            alGuardar={(k) => {
+              setKit(k);
+              setDatos({ ...datos, version: k.version });
+            }}
+            alConflicto={() => setConflicto(true)}
+          />
+
+          <ReferenciasEstiloKit
+            clienteId={clienteId}
+            kit={kit}
+            puedeEditar={puedeEditar}
             alGuardar={(k) => {
               setKit(k);
               setDatos({ ...datos, version: k.version });

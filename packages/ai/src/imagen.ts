@@ -4,6 +4,7 @@
 // simulado: falta probarla con una clave real (SUP-392). Adobe Firefly queda para el cliente que exija indemnización
 // y todavía no está conectado.
 import { createHash } from 'node:crypto';
+import { archivosDeSalidaFal, type ClienteFal, clasificarErrorFal, clienteFalSdk, clienteFalSimulado } from './fal/cliente.js';
 
 export type RelacionAspecto = '1:1' | '4:3' | '16:9' | '3:4' | '9:16';
 
@@ -19,6 +20,12 @@ export interface PedidoImagenProveedor {
   proveedor: string;
   /** HU-1806 · Variantes en la misma llamada (1 a 4); cada una se cobra como una imagen. */
   variantes?: number;
+  /** HU-2004 · Nano Banana Pro: URLs firmadas de las referencias de estilo del kit (1 a 3). */
+  referencias?: string[];
+  /** HU-2004 · Nano Banana Pro: 2K por defecto; 4K en el nivel máximo (cuesta el doble). */
+  resolucion?: '1K' | '2K' | '4K';
+  /** HU-2004 · Rehacer con indicaciones: URL firmada de la ilustración actual, que va como primera imagen. */
+  editar?: string;
 }
 
 export interface ImagenGenerada {
@@ -29,6 +36,8 @@ export interface ImagenGenerada {
   simulada: boolean;
   /** HU-1806 · Las demás variantes de la misma llamada, en el mismo formato (vacío si se pidió una). */
   extras?: Uint8Array[];
+  /** HU-2004 · La petición a fal: request_id, endpoint y la entrada (para registrar el costo y la trazabilidad). */
+  fal?: { requestId: string; endpoint: string; entrada: Record<string, unknown> };
 }
 
 export type GeneradorImagen = (pedido: PedidoImagenProveedor) => Promise<ImagenGenerada>;
@@ -52,6 +61,7 @@ export function costoImagen(formato: 'svg' | 'png', proveedor: string, imagenes 
 /** Licencia que guarda cada imagen generada (ADR-010). */
 export function licenciaImagen(proveedor: string): string {
   if (proveedor === 'simulado') return 'Imagen simulada de prueba';
+  if (proveedor === 'nano-banana') return 'Nano Banana Pro en fal.ai · uso comercial (plan de pago)';
   if (proveedor === 'firefly') return 'Adobe Firefly · uso comercial con indemnización (plan de pago)';
   return 'Recraft · uso comercial (plan de pago)';
 }
@@ -127,13 +137,74 @@ function svgSimulado(pedido: PedidoImagenProveedor, semilla: string): Uint8Array
   return new TextEncoder().encode(svg);
 }
 
+/** HU-2004 · Endpoint de edición de Nano Banana Pro en fal (recibe las referencias de estilo). */
+export const MODELO_NANO_BANANA = 'fal-ai/nano-banana-pro/edit';
+
+/**
+ * HU-2004 (ADR-025) · Nano Banana Pro por la cola de fal: la ilustración actual (al rehacer) y las referencias del kit
+ * como imágenes, 16:9 y la resolución enviadas siempre (por defecto fal usa `auto` y 1K), PNG y sin texto. Espera el
+ * resultado consultando la cola (sin webhook: la etapa ya corre en un trabajo del worker) y descarga los archivos, que
+ * en fal caducan a las 24 h. Un error temporal o de tiempo es `ImagenNoDisponible` (la etapa reintenta); un rechazo del
+ * filtro de contenido o de validación no se reintenta igual.
+ */
+export async function generarNanoBanana(
+  pedido: PedidoImagenProveedor,
+  o: { cliente: ClienteFal; intervaloMs?: number; esperaMaxMs?: number; descargar?: (url: string) => Promise<Uint8Array> },
+): Promise<ImagenGenerada> {
+  const imagenes = [...(pedido.editar ? [pedido.editar] : []), ...(pedido.referencias ?? [])];
+  if (!imagenes.length) throw new Error('Nano Banana Pro necesita al menos una referencia de estilo en el kit del cliente');
+  const entrada: Record<string, unknown> = {
+    prompt: pedido.prompt.slice(0, 5000), image_urls: imagenes.slice(0, 14), aspect_ratio: pedido.relacionAspecto, resolution: pedido.resolucion ?? '2K',
+    output_format: 'png', num_images: Math.min(4, Math.max(1, pedido.variantes ?? 1)),
+  };
+  const intervalo = o.intervaloMs ?? 3000;
+  const limite = Date.now() + (o.esperaMaxMs ?? 5 * 60_000);
+  let requestId: string;
+  let salida: unknown;
+  try {
+    requestId = (await o.cliente.enviar(MODELO_NANO_BANANA, entrada)).requestId;
+    while ((await o.cliente.estado(MODELO_NANO_BANANA, requestId)) !== 'COMPLETADA') {
+      if (Date.now() > limite) throw new ImagenNoDisponible('Nano Banana Pro no terminó a tiempo: tiempo agotado');
+      await new Promise((r) => setTimeout(r, intervalo));
+    }
+    salida = await o.cliente.resultado(MODELO_NANO_BANANA, requestId);
+  } catch (e) {
+    if (e instanceof ImagenNoDisponible) throw e;
+    const tipo = clasificarErrorFal(e);
+    const texto = e instanceof Error ? e.message : String(e);
+    if (tipo === 'contenido') throw new Error(`El filtro de contenido de Nano Banana Pro rechazó la ilustración: revisa el asunto (${texto})`);
+    if (tipo === 'validacion') throw new Error(`Nano Banana Pro rechazó los parámetros: ${texto}`);
+    throw new ImagenNoDisponible(`Nano Banana Pro no respondió: ${texto}`);
+  }
+  const archivos = archivosDeSalidaFal(salida).filter((a) => a.tipo === 'imagen');
+  const descargar = o.descargar ?? (async (url: string) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new ImagenNoDisponible(`No se pudo descargar la ilustración de fal (${r.status})`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  const [datos, ...extras] = await Promise.all(archivos.map((a) => descargar(a.url)));
+  if (!datos?.byteLength) throw new ImagenNoDisponible('Nano Banana Pro no devolvió una imagen');
+  return {
+    datos, mime: archivos[0]!.mime, proveedor: 'nano-banana', modelo: MODELO_NANO_BANANA, simulada: o.cliente.nombre === 'simulado', extras,
+    fal: { requestId, endpoint: MODELO_NANO_BANANA, entrada },
+  };
+}
+
 /**
  * El generador del entorno: simulado por defecto; en modo real, Recraft con `RECRAFT_API_KEY` (leída en cada pedido,
  * nunca guardada). Adobe Firefly todavía no está conectado.
  */
 export function generadorImagenDesdeEntorno(env: NodeJS.ProcessEnv, opciones: { fetch?: typeof fetch } = {}): GeneradorImagen {
-  if ((env.PROVEEDORES_MODO ?? 'simulado') === 'simulado') return async (p) => imagenSimulada(p);
+  if ((env.PROVEEDORES_MODO ?? 'simulado') === 'simulado') {
+    const falSimulado = clienteFalSimulado();
+    return async (p) => (p.proveedor === 'nano-banana' ? generarNanoBanana(p, { cliente: falSimulado, intervaloMs: 0 }) : imagenSimulada(p));
+  }
   return async (p) => {
+    // HU-2004 · Nano Banana Pro por la cola de fal, con la FAL_KEY leída en cada pedido.
+    if (p.proveedor === 'nano-banana') {
+      if (!env.FAL_KEY) throw new ImagenNoDisponible('Las ilustraciones de Nano Banana Pro no están configuradas en este entorno (FAL_KEY)');
+      return generarNanoBanana(p, { cliente: clienteFalSdk({ apiKey: env.FAL_KEY, ...(opciones.fetch ? { fetch: opciones.fetch } : {}) }) });
+    }
     if (p.proveedor === 'firefly') throw new ImagenNoDisponible('Adobe Firefly todavía no está conectado: usa Recraft en la dirección de arte');
     const apiKey = env.RECRAFT_API_KEY;
     if (!apiKey) throw new ImagenNoDisponible('Las ilustraciones de Recraft no están configuradas en este entorno (RECRAFT_API_KEY)');

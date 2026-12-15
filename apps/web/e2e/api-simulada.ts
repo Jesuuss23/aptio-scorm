@@ -23,7 +23,7 @@ import { traducirLoto } from '../../../packages/exporters/test/loto.ts';
 import { aplicarEdiciones, contradiccionesIndicaciones, type EdicionEtapa, ETAPAS_CON_EDICION, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_CON_INDICACIONES, erroresIndicaciones, type Etapa, type IndicacionesEtapa, MAX_RONDAS_REHACER, normalizarIndicaciones, numerarIndicaciones, type VerificacionEtapa } from '@aptio/schema/generacion';
 import { disenoPermitido, DISPOSICIONES, modeloBase, plantillaPara } from '@aptio/schema/marca';
 import { erroresActividad } from '@aptio/schema/actividad';
-import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, type IlustracionesCurso, normalizarDireccion, type DireccionArte } from '@aptio/schema/ilustraciones';
+import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, erroresReferencias, type IlustracionesCurso, normalizarDireccion, type DireccionArte, type ReferenciaEstilo } from '@aptio/schema/ilustraciones';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { esNivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
@@ -2819,7 +2819,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       return responder(200, actual);
     }
     // HU-1808 · Dirección de arte del kit: guardada o propuesta desde el estilo.
-    const conDireccion = (k: Record<string, unknown>) => ({ ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar' });
+    const conDireccion = (k: Record<string, unknown>) => ({ ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar', referenciasEstilo: k.referenciasEstilo ?? [] });
     // HU-2001 · Nivel de calidad del cliente.
     const nivelKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/nivel-calidad$/);
     if (nivelKit && req.method() === 'PUT') {
@@ -2829,6 +2829,20 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (!esNivelCalidad(nivel)) return responder(422, { codigo: 'VALIDACION', mensaje: 'nivel debe ser estandar, alto o maximo' });
       if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
       Object.assign(actual, { nivelCalidad: nivel, version: (actual.version as number) + 1 });
+      return responder(200, conDireccion(actual));
+    }
+    // HU-2004 · Referencias de estilo de Nano Banana Pro.
+    const referenciasKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/referencias-estilo$/);
+    if (referenciasKit && req.method() === 'PUT') {
+      const actual = kits.get(referenciasKit[1]!);
+      if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de guardar las referencias de estilo' });
+      const { referencias, version } = req.postDataJSON() as { referencias: ReferenciaEstilo[]; version: number };
+      if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
+      const errores = erroresReferencias(referencias);
+      if (errores.length) return responder(422, { codigo: 'REFERENCIAS_NO_VALIDAS', mensaje: errores[0] });
+      const urlDe = new Map(((actual.referenciasEstilo as { recursoId: string; url?: string }[] | undefined) ?? []).map((r) => [r.recursoId, r.url]));
+      const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#2E7D6B"/></svg>')}`;
+      Object.assign(actual, { referenciasEstilo: referencias.map((r) => ({ ...r, licencia: r.licencia.trim(), nombre: subidas.get(r.recursoId)?.nombre, url: urlDe.get(r.recursoId) ?? svg })), version: (actual.version as number) + 1 });
       return responder(200, conDireccion(actual));
     }
     const direccionKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/direccion-arte$/);

@@ -5,7 +5,7 @@ import type { NivelCalidad } from '@aptio/schema/nivel-calidad';
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
-import type { DecisionesImagenes, DireccionArte } from '@aptio/schema/ilustraciones';
+import type { DecisionesImagenes, DireccionArte, ReferenciaEstilo } from '@aptio/schema/ilustraciones';
 import type { EdicionEtapa, Etapa, EstadoTrabajo, IndicacionesEtapa, VerificacionEtapa } from '@aptio/schema/generacion';
 import type { OperacionPatch } from '@aptio/schema/patch';
 import type { MarcadorVideo } from '@aptio/schema/marcadores';
@@ -130,6 +130,10 @@ export interface PropuestaPersonajes {
   propuestas?: PropuestaPersonaje[];
   error?: { codigo: string; mensaje: string };
 }
+export interface ReferenciaEstiloKit extends ReferenciaEstilo {
+  nombre?: string;
+  url?: string;
+}
 export interface Kit extends KitEntrada {
   id: string;
   clienteId: string;
@@ -140,6 +144,8 @@ export interface Kit extends KitEntrada {
   direccionSugerida: DireccionArte;
   /** HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente. */
   nivelCalidad: NivelCalidad;
+  /** HU-2004 (ADR-025) · Referencias de estilo de Nano Banana Pro, con la URL de su imagen. */
+  referenciasEstilo: ReferenciaEstiloKit[];
   actualizadoEn: string;
   contraste: { textoFondo: number; cumpleAA: boolean };
   advertencias: { codigo: string; mensaje: string; colores: string[]; relacion: number }[];
@@ -1422,6 +1428,9 @@ export const api = {
   /** HU-2001 (ADR-026) · Nivel de calidad del cliente. */
   guardarNivelCalidad: (clienteId: string, nivel: NivelCalidad, version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/nivel-calidad`, json({ nivel, version }, 'PUT')),
+  /** HU-2004 (ADR-025) · Referencias de estilo para Nano Banana Pro. */
+  guardarReferenciasEstilo: (clienteId: string, referencias: ReferenciaEstilo[], version: number) =>
+    pedir<Kit>(`/clientes/${clienteId}/kit/referencias-estilo`, json({ referencias, version }, 'PUT')),
   guardarDireccionArte: (clienteId: string, direccion: DireccionArte | null, version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/direccion-arte`, json({ direccion, version }, 'PUT')),
   // HU-0206 · Kit propuesto desde un curso anterior (ZIP) o un manual de marca (PDF).

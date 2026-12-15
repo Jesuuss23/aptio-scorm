@@ -4,9 +4,10 @@
 // sobrescribirla sin cambiar el kit. Antes del lote se dibuja una muestra de pocas imágenes que se aprueba (SUP-380).
 import type { EstiloKit, Paleta } from './marca.js';
 
-export const PROVEEDORES_IMAGEN = ['recraft', 'firefly'] as const;
+// HU-2004 (ADR-025) · Nano Banana Pro en fal: mapa de bits con el estilo fijado por las referencias del kit.
+export const PROVEEDORES_IMAGEN = ['nano-banana', 'recraft', 'firefly'] as const;
 export type ProveedorImagen = (typeof PROVEEDORES_IMAGEN)[number];
-export const NOMBRE_PROVEEDOR_IMAGEN: Record<ProveedorImagen, string> = { recraft: 'Recraft', firefly: 'Adobe Firefly' };
+export const NOMBRE_PROVEEDOR_IMAGEN: Record<ProveedorImagen, string> = { 'nano-banana': 'Nano Banana Pro (fal)', recraft: 'Recraft', firefly: 'Adobe Firefly' };
 
 export interface DireccionArte {
   /** Cómo se dibuja: «ilustración vectorial plana, formas limpias, sin degradados». */
@@ -18,6 +19,12 @@ export interface DireccionArte {
   /** Reglas que valen para todas las imágenes (sin personas reconocibles, sin texto, fondo del kit…). */
   reglas: string[];
   proveedor: ProveedorImagen;
+  /**
+   * HU-2004 · Solo Nano Banana Pro: el espacio libre que deja para el texto («white», «light beige») y la franja de suelo
+   * que se repite en la serie («soil», «floor», «table surface»; vacío si no hay). Sin ellos: «white» y sin suelo.
+   */
+  fondo?: string;
+  suelo?: string;
 }
 
 /** De dónde sale la dirección que usa un curso. */
@@ -82,6 +89,7 @@ export function normalizarDireccion(d: DireccionArte): DireccionArte {
   return {
     tecnica: d.tecnica.trim(), luz: d.luz.trim(), escenario: d.escenario.trim(),
     reglas: d.reglas.map((r) => r.trim()).filter(Boolean), proveedor: d.proveedor,
+    ...(d.fondo?.trim() ? { fondo: d.fondo.trim() } : {}), ...(d.suelo?.trim() ? { suelo: d.suelo.trim() } : {}),
   };
 }
 
@@ -103,7 +111,12 @@ export function erroresDireccion(d: unknown): string[] {
     if (reglas.length > LIMITES_DIRECCION.reglas) errores.push(`Hay más de ${LIMITES_DIRECCION.reglas} reglas`);
     if (reglas.some((r) => r.length > LIMITES_DIRECCION.regla)) errores.push(`Una regla pasa de ${LIMITES_DIRECCION.regla} caracteres`);
   }
-  if (!PROVEEDORES_IMAGEN.includes(x.proveedor as ProveedorImagen)) errores.push('El proveedor de imágenes debe ser Recraft o Adobe Firefly');
+  if (!PROVEEDORES_IMAGEN.includes(x.proveedor as ProveedorImagen)) errores.push('El proveedor de imágenes debe ser Nano Banana Pro, Recraft o Adobe Firefly');
+  const y = d as { fondo?: unknown; suelo?: unknown };
+  for (const [campo, nombre] of [['fondo', 'El fondo libre'], ['suelo', 'El suelo']] as const) {
+    const v = y[campo];
+    if (v !== undefined && (typeof v !== 'string' || v.trim().length > 60)) errores.push(`${nombre} debe ser un texto de hasta 60 caracteres`);
+  }
   return errores;
 }
 
@@ -122,6 +135,76 @@ export function estiloComun(d: DireccionArte, paleta: Paleta, notas: string[] = 
     `Technique: ${d.tecnica}`, `Lighting: ${d.luz}`, `Recurring setting: ${d.escenario}`, `Exact palette only: ${colores}`,
     `Rules: ${d.reglas.join('; ')}`, ...(notas.length ? [`Art director notes: ${notas.join('; ')}`] : []),
   ].join('. ');
+}
+
+// ---------- HU-2004 · Nano Banana Pro con referencias del kit ----------
+
+/** Endpoint de edición de Nano Banana Pro en fal: recibe las referencias de estilo (y, al rehacer, la ilustración actual). */
+export const ENDPOINT_NANO_BANANA = 'fal-ai/nano-banana-pro/edit';
+/** Referencias de estilo activas que admite el kit (fal admite hasta 14; el anexo pide 1 a 3). */
+export const MAX_REFERENCIAS_ACTIVAS = 3;
+/** Ancho del WebP que va al paquete y peso máximo aceptado (anexo HU-1805, criterio 5). */
+export const ANCHO_WEBP_PAQUETE = 1920;
+export const PESO_MAX_WEBP = 200 * 1024;
+
+/** Una imagen que fija el estilo de la serie: del cliente o una ilustración ya aprobada, con su licencia (ADR-010). */
+export interface ReferenciaEstilo {
+  /** Recurso de la biblioteca del cliente (PNG o WebP; JPEG también sirve). */
+  recursoId: string;
+  origen: 'cliente' | 'aprobada';
+  /** Quién tiene los derechos: «Del cliente», «Ilustración generada para el cliente (fal)», «Biblioteca X, licencia Y». */
+  licencia: string;
+  activa: boolean;
+}
+
+export const ORIGENES_REFERENCIA = ['cliente', 'aprobada'] as const;
+
+/** Errores de la lista de referencias del kit (forma, licencia, repetidas y hasta 3 activas); [] si sirve. */
+export function erroresReferencias(v: unknown): string[] {
+  if (!Array.isArray(v)) return ['Las referencias de estilo deben ser una lista'];
+  if (v.length > 12) return ['El kit guarda hasta 12 referencias de estilo'];
+  const errores: string[] = [];
+  const vistos = new Set<string>();
+  for (const [i, x] of v.entries()) {
+    const r = x as Partial<Record<keyof ReferenciaEstilo, unknown>> | null;
+    const n = i + 1;
+    if (!r || typeof r !== 'object') { errores.push(`La referencia ${n} no tiene la forma esperada`); continue; }
+    if (typeof r.recursoId !== 'string' || !/^[0-9a-f-]{36}$/i.test(r.recursoId)) errores.push(`La referencia ${n} no indica su imagen`);
+    else if (vistos.has(r.recursoId)) errores.push(`La referencia ${n} repite una imagen`);
+    else vistos.add(r.recursoId);
+    if (!ORIGENES_REFERENCIA.includes(r.origen as ReferenciaEstilo['origen'])) errores.push(`La referencia ${n} debe venir del cliente o de una ilustración aprobada`);
+    if (typeof r.licencia !== 'string' || !r.licencia.trim()) errores.push(`La referencia ${n} necesita su licencia: quién tiene los derechos de la imagen`);
+    else if (r.licencia.trim().length > 200) errores.push(`La licencia de la referencia ${n} pasa de 200 caracteres`);
+    if (typeof r.activa !== 'boolean') errores.push(`La referencia ${n} debe decir si está activa`);
+  }
+  if (v.filter((x) => (x as { activa?: unknown })?.activa === true).length > MAX_REFERENCIAS_ACTIVAS) errores.push(`Puede haber hasta ${MAX_REFERENCIAS_ACTIVAS} referencias activas`);
+  return errores;
+}
+
+export const referenciasActivas = (v: unknown): ReferenciaEstilo[] => (Array.isArray(v) ? (v as ReferenciaEstilo[]).filter((r) => r?.activa === true) : []);
+
+/**
+ * El prompt base del anexo (HU-1805-anexo-ilustraciones): el asunto del guion, el estilo copiado de las referencias sin
+ * copiar su composición, el espacio libre a la izquierda para el texto de la plantilla, el suelo de la serie y sin
+ * texto ni personas. Lo escribe el código; el asunto sale de IA-11.
+ */
+export function promptNanoBanana(o: { asunto: string; fondo?: string | undefined; suelo?: string | undefined; notas?: string[] }): string {
+  const asunto = o.asunto.replace(/[\r\n]+/g, ' ').trim().replace(/\.$/, '');
+  const fondo = o.fondo?.trim() || 'white';
+  const suelo = o.suelo?.trim();
+  return [
+    'Create a new educational illustration in exactly the same visual style as the reference image(s) (same hand-painted digital texture, same palette, same level of detail), but do not copy their composition.',
+    `New subject: ${asunto}.`,
+    `Place the subject on the right two thirds of the image and leave clean empty ${fondo} space on the left for text.`,
+    ...(suelo ? [`Keep the same ${suelo} strip at the bottom as the reference.`] : []),
+    'No text, no letters, no numbers, no labels, no people.',
+    ...(o.notas?.length ? [`Art director notes: ${o.notas.join('; ')}.`] : []),
+  ].join(' ');
+}
+
+/** Al rehacer con indicaciones: la ilustración actual va como primera imagen y la indicación del revisor como prompt. */
+export function promptRehacerNanoBanana(indicaciones: string[]): string {
+  return `Edit the first image: ${indicaciones.map((t) => t.replace(/[\r\n]+/g, ' ').trim()).join('; ')}. Keep everything else, the same style and composition. No text, no letters, no numbers, no labels, no people.`;
 }
 
 // ---------- Lo que guarda la etapa ----------
@@ -160,6 +243,10 @@ export interface ImagenIlustracion {
   /** HU-1807 · Veces que se rehízo sola y las indicaciones que se dieron. */
   rehechos?: number;
   indicaciones?: string[];
+  /** HU-2004 · Nano Banana Pro: el PNG original guardado como evidencia (ADR-010), la petición de fal y las referencias usadas. */
+  original?: string;
+  requestId?: string;
+  referencias?: string[];
 }
 
 export interface IlustracionesCurso {
