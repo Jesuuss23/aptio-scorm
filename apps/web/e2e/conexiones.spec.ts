@@ -40,6 +40,8 @@ test.describe('conexiones IA (HU-1304)', () => {
     await expect(voz.getByRole('option', { name: 'Azure Speech (próximamente)' })).toBeDisabled();
     await expect(fila(page, 'Boca del personaje').getByRole('combobox')).toHaveCount(0);
     await expect(fila(page, 'Ilustraciones').getByText('No', { exact: true })).toBeVisible();
+    // SUP-431 · Las ilustraciones van por defecto con Nano Banana Pro en fal.ai (Recraft queda como opción del kit).
+    await expect(fila(page, 'Ilustraciones')).toContainText('Nano Banana Pro (fal.ai)');
     await expect(tabla(page).locator('tfoot')).toContainText('US$ 6.40');
     await expect(medidor(page)).toContainText('Sin límites de gasto');
 

@@ -65,9 +65,12 @@ export const CONEXIONES: DefinicionConexion[] = [
     ],
   },
   {
-    // HU-1805 · Recraft (DA-03); el proveedor de cada curso lo dice su dirección de arte. Firefly, solo con indemnización.
-    tarea: 'IMAGEN', nombre: 'Ilustraciones', fijo: true, proveedorPorDefecto: 'recraft', modeloPorDefecto: 'recraftv3', modelos: [], costoEstimadoScorm: 1.8,
+    // ADR-025 y SUP-431 · Nano Banana Pro por fal.ai por defecto, con GPT Image (OpenAI) de respaldo; el proveedor de cada
+    // curso lo dice su dirección de arte, donde Recraft queda como opción. Firefly, solo con indemnización.
+    tarea: 'IMAGEN', nombre: 'Ilustraciones', fijo: true, proveedorPorDefecto: 'nano-banana', modeloPorDefecto: 'fal-ai/nano-banana-pro', modelos: [], costoEstimadoScorm: 1.8,
     opciones: [
+      { proveedor: 'nano-banana', nombre: 'Nano Banana Pro (fal.ai)', variableClave: 'FAL_KEY' },
+      { proveedor: 'gpt-image', nombre: 'GPT Image (OpenAI, respaldo)', variableClave: 'OPENAI_API_KEY' },
       { proveedor: 'recraft', nombre: 'Recraft', variableClave: 'RECRAFT_API_KEY' },
       { proveedor: 'firefly', nombre: 'Adobe Firefly', proximamente: true },
     ],

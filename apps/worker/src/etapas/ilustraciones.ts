@@ -169,7 +169,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
     // propuestas por pantalla y la resolución); el prompt es el base del anexo con el asunto de IA-11. HU-2005: GPT Image
     // en OpenAI usa lo mismo, como principal elegido en el kit o como respaldo automático del otro.
     const fal = esProveedorRico(direccion.proveedor);
-    const respaldo = conRespaldo ? respaldoDe(direccion.proveedor) : null;
+    let respaldo = conRespaldo ? respaldoDe(direccion.proveedor) : null;
     const nivelCalidad = await nivelDelContexto(ctx.bd, { organizacionId: ctx.organizacionId, proyectoId: proyecto.id });
     const nivel = CATALOGO_CALIDAD[nivelCalidad].ilustraciones;
     const referencias: { recursoId: string; claveS3: string }[] = [];
@@ -180,9 +180,20 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         const f = filas.find((x) => x.id === r.recursoId);
         if (f) referencias.push({ recursoId: f.id, claveS3: f.claveS3 });
       }
-      if (!referencias.length) throw new Error(`${direccion.proveedor === 'gpt-image' ? 'GPT Image' : 'Nano Banana Pro'} necesita al menos una referencia de estilo activa en el kit del cliente: súbela en Kit de marca › Referencias de estilo`);
-      if (!urlFirmada) throw new Error('El worker no puede firmar las URLs de las referencias del kit');
+      // SUP-431 · Nano Banana Pro es el proveedor por defecto y también dibuja sin referencias (texto a imagen): la serie
+      // sale menos pareja, así que se avisa. GPT Image sí las necesita, como principal o como respaldo.
+      if (!referencias.length) {
+        if (direccion.proveedor === 'gpt-image') throw new Error('GPT Image necesita al menos una referencia de estilo activa en el kit del cliente: súbela en Kit de marca › Referencias de estilo');
+        advertencias.push('El kit no tiene referencias de estilo: Nano Banana Pro dibuja solo con el texto y la serie puede salir menos pareja. Súbelas en Kit de marca › Referencias de estilo');
+        respaldo = null;
+      }
+      if (referencias.length && !urlFirmada) throw new Error('El worker no puede firmar las URLs de las referencias del kit');
     }
+    /** URL firmada de un objeto del almacén (la ilustración que se rehace); sin firmador no se puede enviar a fal. */
+    const firmar = (clave: string) => {
+      if (!urlFirmada) throw new Error('El worker no puede firmar las URLs de las referencias del kit');
+      return urlFirmada(clave);
+    };
     // HU-2014 · El personaje del cliente: solo con la ficha aprobada y un proveedor con referencias.
     const personajeCliente = kit?.personajeCliente as PersonajeKit | null | undefined;
     const refsPersonaje: { recursoId: string; claveS3: string }[] = [];
@@ -241,7 +252,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
           imagen = await generar({
             prompt: pedido.prompt, ...(pedido.evitar ? { evitar: pedido.evitar } : {}), formato: pedido.formato, relacionAspecto: pedido.relacionAspecto, proveedor,
             colores: [paleta.primario, paleta.secundario, paleta.acento, paleta.texto], fondo: paleta.fondo, ...(pedido.variantes && pedido.variantes > 1 ? { variantes: pedido.variantes } : {}),
-            ...(fal ? { referencias: await urlsReferencias(pedido.conPersonaje), resolucion: nivel.resolucion, ...(pedido.editarClave ? { editar: await urlFirmada!(pedido.editarClave) } : {}) } : {}),
+            ...(fal ? { referencias: await urlsReferencias(pedido.conPersonaje), resolucion: nivel.resolucion, ...(pedido.editarClave ? { editar: await firmar(pedido.editarClave) } : {}) } : {}),
           });
           const cantidad = 1 + (imagen.extras?.length ?? 0);
           costo = imagen.fal
@@ -323,7 +334,8 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
           data: {
             plataforma: 'fal', etapa: 'ilustraciones', endpoint: imagen.fal.endpoint, requestId: imagen.fal.requestId, estado: 'COMPLETADA',
             organizacionId: ctx.organizacionId, proyectoId: proyecto.id, trabajoIAId: trabajoId ?? null, nivelCalidad,
-            entrada: { ...imagen.fal.entrada, image_urls: `${(imagen.fal.entrada.image_urls as unknown[]).length} imágenes firmadas` } as Prisma.InputJsonValue,
+            // Las URLs firmadas no se guardan (caducan y no deben quedar en la base); sin referencias no hay ninguna.
+            entrada: { ...imagen.fal.entrada, ...(Array.isArray(imagen.fal.entrada.image_urls) ? { image_urls: `${imagen.fal.entrada.image_urls.length} imágenes firmadas` } : {}) } as Prisma.InputJsonValue,
             referencia: { pedidoId: p.pedidoId, recursos: variantes.map((v) => v.recursoId) } as Prisma.InputJsonValue,
             archivos: variantes.map((v) => ({ clave: v.original, recursoId: v.recursoId })) as Prisma.InputJsonValue,
             costoUsd: costo, costoEsEstimado: true, enviadaEn: new Date(), completadaEn: new Date(),
@@ -374,7 +386,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         // HU-2004 · Con Nano Banana Pro se edita la ilustración actual (va como primera imagen) con la indicación del revisor.
         const editarClave = fal && !x.reutilizada ? (x.original ?? (await ctx.bd.recurso.findUnique({ where: { id: x.recursoId }, select: { claveS3: true } }))?.claveS3) : undefined;
         const conPersonaje = Boolean(x.conPersonaje && refsPersonaje.length);
-        const prompt = editarClave ? promptRehacerNanoBanana(indicaciones, { conPersonaje }) : fal ? promptNanoBanana({ asunto: `${sujeto}. Requested changes: ${cambios}`, fondo: direccion.fondo, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. Requested changes: ${cambios}. ${estilo}`;
+        const prompt = editarClave ? promptRehacerNanoBanana(indicaciones, { conPersonaje }) : fal && refsDe(conPersonaje).length ? promptNanoBanana({ asunto: `${sujeto}. Requested changes: ${cambios}`, fondo: direccion.fondo, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. Requested changes: ${cambios}. ${estilo}`;
         const formato = fal ? 'png' : x.mime === 'image/svg+xml' ? 'svg' : 'png';
         const relacionAspecto: RelacionAspecto = fal ? (x.uso === 'icono' ? '1:1' : '16:9') : (x.relacionAspecto ?? (x.uso === 'icono' ? '1:1' : '4:3'));
         const d = await dibujar(x, { prompt, formato, relacionAspecto, alt: x.alt, variantes: r.variantes ?? 1, ...(editarClave ? { editarClave } : {}), ...(conPersonaje ? { conPersonaje } : {}) });
@@ -436,7 +448,8 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       // HU-2004 · Nano Banana Pro: el prompt base del anexo, 16:9 (1:1 en íconos), PNG y las propuestas que da el nivel.
       // HU-2014 · El personaje solo en escenas y principales que IA-11 marcó, con la ficha aprobada.
       const conPersonaje = Boolean(fal && refsPersonaje.length && ia?.conPersonaje && (p.uso === 'principal' || p.uso === 'escena'));
-      const prompt = fal ? promptNanoBanana({ asunto: sujeto, fondo: direccion.fondo, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. ${estilo}`;
+      // SUP-431 · Sin referencias, el prompt de Nano Banana Pro lleva el estilo de la dirección de arte en texto.
+      const prompt = fal && refsDe(conPersonaje).length ? promptNanoBanana({ asunto: sujeto, fondo: direccion.fondo, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. ${estilo}`;
       const formato = fal ? 'png' : (ia?.formato ?? 'svg');
       const relacionAspecto: RelacionAspecto = fal ? (p.uso === 'icono' ? '1:1' : '16:9') : (ia?.relacionAspecto ?? (p.uso === 'icono' ? '1:1' : '4:3'));
       const d = await dibujar(p, { prompt, ...(ia?.evitar && !fal ? { evitar: ia.evitar } : {}), formato, relacionAspecto, alt, ...(fal && nivel.propuestas > 1 ? { variantes: nivel.propuestas } : {}), ...(conPersonaje ? { conPersonaje } : {}) });

@@ -3050,7 +3050,8 @@ Entonces cada imagen sale 16:9 en WebP de 1920 × 1080 y de menos de 200 KB, con
 Y el recurso guarda proveedor, modelo, prompt, las 3 referencias, request_id y costo, y queda una PeticionIA completada
 Cuando se rehace una con indicaciones
 Entonces se edita su original con una sola llamada y las demás no cambian
-Y sin referencias activas la etapa se detiene con «Nano Banana Pro necesita al menos una referencia de estilo activa…»
+Y sin referencias activas Nano Banana Pro dibuja con texto a imagen (fal-ai/nano-banana-pro), con el estilo en el prompt y una advertencia (SUP-431)
+Y con GPT Image elegido y sin referencias la etapa se detiene con «GPT Image necesita al menos una referencia de estilo activa…»
 ```
 
 **CP-227 · API: referencias de estilo del kit**

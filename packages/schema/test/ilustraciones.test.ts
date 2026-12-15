@@ -8,11 +8,11 @@ import {
 const PALETA = { primario: '#12355B', secundario: '#2E7D6B', acento: '#F2A900', fondo: '#F5F7FA', texto: '#102033' };
 
 describe('dirección de arte', () => {
-  it('se deriva del estilo del kit con las reglas de siempre y Recraft', () => {
+  it('se deriva del estilo del kit con las reglas de siempre y Nano Banana Pro (SUP-431)', () => {
     const d = direccionDesdeKit({ estilo: 'Industrial' });
     expect(d.escenario).toMatch(/Planta industrial/);
     expect(d.reglas).toEqual([...REGLAS_BASE]);
-    expect(d.proveedor).toBe('recraft');
+    expect(d.proveedor).toBe('nano-banana');
     expect(direccionDesdeKit(null)).toEqual(DIRECCION_BASE);
     // Un estilo desconocido no rompe: usa el corporativo.
     expect(direccionDesdeKit({ estilo: 'Otro' }).tecnica).toBe(DIRECCION_BASE.tecnica);

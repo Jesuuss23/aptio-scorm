@@ -143,6 +143,8 @@ function svgSimulado(pedido: PedidoImagenProveedor, semilla: string): Uint8Array
 
 /** HU-2004 · Endpoint de edición de Nano Banana Pro en fal (recibe las referencias de estilo). */
 export const MODELO_NANO_BANANA = 'fal-ai/nano-banana-pro/edit';
+/** SUP-431 · Endpoint de texto a imagen: el cliente aún no tiene referencias de estilo y no se rehace una ilustración. */
+export const MODELO_NANO_BANANA_TEXTO = 'fal-ai/nano-banana-pro';
 
 /**
  * HU-2004 (ADR-025) · Nano Banana Pro por la cola de fal: la ilustración actual (al rehacer) y las referencias del kit
@@ -156,22 +158,23 @@ export async function generarNanoBanana(
   o: { cliente: ClienteFal; intervaloMs?: number; esperaMaxMs?: number; descargar?: (url: string) => Promise<Uint8Array> },
 ): Promise<ImagenGenerada> {
   const imagenes = [...(pedido.editar ? [pedido.editar] : []), ...(pedido.referencias ?? [])];
-  if (!imagenes.length) throw new Error('Nano Banana Pro necesita al menos una referencia de estilo en el kit del cliente');
+  // SUP-431 · Sin imágenes (cliente sin referencias de estilo) se usa el endpoint de texto a imagen.
+  const MODELO = imagenes.length ? MODELO_NANO_BANANA : MODELO_NANO_BANANA_TEXTO;
   const entrada: Record<string, unknown> = {
-    prompt: pedido.prompt.slice(0, 5000), image_urls: imagenes.slice(0, 14), aspect_ratio: pedido.relacionAspecto, resolution: pedido.resolucion ?? '2K',
-    output_format: 'png', num_images: Math.min(4, Math.max(1, pedido.variantes ?? 1)),
+    prompt: pedido.prompt.slice(0, 5000), ...(imagenes.length ? { image_urls: imagenes.slice(0, 14) } : {}), aspect_ratio: pedido.relacionAspecto,
+    resolution: pedido.resolucion ?? '2K', output_format: 'png', num_images: Math.min(4, Math.max(1, pedido.variantes ?? 1)),
   };
   const intervalo = o.intervaloMs ?? 3000;
   const limite = Date.now() + (o.esperaMaxMs ?? 5 * 60_000);
   let requestId: string;
   let salida: unknown;
   try {
-    requestId = (await o.cliente.enviar(MODELO_NANO_BANANA, entrada)).requestId;
-    while ((await o.cliente.estado(MODELO_NANO_BANANA, requestId)) !== 'COMPLETADA') {
+    requestId = (await o.cliente.enviar(MODELO, entrada)).requestId;
+    while ((await o.cliente.estado(MODELO, requestId)) !== 'COMPLETADA') {
       if (Date.now() > limite) throw new ImagenNoDisponible('Nano Banana Pro no terminó a tiempo: tiempo agotado');
       await new Promise((r) => setTimeout(r, intervalo));
     }
-    salida = await o.cliente.resultado(MODELO_NANO_BANANA, requestId);
+    salida = await o.cliente.resultado(MODELO, requestId);
   } catch (e) {
     if (e instanceof ImagenNoDisponible) throw e;
     const tipo = clasificarErrorFal(e);
@@ -189,8 +192,8 @@ export async function generarNanoBanana(
   const [datos, ...extras] = await Promise.all(archivos.map((a) => descargar(a.url)));
   if (!datos?.byteLength) throw new ImagenNoDisponible('Nano Banana Pro no devolvió una imagen');
   return {
-    datos, mime: archivos[0]!.mime, proveedor: 'nano-banana', modelo: MODELO_NANO_BANANA, simulada: o.cliente.nombre === 'simulado', extras,
-    fal: { requestId, endpoint: MODELO_NANO_BANANA, entrada },
+    datos, mime: archivos[0]!.mime, proveedor: 'nano-banana', modelo: MODELO, simulada: o.cliente.nombre === 'simulado', extras,
+    fal: { requestId, endpoint: MODELO, entrada },
   };
 }
 

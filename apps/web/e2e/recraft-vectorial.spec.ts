@@ -17,8 +17,9 @@ test('CP-234 · Recraft ajusta los colores del SVG al kit y marca la imagen que 
   });
   await page.goto(`/clientes/${CLIENTE_ID}`);
   const direccion = page.getByRole('group', { name: 'Dirección de arte' });
-  // Sin referencias de estilo, la propuesta es Recraft en SVG.
-  await expect(direccion.getByLabel('Proveedor')).toHaveValue('recraft');
+  // SUP-431 · Aun sin referencias de estilo, la propuesta es Nano Banana Pro por fal.ai; Recraft en SVG se elige a mano.
+  await expect(direccion.getByLabel('Proveedor')).toHaveValue('nano-banana');
+  await direccion.getByLabel('Proveedor').selectOption('recraft');
   await expect(direccion.getByLabel('Colores del SVG')).toHaveValue('aplanar');
   await expect(direccion).toContainText('se marca para revisar si su reparto de color se aleja del de la muestra');
   await direccion.getByLabel('Colores del SVG').selectOption('derivar');

@@ -149,12 +149,31 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 con Nano Banana Pro (HU-
     expect(d.imagenes.find((i) => i.pedidoId === b!.pedidoId)!.recursoId).toBe(b!.recursoId);
   });
 
-  it('CP-226 · sin referencias activas en el kit la etapa se detiene y dice qué falta', async () => {
+  it('CP-226 y SUP-431 · sin referencias activas Nano Banana Pro dibuja solo con el texto y avisa; GPT Image se detiene', async () => {
     await prisma.kitMarca.update({ where: { clienteId: e.ids.clienteId }, data: { referenciasEstilo: [] } });
     const { generacionId } = await e.preparar();
-    await e.correr(generacionId, proveedorSimulado(), etapa(generador().g));
-    const f = await etapaDe(generacionId, 'ILUSTRACIONES');
+    const { g, pedidos, cliente } = generador();
+    await e.correr(generacionId, proveedorSimulado(), etapa(g));
+    expect((await etapaDe(generacionId, 'ILUSTRACIONES')).estado).toBe('COMPLETADO');
+    const d = await datosDe(generacionId);
+    expect(d.advertencias).toContain('El kit no tiene referencias de estilo: Nano Banana Pro dibuja solo con el texto y la serie puede salir menos pareja. Súbelas en Kit de marca › Referencias de estilo');
+    expect(pedidos.length).toBeGreaterThan(0);
+    for (const p of pedidos) {
+      expect(p.referencias ?? []).toEqual([]);
+      expect(p.prompt).toContain('Technique:');
+    }
+    // Texto a imagen: sin image_urls, y cada imagen se registra con ese endpoint.
+    expect(cliente.entradas.every((x) => !('image_urls' in x))).toBe(true);
+    const r = await prisma.recurso.findUniqueOrThrow({ where: { id: d.imagenes[0]!.recursoId } });
+    expect(r).toMatchObject({ proveedor: 'nano-banana', modelo: 'fal-ai/nano-banana-pro' });
+
+    // GPT Image elegido a mano sí necesita referencias.
+    const kit = await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId: e.ids.clienteId } });
+    await prisma.kitMarca.update({ where: { clienteId: e.ids.clienteId }, data: { direccionArte: { ...(kit.direccionArte as object), proveedor: 'gpt-image' } } });
+    const otra = await e.preparar();
+    await e.correr(otra.generacionId, proveedorSimulado(), etapa(generador().g));
+    const f = await etapaDe(otra.generacionId, 'ILUSTRACIONES');
     expect(f.estado).toBe('ERROR');
-    expect(JSON.stringify(f.detalle)).toContain('Nano Banana Pro necesita al menos una referencia de estilo activa en el kit del cliente');
+    expect(JSON.stringify(f.detalle)).toContain('GPT Image necesita al menos una referencia de estilo activa en el kit del cliente');
   });
 });

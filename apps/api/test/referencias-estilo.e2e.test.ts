@@ -110,8 +110,8 @@ describe.skipIf(!hayBase && !process.env.CI)('referencias de estilo (HU-2004)', 
     const auditoria = await prisma.auditoria.findFirstOrThrow({ where: { organizacionId: orgId, accion: 'REFERENCIAS_ESTILO_GUARDADAS' } });
     expect(auditoria.datos).toMatchObject({ clienteId, total: 4, activas: 3 });
     expect((await como('instruccional').get(`/clientes/${clienteId}/kit`)).body.referenciasEstilo).toHaveLength(4);
-    // HU-2006 · Con referencias activas la dirección propuesta es Nano Banana Pro; sin ellas, Recraft en SVG.
-    expect(kit.body.direccionSugerida.proveedor).toBe('recraft');
+    // SUP-431 · Con o sin referencias activas, la dirección propuesta es Nano Banana Pro por fal.ai (Recraft se elige a mano).
+    expect(kit.body.direccionSugerida.proveedor).toBe('nano-banana');
     expect(ok.body.direccionSugerida.proveedor).toBe('nano-banana');
 
     // La dirección de arte acepta Nano Banana Pro con su fondo y su suelo.
