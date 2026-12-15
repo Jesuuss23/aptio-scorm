@@ -21,12 +21,12 @@ type Limites = typeof LIMITES_ZIP;
 
 /** JSZip guarda el tamaño declarado en el índice; se usa para saltar antes de descomprimir. No es confiable: se mide al leer. */
 /** JSZip limpia `../` del nombre al leer; el nombre original dice si la entrada intentaba salir de la carpeta. */
-const leible = (f: JSZip.JSZipObject) => !f.dir && entradaLeible(f.name) && entradaLeible((f as unknown as { unsafeOriginalName?: string }).unsafeOriginalName ?? f.name);
+export const leible = (f: JSZip.JSZipObject) => !f.dir && entradaLeible(f.name) && entradaLeible((f as unknown as { unsafeOriginalName?: string }).unsafeOriginalName ?? f.name);
 
-const tamanoDeclarado = (f: JSZip.JSZipObject) => (f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
+export const tamanoDeclarado = (f: JSZip.JSZipObject) => (f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
 
 /** Lee como mucho `tope` bytes descomprimidos de la entrada; corta el flujo si se pasa (ZIP bomb). */
-function leerConTope(f: JSZip.JSZipObject, tope: number): Promise<{ texto: string; cortado: boolean }> {
+export function leerConTope(f: JSZip.JSZipObject, tope: number): Promise<{ texto: string; cortado: boolean }> {
   return new Promise((resolver, rechazar) => {
     const partes: Buffer[] = [];
     let total = 0;

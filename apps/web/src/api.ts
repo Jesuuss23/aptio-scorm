@@ -240,10 +240,12 @@ export interface PaginaMaterial {
   texto: string;
   escaneada: boolean;
   posibleInstruccion?: boolean;
+  /** Curso de Storyline: videos, audios e imágenes que usa la diapositiva (HU-2018). */
+  medios?: string[];
 }
 export interface Material {
   id: string;
-  tipo: 'PDF' | 'WORD' | 'POWERPOINT' | 'VIDEO' | 'AUDIO' | 'TEMA';
+  tipo: 'PDF' | 'WORD' | 'POWERPOINT' | 'VIDEO' | 'AUDIO' | 'TEMA' | 'STORYLINE';
   recursoId: string | null;
   nombre: string | null;
   tema: string | null;

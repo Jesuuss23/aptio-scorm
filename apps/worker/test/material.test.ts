@@ -4,6 +4,7 @@ import { prisma } from '@aptio/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crearExtractor, TAREA_EXTRAER } from '../src/material.js';
 import { docxDePrueba, pdfDePrueba } from './documentos.js';
+import { storylineDePrueba } from './storyline.js';
 
 const baseLista = await prisma.$queryRaw`SELECT 1`.then(() => true, () => false);
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -37,7 +38,7 @@ describe.skipIf(!baseLista && !process.env.CI)('extracción del material en el w
     const r = await prisma.recurso.create({
       data: { organizacionId: orgId, proyectoId, tipo: 'DOCUMENTO', origen: 'CLIENTE', claveS3, mime, bytes: BigInt(bytes.length), hash: 'x', nombre },
     });
-    return prisma.materialFuente.create({ data: { proyectoId, tipo: mime === DOCX ? 'WORD' : 'PDF', recursoId: r.id } });
+    return prisma.materialFuente.create({ data: { proyectoId, tipo: mime === DOCX ? 'WORD' : mime === 'application/zip' ? 'STORYLINE' : 'PDF', recursoId: r.id } });
   }
 
   const extraer = crearExtractor({
@@ -72,5 +73,24 @@ describe.skipIf(!baseLista && !process.env.CI)('extracción del material en el w
     expect(guardado.estado).toBe('error');
     expect(guardado.error).toMatch(/^No se pudo leer el archivo/);
     await expect(extraer(trabajo(m.id, '00000000-0000-0000-0000-000000000000'))).rejects.toThrow('no existe en la organización');
+  });
+
+  it('CP-275 · un curso de Storyline queda listo con una página por diapositiva; un ZIP que no es de Storyline, en error con su motivo', async () => {
+    const m = await material('Curso LOTO 2019.zip', 'application/zip', await storylineDePrueba());
+    expect(await extraer(trabajo(m.id))).toEqual({ paginas: 3 });
+    const guardado = await prisma.materialFuente.findUniqueOrThrow({ where: { id: m.id } });
+    expect(guardado.estado).toBe('listo');
+    const paginas = guardado.paginas as { n: number; texto: string; medios?: string[] }[];
+    expect(paginas.map((p) => p.texto.split('\n')[0])).toEqual(['Introducción · Bienvenida', 'Introducción · Qué es LOTO', 'Evaluación · Pregunta 1']);
+    expect(paginas[1]!.medios).toEqual(['6Gh2narracion.mp3']);
+
+    const JSZip = (await import('jszip')).default;
+    const otro = new JSZip();
+    otro.file('index.html', '<html></html>');
+    const malo = await material('sitio.zip', 'application/zip', await otro.generateAsync({ type: 'uint8array' }));
+    await expect(extraer(trabajo(malo.id))).rejects.toThrow('falta html5/data/js/data.js');
+    const fila = await prisma.materialFuente.findUniqueOrThrow({ where: { id: malo.id } });
+    expect(fila.estado).toBe('error');
+    expect(fila.error).toBe('No se pudo leer el archivo: El ZIP no es una publicación de Storyline: falta html5/data/js/data.js');
   });
 });

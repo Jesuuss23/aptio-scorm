@@ -155,4 +155,17 @@ describe.skipIf(!hayBase && !process.env.CI)('material del cliente (HU-0304)', (
     expect((await como('ajeno').get(ruta())).status).toBe(404);
     expect((await como('ajeno').post(ruta(), { tema: 'Un tema' })).status).toBe(404);
   });
+
+  it('CP-274 · un curso anterior de Storyline (.zip) entra como material y encola la extracción de sus textos', async () => {
+    const zip = await recurso('Curso LOTO 2019 (Storyline).zip', 'application/zip', 'DOCUMENTO');
+    const res = await como('productor').post(ruta(), { recursoId: zip.id });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ tipo: 'STORYLINE', nombre: 'Curso LOTO 2019 (Storyline).zip', estado: 'pendiente', paginas: [] });
+    expect(encolados.at(-1)).toEqual({ cola: 'media', datos: { trabajoId: res.body.id, organizacionId: orgId, tarea: 'EXTRAER_TEXTO' } });
+    // Lo que guarda el worker: una página por diapositiva con los medios que usa.
+    const paginas = [{ n: 1, texto: 'Introducción · Bienvenida\nHola', escaneada: false, medios: ['bienvenida.mp4'] }];
+    await prisma.materialFuente.update({ where: { id: res.body.id }, data: { estado: 'listo', paginas } });
+    const visto = (await como('grafico').get(ruta())).body.find((m: { id: string }) => m.id === res.body.id);
+    expect(visto).toMatchObject({ tipo: 'STORYLINE', estado: 'listo', paginas });
+  });
 });

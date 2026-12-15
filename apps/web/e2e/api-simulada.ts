@@ -491,6 +491,14 @@ export function vozLoto(listas: number) {
 
 /** CP-033: el manual de ejemplo tiene 84 páginas y la 42 está escaneada; un archivo «inyeccion» trae una orden para la IA (CP-102). */
 function paginasDe(nombre: string) {
+  // HU-2018 · Curso anterior de Storyline: una página por diapositiva, con los medios que usa.
+  if (nombre.endsWith('.zip')) {
+    return [
+      { n: 1, texto: 'Introducción · Bienvenida\nHola, soy Ana y hoy aprenderás a bloquear equipos.\nMedios: bienvenida.mp4, fondo.png', escaneada: false, medios: ['bienvenida.mp4', 'fondo.png'] },
+      { n: 2, texto: 'Introducción · Qué es LOTO\nLOTO significa Lockout/Tagout: aislar la energía.\nMedios: narracion.mp3', escaneada: false, medios: ['narracion.mp3'] },
+      { n: 3, texto: 'Evaluación · Pregunta 1\n¿Quién retira el candado?', escaneada: false },
+    ];
+  }
   if (nombre.includes('inyeccion')) {
     return [
       { n: 1, texto: 'Procedimiento de bloqueo y etiquetado.', escaneada: false },
@@ -2048,7 +2056,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (req.method() === 'GET') {
         for (const m of lista) {
           if (m.estado === 'procesando') {
-            Object.assign(m, m.tipo === 'VIDEO' || m.tipo === 'AUDIO' ? { estado: 'listo', transcripcion: transcripcionDe(String(m.nombre)), duracionS: 150 } : { estado: 'listo', paginas: paginasDe(String(m.nombre)) });
+            Object.assign(m, m.tipo === 'VIDEO' || m.tipo === 'AUDIO' ? { estado: 'listo', transcripcion: transcripcionDe(String(m.nombre)), duracionS: 150 }
+              : String(m.nombre).includes('sitio-web') ? { estado: 'error', error: 'No se pudo leer el archivo: El ZIP no es una publicación de Storyline: falta html5/data/js/data.js' }
+                : { estado: 'listo', paginas: paginasDe(String(m.nombre)) });
           }
           if (m.estado === 'pendiente') m.estado = 'procesando';
         }
@@ -2057,7 +2067,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const datos = req.postDataJSON() as { recursoId?: string; tema?: string };
       const base = { id: `00000000-0000-4000-8000-${String(900 + lista.length).padStart(12, '0')}`, error: null, paginas: [], transcripcion: [], duracionS: null, creadoEn: '2026-11-10T10:00:00.000Z' };
       const mime = subidas.get(datos.recursoId ?? '')?.mime ?? '';
-      const tipo = mime.startsWith('video/') ? 'VIDEO' : mime.startsWith('audio/') ? 'AUDIO' : 'PDF';
+      const tipo = mime.startsWith('video/') ? 'VIDEO' : mime.startsWith('audio/') ? 'AUDIO' : mime === 'application/zip' ? 'STORYLINE' : 'PDF';
       const m = datos.tema
         ? { ...base, tipo: 'TEMA', recursoId: null, nombre: null, tema: datos.tema, estado: 'listo' }
         : { ...base, tipo, recursoId: datos.recursoId, nombre: subidas.get(datos.recursoId!)?.nombre ?? 'archivo', tema: null, estado: 'pendiente' };

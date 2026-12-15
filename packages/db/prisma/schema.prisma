@@ -280,6 +280,7 @@ enum TipoMaterial {
   AUDIO
   IMAGEN
   TEMA
+  STORYLINE
 }
 
 model MaterialFuente {

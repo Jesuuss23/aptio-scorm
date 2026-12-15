@@ -15689,6 +15689,10 @@ components:
           - AUDIO
           - IMAGEN
           - TEMA
+          - STORYLINE
+          description: >-
+            STORYLINE (HU-2018) es un curso anterior publicado con Storyline 3 o 360 (.zip): el worker lee
+            html5/data/js como datos, sin ejecutar su JavaScript, y deja una página por diapositiva.
         recursoId:
           type: string
           format: uuid
@@ -15733,6 +15737,12 @@ components:
                 description: >-
                   El texto parece una orden dirigida a la IA (HU-1402). Se trata como dato del cliente, delimitado en
                   el prompt, y se avisa en la interfaz (CP-102).
+              medios:
+                type: array
+                items:
+                  type: string
+                description: >-
+                  Curso de Storyline (HU-2018): nombres de los videos, audios e imágenes que usa la diapositiva.
         transcripcion:
           type: array
           description: >-
@@ -15786,7 +15796,7 @@ components:
         recursoId:
           type: string
           format: uuid
-          description: Archivo del proyecto ya subido; el tipo (PDF, WORD, POWERPOINT) se deduce de su tipo real.
+          description: Archivo del proyecto ya subido; el tipo (PDF, WORD, POWERPOINT, STORYLINE para un .zip de Storyline) se deduce de su tipo real.
         tema:
           type: string
           minLength: 3

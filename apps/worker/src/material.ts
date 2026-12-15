@@ -6,6 +6,7 @@ import type { Prisma, PrismaClient } from '@aptio/db';
 import type { Redis } from 'ioredis';
 import { extraerDocx, extraerPptx } from './extraer/ooxml.js';
 import { extraerPdf } from './extraer/pdf.js';
+import { extraerStoryline } from './extraer/storyline.js';
 import type { Ocr, Pagina } from './extraer/tipos.js';
 import type { TrabajoEnCola } from './procesar.js';
 
@@ -50,6 +51,9 @@ export function crearExtractor({ bd, redis, leer, ocr }: DependenciasMaterial) {
         paginas = await extraerDocx(bytes);
       } else if (recurso.mime === PPTX) {
         paginas = await extraerPptx(bytes);
+      } else if (recurso.mime === 'application/zip') {
+        // HU-2018: un curso anterior de Storyline se lee como datos, sin ejecutar su JavaScript.
+        paginas = await extraerStoryline(bytes);
       } else {
         throw new Error(`No se extrae texto de ${recurso.mime}`);
       }

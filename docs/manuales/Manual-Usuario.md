@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.44 · 15 de diciembre de 2026**
+**Versión 1.45 · 15 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -531,6 +531,7 @@ Al abrir un proyecto ves su **resumen**, los **datos técnicos** (que puedes com
 | Tipo | Ejemplos | Qué hace Aptio SCORM |
 | --- | --- | --- |
 | Documentos | PDF, Word (.docx), PowerPoint (.pptx) | Lee el texto de cada página. Si una página es una imagen escaneada, igual la lee. |
+| Curso anterior de Storyline | El .zip publicado con Storyline 3 o 360 (SCORM o web) | Lee cada diapositiva: su título, sus textos y los videos, audios e imágenes que usa. No abre ni ejecuta el curso. |
 | Video | MP4, WebM | Escribe todo lo que se dice, con el minuto y segundo de cada frase. |
 | Audio | MP3, WAV, M4A | Igual que el video. |
 | Solo el tema | «Uso correcto de extintores» | Si el cliente no tiene material, la IA parte del tema. |
@@ -540,6 +541,8 @@ Al abrir un proyecto ves su **resumen**, los **datos técnicos** (que puedes com
 1. Pulsa **Subir material** y elige uno o varios archivos.
 2. Cada archivo aparece en la lista con su estado: «En cola», «Extrayendo el texto…» o «Transcribiendo…».
 3. Cuando termina, verás el resumen: por ejemplo, «84 páginas · 1 con OCR» para un documento, o «Transcripción de 2:30 · 16 fragmentos con marca de tiempo» para un video.
+
+Un curso de Storyline muestra, por ejemplo, «12 diapositivas · 8 medios». Si el .zip no es de Storyline, queda en error con el motivo.
 
 Para revisar lo leído, pulsa **Ver texto** (documentos) o **Ver transcripción** (video y audio). Las páginas escaneadas llevan la marca «Escaneada (OCR)». En la transcripción, cada frase muestra desde qué minuto y hasta cuál se dice.
 
@@ -2137,6 +2140,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.45 | 15-12-2026 | Subir un curso anterior de Storyline como material (HU-2018). |
 | 1.44 | 15-12-2026 | Lista de control del paquete en Entrega (16.1, HU-2017). |
 | 1.43 | 15-12-2026 | Voces diseñadas en el kit (12.2, HU-2016). |
 | 1.42 | 15-12-2026 | Clips hablados del personaje en Personaje y voz (14.2, HU-2015). |
