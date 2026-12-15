@@ -166,6 +166,13 @@ export interface PersonajeClienteKit extends Omit<PersonajeKit, 'referencias' | 
   avisos?: string[];
 }
 /** HU-2013 · La ficha del personaje del cliente: 4 imágenes generadas que se aprueban antes de usarlo. */
+/** HU-2016 (ADR-025) · Voz diseñada desde una descripción (solo LISTA, ya probada en Eleven v4, se usa en el kit). */
+export interface VozDisenada {
+  id: string; nombre: string; descripcion: string; texto: string; estado: 'GENERANDO' | 'COMPROBANDO' | 'LISTA' | 'ERROR';
+  voiceId: string | null; motivo: string | null; muestraUrl: string | null; pruebaUrl: string | null;
+  costoEstimadoUsd: number; costoUsd: number; enUso: boolean; creadoEn: string;
+}
+
 /** HU-2015 (ADR-025) · Clip hablado del personaje del cliente (Kling AI Avatar). */
 export interface ClipAvatar {
   id: string; pantallaId: string; idioma: string; estado: 'GENERANDO' | 'LISTO' | 'ERROR'; modelo: string; respaldo: boolean;
@@ -1504,6 +1511,12 @@ export const api = {
   fichaPersonaje: (clienteId: string) => pedir<{ ficha: FichaPersonaje | null }>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`),
   generarFichaPersonaje: (clienteId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`, { method: 'POST' }),
   aprobarFichaPersonaje: (clienteId: string, fichaId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha/${fichaId}/aprobar`, { method: 'POST' }),
+  /** HU-2016 (ADR-025) · Voces diseñadas del kit. */
+  vocesDisenadas: (clienteId: string) => pedir<VozDisenada[]>(`/clientes/${clienteId}/kit/voces-disenadas`),
+  disenarVoz: (clienteId: string, datos: { nombre: string; descripcion: string; texto: string }) =>
+    pedir<VozDisenada>(`/clientes/${clienteId}/kit/voces-disenadas`, json(datos)),
+  usarVozDisenada: (clienteId: string, vozId: string, datos: { idioma: 'es' | 'en'; version: number }) =>
+    pedir<Kit>(`/clientes/${clienteId}/kit/voces-disenadas/${vozId}/usar`, json(datos)),
   /** HU-2015 (ADR-025) · Clips hablados del personaje por pantalla. */
   clipsAvatar: (cursoId: string) => pedir<ClipsAvatar>(`/cursos/${cursoId}/clips-avatar`),
   pedirClipAvatar: (cursoId: string, datos: { pantallaId: string; confirmarCosto?: boolean }) =>

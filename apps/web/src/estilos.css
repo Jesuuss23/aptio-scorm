@@ -4417,3 +4417,20 @@ ul.fila-chips {
   border-radius: 8px;
   background: var(--color-suave);
 }
+
+/* HU-2016 · Voces diseñadas en el kit. */
+.voces-lista {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.voces-lista li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.voces-disenadas textarea {
+  width: 100%;
+}

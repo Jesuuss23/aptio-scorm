@@ -288,6 +288,8 @@ export interface OpcionesSimulacion {
   conAudioCliente?: boolean;
   /** HU-2015 · Clips hablados del personaje: sin la opción, la tarjeta no aparece; «sin-ficha» la muestra sin poder pedir. */
   clipsAvatar?: 'sin-ficha' | 'con-ficha';
+  /** HU-2016 · Voces diseñadas del kit: sin la opción, la tarjeta no aparece; «rechazada» hace que la prueba en Eleven v4 falle. */
+  vocesDisenadas?: 'normal' | 'rechazada';
 }
 
 /** HU-0704 · El audio del cliente de la simulación y su transcripción. */
@@ -566,7 +568,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, clipsAvatar, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, clipsAvatar, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -780,6 +782,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const kits = new Map<string, Record<string, unknown>>([[CLIENTE_ID, structuredClone(KIT_MINERA)]]);
   const fichasPersonaje = new Map<string, Record<string, unknown>>();
   const clipsSim: Record<string, unknown>[] = [];
+  const vocesSim: Record<string, unknown>[] = [];
   const subidas = new Map<string, { nombre: string; mime: string; proyectoId?: string }>();
   // HU-0206 · La propuesta de kit por cliente: «procesando» en la primera consulta y luego lista (o el error del material).
   const propuestasKit = new Map<string, { trabajoId: string; recursoId: string; nombreArchivo: string; consultas: number }>();
@@ -2926,6 +2929,50 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#2E7D6B"/></svg>')}`;
       Object.assign(actual, { referenciasEstilo: referencias.map((r) => ({ ...r, licencia: r.licencia.trim(), nombre: subidas.get(r.recursoId)?.nombre, url: urlDe.get(r.recursoId) ?? svg })), version: (actual.version as number) + 1 });
       return responder(200, conDireccion(actual));
+    }
+    // HU-2016 · Voces diseñadas: GENERANDO → COMPROBANDO → LISTA (o ERROR si Eleven v4 la rechaza), una consulta cada paso.
+    const vocesKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/voces-disenadas(?:\/([0-9a-f-]+)\/usar)?$/);
+    if (vocesKit && vocesDisenadas) {
+      const actual = kits.get(vocesKit[1]!);
+      const sin = ({ pasos: _p, ...v }: Record<string, unknown>) => v;
+      if (req.method() === 'GET') {
+        const origen = new URL(req.url()).origin;
+        const enUso = new Set(Object.values((actual?.voces ?? {}) as Record<string, { proveedor?: string; voz?: string }>).filter((v) => v?.proveedor === 'eleven-v4').map((v) => v.voz));
+        for (const v of vocesSim) {
+          if (v.estado === 'GENERANDO') Object.assign(v, { estado: 'COMPROBANDO', voiceId: `voz-${String(v.nombre).toLowerCase().replace(/[^a-z]+/g, '-')}`, muestraUrl: `${origen}/s3-simulado/audio-3000.wav` });
+          else if (v.estado === 'COMPROBANDO') {
+            if (vocesDisenadas === 'rechazada') Object.assign(v, { estado: 'ERROR', motivo: 'La voz no funciona en Eleven v4: voice not found' });
+            else Object.assign(v, { estado: 'LISTA', pruebaUrl: `${origen}/s3-simulado/audio-2000.wav`, costoUsd: v.costoEstimadoUsd });
+          }
+          v.enUso = Boolean(v.voiceId && enUso.has(v.voiceId as string));
+        }
+        return responder(200, vocesSim.map(sin));
+      }
+      if (rol === 'PRODUCTOR' || rol === 'REVISOR_CLIENTE') return responder(403, { mensaje: 'Tu rol no puede diseñar voces' });
+      if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de diseñar una voz' });
+      if (req.method() === 'POST' && !vocesKit[2]) {
+        const d = req.postDataJSON() as { nombre: string; descripcion: string; texto: string };
+        if (vocesSim.some((v) => v.estado === 'GENERANDO' || v.estado === 'COMPROBANDO')) return responder(409, { codigo: 'VOZ_EN_CURSO', mensaje: 'Ya se está diseñando una voz para este cliente: espera a que termine' });
+        const nueva = {
+          id: `00000000-0000-4000-8000-0000000d0${String(vocesSim.length).padStart(3, '0')}`, nombre: d.nombre.trim(), descripcion: d.descripcion.trim(), texto: d.texto.trim(), estado: 'GENERANDO',
+          voiceId: null, motivo: null, muestraUrl: null, pruebaUrl: null, costoEstimadoUsd: 0.0248, costoUsd: 0, enUso: false, creadoEn: new Date().toISOString(),
+        };
+        vocesSim.unshift(nueva);
+        return responder(202, nueva);
+      }
+      if (req.method() === 'POST' && vocesKit[2]) {
+        const v = vocesSim.find((x) => x.id === vocesKit[2]);
+        if (!v) return responder(404, { mensaje: 'Voz no encontrada' });
+        if (v.estado !== 'LISTA') return responder(409, { codigo: 'VOZ_NO_LISTA', mensaje: 'Solo se usa una voz diseñada que ya pasó la prueba en Eleven v4' });
+        const { idioma = 'es', version } = req.postDataJSON() as { idioma?: 'es' | 'en'; version: number };
+        if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
+        const voces = { ...(actual.voces as Record<string, Record<string, unknown>>) };
+        const previa = voces[idioma];
+        const base = previa?.proveedor === 'eleven-v4' ? previa : { respaldo: 'ztwZnGFc2Casuvd49Dzj', ultimoRecurso: 'Aria', velocidad: 0.9, velocidadVideos: 1 };
+        voces[idioma] = { ...base, proveedor: 'eleven-v4', voz: v.voiceId, nombre: v.nombre };
+        Object.assign(actual, { voces, version: (actual.version as number) + 1 });
+        return responder(200, conDireccion(actual));
+      }
     }
     // HU-2013 · La ficha del personaje: al generar queda GENERANDO; la siguiente consulta la trae PROPUESTA con sus imágenes.
     const fichaKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje-cliente\/ficha(?:\/([0-9a-f-]+)\/aprobar)?$/);

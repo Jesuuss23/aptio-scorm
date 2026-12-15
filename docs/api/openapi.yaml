@@ -4410,6 +4410,156 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/voces-disenadas:
+    get:
+      tags:
+      - Clientes y kits
+      summary: Ver las voces diseñadas del cliente (HU-2016, CP-267)
+      operationId: get_clientes_clienteId_kit_voces_disenadas
+      description: >-
+        HU-2016 (ADR-025). Las voces diseñadas del cliente, de la más nueva a la más antigua (hasta 50), con la URL
+        firmada de la muestra del diseñador y de la frase dicha con Eleven v4, y si están en uso en el kit. La web las
+        consulta mientras se diseñan. Administración, diseño instruccional, diseño gráfico y producción.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VozDisenada'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+    post:
+      tags:
+      - Clientes y kits
+      summary: Diseñar una voz desde una descripción (HU-2016, CP-267)
+      operationId: post_clientes_clienteId_kit_voces_disenadas
+      description: >-
+        HU-2016 (ADR-025). Crea la voz en GENERANDO y encola su diseño en fal (diseñador de voces de ElevenLabs, Eleven v3)
+        con la descripción, la frase de muestra y el nombre. Al terminar, el worker prueba la voz guardada con una frase
+        en Eleven v4 (COMPROBANDO) y solo si sale queda LISTA. Nombre de 2 a 60 caracteres, descripción de 20 a 1.000 y
+        muestra de 100 a 1.000; si no, 422 VOZ_NO_VALIDA. Sin kit, 404 SIN_KIT; con otra en curso, 409 VOZ_EN_CURSO.
+        Administración, diseño instruccional y diseño gráfico. Auditoría VOZ_DISENADA_PEDIDA.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - nombre
+              - descripcion
+              - texto
+              properties:
+                nombre:
+                  type: string
+                  example: Lucía, narradora peruana
+                descripcion:
+                  type: string
+                  description: Cómo debe sonar la voz (mejor en inglés)
+                texto:
+                  type: string
+                  description: Frase de muestra que dice la voz
+      responses:
+        '202':
+          description: Voz encolada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VozDisenada'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/voces-disenadas/{vozId}/usar:
+    post:
+      tags:
+      - Clientes y kits
+      summary: Usar una voz diseñada como voz principal del kit (HU-2016, CP-267)
+      operationId: post_clientes_clienteId_kit_voces_disenadas_vozId_usar
+      description: >-
+        HU-2016 (ADR-025). Solo una voz LISTA (ya probada en Eleven v4); si no, 409 VOZ_NO_LISTA. La voz pasa a ser la
+        principal del idioma con el proveedor eleven-v4; si el idioma ya usaba Eleven v4 conserva su respaldo, su último
+        recurso y sus velocidades, y si no toma los de Aptio. Con otra versión del kit, 409 KIT_DESACTUALIZADO.
+        Administración, diseño instruccional y diseño gráfico. Auditoría VOZ_DISENADA_USADA.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: vozId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - version
+              properties:
+                idioma:
+                  type: string
+                  enum:
+                  - es
+                  - en
+                  default: es
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Kit con la voz elegida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KitMarca'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/nivel-calidad:
     put:
       tags:
@@ -14672,6 +14822,64 @@ components:
         url:
           type: string
           readOnly: true
+    VozDisenada:
+      type: object
+      description: HU-2016 · Voz diseñada desde una descripción; solo LISTA (probada en Eleven v4) se usa en el kit
+      required:
+      - id
+      - nombre
+      - descripcion
+      - texto
+      - estado
+      - voiceId
+      - motivo
+      - muestraUrl
+      - pruebaUrl
+      - costoEstimadoUsd
+      - costoUsd
+      - enUso
+      - creadoEn
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        descripcion:
+          type: string
+        texto:
+          type: string
+        estado:
+          type: string
+          enum:
+          - GENERANDO
+          - COMPROBANDO
+          - LISTA
+          - ERROR
+        voiceId:
+          type: string
+          nullable: true
+          description: Id de la voz guardada (va al kit)
+        motivo:
+          type: string
+          nullable: true
+        muestraUrl:
+          type: string
+          nullable: true
+        pruebaUrl:
+          type: string
+          nullable: true
+          description: La frase de comprobación dicha con Eleven v4
+        costoEstimadoUsd:
+          type: number
+          example: 0.0248
+        costoUsd:
+          type: number
+        enUso:
+          type: boolean
+        creadoEn:
+          type: string
+          format: date-time
     FichaPersonaje:
       type: object
       description: HU-2013 · Ficha del personaje del cliente (4 imágenes generadas que el equipo aprueba)

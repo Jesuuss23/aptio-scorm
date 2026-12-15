@@ -3519,6 +3519,54 @@ Y no hay violaciones de axe WCAG 2.2 A/AA
 
 Pruebas: `packages/schema/test/avatar-hablado.test.ts`, `packages/player/test/clip-avatar.test.ts`, `apps/worker/test/avatar-hablado.test.ts` (PostgreSQL y ffmpeg), `apps/api/test/clip-avatar.e2e.test.ts` y `apps/web/e2e/clips-avatar.spec.ts`.
 
+### HU-2016 · Voz diseñada (ADR-025)
+
+**CP-265 · El pedido de la voz diseñada**
+
+```gherkin
+Dado una descripción, una frase de muestra y un nombre
+Cuando se arma el pedido al diseñador de voces
+Entonces se validan los largos de ElevenLabs (nombre de 2 a 60, descripción de 20 a 1.000 y muestra de 100 a 1.000)
+Y la entrada lleva la descripción, la muestra sin texto automático, el nombre y la semilla si la hay
+Y el costo suma el diseño de la muestra y la frase de prueba en Eleven v4
+Y de la salida se toma la voz guardada, la semilla y la primera vista previa
+```
+
+**CP-266 · El worker diseña y prueba la voz**
+
+```gherkin
+Dado una voz pedida
+Cuando el diseñador la entrega con su voz guardada
+Entonces la muestra queda como audio del cliente y la voz se prueba con una frase en Eleven v4
+Y si la prueba sale, la voz queda LISTA con la frase como audio del cliente
+Y si Eleven v4 la rechaza, o fal no devuelve la voz guardada, queda en ERROR con el motivo
+Y no se envía dos veces
+```
+
+**CP-267 · La API de voces diseñadas**
+
+```gherkin
+Dado un cliente con kit
+Cuando se diseña una voz
+Entonces se encola y no deja otra en paralelo (409 VOZ_EN_CURSO); con datos fuera de rango responde 422 VOZ_NO_VALIDA
+Y una voz que no pasó la prueba no se usa (409 VOZ_NO_LISTA)
+Y usarla la pone como voz principal Eleven v4 del idioma, con respaldo y último recurso, y sube la versión del kit
+Y producción solo la ve; otra organización recibe 404
+```
+
+**CP-268 · La tarjeta «Voces diseñadas» del kit**
+
+```gherkin
+Dado el diseñador gráfico en el kit del cliente
+Cuando escribe el nombre y pulsa «Diseñar la voz» con la descripción sugerida
+Entonces ve el costo en el botón y la voz pasa de «Diseñándose» a «Probando en Eleven v4» y a «Lista»
+Y escucha la muestra y la prueba, y con «Usar como voz principal en español» la voz del kit queda con Eleven v4
+Y si Eleven v4 la rechaza, la voz muestra el motivo y no se puede usar
+Y no hay violaciones de axe WCAG 2.2 A/AA
+```
+
+Pruebas: `packages/schema/test/voz-disenada.test.ts`, `apps/worker/test/voz-disenada.test.ts` (PostgreSQL), `apps/api/test/voz-disenada.e2e.test.ts` y `apps/web/e2e/voces-disenadas.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

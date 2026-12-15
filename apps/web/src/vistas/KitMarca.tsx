@@ -10,6 +10,7 @@ import { DireccionArteKit } from './DireccionArteKit';
 import { NivelCalidadKit } from './NivelCalidad';
 import { ReferenciasEstiloKit } from './ReferenciasEstiloKit';
 import { PersonajeClienteKit } from './PersonajeClienteKit';
+import { VocesDisenadasKit } from './VocesDisenadasKit';
 import { PantallasModelo } from './PantallasModelo';
 import { PropuestaKitPanel } from './PropuestaKit';
 import { api, EDITAN_KIT, ErrorApi, type Kit, type KitEntrada, type Rol, type Voz } from '../api';
@@ -323,6 +324,20 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
             })}
             <p className="sec">Google Text-to-Speech por defecto. Con Eleven v4, si la voz principal deja de estar disponible se usa la de respaldo y luego la de último recurso, y se avisa al administrador. La muestra de voz se escucha desde el glosario.</p>
           </div>
+
+          {kit ? (
+            <VocesDisenadasKit
+              clienteId={clienteId}
+              kit={kit}
+              puedeEditar={puedeEditar}
+              conIngles={conIngles}
+              alUsar={(k) => {
+                setKit(k);
+                setDatos({ ...datos, version: k.version, voces: k.voces });
+              }}
+              alConflicto={() => setConflicto(true)}
+            />
+          ) : null}
 
           {puedeEditar ? (
             <div className="acciones-form">
