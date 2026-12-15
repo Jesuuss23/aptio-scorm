@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.35 · 14 de diciembre de 2026**
+**Versión 1.36 · 14 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1001,6 +1001,8 @@ Cada línea muestra ✓ si está bien o ! si conviene revisarla. Al exportar, el
 **Entrega al cliente.** Cuando el cliente ya recibió el paquete, pulsa **Marcar como entregado** en esa tarjeta y confirma. Se puede con el proyecto en revisión y al menos un paquete exportado (el kit de gamificación no cuenta); si falta algo, el botón queda deshabilitado y te dice qué hacer. Al marcarlo, el proyecto pasa a **Entregado** y ves la fecha en que se borrarán los documentos que subió el cliente, según sus días de retención. El curso, las ilustraciones, las voces y los paquetes se conservan. Lo hacen administración, diseño instruccional y producción; el revisor del cliente no ve esta tarjeta.
 
 **Las letras del kit van dentro del paquete.** El SCORM y el HTML llevan las dos familias tipográficas del kit con su licencia, así la cápsula se ve igual en cualquier computadora, aunque no tenga esas letras instaladas. Suman entre 40 y 100 KB, y la verificación ya las cuenta.
+
+**La narración va liviana y pareja.** Al exportar SCORM 1.2, SCORM dinámico o HTML, cada narración se guarda en MP3 mono a un volumen parejo: un minuto pesa unos 480 KB y ninguna pantalla suena más fuerte que otra, venga de la voz generada o de una grabación. La primera exportación tarda un poco más porque prepara esas copias; las siguientes las reutilizan. Si alguna no se pudo preparar, va la original y el informe del paquete lo dice. En la cápsula nada suena solo: el participante pulsa **Escuchar**.
 
 ### 16.2 Español e inglés en el mismo paquete
 
@@ -2063,6 +2065,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.36 | 14-12-2026 | Narración liviana y al mismo volumen en el paquete (16.1, HU-2009). |
 | 1.35 | 14-12-2026 | Subtítulos con el tiempo de cada palabra cuando la voz es Eleven v4 (14, HU-2008). |
 | 1.34 | 14-12-2026 | Voz Eleven v4 en el kit: voz de respaldo y de último recurso, velocidad en videos y «Usar las voces de Aptio» (12.2, HU-2007). |
 | 1.33 | 14-12-2026 | Estilo vectorial con Recraft: «Colores del SVG» y la marca «Revisar color» (12.2 y 14.1, HU-2006). |

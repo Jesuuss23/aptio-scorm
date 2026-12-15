@@ -331,6 +331,40 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
     expect(await prisma.exportacion.findUniqueOrThrow({ where: { id: mala.id } })).toMatchObject({ estado: 'ERROR' });
   }, 60_000);
 
+  it('CP-241 · la narración va en el MP3 liviano del paquete, se convierte una sola vez y nada suena solo', async () => {
+    const llamadas: number[] = [];
+    const liviano = new Uint8Array([0xff, 0xfb, 0x50, 0xc4, 7, 7, 7]);
+    const audioPaquete = async (original: Uint8Array) => (llamadas.push(original.byteLength), { datos: liviano, lufsOriginal: -23 });
+    const conAudio = (id: string) => crearExportador({ bd: prisma, redis, leer, subir, audioPaquete })({
+      data: { trabajoId: id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined,
+    });
+    const v = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).version;
+    for (const formato of ['SCORM12', 'HTML'] as const) {
+      const exp = await exportacion(v, formato);
+      const { recursoId } = await conAudio(exp.id);
+      const zip = await JSZip.loadAsync(almacen.get((await prisma.recurso.findUniqueOrThrow({ where: { id: recursoId } })).claveS3)!);
+      expect(await zip.file(`recursos/${ids.voz}.mp3`)!.async('uint8array')).toEqual(liviano);
+      const informe = (await prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } })).informe as { audio: unknown; advertencias: string[] };
+      expect(informe.audio).toEqual({ narraciones: 1, formato: 'MP3 mono 64 kbps', lufs: -16 });
+      // RN · El alumno inicia el audio: ningún archivo del paquete lo reproduce solo.
+      for (const nombre of Object.keys(zip.files).filter((n) => /\.(html|js)$/.test(n))) expect(await zip.file(nombre)!.async('string')).not.toMatch(/autoplay/i);
+    }
+    // La copia liviana queda junto al original: la segunda exportación no la vuelve a hacer.
+    expect(llamadas).toHaveLength(1);
+    const voz = await prisma.recurso.findUniqueOrThrow({ where: { id: ids.voz } });
+    expect(almacen.get(`${voz.claveS3}.paquete-v1.mp3`)).toEqual(liviano);
+
+    // Si no se puede convertir, va el original y el informe lo dice.
+    almacen.delete(`${voz.claveS3}.paquete-v1.mp3`);
+    const falla = crearExportador({ bd: prisma, redis, leer, subir, audioPaquete: async () => { throw new Error('No se pudo leer el audio de la narración'); } });
+    const exp = await exportacion(v);
+    const { recursoId } = await falla({ data: { trabajoId: exp.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined });
+    const zip = await JSZip.loadAsync(almacen.get((await prisma.recurso.findUniqueOrThrow({ where: { id: recursoId } })).claveS3)!);
+    expect(await zip.file(`recursos/${ids.voz}.mp3`)!.async('uint8array')).toEqual(almacen.get(voz.claveS3));
+    const informe = (await prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } })).informe as { advertencias: string[] };
+    expect(informe.advertencias).toContain('La narración «p02-es.mp3» va sin convertir a MP3 liviano: No se pudo leer el audio de la narración');
+  }, 60_000);
+
   it('una exportación de otra organización no se procesa', async () => {
     const exp = await exportacion(3);
     await expect(crearExportador({ bd: prisma, redis, leer, subir })({
