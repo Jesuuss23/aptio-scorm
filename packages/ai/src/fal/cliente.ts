@@ -55,6 +55,8 @@ const MP3_MINIMO = '//uQxAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAACcQCAgICAgICA
 
 /** La salida simulada según el tipo de endpoint: imagen, voz o video, con la forma que devuelve fal. */
 export function salidaSimuladaFal(endpoint: string, input: Record<string, unknown>): Record<string, unknown> {
+  // HU-2008 · La transcripción simulada no sabe qué se dijo: sin palabras, los subtítulos se reparten por letras.
+  if (/speech-to-text/.test(endpoint)) return { text: '', words: [] };
   if (/tts|speech|text-to-voice/.test(endpoint)) {
     const texto = String(input.text ?? '');
     return { audio: { url: `data:audio/mpeg;base64,${MP3_MINIMO}`, content_type: 'audio/mpeg', file_name: 'output.mp3' }, timestamps: texto ? [{ characters: [...texto], character_start_times_seconds: [...texto].map((_, i) => i * 0.06), character_end_times_seconds: [...texto].map((_, i) => (i + 1) * 0.06) }] : [] };

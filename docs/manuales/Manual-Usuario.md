@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.34 · 14 de diciembre de 2026**
+**Versión 1.35 · 14 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -579,7 +579,7 @@ En las demás etapas (voz, boca y subtítulos salen del texto que ya aprobaste),
 | 5 | **Ilustraciones** | Las imágenes que pidió cada pantalla, dibujadas con la dirección de arte del kit y sus colores exactos. Primero llega una **muestra de 4 imágenes** de distintas partes del curso; cuando la apruebas se dibujan las demás. | **Ver ilustraciones** |
 | 6 | **Voz en español** | La narración de cada pantalla leída con la voz del kit del cliente, respetando su lista de pronunciación. Mientras trabaja verás «12 de 30 narraciones listas»; al terminar, el total y cuánto dura todo el audio. | **Escuchar narraciones** |
 | 7 | **Boca del personaje** | El movimiento de la boca de Ana para cada narración, sincronizado con el audio. No necesitas revisarla aparte: la ves al escuchar las narraciones o en la vista previa. | — |
-| 8 | **Subtítulos** | Los subtítulos de cada narración, frase por frase y sincronizados con el audio. Muestran el texto tal como está escrito, aunque la voz lo pronuncie distinto (por ejemplo, «LOTO» y no «lo-to»). Los ves con el botón **CC** de la vista previa. | — |
+| 8 | **Subtítulos** | Los subtítulos de cada narración, frase por frase y sincronizados con el audio. Muestran el texto tal como está escrito, aunque la voz lo pronuncie distinto (por ejemplo, «LOTO» y no «lo-to»). Con la voz Eleven v4, cada subtítulo aparece justo cuando la voz empieza a decirlo, se corta en los puntos y las comas, y nunca separa un número de su unidad («25 kg»). Si el detalle de la etapa dice «repartidos por letras», esas narraciones se sincronizaron de forma aproximada. Los ves con el botón **CC** de la vista previa. | — |
 | 10 | **Control de calidad** | La revisión de la IA de toda la cápsula, de 10 en 10 pantallas, que se suma a las observaciones automáticas. Al terminar, cuántas observaciones dejó la IA y cuántas las reglas. | **Revisión** (15.4) |
 
 Las etapas 9 (versión en inglés) y 11 (paquete) aparecen **«En espera»** y no frenan a las demás: el inglés se traduce y revisa en **Idiomas** (15.8) y el paquete se arma y valida en **Entrega** (16.1).
@@ -2063,6 +2063,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.35 | 14-12-2026 | Subtítulos con el tiempo de cada palabra cuando la voz es Eleven v4 (14, HU-2008). |
 | 1.34 | 14-12-2026 | Voz Eleven v4 en el kit: voz de respaldo y de último recurso, velocidad en videos y «Usar las voces de Aptio» (12.2, HU-2007). |
 | 1.33 | 14-12-2026 | Estilo vectorial con Recraft: «Colores del SVG» y la marca «Revisar color» (12.2 y 14.1, HU-2006). |
 | 1.32 | 14-12-2026 | GPT Image como proveedor de ilustraciones y respaldo automático, marcado «Del respaldo» en la revisión (12.2 y 14.1, HU-2005). |

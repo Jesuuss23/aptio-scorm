@@ -171,7 +171,10 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000, enviar }: De
     const narrar = async (p: PantallaDoc) => {
       const texto = p.narracion!.texto[idioma]!.trim();
       const vozCurso = enCadena(vozDe(p));
-      const { ssml, aplicados } = aplicarPronunciacion(texto, diccionario, idioma);
+      const { ssml, aplicados, dicho, rangos } = aplicarPronunciacion(texto, diccionario, idioma);
+      // HU-2008 · Los rangos del diccionario sobre el texto que se envía a la voz (sin los espacios del borde).
+      const corrido = dicho.length - dicho.trimStart().length;
+      const rangosEnviados = rangos.map((r) => ({ ...r, desde: r.desde - corrido, hasta: r.hasta - corrido }));
       const usados = diccionario.filter((t) => aplicados.includes(t.escrito.trim()));
       const hashCurso = hashNarracion(texto, vozCurso.voz, vozCurso.velocidad ?? 1, usados);
       // Continuar: lo que ya se dijo igual no se paga otra vez. Fuera de las pantallas pedidas, el audio queda como está.
@@ -250,8 +253,9 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000, enviar }: De
             claveS3, mime: audio.mime, bytes: BigInt(audio.audio.byteLength), duracionMs, hash: createHash('sha256').update(audio.audio).digest('hex'),
             nombre: `${p.id}-${idioma}.${extension(audio.mime)}`, proveedor: audio.proveedor, modelo: audio.modelo,
             licencia: licenciaVoz(audio.simulada ? 'simulado' : audio.proveedor),
-            // HU-2007 · Eleven v4: la voz usada, la petición de fal y los tiempos por carácter (los subtítulos, HU-2008).
-            ...(audio.fal ? { metadatos: { voz: voz.voz, velocidad, requestId: audio.fal.requestId, ...(retiradas.length ? { vozRetirada: retiradas.map((r) => r.voz) } : {}), ...(audio.tiempos ? { tiempos: audio.tiempos } : {}) } as Prisma.InputJsonValue } : {}),
+            // HU-2007 · Eleven v4: la voz usada, la petición de fal y los tiempos por carácter. HU-2008 · Con el texto enviado y
+            // los rangos del diccionario, para que los subtítulos sigan la voz palabra a palabra y muestren lo escrito.
+            ...(audio.fal ? { metadatos: { voz: voz.voz, velocidad, requestId: audio.fal.requestId, ...(retiradas.length ? { vozRetirada: retiradas.map((r) => r.voz) } : {}), ...(audio.tiempos ? { tiempos: audio.tiempos, texto: String(audio.fal.entrada.text ?? ''), rangos: rangosEnviados } : {}) } as Prisma.InputJsonValue } : {}),
           }),
         }),
         // La petición queda en el registro de fal: la suma la conciliación semanal (HU-2003).

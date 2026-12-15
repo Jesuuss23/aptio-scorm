@@ -76,4 +76,11 @@ describe('textos del curso', () => {
     expect(textoOrigen(doc, '/modulos/0/capsulas/0/pantallas/0/narracion/texto/es')).toBe('Aplica el LOTO.');
     expect(textoOrigen(doc, '/modulos/9')).toBeNull();
   });
+  it('HU-2008 · guarda el rango de cada reemplazo en el texto dicho, con la palabra escrita', () => {
+    const r = aplicarPronunciacion('Usa tu EPP y aplica el LOTO.', [{ idioma: 'es', escrito: 'EPP', pronunciado: 'e pe pe' }, { idioma: 'es', escrito: 'LOTO', pronunciado: 'lo-to' }], 'es');
+    expect(r.dicho).toBe('Usa tu e pe pe y aplica el lo-to.');
+    expect(r.rangos).toEqual([{ desde: 7, hasta: 14, escrito: 'EPP' }, { desde: 27, hasta: 32, escrito: 'LOTO' }]);
+    expect(r.rangos.map((x) => r.dicho.slice(x.desde, x.hasta))).toEqual(['e pe pe', 'lo-to']);
+    expect(aplicarPronunciacion('Sin cambios.', [], 'es').rangos).toEqual([]);
+  });
 });

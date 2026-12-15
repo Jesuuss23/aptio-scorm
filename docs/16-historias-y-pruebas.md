@@ -3196,6 +3196,35 @@ Y una velocidad en videos fuera de 0,5 a 2 o un proveedor fuera de la lista resp
 
 Pruebas de lógica: `packages/ai/test/eleven-v4.test.ts`, `packages/schema/test/voces-kit.test.ts`, el worker con PostgreSQL (`apps/worker/test/voz-eleven.test.ts`) y la API (`apps/api/test/kit.e2e.test.ts`). Flujo: `apps/web/e2e/voz-eleven.spec.ts`.
 
+### HU-2008 · Subtítulos con tiempo por palabra (ADR-025)
+
+**CP-238 · Palabras con tiempo, cortes y diccionario**
+
+```gherkin
+Dadas las respuestas reales de Eleven v4, v3 y Multilingual v2 de la prueba 3
+Cuando se arman las palabras con tiempo
+Entonces salen las 55 palabras en orden, «500» unido aunque llegó partido y el texto distinto se rechaza
+Y los subtítulos horizontales cortan en la puntuación del guion, sin pasar de 2 líneas de 42 caracteres ni de 6 s
+Y nunca separan «40 %» ni «25 kg», juntan las frases muy cortas y alargan la duración mínima sin pisar la siguiente
+Y con el diccionario «EPP» → «e pe pe», el subtítulo muestra «EPP.» del inicio de «e» al fin de «pe.»
+Y con Scribe v2 las palabras se ponen sobre el guion; si no cuadran, no se adivina
+```
+
+**CP-239 · Etapa de subtítulos con la voz de LOTO**
+
+```gherkin
+Dado LOTO narrado con Eleven v4 y el diccionario «supervisora» → «super visora»
+Cuando se generan los subtítulos
+Entonces el de la pantalla 3 empieza en 0 y termina cuando la voz dice «seguridad.», y muestra «supervisora»
+Y el recurso guarda que los tiempos vienen de la voz y la etapa lo dice
+Cuando el texto de los tiempos no coincide con el enviado
+Entonces se transcribe con Scribe v2, el subtítulo sigue mostrando el guion y la petición queda en el registro de fal
+Cuando tampoco hay transcripción
+Entonces se reparte por letras como antes
+```
+
+Pruebas de lógica: `packages/ai/test/tiempos-subtitulos.test.ts` (las 13 del zip y 4 más), `packages/schema/test/voz.test.ts` y el worker con PostgreSQL (`apps/worker/test/subtitulos-palabra.test.ts`).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
