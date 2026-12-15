@@ -1,7 +1,7 @@
 export { describirError, esquemaCurso, esquemaSalida, leerSalidaSimulada, tareasSimuladas, validarSalida, type ResultadoSimulado } from './simulado.js';
 export {
   type AudioVoz, costoVoz, duracionAudio, hashNarracion, idiomaDeVoz, licenciaVoz, MODELO_ELEVENLABS, MS_POR_CARACTER_SIMULADO, type PedidoVoz, type Sintetizador,
-  sintetizadorDesdeEntorno, sintetizarElevenLabs, sintetizarGoogle, TARIFA_ELEVENLABS_USD_MILLON, TARIFA_VOZ_USD_MILLON, textoHablado, VozNoDisponible, vozSimulada,
+  entradaElevenV4, MODELO_ELEVEN_V4, sintetizadorDesdeEntorno, sintetizarElevenLabs, sintetizarElevenV4, TARIFA_ELEVEN_V4_USD_MILLON, VozRetirada, sintetizarGoogle, TARIFA_ELEVENLABS_USD_MILLON, TARIFA_VOZ_USD_MILLON, textoHablado, VozNoDisponible, vozSimulada,
 } from './voz.js';
 export { fuentesChatParaPrompt, materialParaPrompt, neutralizar, type PaginaMaterial, paginasParaPrompt, pareceInstruccion, textoSeguro } from './material.js';
 export {

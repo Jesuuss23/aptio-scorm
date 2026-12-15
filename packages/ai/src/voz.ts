@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { archivosDeSalidaFal, type ClienteFal, clasificarErrorFal, clienteFalSdk } from './fal/cliente.js';
 
 // Proveedores de voz (ADR-010, decisión 8): Google Text-to-Speech por defecto. Aquí solo la síntesis de una
 // muestra; la narración completa, la boca y los subtítulos llegan con M07 (S4).
@@ -20,9 +21,14 @@ export interface AudioVoz {
   modelo: string;
   caracteres: number;
   simulada: boolean;
+  /** HU-2007 · Eleven v4: la petición a fal (para el registro y la conciliación) y los tiempos por carácter en bloques. */
+  fal?: { requestId: string; endpoint: string; entrada: Record<string, unknown> };
+  tiempos?: unknown[];
 }
 
 export class VozNoDisponible extends Error {}
+/** HU-2007 · La voz ya no existe o no está disponible (su dueño la retiró): se pasa a la siguiente del kit. */
+export class VozRetirada extends Error {}
 
 /** Código de idioma de la voz: «es-US-Neural2-A» → «es-US». */
 export function idiomaDeVoz(voz: string, idioma: 'es' | 'en'): string {
@@ -174,20 +180,84 @@ export const TARIFA_VOZ_USD_MILLON = { 'Chirp3-HD': 30, Neural2: 16, otra: 16 } 
 
 /** USD por millón de caracteres de ElevenLabs. Supuesto del ESTADO: tarifa sin verificar contra una factura. */
 export const TARIFA_ELEVENLABS_USD_MILLON = 200;
+/** HU-2007 · Eleven v4 en fal: US$ 0,08 por cada 1.000 caracteres (medido en la prueba 3). */
+export const TARIFA_ELEVEN_V4_USD_MILLON = 80;
 
 export function costoVoz(caracteres: number, voz: string, proveedor: string): number {
   if (proveedor === 'simulado') return 0;
   if (proveedor === 'elevenlabs') return Math.round((caracteres / 1_000_000) * TARIFA_ELEVENLABS_USD_MILLON * 1_000_000) / 1_000_000;
+  if (proveedor === 'eleven-v4') return Math.round((caracteres / 1_000_000) * TARIFA_ELEVEN_V4_USD_MILLON * 1_000_000) / 1_000_000;
   const tarifa = voz.includes('Chirp3-HD') ? TARIFA_VOZ_USD_MILLON['Chirp3-HD'] : voz.includes('Neural2') ? TARIFA_VOZ_USD_MILLON.Neural2 : TARIFA_VOZ_USD_MILLON.otra;
   return Math.round((caracteres / 1_000_000) * tarifa * 1_000_000) / 1_000_000;
 }
 
 export type Sintetizador = (pedido: PedidoVoz) => Promise<AudioVoz>;
 
+/** HU-2007 · Endpoint de Eleven v4 en fal. */
+export const MODELO_ELEVEN_V4 = 'elevenlabs/tts/eleven-v4';
+
+/** La entrada que se envía siempre a Eleven v4 (`04-videos-audio-voz.md`, apartado 2): los valores probados. */
+export function entradaElevenV4(texto: string, voz: string, idioma: 'es' | 'en', velocidad = 1): Record<string, unknown> {
+  return {
+    text: texto, voice: voz, stability: 0.5, similarity_boost: 0.75, speed: velocidad, language_code: idioma, timestamps: true,
+    apply_text_normalization: 'auto', output_format: 'mp3_44100_128', enable_safety_checker: true,
+  };
+}
+
+/**
+ * HU-2007 (ADR-025) · Eleven v4 por la cola de fal: una petición por narración (nunca llega al límite de 5.000
+ * caracteres), con el diccionario ya aplicado (los alias de `<sub>`), los parámetros probados y los tiempos por carácter.
+ * Espera consultando la cola y descarga el MP3 (en fal caduca a las 24 h). Una voz inexistente es `VozRetirada`; un
+ * error temporal, `VozNoDisponible`; un rechazo de contenido o de parámetros, `Error` (no se reintenta igual).
+ */
+export async function sintetizarElevenV4(
+  pedido: PedidoVoz,
+  o: { cliente: ClienteFal; intervaloMs?: number; esperaMaxMs?: number; descargar?: (url: string) => Promise<Uint8Array> },
+): Promise<AudioVoz> {
+  const texto = textoHablado(pedido.ssml);
+  const entrada = entradaElevenV4(texto, pedido.voz, pedido.idioma, pedido.velocidad ?? 1);
+  const limite = Date.now() + (o.esperaMaxMs ?? 3 * 60_000);
+  let requestId: string;
+  let salida: unknown;
+  try {
+    requestId = (await o.cliente.enviar(MODELO_ELEVEN_V4, entrada)).requestId;
+    while ((await o.cliente.estado(MODELO_ELEVEN_V4, requestId)) !== 'COMPLETADA') {
+      if (Date.now() > limite) throw new VozNoDisponible('Eleven v4 no terminó a tiempo: tiempo agotado');
+      await new Promise((r) => setTimeout(r, o.intervaloMs ?? 2000));
+    }
+    salida = await o.cliente.resultado(MODELO_ELEVEN_V4, requestId);
+  } catch (e) {
+    if (e instanceof VozNoDisponible) throw e;
+    const tipo = clasificarErrorFal(e);
+    const mensaje = e instanceof Error ? e.message : String(e);
+    // Supuesto SUP-419: fal responde 400, 404 o 422 con un mensaje sobre la voz cuando su dueño la retiró.
+    const estado = (e as { status?: number }).status;
+    if ((tipo === 'validacion' || estado === 404) && /voice|voz/i.test(mensaje)) throw new VozRetirada(`La voz ${pedido.voz} no está disponible: ${mensaje}`);
+    if (tipo === 'contenido') throw new Error(`El filtro de contenido de Eleven v4 rechazó la narración: ${mensaje}`);
+    if (tipo === 'validacion') throw new Error(`Eleven v4 rechazó los parámetros: ${mensaje}`);
+    throw new VozNoDisponible(`Eleven v4 no respondió: ${mensaje}`);
+  }
+  const archivo = archivosDeSalidaFal(salida).find((a) => a.tipo === 'audio');
+  if (!archivo) throw new VozNoDisponible('Eleven v4 no devolvió audio');
+  const descargar = o.descargar ?? (async (url: string) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new VozNoDisponible(`No se pudo descargar la narración de fal (${r.status})`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  const audio = await descargar(archivo.url);
+  if (!audio.byteLength) throw new VozNoDisponible('Eleven v4 no devolvió audio');
+  const tiempos = (salida as { timestamps?: unknown[] }).timestamps;
+  return {
+    audio, mime: archivo.mime || 'audio/mpeg', proveedor: 'eleven-v4', modelo: MODELO_ELEVEN_V4, caracteres: texto.length, simulada: o.cliente.nombre === 'simulado',
+    fal: { requestId, endpoint: MODELO_ELEVEN_V4, entrada }, ...(Array.isArray(tiempos) ? { tiempos } : {}),
+  };
+}
+
 /** Licencia que guarda el recurso de audio según el proveedor (ADR-010). */
 export function licenciaVoz(proveedor: string): string {
   if (proveedor === 'simulado') return 'Audio simulado de prueba';
   if (proveedor === 'elevenlabs') return 'ElevenLabs · uso comercial (plan de pago)';
+  if (proveedor === 'eleven-v4') return 'ElevenLabs Eleven v4 en fal.ai · uso comercial (plan de pago)';
   return 'Google Cloud Text-to-Speech · uso comercial (servicio de pago)';
 }
 
@@ -198,6 +268,11 @@ export function licenciaVoz(proveedor: string): string {
 export function sintetizadorDesdeEntorno(env: NodeJS.ProcessEnv, opciones: { fetch?: typeof fetch } = {}): Sintetizador {
   if ((env.PROVEEDORES_MODO ?? 'simulado') === 'simulado') return async (p) => vozSimulada(p);
   return async (p) => {
+    // HU-2007 · Eleven v4 por fal, con la FAL_KEY leída en cada pedido.
+    if (p.proveedor === 'eleven-v4') {
+      if (!env.FAL_KEY) throw new VozNoDisponible('La voz Eleven v4 no está configurada en este entorno (FAL_KEY)');
+      return sintetizarElevenV4(p, { cliente: clienteFalSdk({ apiKey: env.FAL_KEY, ...(opciones.fetch ? { fetch: opciones.fetch } : {}) }) });
+    }
     if (p.proveedor === 'elevenlabs') {
       const apiKey = env.ELEVENLABS_API_KEY;
       if (!apiKey) throw new VozNoDisponible('La voz de ElevenLabs no está configurada en este entorno (ELEVENLABS_API_KEY)');

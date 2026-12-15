@@ -94,7 +94,7 @@ const transcribir = crearTranscriptor({ bd: prisma, redis, leer: (clave) => alma
 const ilustraciones = crearEtapaIlustraciones({
   generar: generadorImagenDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), urlFirmada: (clave) => almacen.urlDescarga(clave),
 });
-const vozEs = crearEtapaVoz({ sintetizar: sintetizadorDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });
+const vozEs = crearEtapaVoz({ sintetizar: sintetizadorDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), enviar: correoDesdeEntorno(process.env) });
 // La etapa 7 (HU-0702) lee cada audio y calcula su boca con Rhubarb (modo real) o por letras (simulado).
 const boca = crearEtapaBoca({ calcular: calculadorBocasDesdeEntorno(process.env), leer: (clave) => almacen.leer(clave) });
 // La etapa 8 (HU-0801) escribe un WebVTT por narración y lo guarda en el almacenamiento.

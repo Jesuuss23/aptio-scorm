@@ -137,4 +137,16 @@ describe.skipIf(!hayBase && !process.env.CI)('kit de marca (HU-0202)', () => {
     expect(borrada.body.direccionArte).toBeNull();
     expect(await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'DIRECCION_ARTE_GUARDADA' } })).toBe(2);
   });
+
+  it('HU-2007 · CP-237 · guarda la voz Eleven v4 con respaldo, último recurso y velocidad en videos', async () => {
+    const actual = (await como('grafico').get(ruta())).body;
+    const es = { proveedor: 'eleven-v4', voz: 's5zKfpvYZTWsQohmzZSj', nombre: 'Roxas - Latino Narrator', respaldo: 'ztwZnGFc2Casuvd49Dzj', ultimoRecurso: 'Aria', velocidad: 0.9, velocidadVideos: 1 };
+    const r = await como('grafico').put(ruta(), kit({ version: actual.version, paleta: actual.paleta, voces: { es } }));
+    expect(r.status).toBe(200);
+    expect(r.body.voces.es).toEqual(es);
+    const malo = await como('grafico').put(ruta(), kit({ version: r.body.version, voces: { es: { ...es, velocidadVideos: 3 } } }));
+    expect(malo.status).toBe(422);
+    const otro = await como('grafico').put(ruta(), kit({ version: r.body.version, voces: { es: { ...es, proveedor: 'otro' } } }));
+    expect(otro.status).toBe(422);
+  });
 });

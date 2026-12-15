@@ -199,6 +199,16 @@ ul.fila-chips {
 .kit-fila > .campo {
   flex: 1 1 160px;
 }
+/* HU-2007 · Voz del kit con Eleven v4: respaldo, último recurso y velocidad en videos. */
+.kit-voz + .kit-voz {
+  margin-top: 16px;
+}
+.kit-voz > .kit-fila + .kit-fila {
+  margin-top: 12px;
+}
+.kit-voz .kit-fila > .btn {
+  align-self: flex-end;
+}
 /* HU-2004 · Referencias de estilo del kit. */
 .referencias-estilo {
   list-style: none;

@@ -3,6 +3,7 @@ import './fuentes-kit';
 import { type CSSProperties, useEffect, useState } from 'react';
 import { NOMBRE_ESTILO_PERSONAJE, PERSONAJES_BASE, svgConColores, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import type { DisenoPersonaje } from '@aptio/schema/personaje-ia';
+import { NOMBRE_PROVEEDOR_VOZ, VOCES_APTIO } from '@aptio/schema/voz';
 import { PersonajeIA } from './PersonajeIA';
 import { BOCAS, ESTILOS_KIT, FUENTES_KIT, KIT_INICIAL, type Paleta, revisarPaleta, type RolColor } from '@aptio/schema/marca';
 import { DireccionArteKit } from './DireccionArteKit';
@@ -247,19 +248,67 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
 
           <div className="kit-bloque">
             <h3>Voz</h3>
-            {(conIngles ? (['es', 'en'] as const) : (['es'] as const)).map((idioma) => (
-              <div key={idioma} className="kit-fila">
-                <label className="campo">
-                  Voz {idioma.toUpperCase()}
-                  <input value={datos.voces[idioma]?.voz ?? ''} placeholder={idioma === 'es' ? 'es-US-Neural2-A' : 'en-US-Neural2-F'} onChange={(e) => voz(idioma, { voz: e.target.value })} />
-                </label>
-                <label className="campo">
-                  Velocidad
-                  <input type="number" min={0.5} max={2} step={0.05} value={datos.voces[idioma]?.velocidad ?? 1} onChange={(e) => voz(idioma, { velocidad: Number(e.target.value) })} />
-                </label>
-              </div>
-            ))}
-            <p className="sec">Google Text-to-Speech por defecto. La muestra de voz se escucha desde el glosario.</p>
+            {(conIngles ? (['es', 'en'] as const) : (['es'] as const)).map((idioma) => {
+              const v = datos.voces[idioma];
+              const elevenV4 = v?.proveedor === 'eleven-v4';
+              const I = idioma.toUpperCase();
+              return (
+                <div key={idioma} className="kit-voz">
+                  <div className="kit-fila">
+                    <label className="campo">
+                      Proveedor {I}
+                      <select value={v?.proveedor ?? 'google'} onChange={(e) => voz(idioma, { proveedor: e.target.value as Voz['proveedor'] })}>
+                        {Object.entries(NOMBRE_PROVEEDOR_VOZ).map(([id, nombre]) => (
+                          <option key={id} value={id}>{nombre}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="campo">
+                      Voz {I}
+                      <input value={v?.voz ?? ''} placeholder={elevenV4 ? VOCES_APTIO.principal.id : idioma === 'es' ? 'es-US-Neural2-A' : 'en-US-Neural2-F'} onChange={(e) => voz(idioma, { voz: e.target.value })} />
+                    </label>
+                    <label className="campo">
+                      Velocidad
+                      <input type="number" min={0.5} max={2} step={0.05} value={v?.velocidad ?? 1} onChange={(e) => voz(idioma, { velocidad: Number(e.target.value) })} />
+                    </label>
+                  </div>
+                  {elevenV4 ? (
+                    <div className="kit-fila">
+                      <label className="campo">
+                        Voz de respaldo {I}
+                        <input value={v?.respaldo ?? ''} placeholder={VOCES_APTIO.respaldo.id} onChange={(e) => voz(idioma, { respaldo: e.target.value })} />
+                      </label>
+                      <label className="campo">
+                        Voz de último recurso {I}
+                        <input value={v?.ultimoRecurso ?? ''} placeholder={VOCES_APTIO.ultimoRecurso.id} onChange={(e) => voz(idioma, { ultimoRecurso: e.target.value })} />
+                      </label>
+                      <label className="campo">
+                        Velocidad en videos
+                        <input type="number" min={0.5} max={2} step={0.05} value={v?.velocidadVideos ?? VOCES_APTIO.velocidadVideos} onChange={(e) => voz(idioma, { velocidadVideos: Number(e.target.value) })} />
+                      </label>
+                      <button
+                        type="button"
+                        className="btn sec"
+                        onClick={() =>
+                          voz(idioma, {
+                            proveedor: 'eleven-v4',
+                            voz: VOCES_APTIO.principal.id,
+                            nombre: VOCES_APTIO.principal.nombre,
+                            respaldo: VOCES_APTIO.respaldo.id,
+                            ultimoRecurso: VOCES_APTIO.ultimoRecurso.id,
+                            velocidad: VOCES_APTIO.velocidadCursos,
+                            velocidadVideos: VOCES_APTIO.velocidadVideos,
+                          })
+                        }
+                      >
+                        Usar las voces de Aptio
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+            <p className="sec">Google Text-to-Speech por defecto. Con Eleven v4, si la voz principal deja de estar disponible se usa la de respaldo y luego la de último recurso, y se avisa al administrador. La muestra de voz se escucha desde el glosario.</p>
           </div>
 
           {puedeEditar ? (

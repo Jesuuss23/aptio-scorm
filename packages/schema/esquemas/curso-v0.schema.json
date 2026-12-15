@@ -587,6 +587,7 @@
                 "google",
                 "azure",
                 "elevenlabs",
+                "eleven-v4",
                 "cliente"
               ]
             },

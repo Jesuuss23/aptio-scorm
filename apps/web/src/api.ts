@@ -90,9 +90,14 @@ export interface PantallaModelo extends Required<PantallaModeloEntrada> {
 }
 
 export interface Voz {
-  proveedor: 'google' | 'azure' | 'elevenlabs';
+  proveedor: 'google' | 'azure' | 'elevenlabs' | 'eleven-v4';
   voz: string;
   velocidad?: number;
+  /** HU-2007 · Con Eleven v4: nombre visible, voces de respaldo y último recurso, y velocidad en videos. */
+  nombre?: string;
+  respaldo?: string;
+  ultimoRecurso?: string;
+  velocidadVideos?: number;
 }
 export interface KitEntrada {
   estilo: string;

@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.33 · 14 de diciembre de 2026**
+**Versión 1.34 · 14 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -332,6 +332,7 @@ En el detalle del cliente, sección **Kit de marca**:
 2. **Estilo y tipografías:** elige el estilo (por ejemplo, Industrial o Corporativo) y las letras de títulos y textos.
 3. **Logo:** súbelo con **Subir logo**.
 4. **Voz:** elige la voz con la que se narrarán las cápsulas en cada idioma.
+   En **Proveedor** puedes dejar Google Text-to-Speech o elegir **Eleven v4 (fal.ai)**, una voz más natural. Con Eleven v4 aparecen **Voz de respaldo**, **Voz de último recurso** y **Velocidad en videos**; el botón **Usar las voces de Aptio** las completa con las voces recomendadas (Roxas como principal, Mark de respaldo y Aria de último recurso, a velocidad 0,9). Si la voz principal deja de estar disponible, el curso completo se narra con la de respaldo para que no se mezclen voces, la etapa **Voz en español** dice qué voz se usó y el administrador recibe un correo.
 5. Pulsa **Guardar kit**.
 
 **Dirección de arte de las ilustraciones.** Debajo del personaje está **Dirección de arte**: cómo se dibujan todas las ilustraciones del cliente para que se vean como una serie. Tiene cinco campos: **Técnica** (por ejemplo, ilustración vectorial plana), **Luz**, **Escenario recurrente** (el lugar que se repite, como la planta del cliente), **Reglas para todas las imágenes** (una por línea, por ejemplo «Sin personas reconocibles» o «Sin texto dentro de la imagen») y **Proveedor**. Mientras no la guardes, verás la que se propone desde el estilo del kit («Propuesta desde el estilo Industrial»). Pulsa **Guardar dirección de arte** para que la usen los cursos que se generen desde ahora; **Volver a la propuesta del estilo** la borra. Cambiarla no rehace las imágenes de los cursos ya generados: en ese curso, rehaz la muestra de ilustraciones (14.1). Adobe Firefly aparece en la lista, pero todavía no está conectado: usa Recraft, Nano Banana Pro o GPT Image. Nano Banana Pro y **GPT Image (OpenAI)** son respaldo uno del otro: si el elegido no responde después de tres intentos, la ilustración sale del otro con las mismas referencias, y en la revisión de la etapa se ve con la etiqueta **Del respaldo**. Si el cliente prefiere un estilo plano y liviano, elige **Recraft**: aparece **Colores del SVG**, con **Solo los colores del kit** (más plano, la marca exacta) o **Colores del kit con sus sombras y brillos**. Cada imagen se ajusta sola a los colores del kit, y en la revisión la que reparte el color muy distinto a la muestra aparece con la etiqueta **Revisar color** y el motivo (por ejemplo, el acento ocupa la mitad de la imagen); tú decides si la rehaces. Mientras el kit tenga referencias de estilo activas, la dirección propuesta es Nano Banana Pro; sin ellas, Recraft. Si eliges Nano Banana Pro o GPT Image, aparecen dos campos más: **Fondo libre para el texto** (el color del espacio que la imagen deja a la izquierda para el texto, por ejemplo «white») y **Suelo de la serie** (opcional: la franja de suelo que se repite en todas, por ejemplo «soil»).
@@ -2062,6 +2063,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.34 | 14-12-2026 | Voz Eleven v4 en el kit: voz de respaldo y de último recurso, velocidad en videos y «Usar las voces de Aptio» (12.2, HU-2007). |
 | 1.33 | 14-12-2026 | Estilo vectorial con Recraft: «Colores del SVG» y la marca «Revisar color» (12.2 y 14.1, HU-2006). |
 | 1.32 | 14-12-2026 | GPT Image como proveedor de ilustraciones y respaldo automático, marcado «Del respaldo» en la revisión (12.2 y 14.1, HU-2005). |
 | 1.31 | 14-12-2026 | Referencias de estilo del kit y Nano Banana Pro en la dirección de arte, con fondo libre y suelo (12.2, HU-2004). |

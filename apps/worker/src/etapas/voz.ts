@@ -14,14 +14,18 @@
 // HU-1304 · El proveedor de voz es el de la conexión de la organización (leída en cada generación, CP-099): la voz del
 // kit se usa si es de ese proveedor; si no, la voz por idioma de la conexión. Un audio ya listo no se rehace por cambiar
 // de proveedor (RN-13-2). El límite de gasto se revisa antes de cada síntesis (CP-100).
+// HU-2007 (ADR-025) · Con Eleven v4 (fal) en el kit, la voz es la del kit sin importar la conexión (la cuenta de fal es
+// de Aptio) y se prueba en orden: principal, respaldo y último recurso. Si una no existe (su dueño la retiró), todo el
+// curso se vuelve a decir con la siguiente para no mezclar voces; queda en la auditoría y se avisa al administrador.
 import { createHash, randomUUID } from 'node:crypto';
-import { type AudioVoz, costoVoz, duracionAudio, hashNarracion, licenciaVoz, type Sintetizador, VozNoDisponible } from '@aptio/ai';
+import { type AudioVoz, costoVoz, duracionAudio, hashNarracion, licenciaVoz, type Sintetizador, VozNoDisponible, VozRetirada } from '@aptio/ai';
 import { Prisma } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
 import { duracionLegible, type NarracionLista, type VozCurso } from '@aptio/schema/generacion';
 import { marcasPalabra, mensajeRevisarTiempo, ORIGEN_REVISAR_TIEMPO, recalcularAnclas } from '@aptio/schema/tiempos';
 import { esGrabacion } from '@aptio/schema/grabacion';
-import { aplicarPronunciacion, type TerminoPronunciacion } from '@aptio/schema/voz';
+import { aplicarPronunciacion, cadenaDeVoces, type TerminoPronunciacion, type VozKit } from '@aptio/schema/voz';
+import { avisarSinBloquear, type EnviarCorreo } from '../correo.js';
 import { conProcedencia } from '../procedencia.js';
 import { conexionDe, vigilarLimite } from '../conexiones.js';
 import type { VocesConexion } from '@aptio/schema/conexiones';
@@ -32,7 +36,7 @@ export const EN_PARALELO = 4;
 /** Intentos por narración antes de dejar la etapa en error (los audios ya listos se conservan). */
 export const INTENTOS_VOZ = 3;
 /** Proveedores de voz con ejecutor hoy (decisión 8: Google por defecto; ElevenLabs desde HU-1304; Azure después). */
-export const PROVEEDORES_VOZ = ['google', 'elevenlabs'];
+export const PROVEEDORES_VOZ = ['google', 'elevenlabs', 'eleven-v4'];
 
 type VozDoc = { proveedor: string; voz: string; velocidad?: number };
 type AudioDoc = { estado: string; voz: VozDoc; hashTexto: string; recursoAudioId?: string; duracionMs?: number; bocas?: unknown; subtitulosId?: string };
@@ -63,10 +67,34 @@ export interface DependenciasVoz {
   subir: (clave: string, cuerpo: Uint8Array, mime: string) => Promise<void>;
   /** Espera entre intentos (en las pruebas, 0). */
   esperaMs?: number;
+  /** HU-2007 · Aviso por correo al administrador cuando una voz del kit ya no está disponible. */
+  enviar?: EnviarCorreo | null;
+}
+
+/** HU-2007 · Como `enParalelo`, pero al primer error deja de tomar trabajos, espera a los que están en curso y lo lanza. */
+async function enParaleloDetenible<T>(lista: T[], n: number, trabajo: (x: T) => Promise<void>): Promise<void> {
+  let siguiente = 0;
+  let fallo: { error: unknown } | undefined;
+  const hilo = async () => {
+    while (!fallo && siguiente < lista.length) {
+      try {
+        await trabajo(lista[siguiente++]!);
+      } catch (error) {
+        fallo ??= { error };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, lista.length) }, hilo));
+  if (fallo) throw fallo.error;
 }
 
 const pantallasDe = (d: CursoDoc) => d.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
 const extension = (mime: string) => (mime === 'audio/mpeg' ? 'mp3' : 'wav');
+/** HU-2007 · El fin del último carácter de los tiempos de Eleven v4, en ms (null si no hay). */
+function finDeTiempos(tiempos: unknown[] | undefined): number | null {
+  const fines = (tiempos ?? []).flatMap((b) => ((b as { character_end_times_seconds?: number[] }).character_end_times_seconds ?? []));
+  return fines.length ? Math.round(Math.max(...fines) * 1000) : null;
+}
 
 export async function enParalelo<T>(lista: T[], n: number, trabajo: (x: T) => Promise<void>): Promise<void> {
   let siguiente = 0;
@@ -82,7 +110,7 @@ export function textoVoz(listas: number, total: number, terminado: boolean, dura
   return `${total} ${total === 1 ? 'narración' : 'narraciones'}${en} ${total === 1 ? 'lista' : 'listas'} · ${duracionLegible(duracionMs)} de audio${voz ? ` · voz ${voz}` : ''}`;
 }
 
-export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: DependenciasVoz): EjecutorEtapa {
+export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000, enviar }: DependenciasVoz): EjecutorEtapa {
   return async (ctx: ContextoEtapa) => {
     const idioma = idiomaDe(ctx);
     const proyecto = await ctx.bd.proyecto.findFirstOrThrow({
@@ -93,13 +121,20 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: Dependenci
     if (!curso) throw new Error('Falta el curso: la etapa 4 (Pantallas con el kit) debe terminar antes');
     const diccionario: TerminoPronunciacion[] = proyecto.cliente.pronunciacion.map((t) => ({ idioma, escrito: t.escrito, pronunciado: t.pronunciado }));
     const vozKit = (proyecto.cliente.kit?.voces as Partial<Record<IdiomaVoz, VozDoc>> | null | undefined)?.en;
+    // HU-2007 · La cadena de voces de Eleven v4 del kit para este idioma (vacía con otro proveedor).
+    const vozKitIdioma = (proyecto.cliente.kit?.voces as Partial<Record<IdiomaVoz, VozKit>> | null | undefined)?.[idioma];
+    const cadena = vozKitIdioma?.proveedor === 'eleven-v4' ? cadenaDeVoces(vozKitIdioma) : [];
+    let indiceVoz = 0;
+    const retiradas: { voz: string; motivo: string }[] = [];
+    /** Con Eleven v4, la voz vigente de la cadena reemplaza a cualquiera de la cadena (todo el curso con la misma). */
+    const enCadena = (v: VozDoc): VozDoc => (v.proveedor === 'eleven-v4' && cadena.includes(v.voz) ? { ...v, voz: cadena[indiceVoz]! } : v);
     // La conexión de voz de la organización, leída ahora: el cambio aplica a la siguiente generación sin reiniciar.
     const conexion = await conexionDe(ctx.bd, ctx.organizacionId, 'VOZ');
     const activo = conexion?.proveedor;
     const vocesConexion = ((conexion?.parametros as { voces?: VocesConexion } | null)?.voces ?? {}) as VocesConexion;
     /** La voz del curso si es del proveedor activo; si no, la de la conexión para el idioma. */
     const conProveedorActivo = (v: VozDoc): VozDoc => {
-      if (!activo || v.proveedor === activo) return v;
+      if (!activo || v.proveedor === activo || v.proveedor === 'eleven-v4') return v;
       const propia = vocesConexion[idioma];
       if (!propia) throw new Error(`Falta la voz en ${NOMBRE_IDIOMA[idioma]} de ${activo} en Empresa › Conexiones IA`);
       return { proveedor: activo, voz: propia, velocidad: v.velocidad ?? 1 };
@@ -133,9 +168,9 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: Dependenci
     let cola = ctx.avance(textoVoz(0, conNarracion.length, false, 0, '', idioma), datos());
     const avisar = () => (cola = cola.then(() => ctx.avance(textoVoz(listas.size, conNarracion.length, false, 0, '', idioma), datos())));
 
-    await enParalelo(conNarracion, EN_PARALELO, async (p) => {
+    const narrar = async (p: PantallaDoc) => {
       const texto = p.narracion!.texto[idioma]!.trim();
-      const vozCurso = vozDe(p);
+      const vozCurso = enCadena(vozDe(p));
       const { ssml, aplicados } = aplicarPronunciacion(texto, diccionario, idioma);
       const usados = diccionario.filter((t) => aplicados.includes(t.escrito.trim()));
       const hashCurso = hashNarracion(texto, vozCurso.voz, vozCurso.velocidad ?? 1, usados);
@@ -167,15 +202,18 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: Dependenci
 
       let audio: AudioVoz | undefined;
       let ultimoError = '';
+      let trabajoId: string | undefined;
       for (let intento = 1; intento <= INTENTOS_VOZ && !audio; intento++) {
         await ctx.comprobar();
         await vigilarLimite(ctx.bd, ctx.organizacionId, 'VOZ', { proyectoId: proyecto.id, generacionId: ctx.generacionId || null });
         const inicio = Date.now();
         try {
           audio = await sintetizar({ ssml, idioma, voz: voz.voz, velocidad, proveedor: voz.proveedor, ...(activo === voz.proveedor && conexion?.modelo && voz.proveedor === 'elevenlabs' ? { modelo: conexion.modelo } : {}) });
-          const costo = costoVoz(audio.caracteres, audio.modelo, audio.proveedor);
+          const costo = audio.simulada ? 0 : costoVoz(audio.caracteres, audio.modelo, audio.proveedor);
+          trabajoId = randomUUID();
           await ctx.bd.trabajoIA.create({
             data: {
+              id: trabajoId,
               organizacionId: ctx.organizacionId, proyectoId: proyecto.id, generacionId: ctx.generacionId || null, tarea: 'VOZ', tipo: 'VOZ',
               proveedor: audio.proveedor, modelo: audio.modelo, caracteres: audio.caracteres, costoUsd: costo, estado: 'COMPLETADO',
               intentos: intento, duracionMs: Date.now() - inicio,
@@ -183,7 +221,7 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: Dependenci
           });
           await ctx.gastar(costo);
         } catch (err) {
-          if (err instanceof GeneracionCancelada) throw err;
+          if (err instanceof GeneracionCancelada || err instanceof VozRetirada) throw err;
           ultimoError = err instanceof Error ? err.message : String(err);
           if (!(err instanceof VozNoDisponible)) throw err;
           if (intento < INTENTOS_VOZ && esperaMs) await new Promise((r) => setTimeout(r, esperaMs * intento));
@@ -198,7 +236,8 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: Dependenci
         throw new Error(`La voz de la pantalla ${p.id} falló ${INTENTOS_VOZ} veces: ${ultimoError}`);
       }
       if (audio.simulada) simulada = true;
-      const duracionMs = duracionAudio(audio.audio, audio.mime);
+      // Eleven v4 trae los tiempos por carácter: el fin del último es la duración si el archivo no la da.
+      const duracionMs = duracionAudio(audio.audio, audio.mime) ?? finDeTiempos(audio.tiempos);
       if (!duracionMs) throw new Error(`El audio de la pantalla ${p.id} no tiene un formato reconocible (${audio.mime})`);
 
       const recursoId = randomUUID();
@@ -211,8 +250,19 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: Dependenci
             claveS3, mime: audio.mime, bytes: BigInt(audio.audio.byteLength), duracionMs, hash: createHash('sha256').update(audio.audio).digest('hex'),
             nombre: `${p.id}-${idioma}.${extension(audio.mime)}`, proveedor: audio.proveedor, modelo: audio.modelo,
             licencia: licenciaVoz(audio.simulada ? 'simulado' : audio.proveedor),
+            // HU-2007 · Eleven v4: la voz usada, la petición de fal y los tiempos por carácter (los subtítulos, HU-2008).
+            ...(audio.fal ? { metadatos: { voz: voz.voz, velocidad, requestId: audio.fal.requestId, ...(retiradas.length ? { vozRetirada: retiradas.map((r) => r.voz) } : {}), ...(audio.tiempos ? { tiempos: audio.tiempos } : {}) } as Prisma.InputJsonValue } : {}),
           }),
         }),
+        // La petición queda en el registro de fal: la suma la conciliación semanal (HU-2003).
+        ...(audio.fal ? [ctx.bd.peticionIA.create({
+          data: {
+            plataforma: 'fal', etapa: 'voz', endpoint: audio.fal.endpoint, requestId: audio.fal.requestId, estado: 'COMPLETADA', organizacionId: ctx.organizacionId,
+            proyectoId: proyecto.id, trabajoIAId: trabajoId ?? null, entrada: { ...audio.fal.entrada, text: `${audio.caracteres} caracteres` } as Prisma.InputJsonValue,
+            referencia: { pantallaId: p.id, idioma, recursoId } as Prisma.InputJsonValue, archivos: [{ clave: claveS3, recursoId }] as Prisma.InputJsonValue,
+            costoUsd: audio.simulada ? 0 : costoVoz(audio.caracteres, audio.modelo, audio.proveedor), costoEsEstimado: true, enviadaEn: new Date(), completadaEn: new Date(),
+          },
+        })] : []),
         ctx.bd.narracion.upsert({
           where: { cursoId_pantallaId_idioma: { cursoId: curso.id, pantallaId: p.id, idioma } },
           create: { cursoId: curso.id, pantallaId: p.id, idioma, textoHash: hash, origen: 'tts', voz: voz.voz, velocidad, audioRecursoId: recursoId, estado: 'ACTUALIZADA' },
@@ -222,8 +272,32 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: Dependenci
       ]);
       listas.set(p.id, { ...base, duracionMs, recursoId, mime: audio.mime });
       await avisar();
-    });
+    };
+    // HU-2007 · Si la voz vigente no existe, se pasa a la siguiente de la cadena y se vuelve a decir todo el curso.
+    for (;;) {
+      try {
+        await enParaleloDetenible(conNarracion, EN_PARALELO, narrar);
+        break;
+      } catch (err) {
+        if (!(err instanceof VozRetirada) || indiceVoz >= cadena.length - 1) throw err;
+        const caida = cadena[indiceVoz]!;
+        retiradas.push({ voz: caida, motivo: err.message });
+        indiceVoz++;
+        for (const [k, n] of listas) if (n.proveedor === 'eleven-v4' && n.voz === caida) listas.delete(k);
+      }
+    }
     await cola;
+    if (retiradas.length) {
+      const usada = cadena[indiceVoz]!;
+      await ctx.bd.auditoria.createMany({
+        data: retiradas.map((r) => ({ organizacionId: ctx.organizacionId, accion: 'VOZ_RETIRADA', entidad: 'Proyecto', entidadId: proyecto.id, datos: { voz: r.voz, usada, idioma, motivo: r.motivo.slice(0, 500) } })),
+      });
+      const admins = enviar ? await ctx.bd.usuario.findMany({ where: { organizacionId: ctx.organizacionId, rol: 'ADMINISTRADOR', activo: true }, select: { email: true } }) : [];
+      if (enviar) await avisarSinBloquear(enviar, admins.map((a) => ({
+        para: a.email, asunto: 'Aptio SCORM · Una voz del kit ya no está disponible',
+        texto: `Hola:\n\nLa voz ${retiradas.map((r) => r.voz).join(', ')} del kit no está disponible en ElevenLabs (su dueño pudo retirarla). El curso se narró completo con la voz ${usada}.\n\nReemplázala en Kit de marca › Voz para que los próximos cursos no tengan que cambiar de voz.`,
+      })), 'la voz retirada');
+    }
 
     // El documento del curso recibe cada audio. Si alguien guardó el curso mientras tanto, se vuelve a leer; una
     // pantalla cuyo texto cambió entretanto no recibe el audio viejo (queda por regenerar, HU-0703).
@@ -283,6 +357,7 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000 }: Dependenci
 
     const total = [...listas.values()].reduce((n, x) => n + x.duracionMs, 0);
     const voces = [...new Set([...listas.values()].map((n) => n.voz))].join(', ');
-    return { texto: textoVoz(listas.size, conNarracion.length, true, total, voces, idioma), datos: { ...datos(), ...(idioma === 'en' ? { idioma } : {}) } };
+    const aviso = retiradas.length ? ` · la voz ${retiradas.map((r) => r.voz).join(', ')} no estaba disponible: se usó ${cadena[indiceVoz]}` : '';
+    return { texto: `${textoVoz(listas.size, conNarracion.length, true, total, voces, idioma)}${aviso}`, datos: { ...datos(), ...(idioma === 'en' ? { idioma } : {}) } };
   };
 }
