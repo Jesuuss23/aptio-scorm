@@ -4,10 +4,10 @@
 // errores. No se usa `responseJsonSchema`: la guía de Gemini dice que ignora las palabras del esquema que no admite y que
 // puede rechazar esquemas grandes o muy anidados, y Ajv valida igual. El consumo se registra con la tarifa de `TARIFAS`.
 import { ApiError, type GenerateContentResponse, GoogleGenAI, ThinkingLevel } from '@google/genai';
-import type { MensajeProveedor, ProveedorTexto, RespuestaProveedor } from './texto.js';
+import { type MensajeProveedor, modeloVigente, type ProveedorTexto, type RespuestaProveedor } from './texto.js';
 
 /** Modelo de Gemini por defecto: el modelo insignia de razonamiento de Google (estable). */
-export const MODELO_GEMINI_POR_DEFECTO = 'gemini-4-argon';
+export const MODELO_GEMINI_POR_DEFECTO = 'gemini-4-carbon';
 type EsfuerzoGemini = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 /** Los modelos actuales de Gemini admiten low, medium y high; xhigh y max (de Claude y ChatGPT) se llevan a high. */
@@ -44,7 +44,7 @@ export function proveedorGemini(o: OpcionesGemini = {}): ProveedorTexto {
   const cliente = o.cliente ?? new GoogleGenAI(o.apiKey ? { apiKey: o.apiKey } : {});
   return {
     nombre: 'gemini',
-    modeloPara: (variable) => o.modelos?.[variableGemini(variable)] || MODELO_GEMINI_POR_DEFECTO,
+    modeloPara: (variable) => modeloVigente(o.modelos?.[variableGemini(variable)] || MODELO_GEMINI_POR_DEFECTO),
     async completar({ modelo, sistema, mensajes, maxTokens, esfuerzo }): Promise<RespuestaProveedor> {
       const r = await cliente.models.generateContent({
         model: modelo,

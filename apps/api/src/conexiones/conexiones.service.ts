@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException, UnprocessableEntityException } f
 import type { ConfigProveedor, Prisma } from '@aptio/db';
 import {
   MODELO_ELEVENLABS, MODELO_GEMINI_POR_DEFECTO, MODELO_OPENAI_POR_DEFECTO, MODELO_POR_DEFECTO, probarAnthropic, probarGemini, probarOpenAI, sintetizarElevenLabs, sintetizarGoogle,
-  variableGemini, variableOpenAI,
+  modeloVigente, variableGemini, variableOpenAI,
 } from '@aptio/ai';
 import {
   CONEXIONES, type DefinicionConexion, definicionConexion, inicioMesLima, modelosDe, type TareaConexion, tareaDeRuta, type VocesConexion,
@@ -48,14 +48,15 @@ export class ConexionesService {
   private modeloPorDefecto(d: DefinicionConexion, proveedor: string): string {
     const variable = VARIABLE_MODELO[d.tarea];
     if (proveedor === 'openai') return (variable && process.env[variableOpenAI(variable)]) || MODELO_OPENAI_POR_DEFECTO;
-    if (proveedor === 'gemini') return (variable && process.env[variableGemini(variable)]) || MODELO_GEMINI_POR_DEFECTO;
+    if (proveedor === 'gemini') return modeloVigente((variable && process.env[variableGemini(variable)]) || MODELO_GEMINI_POR_DEFECTO);
     if (proveedor === 'elevenlabs') return MODELO_ELEVENLABS;
     return variable ? process.env[variable] || MODELO_POR_DEFECTO : d.modeloPorDefecto;
   }
 
   private aDto(d: DefinicionConexion, fila: ConfigProveedor | undefined, gasto: number): ConexionIADto {
     const proveedor = fila?.proveedor ?? d.proveedorPorDefecto;
-    const modelo = fila?.modelo ?? this.modeloPorDefecto(d, proveedor);
+    // SUP-433 · Un modelo retirado por el proveedor se muestra ya cambiado por su reemplazo.
+    const modelo = fila?.modelo ? modeloVigente(fila.modelo) : this.modeloPorDefecto(d, proveedor);
     const limite = fila?.limiteGastoMensualUsd == null ? null : Number(fila.limiteGastoMensualUsd);
     const voces = d.tarea === 'VOZ' ? (((fila?.parametros as { voces?: VocesConexion } | null)?.voces ?? {}) as VocesConexion) : null;
     return {
@@ -98,7 +99,7 @@ export class ConexionesService {
     }
     const cambiaProveedor = proveedor !== (actual?.proveedor ?? d.proveedorPorDefecto);
     const porDefecto = this.modeloPorDefecto(d, proveedor);
-    const modelo = dto.modelo ?? (cambiaProveedor ? porDefecto : actual?.modelo ?? porDefecto);
+    const modelo = dto.modelo ?? (cambiaProveedor ? porDefecto : actual?.modelo ? modeloVigente(actual.modelo) : porDefecto);
     // Los modelos de texto deben tener tarifa registrada y ser del proveedor elegido: sin ella el worker no puede calcular el costo.
     const modelos = modelosDe(d, proveedor);
     if (modelos.length && !modelos.includes(modelo)) {

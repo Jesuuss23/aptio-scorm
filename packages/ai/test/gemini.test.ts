@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { proveedorDesdeEntorno } from '../src/anthropic.js';
 import { MODELO_GEMINI_POR_DEFECTO, probarGemini, proveedorGemini, textoDeGemini, variableGemini } from '../src/gemini.js';
 import { leerSalidaSimulada } from '../src/simulado.js';
-import { costoTexto, ejecutarTarea, proveedorSimulado } from '../src/texto.js';
+import { costoTexto, ejecutarTarea, modeloVigente, proveedorSimulado } from '../src/texto.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,21 +26,29 @@ const clienteCon = (respuestas: Respuesta[], pedidos: unknown[] = []) => ({
 }) as unknown as Pick<GoogleGenAI, 'models'>;
 
 describe('proveedor Gemini', () => {
+  it('CP-278 · el modelo retirado gemini-4-argon (Google responde 404) se cambia por gemini-4-carbon, también desde el entorno', () => {
+    expect(proveedorGemini({ cliente: clienteCon([], []) }).modeloPara('ANTHROPIC_MODEL_TEXTO')).toBe('gemini-4-carbon');
+    expect(proveedorGemini({ cliente: clienteCon([], []), modelos: { GEMINI_MODEL_TEXTO: 'gemini-4-argon' } }).modeloPara('ANTHROPIC_MODEL_TEXTO')).toBe('gemini-4-carbon');
+    expect(proveedorGemini({ cliente: clienteCon([], []), modelos: { GEMINI_MODEL_TEXTO: 'gemini-3.8-flash' } }).modeloPara('ANTHROPIC_MODEL_TEXTO')).toBe('gemini-3.8-flash');
+    expect(modeloVigente('gemini-4-argon')).toBe('gemini-4-carbon');
+    expect(modeloVigente('claude-opus-5-5')).toBe('claude-opus-5-5');
+  });
+
   it('ejecuta IA-01 con JSON, informa el consumo (la caché aparte, el razonamiento como salida) y cobra con la tarifa', async () => {
     const pedidos: unknown[] = [];
     const datos = JSON.stringify(leerSalidaSimulada('IA-01').datos);
     const cliente = clienteCon([respuesta(datos, {
-      modelVersion: 'gemini-4-argon-001',
+      modelVersion: 'gemini-4-carbon-001',
       usageMetadata: { promptTokenCount: 20_000, cachedContentTokenCount: 5_000, candidatesTokenCount: 2_000, thoughtsTokenCount: 1_000, totalTokenCount: 23_000 },
     })], pedidos);
     const r = await ejecutarTarea(proveedorGemini({ cliente }), 'IA-01', variables);
-    expect(r).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-4-argon', intentos: 1 });
+    expect(r).toMatchObject({ proveedor: 'gemini', modelo: 'gemini-4-carbon', intentos: 1 });
     expect(r.datos).toEqual(JSON.parse(datos));
     expect(r.consumo).toEqual({ tokensEntrada: 15_000, tokensSalida: 3_000, tokensCacheLeidos: 5_000, tokensCacheEscritos: 0 });
     // 15 000 × 4 + 5 000 × 0,2 + 3 000 × 20, por millón.
     expect(r.costoUsd).toBe(0.121);
     expect(pedidos[0]).toMatchObject({
-      model: 'gemini-4-argon',
+      model: 'gemini-4-carbon',
       config: { responseMimeType: 'application/json', maxOutputTokens: 16000, thinkingConfig: { thinkingLevel: 'MEDIUM' } },
       contents: [{ role: 'user', parts: [{ text: expect.stringContaining('manual.pdf') }] }],
     });
@@ -73,7 +81,7 @@ describe('proveedor Gemini', () => {
     const p = proveedorGemini({ cliente: clienteCon([]), modelos: { GEMINI_MODEL_RAPIDO: 'gemini-3.8-flash' } });
     expect(p.modeloPara('ANTHROPIC_MODEL_RAPIDO')).toBe('gemini-3.8-flash');
     expect(p.modeloPara('ANTHROPIC_MODEL_TEXTO')).toBe(MODELO_GEMINI_POR_DEFECTO);
-    for (const m of ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']) expect(costoTexto(m, { tokensEntrada: 1_000_000, tokensSalida: 0, tokensCacheLeidos: 0, tokensCacheEscritos: 0 })).toBeGreaterThan(0);
+    for (const m of ['gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']) expect(costoTexto(m, { tokensEntrada: 1_000_000, tokensSalida: 0, tokensCacheLeidos: 0, tokensCacheEscritos: 0 })).toBeGreaterThan(0);
   });
 
   it('la prueba de conexión informa solo el estado HTTP', async () => {
@@ -100,7 +108,7 @@ describe('elegir Gemini desde el entorno', () => {
     }));
     const env: NodeJS.ProcessEnv = { PROVEEDORES_MODO: 'real', GEMINI_API_KEY: 'del-env' };
     const p = proveedorDesdeEntorno(env, () => proveedorSimulado()).con!('gemini')!;
-    const pedido = { tarea: 'IA-01', modelo: 'gemini-4-argon', sistema: 'Responde en JSON', mensajes: [{ rol: 'user' as const, texto: 'hola' }], maxTokens: 10 };
+    const pedido = { tarea: 'IA-01', modelo: 'gemini-4-carbon', sistema: 'Responde en JSON', mensajes: [{ rol: 'user' as const, texto: 'hola' }], maxTokens: 10 };
     await expect(p.completar(pedido)).rejects.toThrow('API key not valid');
     env.GEMINI_API_KEY = 'de-la-boveda';
     await expect(p.completar(pedido)).rejects.toThrow('API key not valid');

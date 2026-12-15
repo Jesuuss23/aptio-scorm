@@ -30,7 +30,9 @@ export function crearTranscriptor({ bd, redis, leer, medios, proveedor }: Depend
       });
     // El material se busca con la organización del trabajo: nunca se procesa material de otra.
     const material = await bd.materialFuente.findFirst({ where: { id: materialId, proyecto: { organizacionId } }, include: { proyecto: { include: { cliente: true } } } });
-    if (!material?.recursoId) throw new Error(`Material ${materialId} no existe en la organización`);
+    // SUP-434 · Si el equipo quitó el material antes de transcribirlo, no hay nada que hacer (ni reintentos).
+    if (!material) return { segmentos: 0, duracionS: 0 };
+    if (!material.recursoId) throw new Error(`Material ${materialId} no existe en la organización`);
     const recurso = await bd.recurso.findFirst({ where: { id: material.recursoId, organizacionId } });
     if (!recurso) throw new Error(`El recurso del material ${materialId} ya no existe`);
 
@@ -59,7 +61,7 @@ export function crearTranscriptor({ bd, redis, leer, medios, proveedor }: Depend
       const metadatos = { ...((recurso.metadatos as Record<string, unknown> | null) ?? {}), duracionS: Math.round(duracionS * 10) / 10 };
       await bd.$transaction([
         bd.recurso.update({ where: { id: recurso.id }, data: { metadatos } }),
-        bd.materialFuente.update({ where: { id: materialId }, data: { estado: 'listo', transcripcion: conAlertas as unknown as Prisma.InputJsonValue, error: null } }),
+        bd.materialFuente.updateMany({ where: { id: materialId }, data: { estado: 'listo', transcripcion: conAlertas as unknown as Prisma.InputJsonValue, error: null } }),
         bd.trabajoIA.update({
           where: { id: registro.id },
           data: { estado: 'COMPLETADO', intentos: 1, segundosAudio: Math.ceil(duracionS), costoUsd: costoTranscripcion(proveedor.nombre, duracionS), duracionMs: Date.now() - inicio },
@@ -69,7 +71,7 @@ export function crearTranscriptor({ bd, redis, leer, medios, proveedor }: Depend
       return { segmentos: conAlertas.length, duracionS };
     } catch (e) {
       const mensaje = e instanceof Error ? e.message : String(e);
-      await bd.materialFuente.update({ where: { id: materialId }, data: { estado: 'error', error: `No se pudo transcribir el archivo: ${mensaje}` } });
+      await bd.materialFuente.updateMany({ where: { id: materialId }, data: { estado: 'error', error: `No se pudo transcribir el archivo: ${mensaje}` } });
       await bd.trabajoIA.update({ where: { id: registro.id }, data: { estado: 'ERROR', intentos: 1, error: mensaje, duracionMs: Date.now() - inicio } });
       await emitir('ERROR', 0, mensaje);
       throw e;

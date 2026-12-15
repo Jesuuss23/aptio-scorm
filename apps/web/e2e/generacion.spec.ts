@@ -66,6 +66,22 @@ test('CP-045 · cancelar en la etapa 3 conserva las etapas 1 y 2', async ({ page
   await expect(gen.getByRole('button', { name: 'Continuar' })).toBeVisible();
 });
 
+test('CP-280 · la generación que se queda en espera sin arrancar avisa a los minutos qué hacer', async ({ page }) => {
+  await page.clock.install();
+  await simularApi(page, { conSesion: true, conProyectos: true, generacion: 'atascada' });
+  const gen = await conTema(page);
+  await gen.getByRole('button', { name: 'Generar SCORM' }).click();
+  await expect(etapa(gen, 'Objetivos y estructura')).toContainText('Lista', { timeout: 15_000 });
+  await expect(etapa(gen, 'Storyboard y guion')).toContainText('En espera');
+  // Al principio es normal esperar: no hay aviso.
+  await expect(gen.getByRole('alert')).toHaveCount(0);
+  await page.clock.fastForward('03:00');
+  await expect(gen.getByRole('alert')).toContainText(/La generación lleva [0-9]+ minutos en espera sin arrancar\. Pulsa Cancelar y luego Continuar/);
+  await gen.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(gen.getByRole('alert')).toHaveCount(0);
+  await expect(gen.getByRole('button', { name: 'Continuar' })).toBeVisible();
+});
+
 test('HU-0408 · tras un error, continuar retoma desde esa etapa', async ({ page }) => {
   await simularApi(page, { conSesion: true, conProyectos: true, generacion: 'falla' });
   const gen = await conTema(page);

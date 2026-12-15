@@ -38,10 +38,10 @@ export const MODELOS_CLAUDE = ['claude-opus-5-5', 'claude-opus-5', 'claude-opus-
 /** ADR-014 · Modelos de OpenAI con tarifa registrada en `TARIFAS` de @aptio/ai. */
 export const MODELOS_OPENAI = ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna'];
 /** ADR-015 · Modelos de Gemini con tarifa registrada en `TARIFAS` de @aptio/ai. */
-export const MODELOS_GEMINI = ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+export const MODELOS_GEMINI = ['gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 const CLAUDE: OpcionProveedor = { proveedor: 'anthropic', nombre: 'Claude (Anthropic)', variableClave: 'ANTHROPIC_API_KEY', modelos: MODELOS_CLAUDE, modeloPorDefecto: 'claude-opus-5-5' };
 const CHATGPT: OpcionProveedor = { proveedor: 'openai', nombre: 'ChatGPT (OpenAI)', variableClave: 'OPENAI_API_KEY', modelos: MODELOS_OPENAI, modeloPorDefecto: 'gpt-6.2-astra' };
-const GEMINI: OpcionProveedor = { proveedor: 'gemini', nombre: 'Gemini (Google)', variableClave: 'GEMINI_API_KEY', modelos: MODELOS_GEMINI, modeloPorDefecto: 'gemini-4-argon' };
+const GEMINI: OpcionProveedor = { proveedor: 'gemini', nombre: 'Gemini (Google)', variableClave: 'GEMINI_API_KEY', modelos: MODELOS_GEMINI, modeloPorDefecto: 'gemini-4-carbon' };
 const texto = (tarea: TareaConexion, nombre: string, costoEstimadoScorm: number): DefinicionConexion => ({
   tarea, nombre, opciones: [CLAUDE, CHATGPT, GEMINI], fijo: false, proveedorPorDefecto: 'anthropic', modeloPorDefecto: 'claude-opus-5-5', modelos: MODELOS_CLAUDE, costoEstimadoScorm,
 });

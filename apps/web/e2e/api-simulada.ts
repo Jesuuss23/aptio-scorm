@@ -261,7 +261,7 @@ export interface OpcionesSimulacion {
    * conexión de texto siga al tope de su límite mensual (CP-100).
    */
   /** `revision` (ADR-017): cada etapa termina en «Para revisar» y espera aprobar o rehacer, como el worker real. */
-  generacion?: 'normal' | 'lenta' | 'falla' | 'ajena' | 'limite' | 'revision';
+  generacion?: 'normal' | 'lenta' | 'falla' | 'ajena' | 'limite' | 'revision' | 'atascada';
   /** HU-1805 · La etapa Ilustraciones tiene ejecutor: primero una muestra de 4 imágenes y, al aprobarla, el lote de 6. */
   conIlustraciones?: boolean;
   /** HU-1814 · El cliente de prueba deja que su revisor edite la actividad. */
@@ -811,6 +811,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const fichas: Record<string, unknown>[] = [];
   let pronunciacion: { idioma: string; escrito: string; pronunciado: string }[] = [];
   const materiales = new Map<string, Record<string, unknown>[]>();
+  let materialesCreados = 0;
   // HU-0704 · Las grabaciones usadas como narración (por pantalla) y la limpieza del audio del cliente.
   const grabaciones = new Map<string, { consultas: number; grabacion: Record<string, string> }>();
   const limpiezaSim: { estado: 'procesando' | 'listo' | null; consultas: number } = { estado: null, consultas: 0 };
@@ -2048,6 +2049,15 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       proyectos.unshift(nuevo);
       return responder(201, nuevo);
     }
+    // SUP-434: quitar un material del proyecto.
+    const quitarMat = ruta.match(/^\/proyectos\/([0-9a-f-]+)\/materiales\/([0-9a-f-]+)$/);
+    if (quitarMat && req.method() === 'DELETE') {
+      const lista = materiales.get(quitarMat[1]!) ?? [];
+      const i = lista.findIndex((m) => m.id === quitarMat[2]);
+      if (i < 0) return responder(404, { codigo: 'MATERIAL_NO_ENCONTRADO', mensaje: 'Ese material ya no está en el proyecto' });
+      lista.splice(i, 1);
+      return responder(204);
+    }
     // HU-0304: el material avanza pendiente → procesando → listo en cada consulta, como si el worker lo extrajera.
     const deMaterial = ruta.match(/^\/proyectos\/([0-9a-f-]+)\/materiales$/);
     if (deMaterial) {
@@ -2065,7 +2075,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         return responder(200, lista);
       }
       const datos = req.postDataJSON() as { recursoId?: string; tema?: string };
-      const base = { id: `00000000-0000-4000-8000-${String(900 + lista.length).padStart(12, '0')}`, error: null, paginas: [], transcripcion: [], duracionS: null, creadoEn: '2026-11-10T10:00:00.000Z' };
+      materialesCreados += 1;
+      const base = { id: `00000000-0000-4000-8000-${String(899 + materialesCreados).padStart(12, '0')}`, error: null, paginas: [], transcripcion: [], duracionS: null, creadoEn: '2026-11-10T10:00:00.000Z' };
       const mime = subidas.get(datos.recursoId ?? '')?.mime ?? '';
       const tipo = mime.startsWith('video/') ? 'VIDEO' : mime.startsWith('audio/') ? 'AUDIO' : mime === 'application/zip' ? 'STORYLINE' : 'PDF';
       const m = datos.tema
@@ -2084,6 +2095,15 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       return { ...g, etapas: g.etapas.map(({ revisiones: _r, ...e }) => e), avance: Math.round((hechas.length / ETAPAS.length) * 100), costoUsd: Math.round(hechas.reduce((t, e) => t + e.costoUsd, 0) * 100) / 100 };
     };
     const avanzar = (g: GeneracionSim) => {
+      // SUP-435 · «atascada»: tras la etapa 2, la 3 queda en cola y nadie la toma (el trabajo repetido que BullMQ descartaba).
+      if (generacion === 'atascada' && g.estado !== 'CANCELADO' && g.etapas.filter((x) => x.orden < 3).every((x) => x.estado === 'COMPLETADO')) {
+        const e3 = g.etapas.find((x) => x.orden === 3)!;
+        if (e3.estado === 'EN_COLA' || e3.estado === 'EN_CURSO') {
+          e3.estado = 'EN_COLA';
+          g.estado = 'EN_COLA';
+          return;
+        }
+      }
       if (g.estado === 'EN_COLA') {
         g.estado = 'EN_CURSO';
         g.etapas.find((e) => e.estado === 'EN_COLA')!.estado = 'EN_CURSO';

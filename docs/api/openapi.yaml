@@ -5467,6 +5467,42 @@ paths:
           $ref: '#/components/responses/NoEncontrado'
         '422':
           $ref: '#/components/responses/NoValido'
+  /proyectos/{proyectoId}/materiales/{materialId}:
+    delete:
+      tags:
+      - Proyectos
+      summary: Quitar un material
+      operationId: delete_proyectos_proyectoId_materiales_materialId
+      description: >-
+        SUP-434. Quita del proyecto un material subido por error o que no corresponde (también un tema). Si todavía se
+        está leyendo, el worker lo deja de lado sin reintentos. Lo ya generado no cambia y el archivo queda en el
+        almacenamiento cifrado hasta la retención del cliente. Queda auditado (MATERIAL_QUITADO). Roles: administración,
+        diseño instruccional y producción. 409 MATERIAL_EN_USO mientras una generación activa no termina de leer el
+        material (su primera etapa); 404 MATERIAL_NO_ENCONTRADO si ya no está.
+      parameters:
+      - name: proyectoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: materialId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Quitado
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
   /proyectos/{proyectoId}/generaciones:
     get:
       tags:

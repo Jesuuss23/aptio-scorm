@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.34 · 15 de diciembre de 2026**
+**Versión 1.35 · 15 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -820,7 +820,7 @@ Cada organización elige proveedor, modelo y límite mensual por tarea (`ConfigP
 - **API (solo administración):** `GET /conexiones-ia` (las 8 tareas con opciones, `claveConfigurada`, costo estimado, gasto del mes, límite y `limiteAlcanzado`, más el total del mes y la suma de límites para el medidor), `PUT /conexiones-ia/{tarea}` (auditoría CONEXION_IA_GUARDADA; 422 PROVEEDOR_NO_VALIDO, MODELO_NO_VALIDO o un campo de clave) y `POST /conexiones-ia/{tarea}/probar` (llamada mínima en modo real, «simulado, OK» en simulado; no se registra en TrabajoIA).
 - **Claves (RN-13-3):** en variables de entorno o en Configuración › Llaves (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_TTS_API_KEY`, `ELEVENLABS_API_KEY`, `RECRAFT_API_KEY` para las ilustraciones, HU-1805); nunca se devuelven (SUP-146 a SUP-150). La etapa de ilustraciones guarda cada imagen en el almacenamiento como cualquier recurso generado; un SVG de muestra pesa pocos KB y uno real de Recraft, decenas de KB.
 - **ChatGPT (ADR-014):** las tareas de texto ofrecen Claude (`anthropic`) u OpenAI (`openai`), cada uno con sus modelos con tarifa (`modelos` de cada opción). El worker usa el proveedor de la conexión de la organización (`proveedorDe`); sin conexión, el de `IA_TEXTO_PROVEEDOR` (`anthropic` por defecto), que también usa la API para el chatbot y el SEO para IA. OpenAI se llama por la API de Responses con `store: false` y salida `json_object`; `TrabajoIA.proveedor` queda en `openai`. Con un proveedor elegido pero sin llave, el trabajo falla con el motivo.
-- **Gemini (ADR-015):** tercera opción de las tareas de texto (`gemini`), con sus modelos con tarifa. Se llama por `generateContent` de la API de Gemini con la llave `GEMINI_API_KEY` y salida JSON (`responseMimeType`); el razonamiento se cobra como salida y la caché implícita se registra aparte. Solo el nivel de pago (ADR-010).
+- **Gemini (ADR-015):** tercera opción de las tareas de texto (`gemini`), con sus modelos con tarifa. Se llama por `generateContent` de la API de Gemini con la llave `GEMINI_API_KEY` y salida JSON (`responseMimeType`); el razonamiento se cobra como salida y la caché implícita se registra aparte. Solo el nivel de pago (ADR-010). Modelo por defecto: `gemini-4-carbon`; el retirado `gemini-4-argon` se cambia solo por él (SUP-433).
 
 ### B.9 Comentarios del revisor del cliente (HU-0506)
 
@@ -1157,6 +1157,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.35 | 15-12-2026 | Gemini 4 Carbon por defecto (SUP-433); quitar material (SUP-434); id de trabajo nuevo en cada reencolado de la generación (SUP-435). |
 | 1.34 | 15-12-2026 | Lectura de un curso de Storyline como material (B.1, HU-2018). |
 | 1.33 | 15-12-2026 | Respuestas de la evaluación en `cmi.interactions` (B.3.1, HU-2017). |
 | 1.32 | 15-12-2026 | Voces diseñadas (HU-2016): tabla `VozDisenada` (migración `20261215180000_voz_disenada`) y tarea `fal-voz-disenada`; sin variables nuevas. |

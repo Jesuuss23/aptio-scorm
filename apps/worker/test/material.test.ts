@@ -72,7 +72,16 @@ describe.skipIf(!baseLista && !process.env.CI)('extracción del material en el w
     const guardado = await prisma.materialFuente.findUniqueOrThrow({ where: { id: m.id } });
     expect(guardado.estado).toBe('error');
     expect(guardado.error).toMatch(/^No se pudo leer el archivo/);
-    await expect(extraer(trabajo(m.id, '00000000-0000-0000-0000-000000000000'))).rejects.toThrow('no existe en la organización');
+    // Otra organización no lo encuentra: no lo procesa ni lo toca.
+    expect(await extraer(trabajo(m.id, '00000000-0000-0000-0000-000000000000'))).toEqual({ paginas: 0 });
+    expect((await prisma.materialFuente.findUniqueOrThrow({ where: { id: m.id } })).estado).toBe('error');
+  });
+
+  it('CP-279 · un material quitado antes de leerlo no se procesa ni se reintenta', async () => {
+    const m = await material('no-relacionado.pdf', 'application/pdf', await pdfDePrueba(2, []));
+    await prisma.materialFuente.delete({ where: { id: m.id } });
+    expect(await extraer(trabajo(m.id))).toEqual({ paginas: 0 });
+    expect(await prisma.materialFuente.findUnique({ where: { id: m.id } })).toBeNull();
   });
 
   it('CP-275 · un curso de Storyline queda listo con una página por diapositiva; un ZIP que no es de Storyline, en error con su motivo', async () => {

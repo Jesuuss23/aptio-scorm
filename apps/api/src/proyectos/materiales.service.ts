@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ACTIVOS } from '@aptio/schema/generacion';
 import type { MaterialFuente, TipoMaterial } from '@aptio/db';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
@@ -86,6 +87,27 @@ export class MaterialesService {
     }
     await this.auditar(u, organizacionId, m.id, { tipo, recursoId: recurso.id, nombre: recurso.nombre });
     return aDto(m, recurso);
+  }
+
+  /**
+   * SUP-434 · Quita un material del proyecto (un archivo subido por error o que no corresponde). Si todavía se está
+   * leyendo, el worker lo deja de lado. No se puede mientras una generación activa no termina de leer el material (su
+   * primera etapa); lo ya generado no cambia. El archivo queda en el almacenamiento cifrado hasta la retención del cliente.
+   */
+  async quitar(u: UsuarioSesion, proyectoId: string, materialId: string): Promise<void> {
+    const organizacionId = organizacionDe(u);
+    await this.proyecto(u, proyectoId);
+    const m = await this.bd.materialFuente.findFirst({ where: { id: materialId, proyectoId } });
+    if (!m) throw new NotFoundException({ codigo: 'MATERIAL_NO_ENCONTRADO', mensaje: 'Ese material ya no está en el proyecto' });
+    const leyendo = await this.bd.generacion.findFirst({
+      where: { proyectoId, estado: { in: [...ACTIVOS] }, etapas: { some: { etapa: 'RESUMEN_MATERIAL', estado: { not: 'COMPLETADO' } } } }, select: { id: true },
+    });
+    if (leyendo) throw new ConflictException({ codigo: 'MATERIAL_EN_USO', mensaje: 'La generación en curso está leyendo el material: cancélala para quitarlo' });
+    const recurso = m.recursoId ? await this.bd.recurso.findFirst({ where: { id: m.recursoId }, select: { nombre: true } }) : null;
+    await this.bd.materialFuente.delete({ where: { id: m.id } });
+    await this.bd.auditoria.create({
+      data: { organizacionId, usuarioId: u.id, accion: 'MATERIAL_QUITADO', entidad: 'MaterialFuente', entidadId: m.id, datos: { tipo: m.tipo, estado: m.estado, ...(m.recursoId ? { recursoId: m.recursoId, nombre: recurso?.nombre ?? null } : { tema: m.tema }) } },
+    });
   }
 
   private async proyecto(u: UsuarioSesion, id: string) {

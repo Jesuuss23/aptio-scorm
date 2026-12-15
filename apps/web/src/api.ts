@@ -588,6 +588,26 @@ export class ErrorApi extends Error {
   }
 }
 
+/** SUP-434 · Cómo va una subida: lo enviado (0 a 1) y el paso de verificación del tipo real en la API. */
+export interface AvanceSubida {
+  enviado: (fraccion: number) => void;
+  verificando: () => void;
+}
+
+/** El PUT con XMLHttpRequest, que sí informa el avance del envío (fetch no lo hace). Devuelve el estado HTTP. */
+function ponerConAvance(url: string, cabeceras: Record<string, string>, archivo: File, enviado: (fraccion: number) => void): Promise<number> {
+  return new Promise((resolver, rechazar) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    for (const [k, v] of Object.entries(cabeceras)) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) enviado(e.loaded / e.total); };
+    xhr.onload = () => resolver(xhr.status);
+    xhr.onerror = () => rechazar(new Error('red'));
+    xhr.onabort = () => rechazar(new Error('cancelada'));
+    xhr.send(archivo);
+  });
+}
+
 async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
@@ -1553,6 +1573,8 @@ export const api = {
   materiales: (proyectoId: string) => pedir<Material[]>(`/proyectos/${proyectoId}/materiales`),
   agregarMaterial: (proyectoId: string, datos: { recursoId: string } | { tema: string }) =>
     pedir<Material>(`/proyectos/${proyectoId}/materiales`, json(datos)),
+  /** SUP-434 · Quita un material del proyecto (409 MATERIAL_EN_USO si una generación activa todavía lo lee). */
+  quitarMaterial: (proyectoId: string, materialId: string) => pedir<void>(`/proyectos/${proyectoId}/materiales/${materialId}`, { method: 'DELETE' }),
   generaciones: (proyectoId: string) => pedir<Generacion[]>(`/proyectos/${proyectoId}/generaciones`),
   generacion: (id: string) => pedir<Generacion>(`/generaciones/${id}`),
   generar: (proyectoId: string) => pedir<Generacion>(`/proyectos/${proyectoId}/generaciones`, json({})),
@@ -1588,19 +1610,23 @@ export const api = {
   /** HU-1807 · La biblioteca del cliente (imágenes y SVG de todos sus proyectos), con URL firmada. */
   bibliotecaCliente: (clienteId: string) => pedir<Recurso[]>(`/recursos?${new URLSearchParams({ clienteId, biblioteca: 'true' })}`),
   bibliotecaProyecto: (proyectoId: string) => pedir<Recurso[]>(`/recursos?${new URLSearchParams({ proyectoId, biblioteca: 'true' })}`),
-  /** Sube un archivo directo al almacenamiento cifrado (HU-1404): pide la URL firmada, envía el PUT y confirma. */
-  async subir(archivo: File, destino: { clienteId?: string; proyectoId?: string; origen?: 'SUBIDO' | 'CLIENTE' }): Promise<Recurso> {
+  /**
+   * Sube un archivo directo al almacenamiento cifrado (HU-1404): pide la URL firmada, envía el PUT y confirma. SUP-434:
+   * con `avance`, informa cuánto se envió (0 a 1) y cuándo empieza la verificación.
+   */
+  async subir(archivo: File, destino: { clienteId?: string; proyectoId?: string; origen?: 'SUBIDO' | 'CLIENTE' }, avance?: AvanceSubida): Promise<Recurso> {
     const subida = await pedir<{ subidaId: string; url: string; cabeceras: Record<string, string> }>(
       '/recursos/subidas',
       json({ nombre: archivo.name, mime: archivo.type, bytes: archivo.size, ...destino }),
     );
-    let res: Response;
+    let estado: number;
     try {
-      res = await fetch(subida.url, { method: 'PUT', headers: subida.cabeceras, body: archivo });
+      estado = avance ? await ponerConAvance(subida.url, subida.cabeceras, archivo, avance.enviado) : (await fetch(subida.url, { method: 'PUT', headers: subida.cabeceras, body: archivo })).status;
     } catch {
       throw new ErrorApi(0, 'SIN_CONEXION', 'No se pudo subir el archivo. Revisa tu conexión e intenta de nuevo.');
     }
-    if (!res.ok) throw new ErrorApi(res.status, 'SUBIDA_FALLIDA', 'El almacenamiento rechazó el archivo');
+    if (estado < 200 || estado >= 300) throw new ErrorApi(estado, 'SUBIDA_FALLIDA', 'El almacenamiento rechazó el archivo');
+    avance?.verificando();
     return pedir<Recurso>(`/recursos/subidas/${subida.subidaId}/confirmar`, { method: 'POST' });
   },
 };

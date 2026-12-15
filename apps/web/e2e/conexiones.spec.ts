@@ -101,8 +101,8 @@ test.describe('conexiones IA (HU-1304)', () => {
     await expect(modelo).toHaveValue('claude-opus-5-5');
     // ADR-015 · Gemini con sus modelos.
     await proveedor.selectOption('gemini');
-    await expect(modelo.getByRole('option')).toHaveText(['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
-    await expect(modelo).toHaveValue('gemini-4-argon');
+    await expect(modelo.getByRole('option')).toHaveText(['gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    await expect(modelo).toHaveValue('gemini-4-carbon');
     await modelo.selectOption('gemini-3.8-flash');
     const putGemini = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/conexiones-ia/traduccion'));
     await traduccion.getByRole('button', { name: 'Guardar Traducción al inglés' }).focus();

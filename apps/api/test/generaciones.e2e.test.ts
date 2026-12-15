@@ -384,6 +384,8 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
       });
       try {
         const { g } = await enRevision(5, datos);
+        // SUP-435 (CP-280) · Antes se aprobó otra etapa (su trabajo fue «-2»): la muestra aprobada necesita otro id.
+        await prisma.auditoria.create({ data: { organizacionId: orgId, accion: 'ETAPA_APROBADA', entidad: 'Generacion', entidadId: g.id, datos: { etapa: 'PANTALLAS' } } });
         const etapa = (await como('productor').get(`/generaciones/${g.id}/etapas/ILUSTRACIONES`)).body;
         expect(etapa).toMatchObject({ admiteIndicaciones: true, admiteEdicion: false, datos: { fase: 'muestra' } });
         const ruta = `/generaciones/${g.id}/etapas/ILUSTRACIONES/aprobar`;
@@ -395,6 +397,8 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
         expect(fila.estado).toBe('EN_COLA');
         expect((fila.detalle as { texto: string; datos: { muestraAprobada: boolean } })).toMatchObject({ texto: 'Muestra aprobada: se dibujan las 12 ilustraciones', datos: { muestraAprobada: true, fase: 'muestra' } });
         expect(encolados).toHaveLength(1);
+        // Sin contar MUESTRA_APROBADA el id repetía «-2» y BullMQ descartaba el trabajo: la etapa quedaba «En espera».
+        expect(encolados[0]!.jobId).toBe(`${g.id}-3`);
         expect(await prisma.revisionEtapa.findFirst({ where: { etapaId: fila.id } })).toMatchObject({ decision: 'APROBADA', ronda: 1 });
         // HU-1808 · El kit no tenía dirección: queda la aprobada, con versión nueva.
         const kit = await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId } });

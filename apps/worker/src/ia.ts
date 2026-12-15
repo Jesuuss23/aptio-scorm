@@ -3,7 +3,7 @@
 // HU-1304 · Antes de llamar lee la conexión de la organización para el tipo de la tarea (texto, pantallas, traducción
 // o calidad): su proveedor (Claude, ChatGPT o Gemini, ADR-014 y ADR-015) y su modelo reemplazan a los del entorno, y su límite de gasto
 // puede detener el trabajo (LIMITE_GASTO).
-import { ejecutarTarea, type ProveedorTexto, type ResultadoTarea, SalidaNoValida, TARIFAS } from '@aptio/ai';
+import { ejecutarTarea, type ProveedorTexto, type ResultadoTarea, SalidaNoValida, TARIFAS, modeloVigente } from '@aptio/ai';
 import type { PrismaClient } from '@aptio/db';
 import { tipoDeTareaIA } from '@aptio/schema/conexiones';
 import { CATALOGO_CALIDAD, esNivelCalidad, type NivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
@@ -92,8 +92,10 @@ export function proveedorDe(proveedor: ProveedorTexto, elegido: string | null | 
  * El proveedor con el modelo de la conexión en lugar del de la variable del prompt. El modo simulado no cambia: no
  * llama a nadie. Un modelo sin tarifa registrada se rechaza antes de gastar (el costo no se podría calcular).
  */
-export function conModeloDe(proveedor: ProveedorTexto, modelo: string | null | undefined): ProveedorTexto {
-  if (!modelo || proveedor.nombre === 'simulado') return proveedor;
+export function conModeloDe(proveedor: ProveedorTexto, guardado: string | null | undefined): ProveedorTexto {
+  if (!guardado || proveedor.nombre === 'simulado') return proveedor;
+  // SUP-433 · Un modelo que el proveedor retiró se cambia por su reemplazo.
+  const modelo = modeloVigente(guardado);
   if (!TARIFAS[modelo]) throw new Error(`No hay tarifa registrada para el modelo ${modelo}: elige otro en Empresa › Conexiones IA`);
   return { ...proveedor, modeloPara: () => modelo };
 }
