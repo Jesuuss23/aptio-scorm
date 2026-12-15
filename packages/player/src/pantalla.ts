@@ -166,8 +166,12 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   const actividades: Node[] = [];
   let items: HTMLElement | null = null;
   let conTitulo = false;
+  // SUP-438 · Con el clip hablado del personaje del cliente (HU-2015), el clip es el personaje: el SVG del kit no se
+  // dibuja al lado (se verían dos personajes) y el clip ocupa el lugar principal de la pantalla.
+  const conClip = p.bloques.some((b) => b.tipo === 'video' && b.narracionIncluida === true);
 
   for (const b of p.bloques) {
+    if (conClip && b.tipo === 'personaje') continue;
     // HU-0602 · Retoques del editor sobre el elemento (tamaño, color del kit, alineación y animación).
     const aj = <E extends HTMLElement>(el: E): E => aplicarAjuste(el, p.ajustes?.[b.id], b.tipo) as E;
     if (b.tipo !== 'texto' || !sufijo(b).startsWith('item-')) items = null;
@@ -231,16 +235,17 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   }
   if (!conTitulo) texto.unshift(h('h2', { class: 'ap-titulo-pantalla', id: idTitulo, tabindex: '-1' }, t(p.titulo, ctx.idioma)));
 
+  const extras = (p.extras ?? []).filter((e) => !(conClip && e.tipo === 'personaje'));
   const conCapas = TIPOS_CON_CAPAS.has(p.tipo);
   const quietas = ctx.capasQuietas === true;
   const seccion = h('section', {
-    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
+    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
     style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px`, 'data-pantalla': p.id, 'aria-labelledby': idTitulo,
   },
   ctx.revision ? h('span', { class: 'ap-id ap-id-pantalla' }, p.id) : null,
   h('div', { class: 'ap-contenido' }, h('div', { class: 'ap-texto' }, texto), medios.length ? h('div', { class: 'ap-medios' }, medios) : null),
   actividades,
-  p.extras?.length ? h('div', { class: 'ap-extras' }, p.extras.map((e) => dibujarExtra(e, p, ctx))) : null);
+  extras.length ? h('div', { class: 'ap-extras' }, extras.map((e) => dibujarExtra(e, p, ctx))) : null);
   if (conCapas) seccion.prepend(capasEscena(seccion, quietas));
   return seccion;
 }

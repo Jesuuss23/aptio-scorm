@@ -14,6 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-027 | Modo del personaje elegido en el kit (narrador animado en SVG o personaje del cliente en video a pantalla completa, con el contenido encima) y video para redes como historia animada con llamados a la acción (modifica la decisión 7 de `CLAUDE.md` y precisa ADR-024 y ADR-025) | Propuesta (2026-12-15), pendiente de aprobación |
 | ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
 | ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 implementada (HU-2004 a HU-2006), M3 implementada (HU-2007 a HU-2009), M4 implementada (HU-2010 y HU-2011), M5 cerrada en código (HU-2012 a HU-2016), M6 cerrada en código (HU-2017 y HU-2018) |
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
@@ -243,6 +244,28 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-027 · Modo del personaje en el kit y video para redes como historia animada
+
+- **Contexto:** el 2026-12-15, al ver el clip hablado del gato (Kling AI Avatar, ADR-025) junto al narrador SVG en la misma pantalla, el responsable del producto pidió otro enfoque. Si el cliente tiene su propio personaje, el SCORM completo debe usarlo: el video del personaje, con su fondo y su animación, como escena de cada pantalla, y el contenido y las preguntas encima. Asume que el costo sube a cambio de un resultado de mayor calidad. Pidió además que el video corto para redes convierta el material final del SCORM en una historia animada vertical, al estilo de las historias animadas de TikTok, con llamados a la acción. La decisión 7 de `CLAUDE.md` y ADR-025 limitan el video del personaje a «bienvenida, cierre y mensajes clave», y ADR-024 deja al SVG como personaje de las pantallas.
+- **Decisión (propuesta):**
+  - **Modo del personaje, elegido en el kit** (Clientes y kits › Personaje propio del cliente), con el costo a la vista como en ADR-026:
+    - **Narrador animado** (por defecto, el más económico): personaje SVG con bocas y gestos (ADR-024), sin cambios.
+    - **Personaje del cliente en video**: cada pantalla con narración lleva un clip de Kling AI Avatar a pantalla completa, con su fondo, y el SVG no aparece en ninguna pantalla. Los títulos, los textos y las preguntas van en una capa sobre la zona libre del video, que se define en el kit (por ejemplo, el lado izquierdo y la franja superior). El kit acepta varios fondos o escenarios, que se alternan entre pantallas.
+  - Una pantalla con clip nunca muestra también el SVG (SUP-438 ya lo aplica a los clips sueltos).
+  - **Preguntas sobre el video:** las del video interactivo (marcadores, HU-1830) se reutilizan como capa sobre el clip. No hay un catálogo nuevo de interacciones (decisión 6).
+  - **Video para redes como historia:** el worker (HU-1901) arma un video vertical de 9:16 a partir del curso aprobado. La IA reescribe el contenido como una historia con personajes, conflicto y cierre. Las escenas salen de las ilustraciones o de los clips del personaje, con subtítulos grandes, voz del kit y un cierre con llamado a la acción (enlace, «síguenos», «visítanos»), configurable al principio, en medio o al final. El estilo de animación lo elige el cliente entre las opciones que ofrezca el proveedor.
+- **Costo orientativo** (tarifa vigente de Kling en `packages/schema/src/avatar-hablado.ts`: Standard USD 0,0562/s y Pro USD 0,115/s): un SCORM de 6 minutos narrados son unos 360 s, es decir, cerca de USD 20 en Standard o USD 41 en Pro por idioma, sin contar voz ni ilustraciones. Con inglés, el doble. Se muestra antes de generar y no se baja la calidad sin decisión del cliente (ADR-026).
+- **Alternativas:** mantener el clip solo en bienvenida y cierre (ADR-025), descartado porque el cliente prefiere el resultado al costo; animar la foto del personaje en el navegador sin video, descartado porque no logra la calidad del clip; generar todo el SCORM como un solo video, descartado porque pierde la interacción, el seguimiento SCORM y la edición por partes.
+- **Consecuencias:**
+  - Modifica la decisión 7 de `CLAUDE.md` y precisa ADR-024 y ADR-025: el video del personaje del cliente puede cubrir todas las pantallas si el kit lo elige.
+  - El paquete pesa más (un clip de 720p por pantalla). El validador ya advierte por tamaño según el LMS y no bloquea (decisión 11).
+  - Fases propuestas:
+    - P1: modo en el kit y clips por pantalla en la generación, con costo previo.
+    - P2: capa de contenido y zona libre en el reproductor.
+    - P3: fondos variados y preguntas sobre el clip.
+    - P4: video para redes como historia, con llamados a la acción.
+  - No se dice que Kling cambie el fondo de un clip ni que ofrezca estilos de animación hasta verificarlo con una prueba real.
 
 ## ADR-026 · Nivel de calidad de la generación, a elección del cliente
 

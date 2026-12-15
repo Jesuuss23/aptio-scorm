@@ -3740,6 +3740,16 @@ Entonces «✦ Generar voz en inglés» se habilita sin recargar la página
 
 Pruebas: `apps/web/e2e/idiomas.spec.ts`.
 
+**CP-284 · El clip hablado reemplaza al personaje del kit en su pantalla (SUP-438)**
+
+```gherkin
+Dada una pantalla con el personaje del kit y el clip hablado del personaje del cliente
+Cuando el alumno la abre
+Entonces ve el clip y no el personaje dibujado del kit
+Y sin el clip, el personaje del kit sí aparece
+```
+
+Pruebas: `packages/player/test/clip-avatar.test.ts`.
 **CP-285 · El kit de marca por secciones con índice lateral (SUP-439)**
 
 ```gherkin
