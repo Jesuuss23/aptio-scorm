@@ -274,6 +274,9 @@ export interface DatosFalResultado { requestId: string; cuerpo: string }
 /** HU-2010 · Generar una pieza de la biblioteca de música y efectos (la API la crea en GENERANDO y encola su id). */
 export const TAREA_FAL_PIEZA_AUDIO = 'fal-pieza-audio';
 export interface DatosFalPiezaAudio { piezaId: string }
+/** HU-2013 · Generar las tomas de la ficha del personaje del cliente. */
+export const TAREA_FAL_FICHA_PERSONAJE = 'fal-ficha-personaje';
+export interface DatosFalFichaPersonaje { fichaId: string }
 export interface DatosFalReenviar { peticionId: string }
 /** Un id por entrega del webhook: fal puede mandar el mismo `request_id` más de una vez; el manejador es idempotente. */
 export const idFalResultado = (requestId: string) => `fal-resultado-${requestId}`;

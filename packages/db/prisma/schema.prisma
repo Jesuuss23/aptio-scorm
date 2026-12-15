@@ -145,6 +145,8 @@ model Cliente {
   organizacion  Organizacion           @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
 
   @@index([organizacionId])
+  /// HU-2013 · Fichas del personaje del cliente (la última vigente).
+  fichasPersonaje FichaPersonaje[]
 }
 
 model KitMarca {
@@ -2066,4 +2068,44 @@ model Llave {
   pruebaEn      DateTime?
   pruebaOk      Boolean?
   pruebaMensaje String?
+}
+
+/// HU-2013 (ADR-025) · Ficha del personaje del cliente: 4 imágenes de Nano Banana Pro desde las referencias del kit. El
+/// cliente la aprueba y desde ahí son las referencias del personaje. Una ficha nueva reemplaza a la anterior.
+model FichaPersonaje {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizacionId String    @db.Uuid
+  clienteId      String    @db.Uuid
+  /// GENERANDO | PROPUESTA | APROBADA | ERROR | REEMPLAZADA (las tres primeras salen de las tomas y de la aprobación)
+  estado         String    @default("GENERANDO")
+  /// Versión del kit con que se generó: si el personaje cambia después, la ficha ya no vale.
+  versionKit     Int
+  creadoPorId    String    @db.Uuid
+  aprobadaPorId  String?   @db.Uuid
+  aprobadaEn     DateTime?
+  creadoEn       DateTime  @default(now())
+
+  cliente Cliente               @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  tomas   FichaPersonajeToma[]
+
+  @@index([clienteId, creadoEn])
+}
+
+/// HU-2013 · Una imagen de la ficha: frente | plano_medio | perfil | escenario.
+model FichaPersonajeToma {
+  id         String   @id @default(uuid()) @db.Uuid
+  fichaId    String   @db.Uuid
+  toma       String
+  /// GENERANDO | LISTA | ERROR
+  estado     String   @default("GENERANDO")
+  prompt     String
+  motivo     String?
+  peticionId String?  @db.Uuid
+  requestId  String?
+  recursoId  String?  @db.Uuid
+  costoUsd   Decimal  @default(0) @db.Decimal(10, 4)
+
+  ficha FichaPersonaje @relation(fields: [fichaId], references: [id], onDelete: Cascade)
+
+  @@unique([fichaId, toma])
 }

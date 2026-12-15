@@ -3390,6 +3390,51 @@ Y el productor lo ve sin poder agregarlo, con teclado y sin problemas de accesib
 
 Pruebas: `packages/schema/test/personaje-kit.test.ts`, `apps/api/test/personaje-cliente.e2e.test.ts` (PostgreSQL) y `apps/web/e2e/personaje-cliente.spec.ts` (Playwright).
 
+### HU-2013 · Ficha del personaje (ADR-025)
+
+**CP-254 · Las tomas de la ficha**
+
+```gherkin
+Dado el personaje del cliente con sus rasgos, sus imágenes y su escenario
+Entonces la ficha son 4 tomas de Nano Banana Pro a 2K: frente y perfil en 3:4, plano medio y escenario en 16:9
+Y cada prompt lleva los rasgos fijos y pide no escribir texto ni logos
+Y la imagen del escenario va solo en el plano medio y en su escenario
+Y el personaje solo se puede usar con la ficha aprobada
+```
+
+**CP-255 · La generación en el worker**
+
+```gherkin
+Dada una ficha en GENERANDO
+Cuando el worker la procesa
+Entonces envía cada toma a fal con las imágenes por URL firmada, una sola vez
+Y al completar las 4, cada imagen queda como recurso del cliente con proveedor, modelo, licencia y prompt, y la ficha pasa a PROPUESTA
+Y si fal rechaza una toma, esa toma y la ficha quedan en ERROR con el motivo
+```
+
+**CP-256 · La ficha en la API**
+
+```gherkin
+Dado el kit de un cliente
+Cuando no tiene personaje, generar responde 409 SIN_PERSONAJE (y sin kit, 404 SIN_KIT)
+Cuando se genera, responde 202 con las 4 tomas en GENERANDO y la encola; otra a la vez responde 409 FICHA_EN_CURSO
+Y solo una ficha PROPUESTA se aprueba (si no, 409 FICHA_NO_PROPUESTA); al aprobarla, el kit queda con la ficha aprobada
+Y aprobar otra reemplaza la anterior, y guardar el personaje reemplaza todas y lo deja sin aprobar
+Y el productor no genera, diseño gráfico no aprueba y otra organización recibe 404; generar y aprobar quedan en la auditoría
+```
+
+**CP-257 · La ficha en el kit (web)**
+
+```gherkin
+Dado el personaje del cliente guardado
+Cuando se pulsa «Generar ficha (US$ 0.60)»
+Entonces se ven las 4 tomas generándose y luego sus imágenes, sin recargar
+Y «Aprobar ficha» la deja aprobada y el personaje pasa a «Ficha aprobada»
+Y diseño gráfico genera pero no aprueba; con teclado y sin problemas de accesibilidad (axe)
+```
+
+Pruebas: `packages/schema/test/ficha-personaje.test.ts`, `apps/worker/test/ficha-personaje.test.ts` y `apps/api/test/ficha-personaje.e2e.test.ts` (PostgreSQL), y `apps/web/e2e/personaje-cliente.spec.ts` (Playwright).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

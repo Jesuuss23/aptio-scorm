@@ -776,6 +776,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   let falla = generacion === 'falla';
   let ajena = generacion === 'ajena';
   const kits = new Map<string, Record<string, unknown>>([[CLIENTE_ID, structuredClone(KIT_MINERA)]]);
+  const fichasPersonaje = new Map<string, Record<string, unknown>>();
   const subidas = new Map<string, { nombre: string; mime: string; proyectoId?: string }>();
   // HU-0206 · La propuesta de kit por cliente: «procesando» en la primera consulta y luego lista (o el error del material).
   const propuestasKit = new Map<string, { trabajoId: string; recursoId: string; nombreArchivo: string; consultas: number }>();
@@ -2884,6 +2885,37 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       Object.assign(actual, { referenciasEstilo: referencias.map((r) => ({ ...r, licencia: r.licencia.trim(), nombre: subidas.get(r.recursoId)?.nombre, url: urlDe.get(r.recursoId) ?? svg })), version: (actual.version as number) + 1 });
       return responder(200, conDireccion(actual));
     }
+    // HU-2013 · La ficha del personaje: al generar queda GENERANDO; la siguiente consulta la trae PROPUESTA con sus imágenes.
+    const fichaKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje-cliente\/ficha(?:\/([0-9a-f-]+)\/aprobar)?$/);
+    if (fichaKit) {
+      const actual = kits.get(fichaKit[1]!);
+      const ficha = fichasPersonaje.get(fichaKit[1]!) ?? null;
+      const svg = (c: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect width="40" height="30" fill="${c}"/></svg>`)}`;
+      const lista = (f: Record<string, unknown>) => ({ ...f, estado: 'PROPUESTA', tomas: (f.tomas as Record<string, unknown>[]).map((t, i) => ({ ...t, estado: 'LISTA', recursoId: `00000000-0000-4000-8000-00000000f${i}0`, url: svg(['#7A4E9C', '#2F5DA8', '#3C8D5A', '#C2702A'][i]!), costoUsd: 0.15 })) });
+      if (req.method() === 'GET' && !fichaKit[2]) {
+        if (ficha?.estado === 'GENERANDO') fichasPersonaje.set(fichaKit[1]!, lista(ficha));
+        return responder(200, { ficha });
+      }
+      if (req.method() === 'POST' && !fichaKit[2]) {
+        if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de generar la ficha del personaje' });
+        if (!actual.personajeCliente) return responder(409, { codigo: 'SIN_PERSONAJE', mensaje: 'Guarda primero el personaje del cliente con sus imágenes' });
+        const nombres: Record<string, string> = { frente: 'Frente', plano_medio: 'Plano medio', perfil: 'Perfil', escenario: 'En su escenario' };
+        const nueva = {
+          id: '00000000-0000-4000-8000-0000000000f1', estado: 'GENERANDO', costoEstimadoUsd: 0.6, aprobadaPor: null, aprobadaEn: null, creadoEn: new Date().toISOString(),
+          tomas: Object.entries(nombres).map(([toma, nombre]) => ({ toma, nombre, estado: 'GENERANDO', motivo: null, recursoId: null, url: null, costoUsd: 0 })),
+        };
+        fichasPersonaje.set(fichaKit[1]!, nueva);
+        return responder(202, nueva);
+      }
+      if (req.method() === 'POST' && fichaKit[2]) {
+        if (rol !== 'ADMINISTRADOR' && rol !== 'DISENADOR_INSTRUCCIONAL') return responder(403, { mensaje: 'Tu rol no puede aprobar la ficha' });
+        if (!ficha || ficha.estado !== 'PROPUESTA' || !actual) return responder(409, { codigo: 'FICHA_NO_PROPUESTA', mensaje: 'Solo se aprueba una ficha con sus 4 imágenes listas, sin aprobar ni reemplazar' });
+        const aprobada = { ...ficha, estado: 'APROBADA', aprobadaPor: 'Lucía Prado', aprobadaEn: new Date().toISOString() };
+        fichasPersonaje.set(fichaKit[1]!, aprobada);
+        Object.assign(actual, { personajeCliente: { ...(actual.personajeCliente as object), fichaAprobada: true }, version: (actual.version as number) + 1 });
+        return responder(200, aprobada);
+      }
+    }
     // HU-2012 · El personaje propio del cliente.
     const personajeKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje-cliente$/);
     if (personajeKit && req.method() === 'PUT') {
@@ -2895,6 +2927,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (errores.length) return responder(422, { codigo: 'PERSONAJE_NO_VALIDO', mensaje: errores[0] });
       const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#7A4E9C"/></svg>')}`;
       const n = personaje ? normalizarPersonaje(personaje) : null;
+      fichasPersonaje.delete(personajeKit[1]!);
       Object.assign(actual, {
         personajeCliente: n ? { ...n, referencias: n.referencias.map((r) => ({ ...r, url: svg })), ...(n.escenarioRecursoId ? { escenarioUrl: svg } : {}), avisos: avisosPersonajeKit(n) } : null,
         version: (actual.version as number) + 1,

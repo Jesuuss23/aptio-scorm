@@ -7,6 +7,7 @@ import {
   AVISO_STOCK, erroresPersonajeKit, LICENCIAS_PERSONAJE, LIMITES_PERSONAJE, NOMBRE_LICENCIA_PERSONAJE, NOMBRE_VISTA, type PersonajeKit, VISTAS_PERSONAJE, type VistaPersonaje,
 } from '@aptio/schema/personaje-kit';
 import { api, ErrorApi, type Kit, type PersonajeClienteKit as PersonajeVista } from '../api';
+import { FichaPersonajeKit } from './FichaPersonajeKit';
 
 const MIME_IMAGEN = 'image/png,image/jpeg,image/webp';
 const MIME_DOCUMENTO = 'application/pdf,image/png,image/jpeg';
@@ -22,7 +23,7 @@ const aGuardar = (p: PersonajeVista): PersonajeKit => ({
   escenarioRecursoId: p.escenarioRecursoId ?? null, voz: p.voz, logosComoCapa: true, derechos: p.derechos, fichaAprobada: false,
 });
 
-export function PersonajeClienteKit({ clienteId, kit, puedeEditar, alGuardar, alConflicto }: { clienteId: string; kit: Kit | null; puedeEditar: boolean; alGuardar: (k: Kit) => void; alConflicto: () => void }) {
+export function PersonajeClienteKit({ clienteId, kit, puedeEditar, puedeAprobar = false, alGuardar, alConflicto }: { clienteId: string; kit: Kit | null; puedeEditar: boolean; puedeAprobar?: boolean; alGuardar: (k: Kit) => void; alConflicto: () => void }) {
   const [p, setP] = useState<PersonajeVista | null>(kit?.personajeCliente ?? null);
   const [subiendo, setSubiendo] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -177,6 +178,10 @@ export function PersonajeClienteKit({ clienteId, kit, puedeEditar, alGuardar, al
           <button className="boton primario" type="button" disabled={guardando || errores.length > 0} onClick={() => void guardar()}>{guardando ? 'Guardando…' : 'Guardar personaje'}</button>
           {kit.personajeCliente ? <button className="boton peligro" type="button" disabled={guardando} onClick={() => void guardar(true)}>Quitar personaje</button> : null}
         </div>
+      ) : null}
+      {kit.personajeCliente ? (
+        <FichaPersonajeKit key={`${kit.id}-${kit.personajeCliente.nombre}-${kit.personajeCliente.fichaAprobada ? 'a' : 'p'}`} clienteId={clienteId} puedeGenerar={puedeEditar} puedeAprobar={puedeAprobar}
+          alAprobar={() => void api.kit(clienteId).then(alGuardar).catch(() => undefined)} />
       ) : null}
     </div>
   );
