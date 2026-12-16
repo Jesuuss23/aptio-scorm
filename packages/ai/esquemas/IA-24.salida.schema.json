@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aulaseducativas.local/esquemas/ia/IA-24.json",
-  "title": "IA-24 · Guion de video corto (salida, v1 a v3)",
+  "title": "IA-24 · Guion de video corto (salida, v1 a v4)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -55,6 +55,12 @@
             "minLength": 1,
             "maxLength": 200,
             "description": "Por qué esta pantalla, para el diseñador."
+          },
+          "narracion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400,
+            "description": "v4 · Solo con la plantilla «Historia»: la narración de la pantalla contada como parte de la historia."
           }
         }
       }

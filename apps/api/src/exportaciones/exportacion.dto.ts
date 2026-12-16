@@ -1,9 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ESTADOS_TRABAJO } from '@aptio/schema/generacion';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { TONOS_MUSICA } from '@aptio/schema/biblioteca-audio';
-import { LARGO, PLANTILLAS, POSICIONES_LLAMADO, RELACIONES } from '@aptio/schema/video-corto';
+import { LARGO, PLANTILLAS, POSICIONES_LLAMADO, RELACIONES, VOCES_CORTO } from '@aptio/schema/video-corto';
 
 export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JSON', 'KIT_GAMIFICACION', 'VIDEO', 'VIDEO_CORTO'] as const;
 
@@ -11,6 +11,7 @@ export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JS
 export class EscenaCortoDto {
   @ApiProperty() @IsString() @MaxLength(100) pantallaId: string;
   @ApiProperty({ type: String, nullable: true, maxLength: LARGO.rotulo, description: 'Texto corto sobre la pantalla; null: sin rótulo' }) @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(LARGO.rotulo) rotulo: string | null;
+  @ApiPropertyOptional({ maxLength: LARGO.narracion, description: 'ADR-027 fase 4 · La narración de la pantalla contada como historia (IA-24 v4); se dice con voz nueva si `voz` es historia' }) @IsOptional() @IsString() @MaxLength(LARGO.narracion) narracion?: string;
 }
 /** ADR-027 fase 4 · El llamado a la acción: una tarjeta de 3 s con el texto y el enlace, en la posición elegida. */
 export class LlamadoCortoDto {
@@ -27,11 +28,13 @@ export class GuionCortoDto {
   @ApiProperty({ type: [EscenaCortoDto], description: 'De 2 a 8 pantallas del curso, en el orden del video' }) @IsArray() @ArrayMaxSize(8) @ValidateNested({ each: true }) @Type(() => EscenaCortoDto) escenas: EscenaCortoDto[];
   @ApiProperty({ maxLength: LARGO.cierre, description: 'La frase final, sola en pantalla 3 s' }) @IsString() @MaxLength(LARGO.cierre) cierre: string;
   @ApiPropertyOptional({ type: LlamadoCortoDto, description: 'ADR-027 fase 4 · El llamado a la acción, una tarjeta más del video. Sin él, el video no lo lleva' }) @IsOptional() @ValidateNested() @Type(() => LlamadoCortoDto) llamado?: LlamadoCortoDto;
+  @ApiPropertyOptional({ enum: VOCES_CORTO, default: 'curso', description: 'ADR-027 fase 4 · curso: cada pantalla con su narración (sin costo); historia: cada pantalla se dice con su `narracion` y la voz de esa pantalla (se paga y se confirma el costo)' }) @IsOptional() @IsIn(VOCES_CORTO) voz?: (typeof VOCES_CORTO)[number];
 }
 /** HU-1901 · Con VIDEO_CORTO: el formato y el guion. */
 export class VideoCortoEntradaDto {
   @ApiProperty({ enum: RELACIONES }) @IsIn(RELACIONES) relacion: (typeof RELACIONES)[number];
   @ApiProperty({ type: GuionCortoDto }) @ValidateNested() @Type(() => GuionCortoDto) guion: GuionCortoDto;
+  @ApiPropertyOptional({ description: 'ADR-027 fase 4 · Con `guion.voz` historia: el costo estimado de la voz nueva que el equipo confirmó (US$). Si falta o no coincide con el de la API, 422 COSTO_SIN_CONFIRMAR con `costoUsd`' }) @IsOptional() @IsNumber() @Min(0) confirmaCostoUsd?: number;
 }
 /** HU-2011 · La música del video: una pista aprobada de la biblioteca, o null para ir sin música. */
 export class MusicaVideoDto {

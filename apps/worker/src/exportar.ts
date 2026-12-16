@@ -33,6 +33,7 @@ import { NOMBRE_USO, type UsoEfecto } from '@aptio/schema/biblioteca-audio';
 import { type CursoDoc } from '@aptio/schema/revision';
 import { erroresGuionCorto, type Relacion, relacionEnNombre } from '@aptio/schema/video-corto';
 import { AUDIO_PAQUETE, VERSION_AUDIO_PAQUETE } from './extraer/audio-paquete.js';
+import { type DependenciasHistoria, narrarHistoria } from './video-historia.js';
 
 export const MIME_ZIP = 'application/zip';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,6 +56,11 @@ export interface DependenciasExportar {
    * una vez por audio y queda guardada junto al original. Sin él, el audio va tal cual (pruebas).
    */
   audioPaquete?: (original: Uint8Array) => Promise<{ datos: Uint8Array; lufsOriginal: number | null }>;
+  /**
+   * ADR-027 (fase 4, entrega 2) · La voz y la boca para la historia narrada del video corto. Sin ella, un guion con
+   * `voz: 'historia'` termina en error con el motivo.
+   */
+  historia?: DependenciasHistoria;
 }
 
 /** HU-2009 · Dónde queda guardada la narración del paquete, junto al original. */
@@ -82,7 +88,7 @@ const esLmsKit = (x: string): x is LmsKit => (LMS_KIT as readonly string[]).incl
 
 const videoPorDefecto: NonNullable<DependenciasExportar['video']> = (contenido, progreso, corto, mezcla) => construirVideo(contenido, { progreso, ...(corto ? { corto } : {}), ...(mezcla ? { mezcla } : {}) });
 
-export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica(), video = videoPorDefecto, audioPaquete }: DependenciasExportar) {
+export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica(), video = videoPorDefecto, audioPaquete, historia }: DependenciasExportar) {
   return async function exportar(trabajo: TrabajoEnCola): Promise<{ recursoId: string }> {
     const { trabajoId: exportacionId, organizacionId, tarea } = trabajo.data;
     const emitir = (estado: EventoTrabajo['estado'], progreso: number, mensaje?: string) =>
@@ -190,15 +196,31 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
        * HU-1816 · El video narrado: los archivos del paquete HTML (sin diagnóstico) pasan por el navegador y ffmpeg, y el
        * MP4 se guarda como recurso PAQUETE. El informe dice la duración, las pantallas y lo que se ve distinto que en el SCORM.
        */
-      const guardarVideo = async (comun: EntradaScorm12) => {
+      const guardarVideo = async (entrada: EntradaScorm12) => {
         const proyecto = exp.curso.proyecto;
-        const contenido = armarContenido({ ...comun, incluirDiagnostico: false });
+        let comun = entrada;
+        let contenido = armarContenido({ ...comun, incluirDiagnostico: false });
         // HU-1901 · El video corto: el guion revisado se vuelve a validar contra la versión exportada del curso.
         const corto = exp.formato === 'VIDEO_CORTO' ? exp.opciones as unknown as NonNullable<OpcionesVideo['corto']> | null : undefined;
         if (corto === null) throw new Error('La exportación no trae el guion del video corto');
+        const idiomaVideo = contenido.idioma === 'en' ? 'en' as const : 'es' as const;
+        let vozHistoria: { caracteres: number; costoUsd: number } | null = null;
         if (corto) {
-          const errores = erroresGuionCorto(corto.guion, documento as unknown as CursoDoc, contenido.idioma === 'en' ? 'en' : 'es');
+          const errores = erroresGuionCorto(corto.guion, documento as unknown as CursoDoc, idiomaVideo);
           if (errores.length) throw new Error(`El guion del video corto no vale para esta versión del curso: ${errores[0]}`);
+        }
+        // ADR-027 (fase 4, entrega 2) · La historia narrada: cada pantalla del guion se dice con voz nueva antes de grabar.
+        if (corto?.guion.voz === 'historia') {
+          if (!historia) throw new Error('La voz nueva de la historia no está disponible en este entorno');
+          await emitir('EN_CURSO', 52, 'Narrando la historia con voz nueva');
+          const terminos = await bd.pronunciacionTermino.findMany({ where: { clienteId: proyecto.clienteId, idioma: idiomaVideo } });
+          const narrada = await narrarHistoria(bd, historia, {
+            organizacionId, proyectoId: proyecto.id, curso: comun.curso, guion: corto.guion, idioma: idiomaVideo,
+            diccionario: terminos.map((t) => ({ idioma: idiomaVideo, escrito: t.escrito, pronunciado: t.pronunciado })),
+          });
+          comun = { ...comun, curso: narrada.curso, recursos: [...comun.recursos, ...narrada.recursos] };
+          contenido = armarContenido({ ...comun, incluirDiagnostico: false });
+          vozHistoria = { caracteres: narrada.caracteres, costoUsd: narrada.costoUsd };
         }
         // HU-2011 · La música elegida (una pista aprobada de la biblioteca) y los efectos aprobados que pide la plantilla.
         const avisosMezcla: string[] = [];
@@ -233,6 +255,8 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
           duracionS: armado.plan.duracionS,
           pantallas: armado.plan.segmentos.filter((s) => !s.tarjeta).length,
           ...(corto ? { relacion: corto.relacion } : {}),
+          // ADR-027 (fase 4, entrega 2) · Lo que costó la voz nueva de la historia.
+          ...(vozHistoria ? { vozHistoria } : {}),
           // HU-2011 · El volumen final (null: silencio), la música y cuánto baja mientras se habla, y los efectos.
           audio: { lufs: armado.audio.lufs, picoDbtp: armado.audio.picoDbtp, musica: armado.audio.musica && pista ? pista.nombre : null, duckingDb: armado.audio.duckingDb, efectos: armado.audio.efectos },
         };

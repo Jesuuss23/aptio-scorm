@@ -21,7 +21,7 @@ import { armarCreditos, codigoReproductor, cursoBilingue, estimarVideo, MB, plan
 import { erroresCurso } from '@aptio/schema';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import type { CursoDoc } from '@aptio/schema/revision';
-import { erroresGuionCorto } from '@aptio/schema/video-corto';
+import { costoNarracionHistoria, erroresGuionCorto } from '@aptio/schema/video-corto';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
@@ -166,6 +166,11 @@ export class ExportacionesService {
       if (enGuion.length) {
         throw new UnprocessableEntityException({ codigo: 'GUION_NO_VALIDO', mensaje: enGuion[0], detalles: enGuion.slice(0, 10).map((e) => ({ mensaje: e })) });
       }
+      // ADR-027 (fase 4, entrega 2) · La voz nueva se paga: el equipo confirma el costo que ve antes de exportar (ADR-026).
+      const { usd } = costoNarracionHistoria(dto.videoCorto.guion, c.documento as unknown as CursoDoc, idioma);
+      if (dto.videoCorto.guion.voz === 'historia' && (dto.videoCorto.confirmaCostoUsd === undefined || Math.abs(dto.videoCorto.confirmaCostoUsd - usd) > 0.0001)) {
+        throw new UnprocessableEntityException({ codigo: 'COSTO_SIN_CONFIRMAR', mensaje: `Confirma el costo de la voz nueva de la historia: US$ ${usd.toFixed(4)}`, costoUsd: usd });
+      }
     }
     if (modoIdioma === 'mismo-paquete' && !kit) {
       const { traducidos, total } = textosEnIngles(c.documento);
@@ -193,7 +198,7 @@ export class ExportacionesService {
       data: {
         organizacionId: c.organizacionId, cursoId: c.id, versionCurso: c.version, formato, perfilLms, modoIdioma, incluirDiagnostico: sinLms || kit ? false : (dto.incluirDiagnostico ?? true), creadoPorId: u.id,
         ...(formato === 'VIDEO' && dto.musica ? { opciones: musica } : {}),
-        ...(corto && dto.videoCorto ? { opciones: { ...musica, relacion: dto.videoCorto.relacion, guion: { ...(dto.videoCorto.guion.plantilla && dto.videoCorto.guion.plantilla !== 'libre' ? { plantilla: dto.videoCorto.guion.plantilla } : {}), ...(dto.videoCorto.guion.tonoMusica ? { tonoMusica: dto.videoCorto.guion.tonoMusica } : {}), titulo: dto.videoCorto.guion.titulo.trim(), gancho: dto.videoCorto.guion.gancho.trim(), cierre: dto.videoCorto.guion.cierre.trim(), escenas: dto.videoCorto.guion.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })), ...(dto.videoCorto.guion.llamado ? { llamado: { texto: dto.videoCorto.guion.llamado.texto.trim(), ...(dto.videoCorto.guion.llamado.enlace?.trim() ? { enlace: dto.videoCorto.guion.llamado.enlace.trim() } : {}), posicion: dto.videoCorto.guion.llamado.posicion } } : {}) } } } : {}),
+        ...(corto && dto.videoCorto ? { opciones: { ...musica, relacion: dto.videoCorto.relacion, guion: { ...(dto.videoCorto.guion.plantilla && dto.videoCorto.guion.plantilla !== 'libre' ? { plantilla: dto.videoCorto.guion.plantilla } : {}), ...(dto.videoCorto.guion.tonoMusica ? { tonoMusica: dto.videoCorto.guion.tonoMusica } : {}), titulo: dto.videoCorto.guion.titulo.trim(), gancho: dto.videoCorto.guion.gancho.trim(), cierre: dto.videoCorto.guion.cierre.trim(), escenas: dto.videoCorto.guion.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null, ...(e.narracion?.trim() ? { narracion: e.narracion.trim() } : {}) })), ...(dto.videoCorto.guion.voz === 'historia' ? { voz: 'historia' as const } : {}), ...(dto.videoCorto.guion.llamado ? { llamado: { texto: dto.videoCorto.guion.llamado.texto.trim(), ...(dto.videoCorto.guion.llamado.enlace?.trim() ? { enlace: dto.videoCorto.guion.llamado.enlace.trim() } : {}), posicion: dto.videoCorto.guion.llamado.posicion } } : {}) } } } : {}),
       },
     });
     await this.colas.encolar('export', { trabajoId: exp.id, organizacionId: c.organizacionId, tarea: TAREA_EXPORTAR });

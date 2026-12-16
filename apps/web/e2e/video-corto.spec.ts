@@ -206,3 +206,58 @@ test('CP-313 · la historia con su llamado a la acción se revisa y se exporta (
   await expect(seccion.getByRole('status').filter({ hasText: 'Video corto pedido en' })).toBeVisible();
   expect(pedidos[0]).toMatchObject({ formato: 'VIDEO_CORTO', videoCorto: { guion: { plantilla: 'historia', llamado: { texto: 'Inscríbete en el curso completo', enlace: 'aulas.example.com/loto', posicion: 'medio' } } } });
 });
+
+// ADR-027 fase 4, entrega 2 · CP-317 · La historia narrada con voz nueva: se elige la voz, la narración de cada
+// pantalla se edita, el costo se ve y se confirma (cambiar el texto pide confirmarlo otra vez) y va en la exportación.
+test('CP-317 · la historia con voz nueva muestra su costo, pide confirmarlo y lo envía al exportar (axe sin violaciones)', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true });
+  const pedidos: Record<string, unknown>[] = [];
+  await page.route('**/api/v1/eventos', (r) => r.fulfill({ status: 204, body: '' }));
+  await page.route(`**/api/v1/cursos/${CURSO}/publicaciones`, (r) => r.fulfill({ json: [] }));
+  await page.route(`**/api/v1/cursos/${CURSO}/exportaciones`, (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ json: [] });
+    const pedido = r.request().postDataJSON() as Record<string, unknown> & { videoCorto?: { relacion: string } };
+    pedidos.push(pedido);
+    return r.fulfill({ status: 202, json: { id: `00000000-0000-4000-8000-00000000e50${pedidos.length}`, cursoId: CURSO, formato: pedido.formato, perfilLms: 'generico', modoIdioma: 'unico', versionCurso: 1, estado: 'EN_COLA', bytes: null, informe: null, motivo: null, nombreArchivo: null, descargaUrl: null, creadoEn: new Date().toISOString(), relacion: pedido.videoCorto?.relacion } });
+  });
+
+  await page.goto(`/proyectos/${PROYECTO}/entrega`);
+  const seccion = page.getByRole('region', { name: 'Video corto para redes' });
+  await seccion.getByRole('group', { name: 'Plantilla del video corto' }).getByRole('button', { name: 'Historia' }).click();
+  await seccion.getByRole('button', { name: '✦ Proponer guion' }).click();
+  await expect(seccion.getByRole('status').filter({ hasText: 'La IA propuso el guion' })).toBeVisible({ timeout: 10_000 });
+  const guion = seccion.getByRole('group', { name: 'Guion del video corto' });
+  const voces = guion.getByRole('group', { name: 'Voz del video corto' });
+  await expect(voces.getByRole('button', { name: 'La voz del curso (sin costo)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(guion.getByLabel('Narración de 9. Un ejemplo de planta')).toHaveCount(0);
+
+  await voces.getByRole('button', { name: 'La historia narrada con voz nueva' }).click();
+  const narracion = guion.getByLabel('Narración de 9. Un ejemplo de planta');
+  await expect(narracion).toHaveValue(/^Una operaria iba a limpiar una faja apagada\./);
+  const costo = guion.locator('[data-costo-voz]');
+  await expect(costo).toContainText('La voz nueva cuesta unos US$');
+  await expect(costo).toContainText('con 3 formatos');
+  const exportar = guion.getByRole('button', { name: /Exportar video corto/ });
+  await expect(exportar).toBeDisabled();
+  const confirmar = guion.getByLabel('Confirmo el costo de la voz nueva');
+  await confirmar.check();
+  await expect(exportar).toBeEnabled();
+  // Cambiar la narración cambia el costo: hay que confirmarlo otra vez.
+  await narracion.fill('Una operaria iba a limpiar una faja apagada y la faja se movió sola al liberar la presión del cilindro, porque nadie la había bloqueado antes.');
+  await expect(confirmar).not.toBeChecked();
+  await expect(exportar).toBeDisabled();
+  await confirmar.check();
+
+  const axe = await new AxeBuilder({ page }).include('section.video-corto').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(axe.violations).toEqual([]);
+
+  const formatos = guion.getByRole('group', { name: 'Formatos del video corto' });
+  for (const f of ['Cuadrado 1:1', 'Horizontal 16:9']) await formatos.getByRole('button', { name: f }).click();
+  await exportar.click();
+  await expect(seccion.getByRole('status').filter({ hasText: 'Video corto pedido en 9:16' })).toBeVisible();
+  const usd = Number(await costo.getAttribute('data-costo-voz'));
+  expect(usd).toBeGreaterThan(0);
+  expect(pedidos[0]).toMatchObject({ videoCorto: { confirmaCostoUsd: usd, guion: { plantilla: 'historia', voz: 'historia' } } });
+  expect((pedidos[0]!.videoCorto as { guion: { escenas: { narracion: string }[] } }).guion.escenas[0]!.narracion).toMatch(/^Una operaria iba a limpiar una faja apagada y la faja/);
+});
+

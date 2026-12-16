@@ -7,7 +7,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { type CursoDoc, pantallasDe } from '../src/revision.js';
 import {
   DURACION_CORTO, duracionGuion, erroresGuionCorto, erroresPlantilla, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, REGLAS_PLANTILLA, formatoSegundos, type GuionCorto, guionDe, motivoNoElegible, pantallasElegibles, relacionEnNombre,
-  type SalidaVideoCorto, TARJETA_S, POSICIONES_LLAMADO, NOMBRE_POSICION_LLAMADO,
+  type SalidaVideoCorto, TARJETA_S, POSICIONES_LLAMADO, NOMBRE_POSICION_LLAMADO, costoNarracionHistoria, costoVozUsd, duracionEstimadaMs,
 } from '../src/video-corto.js';
 
 const leer = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'));
@@ -141,5 +141,32 @@ describe('IA-24 v3 · historia y llamado a la acción (ADR-027 fase 4)', () => {
     const { enlace: _e, ...sinEnlace } = llamado;
     expect(erroresGuionCorto({ ...h, llamado: sinEnlace }, doc)).toEqual([]);
     expect(POSICIONES_LLAMADO.map((p) => NOMBRE_POSICION_LLAMADO[p])).toEqual(['Al inicio, después del gancho', 'En medio del video', 'Al final, después del cierre']);
+  });
+});
+
+// ADR-027 fase 4, entrega 2 · La historia narrada con voz nueva: cada pantalla con su narración, la duración estimada
+// por el largo del texto y el costo de la voz de cada pantalla.
+describe('IA-24 v4 · historia narrada con voz nueva (ADR-027 fase 4, entrega 2)', () => {
+  const historia = (): GuionCorto => guionDe(leer('../../ai/casos/loto/salidas/X-IA-24-video-corto-historia.json'), 'historia');
+
+  it('CP-314 · con la voz nueva cada pantalla lleva su narración, la duración se estima por el texto y el costo por la voz de cada pantalla', () => {
+    const h = historia();
+    expect(h.escenas.every((e) => (e.narracion ?? '').length >= 100)).toBe(true);
+    const nueva = { ...h, voz: 'historia' as const };
+    expect(erroresGuionCorto(nueva, doc)).toEqual([]);
+    const caracteres = h.escenas.reduce((s, e) => s + e.narracion!.length, 0);
+    // LOTO usa Google Neural2 (16 US$ por millón de caracteres).
+    expect(costoNarracionHistoria(nueva, doc)).toEqual({ caracteres, usd: Math.round(caracteres * 16) / 1_000_000 });
+    expect(costoNarracionHistoria(h, doc)).toEqual({ caracteres: 0, usd: 0 });
+    expect(duracionEstimadaMs('x'.repeat(150))).toBe(10_000);
+    const conTexto = duracionGuion(nueva, doc);
+    expect(conTexto).not.toBe(duracionGuion(h, doc));
+    expect(duracionGuion({ ...nueva, escenas: nueva.escenas.map((e) => ({ ...e, narracion: `${e.narracion} ${'más texto '.repeat(6)}`.slice(0, 400) })) }, doc)).toBeGreaterThan(conTexto);
+    expect(erroresGuionCorto({ ...nueva, escenas: nueva.escenas.map((e, i) => (i === 1 ? { ...e, narracion: ' ' } : e)) }, doc)).toEqual(['Con la voz nueva, cada pantalla lleva su narración (falta en «p08»)']);
+    expect(erroresGuionCorto({ ...nueva, escenas: nueva.escenas.map((e, i) => (i === 0 ? { ...e, narracion: 'x'.repeat(401) } : e)) }, doc)).toEqual(['La narración de «p09» tiene 401 caracteres; el máximo es 400']);
+    expect(erroresGuionCorto({ ...h, voz: 'robot' as never }, doc)).toEqual(['La voz del video es la del curso o la historia narrada']);
+    expect(costoVozUsd(1_000_000, { proveedor: 'eleven-v4', voz: 'x' })).toBe(80);
+    expect(costoVozUsd(1_000_000, { proveedor: 'google', voz: 'es-US-Chirp3-HD-A' })).toBe(30);
+    expect(costoVozUsd(1_000_000, { proveedor: 'simulado' })).toBe(0);
   });
 });

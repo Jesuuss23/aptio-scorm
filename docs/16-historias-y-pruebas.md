@@ -4081,6 +4081,51 @@ Y la exportación lleva la plantilla y el llamado
 
 Pruebas: `apps/web/e2e/video-corto.spec.ts`.
 
+**CP-314 · Narración de historia, duración y costo de la voz nueva (SUP-447)**
+
+```gherkin
+Dado el guion «Historia» de LOTO con la narración de cada pantalla (IA-24 v4)
+Cuando se elige la voz nueva
+Entonces el guion vale, su duración se estima por el largo de cada narración y su costo por la voz de cada pantalla
+Y una pantalla sin narración o con más de 400 caracteres se rechaza con el motivo
+```
+
+Pruebas: `packages/schema/test/video-corto.test.ts`.
+
+**CP-315 · El video dice la historia con la voz de cada pantalla (SUP-447)**
+
+```gherkin
+Dado un video corto con la voz nueva
+Cuando el worker lo exporta
+Entonces cada pantalla del guion se dice con su narración y la voz que tiene en el curso, con su boca y sus subtítulos
+Y las pantallas fuera del guion conservan su voz, el costo queda en el registro y en el informe
+Y sin voz en el entorno la exportación termina en error sin grabar
+```
+
+Pruebas: `apps/worker/test/exportar.test.ts`.
+
+**CP-316 · Confirmar el costo de la voz nueva al exportar (SUP-447)**
+
+```gherkin
+Dado un guion con la voz nueva
+Cuando se exporta sin confirmar el costo o con otro costo
+Entonces responde 422 COSTO_SIN_CONFIRMAR con el costo
+Y con el costo confirmado se guarda con las narraciones; con la voz del curso no se pide
+```
+
+Pruebas: `apps/api/test/video-corto.e2e.test.ts`.
+
+**CP-317 · Elegir la voz nueva y confirmar su costo en Entrega (SUP-447)**
+
+```gherkin
+Dado el guion «Historia» propuesto en «Video corto para redes»
+Cuando el equipo elige «La historia narrada con voz nueva»
+Entonces ve la narración de cada pantalla y el costo por formato y en total, y no puede exportar sin confirmarlo
+Y si cambia una narración debe confirmar otra vez; al exportar se envían la voz, las narraciones y el costo confirmado
+```
+
+Pruebas: `apps/web/e2e/video-corto.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

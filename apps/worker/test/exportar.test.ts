@@ -19,6 +19,8 @@ import JSZip from 'jszip';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crearExportador, MIME_ZIP, nombrePaquete } from '../src/exportar.js';
+import { costoVoz, vozSimulada } from '@aptio/ai';
+import { costoVozUsd } from '@aptio/schema/video-corto';
 import { AI, baseLista, escenario } from './apoyo-generacion.js';
 
 const redis = { publish: async () => 1 } as unknown as Redis;
@@ -333,6 +335,60 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
       data: { trabajoId: mala.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined,
     })).rejects.toThrow('El guion del video corto no vale para esta versión del curso: La pantalla «p07» no puede ir en el video');
     expect(await prisma.exportacion.findUniqueOrThrow({ where: { id: mala.id } })).toMatchObject({ estado: 'ERROR' });
+  }, 60_000);
+
+  it('CP-315 · con la voz nueva, cada pantalla del guion se dice con su narración de historia y la voz de su pantalla; queda el costo', async () => {
+    const h = JSON.parse(readFileSync(`${AI}/casos/loto/salidas/X-IA-24-video-corto-historia.json`, 'utf8'));
+    const guion = { plantilla: 'historia', voz: 'historia', titulo: h.titulo, gancho: h.gancho, cierre: h.cierre, escenas: h.escenas.map((x: { pantallaId: string; rotulo: string; narracion: string }) => ({ pantallaId: x.pantallaId, rotulo: x.rotulo, narracion: x.narracion })) };
+    const exp = await prisma.exportacion.create({ data: { organizacionId: e.ids.orgId, cursoId, versionCurso: 3, formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', creadoPorId: e.ids.usuarioId, opciones: { relacion: '9:16', guion } } });
+    const pedidos: { ssml: string; voz: string; proveedor?: string }[] = [];
+    const recibido: { pantallas: Record<string, unknown>; archivos: string[]; subtitulos: Record<string, string> }[] = [];
+    const mp4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
+    const antes = await prisma.trabajoIA.count({ where: { proyectoId, tarea: 'VOZ' } });
+    const previos = new Set((await prisma.trabajoIA.findMany({ where: { proyectoId, tarea: 'VOZ' }, select: { id: true } })).map((t) => t.id));
+    await crearExportador({
+      bd: prisma, redis, leer, subir,
+      historia: {
+        sintetizar: async (p) => (pedidos.push(p), { ...vozSimulada(p), simulada: false, proveedor: 'google', modelo: p.voz }),
+        calcularBocas: async (p) => ({ bocas: [[0, 'B'], [p.duracionMs, 'X']], metodo: 'simulado' }),
+      },
+      video: async (contenido) => {
+        const datos = contenido.datos.curso;
+        const pantallas = Object.fromEntries((datos as { modulos: { capsulas: { pantallas: { id: string; narracion?: { porIdioma: { es: unknown } } }[] }[] }[] }).modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas)).map((p) => [p.id, p.narracion?.porIdioma.es]));
+        recibido.push({ pantallas, archivos: contenido.lista, subtitulos: contenido.datos.subtitulos as Record<string, string> });
+        return { mp4, plan: { segmentos: [], duracionS: 40, subtitulos: 'WEBVTT\n\n', advertencias: [] }, advertencias: [], audio: SOLO_VOZ };
+      },
+    })({ data: { trabajoId: exp.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined });
+    // Las cuatro pantallas del guion, con la voz de cada una en el curso (Google Neural2 de LOTO).
+    expect(pedidos.map((p) => [p.voz, p.proveedor])).toEqual(Array(4).fill(['es-US-Neural2-A', 'google']));
+    expect(pedidos[0]!.ssml).toContain('Una operaria iba a limpiar una faja apagada.');
+    const pista = recibido[0]!.pantallas.p09 as { recursoAudioId: string; subtitulosId: string; duracionMs: number; bocas: unknown[] };
+    expect(pista).toMatchObject({ recursoAudioId: 'historia-p09-es-audio', subtitulosId: 'historia-p09-es-vtt', bocas: [[0, 'B'], [pista.duracionMs, 'X']] });
+    expect(recibido[0]!.archivos.some((r) => r.includes('historia-p09-es-audio'))).toBe(true);
+    expect(recibido[0]!.subtitulos['historia-p09-es-vtt']).toContain('Una operaria iba a limpiar');
+    // Una pantalla que no está en el guion conserva la voz del curso.
+    expect((recibido[0]!.pantallas.p04 as { recursoAudioId: string }).recursoAudioId).not.toContain('historia');
+    const caracteres = guion.escenas.reduce((s: number, x: { narracion: string }) => s + x.narracion.length, 0);
+    expect(await prisma.trabajoIA.count({ where: { proyectoId, tarea: 'VOZ' } })).toBe(antes + 4);
+    const guardada = await prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } });
+    expect(guardada).toMatchObject({ estado: 'COMPLETADO', informe: { vozHistoria: { caracteres: expect.any(Number), costoUsd: expect.any(Number) } } });
+    // El costo es el del registro (lo que se envió a la voz, con el diccionario); el estimado de la web queda cerca.
+    const trabajos = (await prisma.trabajoIA.findMany({ where: { proyectoId, tarea: 'VOZ' } })).filter((t) => !previos.has(t.id));
+    const costo = (guardada.informe as { vozHistoria: { caracteres: number; costoUsd: number } }).vozHistoria.costoUsd;
+    // El registro guarda cada costo con 4 decimales.
+    expect(trabajos).toHaveLength(4);
+    expect(costo).toBeCloseTo(trabajos.reduce((x, t) => x + Number(t.costoUsd), 0), 3);
+    expect(Math.abs(costo - costoVozUsd(caracteres, { proveedor: 'google', voz: 'es-US-Neural2-A' })) / costo).toBeLessThan(0.15);
+    // La tarifa de la web y la API (`@aptio/schema`) es la misma que la del registro (`@aptio/ai`).
+    for (const [prov, voz] of [['google', 'es-US-Neural2-A'], ['google', 'es-US-Chirp3-HD-A'], ['google', 'es-ES-Standard-A'], ['elevenlabs', 'x'], ['eleven-v4', 'x']] as const) {
+      expect(costoVozUsd(12_345, { proveedor: prov, voz })).toBeCloseTo(costoVoz(12_345, voz, prov), 6);
+    }
+
+    // Sin la voz en el entorno, la exportación queda en error con el motivo y no se graba nada.
+    const sinVoz = await prisma.exportacion.create({ data: { organizacionId: e.ids.orgId, cursoId, versionCurso: 3, formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', creadoPorId: e.ids.usuarioId, opciones: { relacion: '9:16', guion } } });
+    await expect(crearExportador({ bd: prisma, redis, leer, subir, video: async () => { throw new Error('no debía armarse'); } })({
+      data: { trabajoId: sinVoz.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined,
+    })).rejects.toThrow('La voz nueva de la historia no está disponible en este entorno');
   }, 60_000);
 
   it('CP-248 · el video lleva la pista aprobada que se eligió y los efectos aprobados de su plantilla; el informe dice el volumen', async () => {
