@@ -7,6 +7,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { api, type CuotaCapsulas, ErrorApi, type EtapaGeneracion, type Generacion } from '../api';
 import { AvisoCuotaAgotada } from './CuotaCapsulas';
 import { usd } from '../formato';
+import { navegar } from '../ruta';
 import { EstructuraVista } from './EstructuraVista';
 import { GuionVista } from './GuionVista';
 import { IlustracionesVista } from './IlustracionesVista';
@@ -66,6 +67,8 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
   alCambiar: () => void;
 }) {
   const [g, setG] = useState<Generacion | null | undefined>(undefined);
+  // ADR-027 · Los clips del personaje del cliente pedidos al aprobar la voz.
+  const [clipsPedidos, setClipsPedidos] = useState<{ pedidos: number; costoEstimadoUsd: number } | null>(null);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -173,6 +176,12 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {agotada ? <AvisoCuotaAgotada cuota={agotada} alAcreditar={(_c, m) => { setAgotada(null); setAviso(m); }} /> : null}
       {aviso ? <div className="nota aviso" role="status">{aviso}</div> : null}
+      {clipsPedidos ? (
+        <div className="nota" role="status">
+          Se {clipsPedidos.pedidos === 1 ? 'está haciendo 1 clip' : `están haciendo ${clipsPedidos.pedidos} clips`} del personaje del cliente (unos {usd(clipsPedidos.costoEstimadoUsd)}). Sigue su avance en{' '}
+          <a href={`/proyectos/${proyectoId}/voz`} onClick={(ev) => { ev.preventDefault(); navegar(`/proyectos/${proyectoId}/voz`); }}>Personaje y voz</a>.
+        </div>
+      ) : null}
       {detenida ? <div className="nota aviso" role="alert">{detenida}</div> : null}
       {porLimite ? (
         <div className="nota aviso limite-gasto" role="alert">
@@ -228,7 +237,7 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
                 {enRevision ? (
                   <div className="etapa-resultado">
                     {propuesta ? <propuesta.Vista key={`${e.etapa}-${e.rondas ?? 0}-${e.fin ?? ''}`} generacionId={g.id} proyectoId={proyectoId} clave={`revision-${e.rondas ?? 0}-${e.fin ?? ''}`} /> : null}
-                    <RevisionEtapa key={`r-${e.etapa}-${e.rondas ?? 0}-${e.fin ?? ''}`} generacionId={g.id} proyectoId={proyectoId} etapa={e.etapa} puedeDecidir={puedeGenerar} alDecidir={(nueva) => { setG(nueva); alCambiar(); }} />
+                    <RevisionEtapa key={`r-${e.etapa}-${e.rondas ?? 0}-${e.fin ?? ''}`} generacionId={g.id} proyectoId={proyectoId} etapa={e.etapa} puedeDecidir={puedeGenerar} alDecidir={(nueva) => { setG(nueva); if (nueva.clipsPersonaje?.pedidos) setClipsPedidos({ pedidos: nueva.clipsPersonaje.pedidos, costoEstimadoUsd: nueva.clipsPersonaje.costoEstimadoUsd }); alCambiar(); }} />
                   </div>
                 ) : null}
               </li>

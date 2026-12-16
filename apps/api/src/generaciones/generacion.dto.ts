@@ -30,6 +30,14 @@ export class EtapaDto {
   @ApiProperty({ description: 'ADR-017 · Rondas de revisión humana de la etapa (aprobar o rehacer)' }) rondas: number;
 }
 
+/** ADR-027 · Los clips del personaje del cliente que se piden al aprobar la voz en español. */
+export class ClipsPersonajeDto {
+  @ApiProperty({ example: 8, description: 'Pantallas narradas sin clip en curso ni listo' }) pendientes: number;
+  @ApiProperty({ example: 20.23 }) costoEstimadoUsd: number;
+  @ApiProperty({ enum: ['pro', 'standard'] }) modelo: string;
+  @ApiPropertyOptional({ example: 8, description: 'Al aprobar: cuántos se pidieron' }) pedidos?: number;
+}
+
 export class GeneracionDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) proyectoId: string;
@@ -40,6 +48,8 @@ export class GeneracionDto {
   @ApiProperty({ type: [EtapaDto] }) etapas: EtapaDto[];
   @ApiProperty() creadoEn: string;
   @ApiProperty({ nullable: true }) terminadoEn: string | null;
+  @ApiPropertyOptional({ type: () => ClipsPersonajeDto, description: 'ADR-027 · Al aprobar la voz en español con el personaje del cliente en video: los clips que se pidieron' })
+  clipsPersonaje?: ClipsPersonajeDto;
 }
 
 /** ADR-017 · Una indicación al rehacer una etapa. */
@@ -98,7 +108,10 @@ export class EtapaResultadoDto extends EtapaDto {
   admiteEdicion: boolean;
   @ApiPropertyOptional({ type: () => GastoImagenesDto, nullable: true, description: 'HU-1812 · Solo en ILUSTRACIONES: gasto del mes en imágenes y su límite, para mostrar el gasto previsto antes de encolar' })
   gastoImagenes?: GastoImagenesDto | null;
+  @ApiPropertyOptional({ type: () => ClipsPersonajeDto, nullable: true, description: 'ADR-027 · Solo en VOZ_ES con el kit en «personaje del cliente en video»: los clips que se piden al aprobar y su costo' })
+  clipsPersonaje?: ClipsPersonajeDto | null;
 }
+
 
 /** HU-1812 · Lo gastado en imágenes este mes (Lima) y el límite de la conexión, si tiene. */
 export class GastoImagenesDto {

@@ -15,8 +15,9 @@ import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { ColasService } from '../trabajos/colas.service.js';
 import { CuotasService } from '../ventas/cuotas.service.js';
+import { ClipAvatarService } from '../cursos/clip-avatar.service.js';
 import type {
-  AprobarEtapaDto, DecisionesImagenesDto, EdicionEtapaDto, GastoImagenesDto, EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto, RevisionEtapaDto,
+  AprobarEtapaDto, ClipsPersonajeDto, DecisionesImagenesDto, EdicionEtapaDto, GastoImagenesDto, EtapaResultadoDto, GeneracionDto, GeneracionEntradaDto, NarracionSolicitudDto, RegeneracionDto, RehacerEtapaDto, RevisionEtapaDto,
 } from './generacion.dto.js';
 
 const NINGUNO = '00000000-0000-0000-0000-000000000000';
@@ -53,6 +54,7 @@ export class GeneracionesService {
     private readonly baseDatos: BaseDatosService,
     private readonly colas: ColasService,
     private readonly cuotas: CuotasService,
+    private readonly clips: ClipAvatarService,
   ) {}
 
   private get bd() {
@@ -97,7 +99,21 @@ export class GeneracionesService {
       admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa),
       admiteEdicion: ETAPAS_CON_EDICION.includes(e.etapa as Etapa),
       ...(e.etapa === 'ILUSTRACIONES' ? { gastoImagenes: await this.gastoImagenes(g.organizacionId) } : {}),
+      ...(e.etapa === 'VOZ_ES' ? { clipsPersonaje: (await this.clipsPersonaje(u, g.proyectoId))?.previsto ?? null } : {}),
     };
+  }
+
+  /**
+   * ADR-027 · Con el kit en «personaje del cliente en video» y la ficha aprobada, los clips que faltan en el curso y su
+   * costo; null en cualquier otro caso (narrador animado, sin curso o sin ficha).
+   */
+  private async clipsPersonaje(u: UsuarioSesion, proyectoId: string): Promise<{ cursoId: string; previsto: ClipsPersonajeDto } | null> {
+    const curso = await this.bd.curso.findUnique({ where: { proyectoId }, select: { id: true } });
+    if (!curso) return null;
+    const c = await this.clips.listar(u, curso.id, 'es').catch(() => null);
+    if (!c) return null;
+    if (c.modoPersonaje !== 'cliente' || !c.disponible || !c.pendientes.length) return null;
+    return { cursoId: curso.id, previsto: { pendientes: c.pendientes.length, costoEstimadoUsd: c.costoPendientesUsd, modelo: c.modelo } };
   }
 
   /** HU-1812 · Gasto del mes en imágenes y el límite de su conexión, para el gasto previsto (no bloquea: avisa). */
@@ -205,7 +221,22 @@ export class GeneracionesService {
         data: { organizacionId: g.organizacionId, usuarioId: u.id, accion: 'ETAPA_APROBADA', entidad: 'Generacion', entidadId: id, datos: { etapa, ...(ediciones.length ? { ediciones: ediciones.length } : {}) } },
       });
     });
-    return this.reencolar(u, id);
+    // ADR-027 · Con la voz aprobada (ya no cambia), se piden los clips del personaje del cliente; el costo se mostró en
+    // la revisión. Si no se pueden pedir, la generación sigue igual y se piden después desde Personaje y voz.
+    const clipsPersonaje = etapa === 'VOZ_ES' ? await this.pedirClips(u, g.proyectoId) : undefined;
+    const resultado = await this.reencolar(u, id);
+    return clipsPersonaje ? { ...resultado, clipsPersonaje } : resultado;
+  }
+
+  private async pedirClips(u: UsuarioSesion, proyectoId: string): Promise<ClipsPersonajeDto | undefined> {
+    try {
+      const info = await this.clipsPersonaje(u, proyectoId);
+      if (!info) return undefined;
+      const r = await this.clips.crearTodas(u, info.cursoId, { idioma: 'es', confirmarCosto: true });
+      return { ...info.previsto, pedidos: r.pedidos, costoEstimadoUsd: r.costoEstimadoUsd };
+    } catch {
+      return undefined;
+    }
   }
 
   /**

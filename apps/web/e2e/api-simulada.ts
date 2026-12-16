@@ -792,6 +792,21 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   const kits = new Map<string, Record<string, unknown>>([[CLIENTE_ID, structuredClone(KIT_MINERA)]]);
   const fichasPersonaje = new Map<string, Record<string, unknown>>();
   const clipsSim: Record<string, unknown>[] = [];
+  // HU-2015 · Las dos pantallas narradas con su clip posible (Pro, US$ 0,115 por segundo).
+  const pantallasClips = [{ pantallaId: 'p01', titulo: 'Bienvenida', duracionS: 18.4 }, { pantallaId: 'p30', titulo: 'Cierre', duracionS: 34 }]
+    .map((p) => ({ ...p, costoEstimadoUsd: Math.round(p.duracionS * 0.115 * 100) / 100 }));
+  const nuevoClipSim = (p: (typeof pantallasClips)[number]) => ({
+    id: `00000000-0000-4000-8000-0000000c1${String(clipsSim.length).padStart(3, '0')}`, pantallaId: p.pantallaId, idioma: 'es', estado: 'GENERANDO', modelo: 'pro', respaldo: false, motivoRespaldo: null,
+    duracionS: p.duracionS, costoEstimadoUsd: p.costoEstimadoUsd, costoUsd: 0, motivo: null, url: null, posterUrl: null, bytes: null, creadoEn: new Date().toISOString(), consultas: 0,
+  });
+  // ADR-027 · Las pantallas narradas sin clip en curso ni listo, y lo que costarían.
+  const clipsPendientesSim = () => pantallasClips.filter((p) => !clipsSim.some((c) => c.pantallaId === p.pantallaId && c.estado !== 'ERROR'));
+  const costoClipsSim = (ps: typeof pantallasClips) => Math.round(ps.reduce((s, p) => s + p.duracionS, 0) * 0.115 * 100) / 100;
+  /** ADR-027 · En la voz en español con el kit en «personaje del cliente en video», los clips que se piden al aprobar. */
+  const clipsPersonajeSim = () => {
+    const ps = clipsPendientesSim();
+    return clipsAvatar === 'modo-cliente' && ps.length ? { pendientes: ps.length, costoEstimadoUsd: costoClipsSim(ps), modelo: 'pro' } : null;
+  };
   const vocesSim: Record<string, unknown>[] = [];
   const subidas = new Map<string, { nombre: string; mime: string; proyectoId?: string }>();
   // HU-0206 · La propuesta de kit por cliente: «procesando» en la primera consulta y luego lista (o el error del material).
@@ -2242,7 +2257,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         e.rondas = revisiones.length;
         g.estado = 'EN_CURSO';
         seguir(g, e);
-        return responder(202, conAvance(g));
+        // ADR-027 · Al aprobar la voz con el personaje del cliente en video, se piden los clips que faltan.
+        const previstos = e.etapa === 'VOZ_ES' ? clipsPersonajeSim() : null;
+        if (previstos) for (const p of clipsPendientesSim()) clipsSim.unshift(nuevoClipSim(p));
+        return responder(202, { ...conAvance(g), ...(previstos ? { clipsPersonaje: { ...previstos, pedidos: previstos.pendientes } } : {}) });
       }
       if (!ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa)) return responder(422, { codigo: 'REHACER_NO_DISPONIBLE', mensaje: 'En esta etapa todavía no se puede rehacer con indicaciones' });
       const indicaciones = normalizarIndicaciones(req.postDataJSON() as IndicacionesEtapa);
@@ -2300,6 +2318,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         ...resto, datos: datosEtapa(g, e), revisiones,
         // HU-1812 · El gasto del mes en imágenes y su límite.
         ...(e.etapa === 'ILUSTRACIONES' && conIlustraciones ? { gastoImagenes: { gastoMesUsd: 4.7, limiteGastoMensualUsd: 5, costoImagenUsd: 0.08 } } : {}),
+        // ADR-027 · Los clips del personaje del cliente que se piden al aprobar la voz.
+        ...(e.etapa === 'VOZ_ES' ? { clipsPersonaje: clipsPersonajeSim() } : {}),
         admiteIndicaciones: ETAPAS_CON_INDICACIONES.includes(e.etapa as Etapa), admiteEdicion: ETAPAS_CON_EDICION.includes(e.etapa as Etapa),
       });
     }
@@ -2382,18 +2402,13 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     // HU-2015 · Clips hablados: el clip pedido queda «Haciéndose» y la siguiente consulta lo trae listo (Pro, 720p).
     const rutaClips = ruta === `/cursos/${CURSO_ID}/clips-avatar` || ruta === `/cursos/${CURSO_ID}/clips-avatar/todas`;
     if (rutaClips && clipsAvatar) {
-      const pantallas = [{ pantallaId: 'p01', titulo: 'Bienvenida', duracionS: 18.4 }, { pantallaId: 'p30', titulo: 'Cierre', duracionS: 34 }]
-        .map((p) => ({ ...p, costoEstimadoUsd: Math.round(p.duracionS * 0.115 * 100) / 100 }));
-      // ADR-027 · Las pantallas narradas sin clip en curso ni listo, y lo que costarían.
-      const pendientes = pantallas.filter((p) => !clipsSim.some((c) => c.pantallaId === p.pantallaId && c.estado !== 'ERROR'));
+      const pantallas = pantallasClips;
+      const pendientes = clipsPendientesSim();
       const base = {
         modelo: 'pro', costoSegUsd: 0.115, modoPersonaje: clipsAvatar === 'modo-cliente' ? 'cliente' : 'narrador',
-        pendientes: pendientes.map((p) => p.pantallaId), costoPendientesUsd: Math.round(pendientes.reduce((s, p) => s + p.duracionS, 0) * 0.115 * 100) / 100,
+        pendientes: pendientes.map((p) => p.pantallaId), costoPendientesUsd: costoClipsSim(pendientes),
       };
-      const nuevoClip = (p: (typeof pantallas)[number]) => ({
-        id: `00000000-0000-4000-8000-0000000c1${String(clipsSim.length).padStart(3, '0')}`, pantallaId: p.pantallaId, idioma: 'es', estado: 'GENERANDO', modelo: 'pro', respaldo: false, motivoRespaldo: null,
-        duracionS: p.duracionS, costoEstimadoUsd: p.costoEstimadoUsd, costoUsd: 0, motivo: null, url: null, posterUrl: null, bytes: null, creadoEn: new Date().toISOString(), consultas: 0,
-      });
+      const nuevoClip = nuevoClipSim;
       if (ruta.endsWith('/todas') && req.method() === 'POST') {
         if (clipsAvatar === 'sin-ficha') return responder(409, { codigo: 'SIN_FICHA_APROBADA', mensaje: 'Aprueba la ficha del personaje en el kit antes de hacer clips' });
         if (rol === 'REVISOR_CLIENTE' || rol === 'DISENADOR_GRAFICO') return responder(403, { mensaje: 'Tu rol no puede pedir clips' });

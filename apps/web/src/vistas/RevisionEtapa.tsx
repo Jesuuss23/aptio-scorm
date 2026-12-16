@@ -11,7 +11,9 @@ import {
 } from '@aptio/schema/generacion';
 import { useEffect, useState } from 'react';
 import { type IlustracionesCurso, imagenesPrevistas } from '@aptio/schema/ilustraciones';
-import { api, ErrorApi, type GastoImagenes, type Generacion, type RevisionEtapa as Ronda } from '../api';
+import { NOMBRE_KLING, type ModeloKling } from '@aptio/schema/avatar-hablado';
+import { usd } from '../formato';
+import { api, type ClipsPersonaje, ErrorApi, type GastoImagenes, type Generacion, type RevisionEtapa as Ronda } from '../api';
 import { DecisionesImagenesForm, GastoPrevisto } from './DecisionesImagenes';
 
 /** Qué se escribe en cada grupo; la referencia apunta a un elemento de la propuesta (p04, obj-2, t05). */
@@ -98,6 +100,18 @@ const AYUDA_ETAPA: Partial<Record<Etapa, string>> = {
   CONTROL_CALIDAD: 'Por ejemplo: «no marques el tuteo, es el estilo del cliente» o «revisa con más cuidado las cifras de la pantalla p07».',
 };
 
+/** ADR-027 · En la voz en español con el personaje del cliente en video: los clips que se piden al aprobar y su costo. */
+function ClipsPrevistos({ clips }: { clips: ClipsPersonaje }) {
+  const n = clips.pendientes;
+  const modelo = NOMBRE_KLING[clips.modelo as ModeloKling] ?? clips.modelo;
+  return (
+    <div className="nota aviso" role="note" aria-label="Clips del personaje del cliente">
+      Al aprobar la voz se {n === 1 ? 'pide 1 clip' : `piden ${n} clips`} del personaje del cliente en video, uno por pantalla narrada: unos{' '}
+      <b className="num">{usd(clips.costoEstimadoUsd)}</b> con {modelo}. Si todavía no quieres hacerlos, cambia el kit a «Narrador animado» antes de aprobar.
+    </div>
+  );
+}
+
 export function RevisionEtapa({ generacionId, proyectoId, etapa, puedeDecidir, alDecidir }: {
   generacionId: string;
   /** HU-1807 · Para ofrecer la biblioteca del cliente en Ilustraciones. */
@@ -119,6 +133,7 @@ export function RevisionEtapa({ generacionId, proyectoId, etapa, puedeDecidir, a
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [textos, setTextos] = useState<Record<string, string>>({});
   const [gasto, setGasto] = useState<GastoImagenes | null>(null);
+  const [clips, setClips] = useState<ClipsPersonaje | null>(null);
 
   useEffect(() => {
     api.etapaGeneracion(generacionId, etapa).then((e) => {
@@ -127,6 +142,7 @@ export function RevisionEtapa({ generacionId, proyectoId, etapa, puedeDecidir, a
       setAdmiteEdicion(Boolean(e.admiteEdicion));
       setDatos(e.datos);
       setGasto(e.gastoImagenes ?? null);
+      setClips(e.clipsPersonaje ?? null);
     }, () => undefined);
   }, [generacionId, etapa]);
 
@@ -195,7 +211,7 @@ export function RevisionEtapa({ generacionId, proyectoId, etapa, puedeDecidir, a
         <>
           {corrigiendo ? null : <div className="acciones-form">
             <button className={pidiendo ? 'boton' : 'boton primario'} type="button" disabled={ocupado} onClick={() => void decidir(() => api.aprobarEtapa(generacionId, etapa), 'No se pudo aprobar')}>
-              {muestra ? 'Aprobar la muestra y dibujar el resto' : 'Aprobar y continuar'}
+              {muestra ? 'Aprobar la muestra y dibujar el resto' : clips ? `Aprobar y hacer ${clips.pendientes} ${clips.pendientes === 1 ? 'clip' : 'clips'}` : 'Aprobar y continuar'}
             </button>
             {admite && !pidiendo ? (
               <button className="boton" type="button" disabled={ocupado || quedan <= 0} onClick={() => setPidiendo(true)}>{muestra ? 'Rehacer la muestra con indicaciones' : 'Rehacer con indicaciones'}</button>
@@ -205,6 +221,7 @@ export function RevisionEtapa({ generacionId, proyectoId, etapa, puedeDecidir, a
             ) : null}
             {admite ? <span className="sec">{quedan > 0 ? `Puedes rehacerla ${quedan} ${quedan === 1 ? 'vez más' : 'veces más'}.` : 'Ya no quedan rondas: apruébala y ajústala a mano.'}</span> : null}
           </div>}
+          {clips && !pidiendo && !corrigiendo ? <ClipsPrevistos clips={clips} /> : null}
           {muestra && !pidiendo ? <GastoPrevisto imagenes={imagenesPrevistas(datos as IlustracionesCurso)} gasto={gasto} /> : null}
           {lote && lote.imagenes.length && !pidiendo && !corrigiendo ? (
             <DecisionesImagenesForm generacionId={generacionId} {...(proyectoId ? { proyectoId } : {})} datos={lote} gasto={gasto} alDecidir={alDecidir} />

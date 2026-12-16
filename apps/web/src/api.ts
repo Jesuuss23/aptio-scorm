@@ -370,7 +370,11 @@ export type ResultadoEtapa<T> = EtapaGeneracion & {
   datos: T | null; revisiones?: RevisionEtapa[]; admiteIndicaciones?: boolean; admiteEdicion?: boolean;
   /** HU-1812 · Solo en Ilustraciones: lo gastado en imágenes este mes y el límite, para el gasto previsto. */
   gastoImagenes?: GastoImagenes | null;
+  /** ADR-027 · Solo en Voz en español con el personaje del cliente en video: los clips que se piden al aprobar. */
+  clipsPersonaje?: ClipsPersonaje | null;
 };
+/** ADR-027 · Clips del personaje del cliente que se piden al aprobar la voz en español. */
+export interface ClipsPersonaje { pendientes: number; costoEstimadoUsd: number; modelo: string; pedidos?: number }
 /** HU-1812 · Gasto del mes en imágenes contra el límite de su conexión. */
 export interface GastoImagenes { gastoMesUsd: number; limiteGastoMensualUsd: number | null; costoImagenUsd: number }
 export interface Generacion {
@@ -383,6 +387,8 @@ export interface Generacion {
   etapas: EtapaGeneracion[];
   creadoEn: string;
   terminadoEn: string | null;
+  /** ADR-027 · Al aprobar la voz: los clips del personaje del cliente que se pidieron. */
+  clipsPersonaje?: ClipsPersonaje;
 }
 
 /** HU-1101 · Documento del curso del proyecto (lo dibuja el reproductor). */

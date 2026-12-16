@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.52 · 16 de diciembre de 2026**
+**Versión 1.53 · 16 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -701,6 +701,8 @@ Una grabación no se regenera con la voz de la IA, aunque regeneres las narracio
 3. Pulsa **✦ Hacer el clip hablado**. Tarda unos minutos y puedes seguir trabajando: el clip aparece como **Haciéndose** y luego como **Listo**, con el video para verlo.
 
 **Todas las pantallas de una vez.** Con el personaje del cliente en video, cada pantalla narrada necesita su clip. La tarjeta muestra qué pantallas con la narración lista todavía no lo tienen y el botón **✦ Hacer los clips de todas las pantallas**, con cuántos son y su costo total. Al pulsarlo te pregunta si estás seguro y repite el costo; confirma con **Sí, hacer N clips** o vuelve con **Cancelar**. Los clips se hacen en paralelo y aparecen como **Haciéndose** y luego **Listo**. Un clip que falló vuelve a la lista de pendientes.
+
+**Desde la generación.** Con el personaje del cliente en video, no hace falta venir a esta tarjeta: cuando la generación llega a la revisión de **Voz en español**, una nota dice cuántos clips se harán y cuánto costarán, y el botón dice **Aprobar y hacer N clips**. Al aprobar, la generación avisa que se están haciendo, con un enlace a **Personaje y voz** para seguir su avance. Si todavía no quieres pagar los clips, cambia el kit a **Narrador animado** antes de aprobar la voz; podrás pedirlos después desde aquí.
 
 El clip queda en su pantalla con una imagen fija de portada y los subtítulos de la narración. No se reproduce solo: el alumno pulsa reproducir. Esa pantalla ya no ofrece escuchar la narración aparte, porque el clip la trae, y tampoco muestra el narrador dibujado del kit: el clip es el personaje de esa pantalla y ocupa su lugar principal. Con el personaje del cliente en video, el clip ocupa toda la pantalla y el contenido va encima, en la zona elegida en el kit. Si el modelo principal falla, el clip sale con el de respaldo y la tarjeta lo dice. Sin la ficha aprobada, la tarjeta explica qué falta.
 
@@ -2161,6 +2163,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
 | 1.46 | 15-12-2026 | Nano Banana Pro por fal.ai como proveedor por defecto de las ilustraciones (12.2 y 17.2). |
+| 1.53 | 16-12-2026 | Con el personaje del cliente en video, aprobar la voz en español pide los clips de todas las pantallas, con su costo a la vista (14.2). |
 | 1.52 | 16-12-2026 | Cómo aparece el personaje en el curso: narrador animado o personaje del cliente en video a pantalla completa, con la zona del contenido (12.3); clips de todas las pantallas de una vez (14.2). |
 | 1.51 | 15-12-2026 | Kit de marca por secciones: índice lateral fijo, secciones que se abren y se cierran y «Guardar kit» siempre a la vista (12.2). |
 | 1.50 | 15-12-2026 | Con el clip hablado del personaje del cliente, la pantalla ya no muestra al narrador dibujado al lado (14.2). |
