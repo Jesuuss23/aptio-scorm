@@ -137,3 +137,25 @@ describe('escenas del kit en el paquete (CP-297)', () => {
     expect(p.faltantes).toContain('escena-perdida');
   });
 });
+
+// CP-307 · Solo los documentos marcados como descargables entran al paquete; el material del cliente sigue fuera (SUP-52).
+describe('recursos descargables en el paquete (CP-307)', () => {
+  it('copia el PDF descargable a recursos/ y deja fuera los demás documentos', async () => {
+    const curso = cursoLoto();
+    curso.recursos.push(
+      { id: 'guia-loto', tipo: 'documento', origen: 'subido', nombre: 'Guía LOTO.pdf', mime: 'application/pdf' } as never,
+      { id: 'manual-cliente', tipo: 'documento', origen: 'cliente', nombre: 'Manual interno.pdf', mime: 'application/pdf' } as never,
+    );
+    (curso as { descargables?: unknown }).descargables = [{ id: 'guia', recursoId: 'guia-loto', titulo: { es: 'Guía de bloqueo' } }];
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    const p = await construirScorm12({
+      curso, reproductor,
+      recursos: [...recursosLoto(), { id: 'guia-loto', nombre: 'Guía LOTO.pdf', datos: pdf }, { id: 'manual-cliente', nombre: 'Manual interno.pdf', datos: pdf }],
+    });
+    expect(p.archivos).toContain('recursos/guia-loto.pdf');
+    expect(p.archivos.some((a) => a.includes('manual-cliente'))).toBe(false);
+    const z = await JSZip.loadAsync(p.zip);
+    expect(await z.file('imsmanifest.xml')!.async('string')).toContain('href="recursos/guia-loto.pdf"');
+    expect(await z.file('datos.js')!.async('string')).toContain('"guia-loto":"recursos/guia-loto.pdf"');
+  });
+});

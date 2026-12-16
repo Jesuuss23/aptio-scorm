@@ -5,9 +5,11 @@
 // muestra con su miniatura y se aplica (solo cambia el patrón, versión nueva) o se descarta.
 // SUP-104 · Glosario, ayuda y accesibilidad se encienden en «Elementos visibles»; los términos del glosario se escriben aquí
 // (en los idiomas del proyecto) y se guardan con la navegación.
+// SUP-445 · Con «Recursos» encendido se suben los PDF que el participante descarga desde el curso.
 import { Cabecera } from '@aptio/ui';
 import { useCallback, useEffect, useState } from 'react';
-import { api, EDITAN_NAVEGACION, ErrorApi, type ModoNavegacion, type ModoPatron, type Navegacion, type PatronNavegacion, type Propuesta, type Proyecto, type Reanudar, type Rol, type TerminoGlosarioCurso } from '../api';
+import { api, EDITAN_NAVEGACION, ErrorApi, type ModoNavegacion, type ModoPatron, type Navegacion, type PatronNavegacion, type Propuesta, type Proyecto, type Reanudar, type Rol, type TerminoGlosarioCurso, type DescargableCurso } from '../api';
+import { EditorDescargables } from './EditorDescargables';
 import { navegar } from '../ruta';
 import { Miniatura } from './MiniaturaPatron';
 import { NOMBRE_PATRON, PATRONES, type PatronBase } from './patrones-navegacion';
@@ -29,6 +31,7 @@ const ELEMENTOS: { id: string; nombre: string }[] = [
   { id: 'contador', nombre: 'Pantalla X de Y' },
   { id: 'puntos', nombre: 'Puntos' },
   { id: 'glosario', nombre: 'Glosario' },
+  { id: 'recursos', nombre: 'Recursos descargables' },
   { id: 'ayuda', nombre: 'Ayuda' },
   { id: 'accesibilidad', nombre: 'Accesibilidad' },
 ];
@@ -45,10 +48,10 @@ const LIMITE_MS = 120_000;
 const vigenteDe = (l: Propuesta[]) => l.find((p) => p.tipo === 'patron' && p.patron && (p.estado === 'PENDIENTE' || p.estado === 'VENCIDA')) ?? null;
 const baseDe = (patron: PatronNavegacion, personalizado?: { base: PatronBase }): PatronBase => (patron === 'personalizado' ? personalizado?.base ?? 'clasico' : patron);
 const mensajeDe = (e: unknown, otro: string) => (e instanceof ErrorApi ? e.message : otro);
-interface Borrador { patron: PatronNavegacion; modo: ModoNavegacion; reanudar: Reanudar; mostrar: string[]; preferido: boolean; glosario: TerminoGlosarioCurso[] }
+interface Borrador { patron: PatronNavegacion; modo: ModoNavegacion; reanudar: Reanudar; mostrar: string[]; preferido: boolean; glosario: TerminoGlosarioCurso[]; descargables: DescargableCurso[] }
 const borradorDe = (n: Navegacion): Borrador => ({
   patron: n.patron, modo: n.modo ?? 'condiciones', reanudar: n.reanudar ?? 'preguntar',
-  mostrar: n.mostrar ?? ['temario', 'progreso'], preferido: n.patronPreferidoDelCliente, glosario: n.glosario ?? [],
+  mostrar: n.mostrar ?? ['temario', 'progreso'], preferido: n.patronPreferidoDelCliente, glosario: n.glosario ?? [], descargables: n.descargables ?? [],
 });
 const igual = (a: Borrador, b: Borrador) => JSON.stringify({ ...a, mostrar: [...a.mostrar].sort() }) === JSON.stringify({ ...b, mostrar: [...b.mostrar].sort() });
 
@@ -194,9 +197,13 @@ export function NavegacionVista({ proyectoId, rol, alCargar }: { proyectoId: str
       const incompleto = borrador.glosario.findIndex((x) => idiomas.some((i) => !x.termino[i]?.trim() || !x.definicion[i]?.trim()));
       if (incompleto >= 0) throw new Error(`Completa el término ${incompleto + 1} del glosario: texto y definición${idiomas.length > 1 ? ' en español e inglés' : ''}`);
       const glosarioCambio = JSON.stringify(borrador.glosario) !== JSON.stringify(nav.glosario ?? []);
+      const sinTitulo = borrador.descargables.findIndex((x) => !idiomas.some((i) => x.titulo[i]?.trim()));
+      if (sinTitulo >= 0) throw new Error(`Escribe el título del recurso ${sinTitulo + 1}`);
+      const descargablesCambio = JSON.stringify(borrador.descargables) !== JSON.stringify(nav.descargables ?? []);
       const n = await api.guardarNavegacion(cursoId, {
         version: nav.version, patron: borrador.patron, modo: borrador.modo, reanudar: borrador.reanudar, mostrar: borrador.mostrar,
         ...(borrador.preferido && nav.patronPreferido !== borrador.patron ? { patronPreferidoDelCliente: true } : {}),
+        ...(descargablesCambio ? { descargables: borrador.descargables.map(({ id, recursoId, titulo }) => ({ id, recursoId, titulo: limpio(titulo) })) } : {}),
         ...(glosarioCambio ? { glosario: idsGlosario(borrador.glosario, idiomas[0]!).map((x) => ({ id: x.id, termino: limpio(x.termino), definicion: limpio(x.definicion) })) } : {}),
       });
       setNav(n);
@@ -343,6 +350,15 @@ export function NavegacionVista({ proyectoId, rol, alCargar }: { proyectoId: str
                 idiomas={proyecto.idiomas.length ? proyecto.idiomas : ['es']}
                 editan={editan && !ocupado}
                 cambiar={(glosario) => cambiar({ glosario })}
+              />
+            ) : null}
+            {borrador.mostrar.includes('recursos') ? (
+              <EditorDescargables
+                proyectoId={proyectoId}
+                descargables={borrador.descargables}
+                idiomas={proyecto.idiomas.length ? proyecto.idiomas : ['es']}
+                editan={editan && !ocupado}
+                cambiar={(descargables) => cambiar({ descargables })}
               />
             ) : null}
           </section>

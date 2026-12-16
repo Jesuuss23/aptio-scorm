@@ -19,7 +19,7 @@ async function simularNavegacion(page: Page) {
   let version = 1;
   let preferido: string | null = null;
   const pedidos: Record<string, unknown>[] = [];
-  const respuesta = () => ({ glosario: [], ...nav, version, patronPreferido: preferido, patronPreferidoDelCliente: preferido === nav.patron, hayKit: true });
+  const respuesta = () => ({ glosario: [], descargables: [], ...nav, version, patronPreferido: preferido, patronPreferidoDelCliente: preferido === nav.patron, hayKit: true });
   await page.route(`**/api/v1/cursos/${CURSO}/navegacion`, (r) => {
     if (r.request().method() === 'PUT') {
       const { version: leida, patronPreferidoDelCliente, ...campos } = r.request().postDataJSON() as Record<string, unknown>;
@@ -205,6 +205,34 @@ test('SUP-104 · con Glosario encendido se escriben los términos en los dos idi
   await editor.getByRole('button', { name: 'Quitar el término 1 «Bloqueo»' }).click();
   await page.getByRole('button', { name: 'Guardar navegación' }).click();
   await expect.poll(() => (pedidos.at(-1)?.glosario as unknown[] | undefined)?.length).toBe(1);
+});
+
+test('CP-309 · con Recursos descargables encendido se sube un PDF con su título y se guarda con la navegación', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true, rol: 'DISENADOR_INSTRUCCIONAL' });
+  const { pedidos } = await simularNavegacion(page);
+  await page.goto(URL_NAVEGACION);
+  await expect(page.getByRole('group', { name: 'Recursos descargables' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Recursos descargables' }).check();
+  const editor = page.getByRole('group', { name: 'Recursos descargables' });
+  await expect(editor).toContainText('Sin recursos: el botón «Recursos» no aparece en el curso.');
+  // Solo PDF.
+  await editor.getByLabel('Archivo PDF del recurso').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+  await expect(editor.getByRole('alert')).toHaveText('Sube un archivo PDF');
+  await editor.getByLabel('Archivo PDF del recurso').setInputFiles({ name: 'Guía LOTO.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await expect(editor.getByLabel('Título del recurso 1 en español')).toHaveValue('Guía LOTO');
+  await editor.getByLabel('Título del recurso 1 en español').fill('Guía de bloqueo y etiquetado');
+  await editor.getByLabel('Título del recurso 1 en inglés').fill('Lockout and tagout guide');
+  expect(await auditar(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Guardar navegación' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Navegación guardada' })).toBeVisible();
+  expect(pedidos.at(-1)).toMatchObject({
+    mostrar: expect.arrayContaining(['recursos']),
+    descargables: [{ id: 'guia-loto', recursoId: expect.any(String), titulo: { es: 'Guía de bloqueo y etiquetado', en: 'Lockout and tagout guide' } }],
+  });
+  // Quitarlo y guardar manda la lista vacía.
+  await editor.getByRole('button', { name: 'Quitar el recurso 1' }).click();
+  await page.getByRole('button', { name: 'Guardar navegación' }).click();
+  await expect.poll(() => (pedidos.at(-1)?.descargables as unknown[] | undefined)?.length).toBe(0);
 });
 
 test('diseño gráfico ve la navegación sin poder cambiarla', async ({ page }) => {

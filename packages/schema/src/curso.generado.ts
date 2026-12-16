@@ -195,6 +195,14 @@ export interface CursoDeCapsulasEsquemaV0 {
     termino: TextoI18N;
     definicion: TextoI18N;
   }[];
+  /**
+   * Recursos descargables: documentos (PDF) que el reproductor ofrece en «Recursos» cuando `navegacion.mostrar` lo incluye. Cada uno apunta a un recurso del curso de tipo documento, que solo así entra al paquete (el material fuente del cliente sigue fuera, SUP-52). Hasta 10 (regla del validador).
+   */
+  descargables?: {
+    id: Id;
+    recursoId: Id;
+    titulo: TextoI18N;
+  }[];
 }
 /**
  * This interface was referenced by `CursoDeCapsulasEsquemaV0`'s JSON-Schema

@@ -164,6 +164,8 @@ export interface CursoReproductor {
   navegacion?: Navegacion;
   /** SUP-104 · Términos del glosario del curso (se ven si `navegacion.mostrar` incluye «glosario»). */
   glosario?: { id: string; termino: TextoI18n; definicion: TextoI18n }[];
+  /** Documentos del curso que se descargan desde «Recursos» (si `navegacion.mostrar` lo incluye). */
+  descargables?: { id: string; recursoId: string; titulo: TextoI18n }[];
 }
 
 /** HU-1406 · Una fila de los créditos: qué se generó con IA, con qué proveedor y modelo, y con qué licencia. */

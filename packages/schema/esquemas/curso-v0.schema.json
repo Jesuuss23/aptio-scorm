@@ -407,6 +407,30 @@
           }
         }
       }
+    },
+    "descargables": {
+      "description": "Recursos descargables: documentos (PDF) que el reproductor ofrece en «Recursos» cuando `navegacion.mostrar` lo incluye. Cada uno apunta a un recurso del curso de tipo documento, que solo así entra al paquete (el material fuente del cliente sigue fuera, SUP-52). Hasta 10 (regla del validador).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "recursoId",
+          "titulo"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "recursoId": {
+            "$ref": "#/$defs/id"
+          },
+          "titulo": {
+            "$ref": "#/$defs/textoI18n"
+          }
+        }
+      }
     }
   },
   "$defs": {

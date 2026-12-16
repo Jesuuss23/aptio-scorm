@@ -8,6 +8,7 @@
 // solo advierten. El peso suma los recursos de los dos idiomas.
 import { aplanar, codificarSuspend, huellaCurso, LIMITE_SUSPEND, type CursoReproductor, type ResultadoActividad } from '@aptio/player';
 import { erroresCurso } from '@aptio/schema';
+import { idsDescargables } from '@aptio/schema/descargables';
 import { informeAlineacion } from '@aptio/schema/alineacion';
 import type { CursoDoc } from '@aptio/schema/revision';
 import { cursoBilingue, IDIOMAS_BILINGUE, type ModoIdioma, pantallasSinVozIngles, textosEnIngles } from './bilingue.ts';
@@ -155,9 +156,10 @@ export function validarExportacion(
   let bytesRecursos = 0;
   let bytesEnDatos = 0;
   const conArchivo: RecursoPesado[] = [];
+  const descargables = idsDescargables(c);
   for (const r of (Array.isArray(c.recursos) ? c.recursos : []) as RecursoCurso[]) {
-    // Igual que construirScorm12: sin documentos del cliente (SUP-52) ni recursos de otro idioma (SUP-49).
-    if (r.tipo === 'documento' || (r.idioma && !idiomas.includes(r.idioma))) continue;
+    // Igual que construirScorm12: sin documentos del cliente (SUP-52), salvo los descargables, ni recursos de otro idioma (SUP-49).
+    if ((r.tipo === 'documento' && !descargables.has(r.id)) || (r.idioma && !idiomas.includes(r.idioma))) continue;
     const p = pesos.get(r.id);
     const nombre = p?.nombre ?? r.nombre ?? r.id;
     if (!p || p.bytes === null) {

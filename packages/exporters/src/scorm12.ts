@@ -6,6 +6,7 @@
 import { cursoBilingue, IDIOMAS_BILINGUE, type ModoIdioma } from './bilingue.ts';
 import type { Creditos, CursoReproductor, Idioma, KitReproductor } from '@aptio/player';
 import JSZip from 'jszip';
+import { idsDescargables } from '@aptio/schema/descargables';
 import { fuentesDelKit, HOJA_FUENTES } from './fuentes.ts';
 import { escaparXml, manifiestoScorm12 } from './manifiesto.ts';
 
@@ -109,9 +110,11 @@ export function armarContenido(entrada: EntradaScorm12, extra: Record<string, un
   const contenido = new Map<string, Uint8Array | string>();
   const faltantes: string[] = [];
 
+  const descargables = idsDescargables(curso);
   for (const r of curso.recursos as RecursoCurso[]) {
-    // El material del cliente (documentos fuente de la trazabilidad) nunca va dentro del paquete (SUP-52).
-    if (r.tipo === 'documento') continue;
+    // El material del cliente (documentos fuente de la trazabilidad) nunca va dentro del paquete (SUP-52); solo los
+    // documentos marcados como descargables para el alumno.
+    if (r.tipo === 'documento' && !descargables.has(r.id)) continue;
     if (r.idioma && !(idiomas as string[]).includes(r.idioma)) continue;
     const archivo = archivos.get(r.id);
     if (!archivo) { faltantes.push(r.id); continue; }

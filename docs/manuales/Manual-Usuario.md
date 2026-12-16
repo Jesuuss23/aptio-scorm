@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.56 · 16 de diciembre de 2026**
+**Versión 1.57 · 16 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -976,6 +976,8 @@ En el Mapa y en el Menú, cada parte del curso empieza en una pantalla de **secc
 **Reglas.** El avance puede ser **Libre** (va a cualquier pantalla), **Libre con actividades obligatorias** (no salta una actividad sin hacerla) o **Secuencial** (cada pantalla en orden). **Al volver** al curso se puede preguntar «¿Continuar donde lo dejaste?», continuar sin preguntar o empezar desde el inicio. En todos los patrones, si falta una actividad, Siguiente se apaga y dice «Completa la actividad para continuar».
 
 **Elementos visibles.** Temario, progreso, «Pantalla X de Y» y puntos. Glosario, ayuda y accesibilidad también se encienden aquí: el **glosario** muestra los términos que escribas en **Glosario del curso** (término y definición en cada idioma; sin términos, el botón no aparece), la **ayuda** explica cómo se usa la cápsula con lo que tenga encendido, y el panel de **accesibilidad** deja al participante agrandar el texto (normal, grande o muy grande), activar alto contraste y reducir las animaciones. Lo que elija el participante se recuerda en su navegador. El inglés del glosario se escribe a mano: la traducción automática todavía no lo traduce.
+
+**Recursos descargables.** Enciende **Recursos descargables** para ofrecer documentos al participante, como una guía o una ficha de verificación. Pulsa **+ Subir PDF** (solo PDF, hasta 10) y escribe el **título** de cada uno en cada idioma del curso; viene escrito el nombre del archivo. **Subir el recurso N** cambia el orden y **Quitar el recurso N** lo saca. Pulsa **Guardar navegación**. En el curso aparece el botón **Recursos**, con un enlace de descarga por documento, y los PDF van dentro del paquete. Los documentos del cliente que usaste para crear el curso nunca se incluyen.
 
 **Probar y guardar.** **▶ Probar este patrón** abre la Vista previa con el patrón y la regla elegidos, sin guardar. **Guardar navegación** crea una versión nueva del curso. Marca **Usar como preferido del cliente** para guardarlo en su kit: su tarjeta mostrará «Preferido del cliente» en los próximos cursos. Si el cliente aún no tiene kit, primero créalo.
 
@@ -2195,6 +2197,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.57 | 16-12-2026 | Recursos descargables: PDF con su título en Navegación y botón «Recursos» en el curso (15.6). |
 | 1.53 | 16-12-2026 | Con el personaje del cliente en video, aprobar la voz en español pide los clips de todas las pantallas, con su costo a la vista (14.2). |
 | 1.52 | 16-12-2026 | Cómo aparece el personaje en el curso: narrador animado o personaje del cliente en video a pantalla completa, con la zona del contenido (12.3); clips de todas las pantallas de una vez (14.2). |
 | 1.51 | 15-12-2026 | Kit de marca por secciones: índice lateral fijo, secciones que se abren y se cierran y «Guardar kit» siempre a la vista (12.2). |

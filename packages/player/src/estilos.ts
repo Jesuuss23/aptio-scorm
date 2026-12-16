@@ -73,6 +73,11 @@ button:disabled{cursor:not-allowed}
 .ap-creditos-tabla caption{text-align:left;font-weight:700;margin-bottom:4px}
 .ap-panel-caja h3{margin:12px 0 4px;font-size:16px;color:var(--ap-primario)}
 .ap-panel-caja p{margin:0 0 6px;font-size:16px}
+.ap-recursos-lista{list-style:none;margin:8px 0 16px;padding:0;display:grid;gap:8px}
+.ap-recurso-enlace{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:2px solid var(--ap-primario);border-radius:8px;color:var(--ap-primario);font-weight:700;text-decoration:none}
+.ap-recurso-enlace:hover,.ap-recurso-enlace:focus-visible{background:color-mix(in srgb,var(--ap-primario) 10%,transparent)}
+.ap-recurso-icono{font-size:20px}
+.ap-recurso-tipo{font-weight:400;opacity:.85}
 .ap-glosario-etiqueta{display:block;font-weight:700;margin:4px 0}
 .ap-glosario-buscar{width:100%;box-sizing:border-box;min-height:44px;font:inherit;font-size:16px;padding:8px 10px;border:2px solid var(--ap-primario);border-radius:8px}
 .ap-glosario-cuenta{font-size:14px;opacity:.85}

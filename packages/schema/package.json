@@ -91,6 +91,7 @@
     "./modo-personaje": "./src/modo-personaje.ts",
     "./escenas-kit": "./src/escenas-kit.ts",
     "./escenas-ia": "./src/escenas-ia.ts",
+    "./descargables": "./src/descargables.ts",
     "./voz-disenada": "./src/voz-disenada.ts"
   }
 }

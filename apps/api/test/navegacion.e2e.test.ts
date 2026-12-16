@@ -10,6 +10,7 @@ import { hashearClave, prisma, Rol } from '@aptio/db';
 import { KIT_INICIAL } from '@aptio/schema/marca';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import { configurarApp } from '../src/app.js';
 import { AppModule } from '../src/app.module.js';
 
@@ -137,6 +138,58 @@ describe.skipIf(!hayBase && !process.env.CI)('patrones de navegación (HU-1103)'
     const vacio = await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: version + 2, glosario: [] });
     expect(vacio.body.glosario).toEqual([]);
     expect(((await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento as { glosario?: unknown }).glosario).toBeUndefined();
+  });
+
+  it('CP-308 · los PDF descargables se guardan con la navegación, entran a los recursos del curso y salen al quitarlos', async () => {
+    const curso = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } });
+    const { organizacionId, proyectoId, version } = curso;
+    const recurso = (datos: { tipo?: 'DOCUMENTO' | 'IMAGEN'; mime?: string; origen?: 'SUBIDO' | 'CLIENTE'; proyecto?: string | null; nombre?: string } = {}) => prisma.recurso.create({
+      data: {
+        organizacionId, clienteId, proyectoId: datos.proyecto === undefined ? proyectoId : datos.proyecto, tipo: datos.tipo ?? 'DOCUMENTO', origen: datos.origen ?? 'SUBIDO',
+        mime: datos.mime ?? 'application/pdf', claveS3: `org/${organizacionId}/${randomUUID()}`, bytes: 2048n, hash: randomUUID(), nombre: datos.nombre ?? 'Guía LOTO.pdf',
+      },
+    });
+    const guia = await recurso();
+    const ficha = await recurso({ nombre: 'Ficha.pdf' });
+    try {
+      const descargables = [
+        { id: 'guia', recursoId: guia.id, titulo: { es: 'Guía de bloqueo' } },
+        { id: 'ficha', recursoId: ficha.id, titulo: { es: 'Ficha de verificación' } },
+      ];
+      const r = await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version, mostrar: ['temario', 'recursos'], descargables });
+      expect(r.status).toBe(200);
+      expect(r.body.descargables).toEqual([{ ...descargables[0], nombre: 'Guía LOTO.pdf' }, { ...descargables[1], nombre: 'Ficha.pdf' }]);
+      const doc = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento as { descargables?: unknown; recursos: { id: string; tipo: string; mime: string }[] };
+      expect(doc.descargables).toEqual(descargables);
+      expect(doc.recursos.filter((x) => x.tipo === 'documento' && [guia.id, ficha.id].includes(x.id)).map((x) => x.mime)).toEqual(['application/pdf', 'application/pdf']);
+      expect((await como('grafico').get(`/cursos/${cursoId}/navegacion`)).body.descargables).toHaveLength(2);
+
+      // Material del cliente, una imagen, un PDF de otro proyecto, repetidos o sin título: 422 y nada cambia.
+      const malos = [
+        [{ id: 'cliente', recursoId: (await recurso({ origen: 'CLIENTE' })).id, titulo: { es: 'X' } }],
+        [{ id: 'imagen', recursoId: (await recurso({ tipo: 'IMAGEN', mime: 'image/png' })).id, titulo: { es: 'X' } }],
+        [{ id: 'otro', recursoId: (await recurso({ proyecto: null })).id, titulo: { es: 'X' } }],
+        [descargables[0], { ...descargables[0], id: 'guia-2' }],
+        [{ ...descargables[0], titulo: { es: '  ' } }],
+      ];
+      const estados = [];
+      for (const d of malos) estados.push((await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: version + 1, descargables: d })).status);
+      expect(estados).toEqual([422, 422, 422, 422, 422]);
+
+      // Quitar la ficha la saca de los descargables y de los recursos del curso; vacío quita todo.
+      const solo = await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: version + 1, descargables: [descargables[0]] });
+      expect(solo.body.descargables).toHaveLength(1);
+      const doc2 = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento as { recursos: { id: string }[] };
+      expect(doc2.recursos.some((x) => x.id === ficha.id)).toBe(false);
+      expect(doc2.recursos.some((x) => x.id === guia.id)).toBe(true);
+      const vacio = await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: version + 2, descargables: [] });
+      expect(vacio.body.descargables).toEqual([]);
+      const doc3 = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento as { descargables?: unknown; recursos: { id: string }[] };
+      expect(doc3.descargables).toBeUndefined();
+      expect(doc3.recursos.some((x) => x.id === guia.id)).toBe(false);
+    } finally {
+      await prisma.recurso.deleteMany({ where: { organizacionId, nombre: { endsWith: '.pdf' } } });
+    }
   });
 
   it('diseño gráfico y producción solo ven; el revisor del cliente no ve la configuración; otra organización no la encuentra', async () => {

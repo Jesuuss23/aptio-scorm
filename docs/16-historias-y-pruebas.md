@@ -3983,6 +3983,60 @@ Y se guarda, y descartarla la saca de las propuestas, sin errores de accesibilid
 
 Pruebas: `apps/web/e2e/escenas-kit.spec.ts`.
 
+**CP-305 · Reglas de los recursos descargables (SUP-445)**
+
+```gherkin
+Dado un curso con documentos descargables
+Cuando se valida
+Entonces cada descargable debe ser un PDF del curso, sin repetir id ni documento, hasta 10, con su título
+```
+
+Pruebas: `packages/schema/test/descargables.test.ts`.
+
+**CP-306 · Botón «Recursos» en el reproductor (SUP-445)**
+
+```gherkin
+Dado un curso con «recursos» en los elementos visibles y PDF descargables
+Cuando el participante pulsa «Recursos»
+Entonces ve un diálogo con un enlace de descarga por PDF, con su título en el idioma del curso, y la ayuda lo menciona
+Y sin «recursos» encendido o sin PDF con archivo no hay botón
+```
+
+Pruebas: `packages/player/test/descargables.test.ts`.
+
+**CP-307 · PDF descargables dentro del paquete (SUP-445)**
+
+```gherkin
+Dado un curso con un PDF descargable y un documento del cliente
+Cuando se exporta el SCORM
+Entonces el PDF descargable va en recursos/ y en el manifiesto, y el documento del cliente queda fuera
+```
+
+Pruebas: `packages/exporters/test/scorm12.test.ts`.
+
+**CP-308 · Guardar los descargables por la API (SUP-445)**
+
+```gherkin
+Dado un curso de un proyecto
+Cuando se guardan los descargables con la navegación
+Entonces sus PDF entran a los recursos del curso y vuelven con el nombre del archivo
+Y material del cliente, una imagen, un PDF de otro proyecto, repetidos o sin título responden 422
+Y al quitar uno su PDF sale de los recursos del curso
+```
+
+Pruebas: `apps/api/test/navegacion.e2e.test.ts`.
+
+**CP-309 · Subir un PDF descargable en Navegación (SUP-445)**
+
+```gherkin
+Dado el diseño instruccional en Navegación
+Cuando enciende «Recursos descargables», sube un PDF y escribe su título en cada idioma
+Entonces se guarda con la navegación, sin errores de accesibilidad, y quitarlo manda la lista vacía
+Y un archivo que no es PDF muestra «Sube un archivo PDF»
+```
+
+Pruebas: `apps/web/e2e/navegacion.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
