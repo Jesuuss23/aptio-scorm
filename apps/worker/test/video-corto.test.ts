@@ -100,4 +100,35 @@ describe.skipIf(!hayFfmpeg && !process.env.CI)('video corto para redes (HU-1901)
     expect(Math.abs(Number(info.format.duration) - plan.duracionS)).toBeLessThan(0.15);
     expect(delKit(await cuadro(archivo, 1.5))).toBeGreaterThan(150);
   }, 180_000);
+
+  // ADR-027 (fase 4, entrega 3) · CP-319 · La escena de cada pantalla: p04 con el clip hablado del personaje (verde, a
+  // pantalla completa, con el rótulo encima y la voz de la pantalla) y p05 con su ilustración en grande (roja).
+  it('CP-319 · el clip del personaje y la ilustración se ven a pantalla completa en lugar de la pantalla del curso', async () => {
+    const conEscenas = structuredClone(curso);
+    const pantallas = conEscenas.modulos.flatMap((m) => m.capsulas.flatMap((k) => k.pantallas));
+    pantallas.find((p) => p.id === 'p04')!.bloques.push({ id: 'b-clip-p04', tipo: 'video', recursoId: 'clip-p04', narracionIncluida: true });
+    conEscenas.recursos.push({ id: 'clip-p04', tipo: 'video', nombre: 'clip-p04.mp4' } as CursoReproductor['recursos'][number]);
+    const clip = join(carpeta, 'clip-p04.mp4');
+    await ejecutar('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x00ff00:s=160x284:d=2:r=25', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clip]);
+    const imagen = join(carpeta, 'tablero.png');
+    await ejecutar('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0xff0000:s=320x240', '-frames:v', '1', imagen]);
+    const conArchivos = [...recursos, { id: 'clip-p04', nombre: 'clip-p04.mp4', datos: new Uint8Array(await readFile(clip)) }, { id: 'img-p05-tablero', nombre: 'tablero.png', datos: new Uint8Array(await readFile(imagen)) }];
+    const contenidoEscenas = armarContenido({ curso: conEscenas, recursos: conArchivos, reproductor, modoIdioma: 'unico', incluirDiagnostico: false, kit: { paleta: { primario: '#0B3D91', acento: '#F28C28' }, tipografias: {}, personaje: 'Ana' } });
+    const guion: GuionCorto = { ...GUION, escenas: [{ pantallaId: 'p05', rotulo: null }, { pantallaId: 'p04', rotulo: 'Apagado no es seguro' }] };
+    const { mp4, plan, advertencias } = await construirVideo(contenidoEscenas, { corto: { guion, relacion: '9:16' }, video: { ...TAMANOS['9:16'], fps: 25 } });
+    expect(advertencias).toEqual([]);
+    expect(plan.segmentos.map((x) => x.escena?.tipo ?? null)).toEqual([null, 'ilustracion', 'clip', null]);
+    const archivo = join(carpeta, 'corto-escenas.mp4');
+    await writeFile(archivo, mp4);
+    const color = (rgb: number[], c: number[]) => { let n = 0; for (let i = 0; i < rgb.length; i += 3) if (c.every((x, j) => Math.abs(rgb[i + j]! - x) < 60)) n++; return n; };
+    const [, ilustracion, conClip] = plan.segmentos;
+    expect(color(await cuadro(archivo, ilustracion!.inicioS + ilustracion!.duracionS / 2), [255, 0, 0])).toBeGreaterThan(200);
+    const enClip = await cuadro(archivo, conClip!.inicioS + conClip!.duracionS / 2);
+    // El clip llena el cuadro y el rótulo (acento) queda encima: no todo es verde.
+    expect(color(enClip, [0, 255, 0])).toBeGreaterThan(150);
+    expect(color(enClip, [0, 255, 0])).toBeLessThan(256);
+    // La voz de la pantalla suena sobre el clip.
+    expect(await volumen(archivo, conClip!.inicioS + 1, 1)).toBeGreaterThan(-30);
+  }, 180_000);
 });
+

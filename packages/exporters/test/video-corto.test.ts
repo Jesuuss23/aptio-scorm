@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { CursoReproductor } from '@aptio/player';
 import { guionDe, NOMBRE_PLANTILLA, PLANTILLAS } from '@aptio/schema/video-corto';
 import { describe, expect, it } from 'vitest';
-import { FORMATOS_CORTO, pesoEstimadoCorto, piePlantilla, planVideoCorto } from '../src/video-corto.ts';
-import { CAPTURA_JS, paginaCaptura } from '../src/video.ts';
+import { escenaDe, FORMATOS_CORTO, pesoEstimadoCorto, piePlantilla, planVideoCorto } from '../src/video-corto.ts';
+import { argsTramoClip, CAPTURA_JS, paginaCaptura } from '../src/video.ts';
 import { cursoLoto } from './loto.ts';
 
 const rutasDe = (curso: CursoReproductor) => Object.fromEntries(curso.recursos.map((r) => [r.id, `recursos/${r.id}.x`]));
@@ -80,4 +80,36 @@ describe('video corto para redes (HU-1901)', () => {
     expect(con.segmentos.at(-1)).toMatchObject({ titulo: 'Llamado a la acción', duracionS: 3, audio: null, tarjeta: { tipo: 'llamado', texto: 'Inscríbete', pie: '' } });
     expect(con.duracionS).toBeCloseTo(sin.duracionS + 3, 6);
   });
+
+  it('CP-318 · cada pantalla lleva su escena: el clip del personaje si su archivo está, si no la ilustración; con la voz nueva no hay clip', () => {
+    const curso = cursoLoto();
+    const p04 = curso.modulos.flatMap((m) => m.capsulas.flatMap((k) => k.pantallas)).find((p) => p.id === 'p04')!;
+    p04.bloques.push({ id: 'b-clip', tipo: 'video', recursoId: 'clip-p04', narracionIncluida: true });
+    const rutas = { ...rutasDe(curso), 'clip-p04': 'recursos/clip-p04.mp4' };
+    const guion = { ...GUION, escenas: [{ pantallaId: 'p05', rotulo: null }, { pantallaId: 'p04', rotulo: 'Ojo' }] };
+    const escenas = (g: typeof guion & { voz?: 'historia' }, r: Record<string, string> = rutas) => planVideoCorto({ curso, idioma: 'es', rutas: r, subtitulos: {} }, g).segmentos.map((s) => s.escena ?? null);
+    expect(escenas(guion)).toEqual([null, { tipo: 'ilustracion', ruta: 'recursos/img-p05-tablero.x' }, { tipo: 'clip', ruta: 'recursos/clip-p04.mp4' }, null]);
+    // Sin el archivo del clip, la pantalla del curso; con la voz nueva, tampoco hay clip.
+    const { 'clip-p04': _c, ...sinClip } = rutas;
+    expect(escenas(guion, sinClip)[2]).toBeNull();
+    expect(escenas({ ...guion, voz: 'historia' })[2]).toBeNull();
+    // Una imagen decorativa no es escena; una ilustración vectorial sí.
+    expect(escenaDe({ bloques: [{ tipo: 'imagen', recursoId: 'ico', decorativa: true }] }, { ico: 'recursos/ico.png' })).toBeNull();
+    expect(escenaDe({ bloques: [{ tipo: 'imagen', recursoId: 'svg', decorativa: false }] }, { svg: 'recursos/a.svg' })).toEqual({ tipo: 'ilustracion', ruta: 'recursos/a.svg' });
+
+    // ffmpeg: el clip llena el cuadro (recortado), su último cuadro se queda si dura menos, el rótulo va encima y suena la voz.
+    const args = argsTramoClip({ duracionS: 6, fundido: true }, 'cuadros-003', 'recursos/clip.mp4', 'recursos/voz.mp3', 'tramo-003.mp4', { ancho: 1080, alto: 1920, fps: 25 });
+    expect(args.slice(args.indexOf('-i'), args.indexOf('-i') + 2)).toEqual(['-i', 'recursos/clip.mp4']);
+    expect(args).toContain('cuadros-003/c-%05d.png');
+    const filtro = args[args.indexOf('-filter_complex') + 1]!;
+    expect(filtro).toContain('force_original_aspect_ratio=increase,crop=1080:1920');
+    expect(filtro).toContain('tpad=stop_mode=clone');
+    expect(filtro).toContain('[base][capa]overlay=0:0');
+    expect(filtro).toContain('[2:a]');
+    expect(args).toContain('150');
+    // La página de captura trae la capa de la escena, sin contenido del curso.
+    expect(paginaCaptura('es')).toContain('id="escena"');
+    expect(CAPTURA_JS).toContain('window.escena = function (tipo, ruta, duracionS)');
+  });
 });
+

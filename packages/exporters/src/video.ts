@@ -34,6 +34,12 @@ export interface SegmentoVideo {
   fundido: boolean;
   /** HU-1901 · Video corto: una tarjeta con texto y los colores del kit en lugar de una pantalla (el gancho, el cierre o el llamado a la acción). */
   tarjeta?: { tipo: 'gancho' | 'cierre' | 'llamado'; texto: string; pie: string };
+  /**
+   * ADR-027 (fase 4, entrega 3) · Video corto: la escena que se ve en lugar de la pantalla del curso. `clip`: el clip
+   * hablado del personaje del cliente, a pantalla completa (lo pone ffmpeg; la página solo dibuja el rótulo y los
+   * subtítulos encima); `ilustracion`: la ilustración de la pantalla en grande con un acercamiento lento.
+   */
+  escena?: { tipo: 'clip' | 'ilustracion'; ruta: string };
   /** HU-1901 · Video corto: el texto corto sobre la pantalla. */
   rotulo?: string | null;
   /** HU-1901 · Video corto: los subtítulos de la pantalla, dibujados en el video (segundos desde que empieza). */
@@ -124,6 +130,9 @@ const escaparVtt = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 export const cuadrosDe = (s: Pick<SegmentoVideo, 'numero'>) => `cuadros-${String(s.numero).padStart(3, '0')}`;
 export const PATRON_CUADRO = 'c-%05d.jpg';
 export const cuadroDe = (n: number) => `c-${String(n).padStart(5, '0')}.jpg`;
+/** ADR-027 (fase 4, entrega 3) · Sobre un clip, los cuadros son PNG transparentes (solo el rótulo y los subtítulos). */
+export const PATRON_CAPA = 'c-%05d.png';
+export const capaDe = (n: number) => `c-${String(n).padStart(5, '0')}.png`;
 /** Cuántos cuadros tiene una pantalla en el video. */
 export const cuadrosEn = (duracionS: number, fps: number = VIDEO.fps) => Math.max(1, Math.round(duracionS * fps));
 export const tramoDe = (s: Pick<SegmentoVideo, 'numero'>) => `tramo-${String(s.numero).padStart(3, '0')}.mp4`;
@@ -150,11 +159,18 @@ export function paginaCaptura(idioma: Idioma): string {
 #rotulo{bottom:17vmin;left:4vmin;max-width:calc(100% - 8vmin);padding:1.6vmin 3vmin;border-radius:1.6vmin;background:var(--cap-acento);color:var(--cap-texto);font-weight:800;font-size:4.6vmin;line-height:1.2;animation:cap-entra .5s .2s ease-out both}
 #frase{left:50%;bottom:6vmin;transform:translateX(-50%);max-width:calc(100% - 10vmin);padding:1.4vmin 2.6vmin;border-radius:1.4vmin;background:rgba(0,0,0,.72);color:#fff;font-family:var(--cap-textos);font-weight:700;font-size:4.2vmin;line-height:1.3;text-align:center}
 #rotulo.ver,#frase.ver{display:block}
+#escena{position:fixed;inset:0;display:none;overflow:hidden;background:var(--cap-primario);z-index:5}
+#escena.ver{display:block}
+#escena img{display:block;width:100%;height:100%;object-fit:cover;transform-origin:50% 40%;animation:cap-acerca 6s linear both}
+html.transparente,html.transparente body{background:transparent}
+html.transparente #curso{visibility:hidden}
+@keyframes cap-acerca{from{transform:scale(1)}to{transform:scale(1.12)}}
 @keyframes cap-entra{from{opacity:0;transform:translateY(3vmin)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
 <div id="curso"></div>
+<div id="escena" aria-hidden="true"></div>
 <div id="tarjeta" aria-hidden="true"><p></p><small></small></div>
 <div id="rotulo" aria-hidden="true"></div>
 <div id="frase" aria-hidden="true"></div>
@@ -185,6 +201,14 @@ export const CAPTURA_JS = `(function () {
   var tarjeta = document.getElementById('tarjeta');
   var rotulo = document.getElementById('rotulo');
   var frase = document.getElementById('frase');
+  // ADR-027 (fase 4, entrega 3) · La escena en lugar de la pantalla: la ilustración en grande o, con el clip, nada (la
+  // página queda transparente y ffmpeg pone el clip debajo).
+  var escena = document.getElementById('escena');
+  function sinEscena() {
+    escena.textContent = '';
+    escena.classList.remove('ver');
+    document.documentElement.classList.remove('transparente');
+  }
   var frases = [];
   var t0 = 0;
   var paleta = (datos.kit && datos.kit.paleta) || {};
@@ -205,6 +229,7 @@ export const CAPTURA_JS = `(function () {
     frase.classList.remove('ver');
   }
   window.tarjeta = function (texto, pie) {
+    sinEscena();
     if (actual) { actual.destruir(); actual = null; }
     observador.disconnect();
     inicios = new Map();
@@ -230,7 +255,27 @@ export const CAPTURA_JS = `(function () {
     var sombra = contenedor.shadowRoot;
     return document.getAnimations().concat(sombra && sombra.getAnimations ? sombra.getAnimations() : []);
   }
+  window.escena = function (tipo, ruta, duracionS) {
+    sinEscena();
+    if (actual) { actual.destruir(); actual = null; }
+    observador.disconnect();
+    inicios = new Map();
+    capas(false, null, null);
+    if (tipo === 'clip') {
+      document.documentElement.classList.add('transparente');
+      return Promise.resolve(tipo);
+    }
+    var img = document.createElement('img');
+    img.alt = '';
+    img.style.animationDuration = Math.max(1, Number(duracionS) || 6) + 's';
+    escena.append(img);
+    escena.classList.add('ver');
+    var cargada = new Promise(function (listo) { img.addEventListener('load', listo, { once: true }); img.addEventListener('error', listo, { once: true }); });
+    img.src = ruta;
+    return cargada.then(function () { return document.fonts ? document.fonts.ready : null; }).then(function () { return tipo; });
+  };
   window.preparar = function (id) {
+    sinEscena();
     capas(false, null, null);
     if (actual) actual.destruir();
     observador.disconnect();
@@ -309,6 +354,40 @@ export function argsTramo(s: Pick<SegmentoVideo, 'duracionS' | 'audio' | 'fundid
     '-framerate', String(fps), '-start_number', '0', '-i', `${cuadros}/${PATRON_CUADRO}`,
     ...(audio ? ['-i', audio] : ['-f', 'lavfi', '-t', n(s.duracionS), '-i', `anullsrc=r=${VIDEO.audioHz}:cl=stereo`]),
     '-filter_complex', `[0:v]${filtrosVideo}[v];[1:a]${filtrosAudio}[a]`,
+    '-map', '[v]', '-map', '[a]',
+    '-frames:v', String(total),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-r', String(fps), '-g', String(fps * 2),
+    '-c:a', 'aac', '-b:a', '128k', '-ar', String(VIDEO.audioHz), '-ac', '2',
+    '-t', n(s.duracionS),
+    salida,
+  ];
+}
+
+/**
+ * ADR-027 (fase 4, entrega 3) · ffmpeg de un tramo con el clip del personaje: el clip a pantalla completa (recortado
+ * para llenar el formato y con su último cuadro quieto si dura menos), encima los cuadros transparentes con el rótulo y
+ * los subtítulos, y la voz de la pantalla (la misma que dice el clip). El sonido del clip no se usa.
+ */
+export function argsTramoClip(s: Pick<SegmentoVideo, 'duracionS' | 'fundido'>, capas: string, clip: string, audio: string | null, salida: string, video: { ancho: number; alto: number; fps: number } = VIDEO): string[] {
+  const { ancho, alto, fps } = video;
+  const total = cuadrosEn(s.duracionS, fps);
+  const fundido = s.fundido ? Math.min(VIDEO.fundidoS, s.duracionS / 4) : 0;
+  const fundidos = fundido ? `,fade=t=in:st=0:d=${n(fundido)},fade=t=out:st=${n(s.duracionS - fundido)}:d=${n(fundido)}` : '';
+  const filtrosAudio = [
+    `aresample=${VIDEO.audioHz}`, 'aformat=channel_layouts=stereo', 'apad', `atrim=0:${n(s.duracionS)}`,
+    ...(fundido ? [`afade=t=in:st=0:d=${n(fundido)}`, `afade=t=out:st=${n(s.duracionS - fundido)}:d=${n(fundido)}`] : []),
+  ].join(',');
+  return [
+    '-y', '-v', 'error',
+    '-i', clip,
+    '-framerate', String(fps), '-start_number', '0', '-i', `${capas}/${PATRON_CAPA}`,
+    ...(audio ? ['-i', audio] : ['-f', 'lavfi', '-t', n(s.duracionS), '-i', `anullsrc=r=${VIDEO.audioHz}:cl=stereo`]),
+    '-filter_complex', [
+      `[0:v]scale=${ancho}:${alto}:force_original_aspect_ratio=increase,crop=${ancho}:${alto},setsar=1,fps=${fps},tpad=stop_mode=clone:stop_duration=${n(s.duracionS)}[base]`,
+      `[1:v]scale=${ancho}:${alto}:flags=lanczos,format=rgba[capa]`,
+      `[base][capa]overlay=0:0${fundidos},format=yuv420p[v]`,
+      `[2:a]${filtrosAudio}[a]`,
+    ].join(';'),
     '-map', '[v]', '-map', '[a]',
     '-frames:v', String(total),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-r', String(fps), '-g', String(fps * 2),

@@ -15,10 +15,10 @@ export {
 export { CARPETA_FUENTES, fuentesDelKit, type FuentesPaquete, HOJA_FUENTES, pesoFuentes } from './fuentes.ts';
 export { ARCHIVOS_ENVOLTORIO, construirEnvoltorio, type EntradaEnvoltorio, type Envoltorio, ENVOLTORIO_JS, indexEnvoltorio, RUTA_DINAMICO, urlApiPublica, urlServidorDinamico } from './dinamico.ts';
 export {
-  aCuadros, argsTramo, argsUnir, CALIDAD_CUADRO, CAPTURA_JS, cuadroDe, cuadrosDe, cuadrosEn, type DatosVideo, estimarVideo, type FraseVideo, IDIOMA_PISTA, listaConcat, MIME_VIDEO, paginaCaptura, PATRON_CUADRO, type PlanVideo, planVideo, type SegmentoVideo,
+  aCuadros, argsTramo, argsTramoClip, argsUnir, capaDe, PATRON_CAPA, CALIDAD_CUADRO, CAPTURA_JS, cuadroDe, cuadrosDe, cuadrosEn, type DatosVideo, estimarVideo, type FraseVideo, IDIOMA_PISTA, listaConcat, MIME_VIDEO, paginaCaptura, PATRON_CUADRO, type PlanVideo, planVideo, type SegmentoVideo,
   TASA_ESTIMADA_BPS, tiempoVtt, tramoDe, VENTANA_CAPTURA, VIDEO, vozDe,
 } from './video.ts';
 export {
   argsAplicarMezcla, argsMedirMezcla, EFECTOS_VIDEO, type EntradaMezcla, expresionMusica, gananciaMezcla, grafoMezcla, MEZCLA, type MedicionLoudnorm, type MomentoEfecto, momentosEfectos, type TramoVoz, tramosVoz,
 } from './mezcla.ts';
-export { FORMATOS_CORTO, pesoEstimadoCorto, planVideoCorto } from './video-corto.ts';
+export { escenaDe, FORMATOS_CORTO, pesoEstimadoCorto, planVideoCorto } from './video-corto.ts';
