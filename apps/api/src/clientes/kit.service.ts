@@ -10,11 +10,12 @@ import { personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { VOCES_APTIO, type VozKit } from '@aptio/schema/voz';
 import { erroresModoPersonaje, modoPersonajeDe, modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
 import { puedeUsarPersonaje } from '@aptio/schema/ficha-personaje';
+import { type EscenaKit, erroresEscenas, escenasDe } from '@aptio/schema/escenas-kit';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
-import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, ModoPersonajeEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
+import type { DireccionArteEntradaDto, EscenasKitEntradaDto, KitDto, KitEntradaDto, ModoPersonajeEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 
 /** Kit de marca del cliente (HU-0202). Cambiar la paleta no regenera contenido: el reproductor la aplica al mostrar (RN-02-1). */
 @Injectable()
@@ -218,6 +219,31 @@ export class KitService {
   }
 
   /**
+   * ADR-028 · Guarda las escenas del kit: hasta 3 imágenes de la biblioteca del cliente que van de fondo en las
+   * pantallas, alternándose, con la zona del contenido y el lado del narrador. No cambia los paquetes ya exportados.
+   */
+  async guardarEscenas(u: UsuarioSesion, clienteId: string, dto: EscenasKitEntradaDto): Promise<KitDto> {
+    const organizacionId = await this.cliente(u, clienteId);
+    const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true } });
+    if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de guardar las escenas' });
+    const escenas: EscenaKit[] = dto.escenas.map((e) => ({ id: e.id, nombre: e.nombre.trim(), recursoId: e.recursoId, zona: { x: e.zona.x, y: e.zona.y, ancho: e.zona.ancho, alto: e.zona.alto }, personaje: e.personaje, licencia: e.licencia.trim() }));
+    const errores = erroresEscenas(escenas);
+    if (errores.length) throw new UnprocessableEntityException({ codigo: 'ESCENAS_NO_VALIDAS', mensaje: errores[0], detalles: errores.map((mensaje) => ({ mensaje })) });
+    const ids = escenas.map((e) => e.recursoId);
+    const imagenes = ids.length ? await this.bd.recurso.findMany({ where: { id: { in: ids }, organizacionId, clienteId, tipo: 'IMAGEN' }, select: { id: true } }) : [];
+    if (imagenes.length !== ids.length) {
+      throw new UnprocessableEntityException({ codigo: 'ESCENAS_NO_VALIDAS', mensaje: 'Cada escena debe ser una imagen de la biblioteca de este cliente' });
+    }
+    const { count } = await this.bd.kitMarca.updateMany({ where: { clienteId, version: dto.version }, data: { escenas: escenas as unknown as Prisma.InputJsonValue, version: { increment: 1 } } });
+    if (count === 0) throw this.conflicto(actual.version);
+    const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+    await this.bd.auditoria.create({
+      data: { organizacionId, usuarioId: u.id, accion: 'ESCENAS_KIT_GUARDADAS', entidad: 'KitMarca', entidadId: kit.id, datos: { clienteId, total: escenas.length, version: kit.version } },
+    });
+    return this.aDto(kit);
+  }
+
+  /**
    * HU-2004 (ADR-025) · Guarda las referencias de estilo que Nano Banana Pro recibe con cada ilustración: imágenes de la
    * biblioteca del cliente, cada una con su licencia (ADR-010), y hasta 3 activas. No cambia lo ya generado.
    */
@@ -376,6 +402,18 @@ export class KitService {
     return svg ? { ...p, url: await this.almacenes.almacen.urlDescarga(svg.claveS3, svg.nombre) } : p;
   }
 
+  /** ADR-028 · Escenas con la URL de su imagen, para el kit y el reproductor de la vista previa. */
+  private async escenasDto(v: unknown): Promise<KitDto['escenas']> {
+    const escenas = escenasDe(v);
+    if (!escenas.length) return [];
+    const recursos = await this.bd.recurso.findMany({ where: { id: { in: escenas.map((e) => e.recursoId) } }, select: { id: true, claveS3: true, nombre: true } });
+    const porId = new Map(recursos.map((r) => [r.id, r]));
+    return Promise.all(escenas.map(async (e) => {
+      const rec = porId.get(e.recursoId);
+      return rec ? { ...e, url: await this.almacenes.almacen.urlDescarga(rec.claveS3, rec.nombre) } : e;
+    }));
+  }
+
   /** Referencias con la URL de su imagen para la vista previa del kit. */
   private async referenciasDto(v: unknown): Promise<KitDto['referenciasEstilo']> {
     const refs = Array.isArray(v) ? (v as ReferenciaEstilo[]) : [];
@@ -412,6 +450,7 @@ export class KitService {
       referenciasEstilo: await this.referenciasDto(k.referenciasEstilo),
       personajeCliente: await this.personajeClienteDto(k.personajeCliente),
       modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, puedeUsarPersonaje(k.personajeCliente as PersonajeKit | null)),
+      escenas: await this.escenasDto(k.escenas),
       version: k.version,
       actualizadoEn: k.actualizadoEn.toISOString(),
       contraste: { textoFondo, cumpleAA },

@@ -125,4 +125,37 @@ describe.skipIf(!hayBase && !process.env.CI)('referencias de estilo (HU-2004)', 
     expect(svg.body.direccionArte).toMatchObject({ proveedor: 'recraft', tonos: 'derivar' });
     expect((await como('instruccional').put(`/clientes/${clienteId}/kit/direccion-arte`, { direccion: { ...kit.body.direccionSugerida, tonos: 'pastel' }, version: v + 3 })).status).toBe(422);
   });
+
+  // ADR-028 · CP-300 · Las escenas del kit: hasta 3 imágenes del cliente con su zona del contenido y el lado del narrador.
+  it('CP-300 · el kit guarda hasta 3 escenas válidas, con su URL, versión, roles y auditoría', async () => {
+    const ruta = `/clientes/${clienteId}/kit/escenas`;
+    const [a, b, c, d] = [await imagen(clienteId), await imagen(clienteId), await imagen(clienteId), await imagen(clienteId)];
+    const escena = (id: string, recursoId: string) => ({ id, nombre: ` Oficina ${id} `, recursoId, zona: { x: 30, y: 12, ancho: 62, alto: 66 }, personaje: 'izquierda', licencia: ' Del cliente ' });
+    expect((await como('instruccional').put(`/clientes/${sinKitId}/kit/escenas`, { escenas: [], version: 1 })).body).toMatchObject({ codigo: 'SIN_KIT' });
+    const v = (await como('instruccional').get(`/clientes/${clienteId}/kit`)).body.version as number;
+
+    // Más de 3, zona fuera de la imagen, imagen de otro cliente o un SVG: 422. Versión vieja 409, productor 403, ajeno 404.
+    expect((await como('instruccional').put(ruta, { escenas: [escena('a', a), escena('b', b), escena('c', c), escena('d', d)], version: v })).status).toBe(422);
+    expect((await como('instruccional').put(ruta, { escenas: [{ ...escena('a', a), zona: { x: 60, y: 0, ancho: 50, alto: 50 } }], version: v })).body)
+      .toMatchObject({ codigo: 'ESCENAS_NO_VALIDAS', mensaje: 'La zona del contenido de la escena 1 se sale de la imagen' });
+    expect((await como('instruccional').put(ruta, { escenas: [escena('a', await imagen(sinKitId))], version: v })).body).toMatchObject({ codigo: 'ESCENAS_NO_VALIDAS', mensaje: 'Cada escena debe ser una imagen de la biblioteca de este cliente' });
+    expect((await como('instruccional').put(ruta, { escenas: [escena('a', await imagen(clienteId, 'SVG'))], version: v })).body).toMatchObject({ codigo: 'ESCENAS_NO_VALIDAS' });
+    expect((await como('instruccional').put(ruta, { escenas: [{ ...escena('a', a), personaje: 'arriba' }], version: v })).status).toBe(422);
+    expect((await como('instruccional').put(ruta, { escenas: [escena('a', a)], version: v + 5 })).body).toMatchObject({ codigo: 'KIT_DESACTUALIZADO' });
+    expect((await como('productor').put(ruta, { escenas: [escena('a', a)], version: v })).status).toBe(403);
+    expect((await como('ajeno').put(ruta, { escenas: [escena('a', a)], version: v })).status).toBe(404);
+
+    const ok = await como('instruccional').put(ruta, { escenas: [escena('oficina', a), { ...escena('mostrador', b), personaje: 'derecha', zona: { x: 4, y: 10, ancho: 52, alto: 78 } }], version: v });
+    expect(ok.status).toBe(200);
+    expect(ok.body.version).toBe(v + 1);
+    expect(ok.body.escenas).toHaveLength(2);
+    expect(ok.body.escenas[0]).toMatchObject({ id: 'oficina', nombre: 'Oficina oficina', licencia: 'Del cliente', recursoId: a });
+    expect(ok.body.escenas[1].url).toMatch(/^https?:/);
+    const guardado = await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+    expect((guardado.escenas as { id: string; url?: string }[]).map((e) => [e.id, e.url])).toEqual([['oficina', undefined], ['mostrador', undefined]]);
+    const auditoria = await prisma.auditoria.findFirstOrThrow({ where: { organizacionId: orgId, accion: 'ESCENAS_KIT_GUARDADAS' } });
+    expect(auditoria.datos).toMatchObject({ clienteId, total: 2 });
+    // Quitarlas todas deja el kit sin escenas.
+    expect((await como('instruccional').put(ruta, { escenas: [], version: v + 1 })).body.escenas).toEqual([]);
+  });
 });

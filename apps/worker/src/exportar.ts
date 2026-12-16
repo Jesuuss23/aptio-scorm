@@ -21,6 +21,7 @@ import {
   MIME_VIDEO, urlApiPublica, urlServidorDinamico,
 } from '@aptio/exporters';
 import { modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
+import { escenasDe } from '@aptio/schema/escenas-kit';
 import type { CursoReproductor, KitReproductor } from '@aptio/player';
 import type { Redis } from 'ioredis';
 import { pngDesdeSvg } from './insignias.js';
@@ -249,7 +250,9 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       };
 
       // Los recursos del curso son filas de Recurso (uuid); el material del cliente (documento) nunca va en el paquete.
-      const ids = curso.recursos.filter((r) => r.tipo !== 'documento' && UUID.test(r.id)).map((r) => r.id);
+      // ADR-028 · Las imágenes de las escenas del kit también van en el paquete.
+      const escenasKit = escenasDe(exp.curso.proyecto.cliente.kit?.escenas);
+      const ids = [...curso.recursos.filter((r) => r.tipo !== 'documento' && UUID.test(r.id)).map((r) => r.id), ...escenasKit.map((e) => e.recursoId).filter((id) => UUID.test(id))];
       const filas = await bd.recurso.findMany({ where: { id: { in: ids }, organizacionId }, select: { id: true, nombre: true, claveS3: true, tipo: true, mime: true, proveedor: true, modelo: true, licencia: true } });
       // HU-1815 · El SCORM dinámico solo lee los SVG y los WebVTT, que van como texto en los datos; el resto lo sirve el
       // servidor desde el almacenamiento.
@@ -292,6 +295,7 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
           paleta: k.paleta as KitReproductor['paleta'] & object, tipografias: k.tipografias as KitReproductor['tipografias'] & object, personaje: (k.personaje as { nombre?: string } | null)?.nombre ?? null,
           // ADR-027 · El paquete usa el modo del kit: con el personaje del cliente, sus clips a pantalla completa.
           modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, (k.personajeCliente as { fichaAprobada?: boolean } | null)?.fichaAprobada === true),
+          ...(escenasKit.length ? { escenas: escenasKit.map((e) => ({ recursoId: e.recursoId, zona: e.zona, personaje: e.personaje })) } : {}),
         }
         : undefined;
       // Créditos con los recursos de los idiomas que van en el paquete (los de otro idioma no entran, SUP-49).
@@ -299,6 +303,7 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const idioma = bilingue ? 'es' : curso.idiomas[0] ?? 'es';
       const idiomas: string[] = bilingue ? ['es', 'en'] : [idioma];
       const delIdioma = new Set(curso.recursos.filter((r) => { const i = (r as { idioma?: string }).idioma; return !i || idiomas.includes(i); }).map((r) => r.id));
+      for (const e of escenasKit) delIdioma.add(e.recursoId);
       const organizacion = await bd.organizacion.findUnique({ where: { id: organizacionId }, select: { nombre: true } });
       const creditos = armarCreditos(filas.filter((f) => delIdioma.has(f.id)), organizacion?.nombre ?? '', idioma);
       const comun = { curso, recursos, reproductor: await reproductor(), creditos, modoIdioma: bilingue ? 'mismo-paquete' as const : 'unico' as const, ...(kit ? { kit } : {}) };

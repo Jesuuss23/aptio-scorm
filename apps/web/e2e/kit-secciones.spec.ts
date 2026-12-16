@@ -7,6 +7,7 @@ const TITULOS = [
   'Narrador animado',
   'Personaje propio del cliente',
   'Estilo de las ilustraciones',
+  'Escenas de las pantallas',
   'Calidad y costo',
   'Voces de la narración',
   'Pantallas de ejemplo',
@@ -17,7 +18,7 @@ test('CP-285 · el índice lleva a cada sección, que se abre y se cierra, y la 
   await page.goto(`/clientes/${CLIENTE_ID}`);
   const kit = page.getByRole('region', { name: 'Kit de marca' });
   const indice = kit.getByRole('navigation', { name: 'Secciones del kit' });
-  await expect(indice.getByRole('link')).toHaveCount(7);
+  await expect(indice.getByRole('link')).toHaveCount(8);
   for (const [i, t] of TITULOS.entries()) await expect(indice.getByRole('link').nth(i)).toContainText(t);
 
   // Solo «Identidad» empieza abierta: la voz no se ve hasta abrir su sección.

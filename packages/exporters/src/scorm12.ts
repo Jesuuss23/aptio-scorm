@@ -122,7 +122,23 @@ export function armarContenido(entrada: EntradaScorm12, extra: Record<string, un
     if (esVtt(r, archivo.nombre)) subtitulos[r.id] = comoTexto(archivo.datos);
   }
 
-  const datos = { curso, idioma, ...(entrada.kit ? { kit: entrada.kit } : {}), rutas, svgs, subtitulos, ...(entrada.incluirDiagnostico === false ? { diagnostico: false } : {}), ...(entrada.creditos ? { creditos: entrada.creditos } : {}), ...extra };
+  // ADR-028 · Las imágenes de las escenas del kit van en `recursos/` como las del curso; la URL de la vista previa no.
+  let kit = entrada.kit;
+  if (kit?.escenas?.length) {
+    const escenas = kit.escenas.flatMap((e) => {
+      const archivo = e.recursoId ? archivos.get(e.recursoId) : undefined;
+      if (!e.recursoId || !archivo) {
+        if (e.recursoId) faltantes.push(e.recursoId);
+        return [];
+      }
+      const ruta = `recursos/${seguro(e.recursoId)}${extension(archivo.nombre)}`;
+      rutas[e.recursoId] = ruta;
+      contenido.set(ruta, archivo.datos);
+      return [{ recursoId: e.recursoId, zona: e.zona, personaje: e.personaje }];
+    });
+    kit = { ...kit, escenas };
+  }
+  const datos = { curso, idioma, ...(kit ? { kit } : {}), rutas, svgs, subtitulos, ...(entrada.incluirDiagnostico === false ? { diagnostico: false } : {}), ...(entrada.creditos ? { creditos: entrada.creditos } : {}), ...extra };
   // Las tipografías del kit van dentro del paquete: sin ellas, el LMS mostraría las del sistema.
   const fuentes = fuentesDelKit(entrada.kit);
   for (const [ruta, datos] of fuentes.archivos) contenido.set(ruta, datos);

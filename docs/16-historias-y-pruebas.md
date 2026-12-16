@@ -3870,6 +3870,72 @@ Y una escena que llena el cuadro, con el borde variado, no cambia
 
 Pruebas: `apps/worker/test/nano-banana.test.ts`.
 
+**CP-295 · Reglas de las escenas del kit (ADR-028)**
+
+```gherkin
+Dadas hasta 3 escenas con nombre, licencia, zona y lado del narrador
+Cuando se validan
+Entonces se aceptan si la zona cabe en la imagen y mide al menos 25 % de ancho y alto
+Y se rechazan con un mensaje claro una cuarta escena, una zona que se sale o es muy chica, un nombre o licencia vacíos, un identificador o imagen repetidos y un lado no válido
+Y la escena de cada pantalla se elige en ciclo por su índice
+```
+
+Pruebas: `packages/schema/test/escenas-kit.test.ts`.
+
+**CP-296 · Pantalla sobre la escena en el reproductor (ADR-028)**
+
+```gherkin
+Dado un kit con escenas
+Cuando el reproductor arma una pantalla sin actividad ni video
+Entonces la pantalla muestra la escena, el narrador en el lado elegido si la composición lo incluye y el contenido dentro de la zona
+Y una pantalla con actividad o video, o una con clip del personaje del cliente, no lleva escena
+```
+
+Pruebas: `packages/player/test/escenas.test.ts`.
+
+**CP-297 · Escenas dentro del paquete (ADR-028)**
+
+```gherkin
+Dado un kit con escenas
+Cuando se exporta el SCORM
+Entonces las imágenes de las escenas van en recursos/ y el curso las referencia sin URL externas
+Y una escena sin archivo se informa como recurso faltante
+```
+
+Pruebas: `packages/exporters/test/scorm12.test.ts`.
+
+**CP-298 · Configurar las escenas en el kit (ADR-028)**
+
+```gherkin
+Dado el kit de un cliente
+Cuando subo una escena, elijo la zona y el lado del narrador y guardo
+Entonces la sección Escenas de las pantallas muestra la escena con su zona y el resumen dice «1 escena»
+Y una zona muy chica muestra el aviso antes de guardar
+```
+
+Pruebas: `apps/web/e2e/escenas-kit.spec.ts`.
+
+**CP-299 · Vista previa del kit con escena (ADR-028)**
+
+```gherkin
+Dado un kit con una escena en el lado derecho
+Cuando abro la vista previa en escritorio
+Entonces la pantalla se arma sobre la escena con el contenido dentro de la zona y sin errores de accesibilidad
+```
+
+Pruebas: `apps/web/e2e/escenas-kit.spec.ts`.
+
+**CP-300 · Guardar las escenas por la API (ADR-028)**
+
+```gherkin
+Dado el kit de un cliente
+Cuando se guardan las escenas con la versión vigente
+Entonces se guardan, se auditan y el kit las devuelve con la URL firmada de cada imagen
+Y una imagen de otro cliente o una zona no válida responde 422, y una versión vieja responde 409
+```
+
+Pruebas: `apps/api/test/referencias-estilo.e2e.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

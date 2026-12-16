@@ -7,6 +7,7 @@ export const SECCIONES_KIT = [
   { id: 'narrador', titulo: 'Narrador animado' },
   { id: 'cliente', titulo: 'Personaje propio del cliente' },
   { id: 'ilustraciones', titulo: 'Estilo de las ilustraciones' },
+  { id: 'escenas', titulo: 'Escenas de las pantallas' },
   { id: 'calidad', titulo: 'Calidad y costo' },
   { id: 'voces', titulo: 'Voces de la narración' },
   { id: 'pantallas', titulo: 'Pantallas de ejemplo' },

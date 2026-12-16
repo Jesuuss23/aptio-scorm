@@ -5,6 +5,7 @@ import { LIMITES_DIRECCION, MAX_REFERENCIAS_ACTIVAS, MODOS_TONOS_SVG, ORIGENES_R
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
 import { MODOS_PERSONAJE, ZONAS_CONTENIDO } from '@aptio/schema/modo-personaje';
+import { LADOS_PERSONAJE_ESCENA, LIMITES_ESCENA, MAX_ESCENAS } from '@aptio/schema/escenas-kit';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
 import { PROVEEDORES_VOZ_KIT } from '@aptio/schema/voz';
 import { LICENCIAS_PERSONAJE, LIMITES_PERSONAJE, ORIGENES_VOZ_PERSONAJE, VISTAS_PERSONAJE } from '@aptio/schema/personaje-kit';
@@ -131,6 +132,30 @@ export class NivelCalidadEntradaDto {
   @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
 }
 
+/** ADR-028 · Zona del contenido sobre la escena, en % del cuadro 16:9. */
+export class ZonaEscenaDto {
+  @ApiProperty({ minimum: 0, maximum: 100, example: 30 }) @IsNumber() @Min(0) @Max(100) x: number;
+  @ApiProperty({ minimum: 0, maximum: 100, example: 12 }) @IsNumber() @Min(0) @Max(100) y: number;
+  @ApiProperty({ minimum: 0, maximum: 100, example: 62 }) @IsNumber() @Min(0) @Max(100) ancho: number;
+  @ApiProperty({ minimum: 0, maximum: 100, example: 66 }) @IsNumber() @Min(0) @Max(100) alto: number;
+}
+
+/** ADR-028 · Una escena del kit: imagen de fondo de las pantallas, con la zona del contenido y el lado del narrador. */
+export class EscenaKitDto {
+  @ApiProperty({ maxLength: LIMITES_ESCENA.id, example: 'oficina' }) @IsString() @MaxLength(LIMITES_ESCENA.id) @Matches(/^[A-Za-z0-9_-]+$/) id: string;
+  @ApiProperty({ maxLength: LIMITES_ESCENA.nombre, example: 'Oficina con pizarra' }) @IsString() @MaxLength(LIMITES_ESCENA.nombre) nombre: string;
+  @ApiProperty({ format: 'uuid', description: 'Imagen de la biblioteca del cliente (PNG, JPEG o WebP), de preferencia 16:9' }) @IsUUID() recursoId: string;
+  @ApiProperty({ type: ZonaEscenaDto }) @ValidateNested() @Type(() => ZonaEscenaDto) zona: ZonaEscenaDto;
+  @ApiProperty({ enum: LADOS_PERSONAJE_ESCENA, description: 'Dónde se para el narrador animado' }) @IsIn(LADOS_PERSONAJE_ESCENA) personaje: (typeof LADOS_PERSONAJE_ESCENA)[number];
+  @ApiProperty({ maxLength: LIMITES_ESCENA.licencia, example: 'Del cliente', description: 'Quién tiene los derechos (ADR-010)' }) @IsString() @MaxLength(LIMITES_ESCENA.licencia) licencia: string;
+  @ApiPropertyOptional({ description: 'Solo en la respuesta: URL firmada de la imagen' }) @IsOptional() @IsString() url?: string;
+}
+
+export class EscenasKitEntradaDto {
+  @ApiProperty({ type: [EscenaKitDto], maxItems: MAX_ESCENAS }) @IsArray() @ArrayMaxSize(MAX_ESCENAS) @ValidateNested({ each: true }) @Type(() => EscenaKitDto) escenas: EscenaKitDto[];
+  @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
+}
+
 /** HU-2004 (ADR-025) · Una imagen que fija el estilo de las ilustraciones de Nano Banana Pro. */
 export class ReferenciaEstiloDto {
   @ApiProperty({ format: 'uuid', description: 'Imagen de la biblioteca del cliente (PNG, JPEG o WebP)' }) @IsUUID() recursoId: string;
@@ -200,6 +225,7 @@ export class KitDto {
   @ApiProperty({ type: [ReferenciaEstiloDto], description: 'HU-2004 (ADR-025) · Referencias de estilo para Nano Banana Pro' }) referenciasEstilo: ReferenciaEstiloDto[];
   @ApiProperty({ type: PersonajeClienteDto, nullable: true, description: 'HU-2012 (ADR-025) · Personaje propio del cliente (su avatar); null si no tiene' }) personajeCliente: PersonajeClienteDto | null;
   @ApiProperty({ type: ModoPersonajeDto, description: 'ADR-027 · Modo del personaje; con la ficha del personaje del cliente sin aprobar, vale como narrador' }) modoPersonaje: ModoPersonajeDto;
+  @ApiProperty({ type: [EscenaKitDto], description: 'ADR-028 · Escenas de fondo de las pantallas, hasta 3, que se alternan' }) escenas: EscenaKitDto[];
   @ApiProperty() version: number;
   @ApiProperty() actualizadoEn: string;
   @ApiProperty({ type: ContrasteDto }) contraste: ContrasteDto;

@@ -187,6 +187,17 @@ export interface KitReproductor {
   personaje?: string | null;
   /** ADR-027 · Modo del personaje: con «cliente», sin SVG y el clip a pantalla completa con el contenido en `zona`. */
   modoPersonaje?: ModoPersonajeReproductor | null;
+  /** ADR-028 · Escenas de fondo que se alternan entre las pantallas de contenido. */
+  escenas?: EscenaReproductor[] | null;
+}
+
+/** ADR-028 · Una escena del kit: la imagen (por su recurso o su URL), la zona del contenido en % y el lado del narrador. */
+export interface EscenaReproductor {
+  recursoId?: string;
+  /** URL directa (vista previa); sin ella, se busca `recursoId` entre los recursos del paquete. */
+  url?: string;
+  zona: { x: number; y: number; ancho: number; alto: number };
+  personaje: 'izquierda' | 'derecha';
 }
 
 export interface ModoPersonajeReproductor {

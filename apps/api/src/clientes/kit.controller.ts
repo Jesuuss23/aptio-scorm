@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Put } from '@nestjs/common
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
-import { DireccionArteEntradaDto, KitDto, KitEntradaDto, ModoPersonajeEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
+import { DireccionArteEntradaDto, EscenasKitEntradaDto, KitDto, KitEntradaDto, ModoPersonajeEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 import { KitService } from './kit.service.js';
 
 /** Permisos de docs/14-modulos.md: el productor ve el kit, el revisor del cliente no. */
@@ -75,6 +75,18 @@ export class KitController {
     @Body() dto: ModoPersonajeEntradaDto,
   ): Promise<KitDto> {
     return this.kits.guardarModoPersonaje(u, clienteId, dto);
+  }
+
+  /** ADR-028 · Escenas de fondo de las pantallas (hasta 3), con la zona del contenido y el lado del narrador. */
+  @Put('escenas')
+  @Roles('ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'DISENADOR_GRAFICO')
+  @ApiOkResponse({ type: KitDto, description: 'Con escenas no válidas o imágenes de otro cliente, 422 ESCENAS_NO_VALIDAS; con otra versión, 409' })
+  guardarEscenas(
+    @UsuarioActual() u: UsuarioSesion,
+    @Param('clienteId', ParseUUIDPipe) clienteId: string,
+    @Body() dto: EscenasKitEntradaDto,
+  ): Promise<KitDto> {
+    return this.kits.guardarEscenas(u, clienteId, dto);
   }
 
   /** HU-2004 (ADR-025) · Referencias de estilo que Nano Banana Pro recibe con cada ilustración del cliente. */
