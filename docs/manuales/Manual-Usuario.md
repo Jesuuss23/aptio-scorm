@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.58 · 16 de diciembre de 2026**
+**Versión 1.59 · 16 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1302,6 +1302,13 @@ Cuando el guion tiene plantilla, arriba lo dice. Si al ajustarlo dejas de cumpli
 
 **Llamado a la acción.** Debajo del cierre, marca **Agregar un llamado a la acción** para sumar una tarjeta de 3 segundos que le pide algo al espectador, por ejemplo «Inscríbete en el curso completo». Escribe el **texto del llamado** (hasta 60 caracteres) y, si quieres, el **enlace** (hasta 80), que se ve debajo del texto. Elige dónde va: **Al inicio, después del gancho**, **En medio del video** o **Al final, después del cierre** (viene marcado). La duración del video suma esos 3 segundos y, mientras falte el texto, el aviso lo dice y no deja exportar. La IA no escribe el llamado: lo pones tú, en el idioma del video.
 
+**Voz del video (plantilla Historia).** Con la plantilla **Historia**, la IA también escribe la narración de cada pantalla contada como parte de la historia. En **Voz del video** eliges:
+
+- **La voz del curso (sin costo):** cada pantalla lleva la narración que ya tiene. Es la opción que viene marcada.
+- **La historia narrada con voz nueva:** cada pantalla se dice con su **Narración de la historia**, que puedes corregir debajo de cada pantalla (hasta 400 caracteres), con la misma voz que tiene en el curso, su boca y sus subtítulos.
+
+Con la voz nueva ves cuánto cuesta por formato y, si exportas varios formatos, el total: la voz se paga en cada formato que exportas. Marca **Confirmo el costo de la voz nueva** para poder exportar; si cambias una narración, el costo cambia y debes confirmarlo otra vez. Es un estimado: el costo real aparece en Costos. La duración del video también es un estimado hasta que se graba. Revisa que la narración no agregue datos que el curso no dice.
+
 ## 17. Empresa: rentabilidad, conexiones y operación
 
 ### 17.1 Rentabilidad y costo de IA
@@ -2200,6 +2207,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.59 | 16-12-2026 | Video corto: la historia narrada con voz nueva, con su costo a la vista (16.10). |
 | 1.58 | 16-12-2026 | Video corto: plantilla «Historia» y llamado a la acción con texto, enlace y posición (16.10). |
 | 1.57 | 16-12-2026 | Recursos descargables: PDF con su título en Navegación y botón «Recursos» en el curso (15.6). |
 | 1.53 | 16-12-2026 | Con el personaje del cliente en video, aprobar la voz en español pide los clips de todas las pantallas, con su costo a la vista (14.2). |

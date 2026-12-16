@@ -188,4 +188,28 @@ describe.skipIf(!hayBase && !process.env.CI)('videos cortos para redes (HU-1901)
     expect(sinRotulo.body.mensaje).toBe('Historia: lleva al menos 3 pantallas (el problema, lo que pasa y cómo lo resuelve)');
     expect(encolados).toHaveLength(0);
   });
+
+  it('CP-316 · la historia con voz nueva pide confirmar su costo; confirmado, se guarda con las narraciones', async () => {
+    const exp = `/cursos/${cursoId}/exportaciones`;
+    const guion = { plantilla: 'historia', voz: 'historia', titulo: HISTORIA.titulo, gancho: HISTORIA.gancho, cierre: HISTORIA.cierre, escenas: HISTORIA.escenas.map((e: { pantallaId: string; rotulo: string; narracion: string }) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo, narracion: `  ${e.narracion}  ` })) };
+    const caracteres = HISTORIA.escenas.reduce((x: number, e: { narracion: string }) => x + e.narracion.length, 0);
+    const usd = Math.round(caracteres * 16) / 1_000_000;
+    const sin = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion } });
+    expect({ status: sin.status, codigo: sin.body.codigo, mensaje: sin.body.mensaje }).toEqual({ status: 422, codigo: 'COSTO_SIN_CONFIRMAR', mensaje: `Confirma el costo de la voz nueva de la historia: US$ ${usd.toFixed(4)}` });
+    expect((await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion, confirmaCostoUsd: usd / 2 } })).body.codigo).toBe('COSTO_SIN_CONFIRMAR');
+    expect(encolados).toHaveLength(0);
+    const ok = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion, confirmaCostoUsd: usd } });
+    expect(ok.status).toBe(202);
+    const guardado = (await prisma.exportacion.findUniqueOrThrow({ where: { id: ok.body.id } })).opciones as { guion: { voz: string; escenas: { narracion: string }[] } };
+    expect(guardado.guion.voz).toBe('historia');
+    expect(guardado.guion.escenas[0]!.narracion).toBe(HISTORIA.escenas[0].narracion);
+    encolados.splice(0);
+    // Sin narración en una pantalla no vale; con la voz del curso no hay costo que confirmar.
+    const falta = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { ...guion, escenas: guion.escenas.map((e: object, i: number) => (i === 0 ? { ...e, narracion: '' } : e)) }, confirmaCostoUsd: usd } });
+    expect(falta.body).toMatchObject({ codigo: 'GUION_NO_VALIDO', mensaje: 'Con la voz nueva, cada pantalla lleva su narración (falta en «p09»)' });
+    const curso = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { ...guion, voz: 'curso' } } });
+    expect(curso.status).toBe(202);
+    expect(((await prisma.exportacion.findUniqueOrThrow({ where: { id: curso.body.id } })).opciones as { guion: object }).guion).not.toHaveProperty('voz');
+    encolados.splice(0);
+  });
 });

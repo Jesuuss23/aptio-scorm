@@ -133,7 +133,10 @@ const traducir = crearTraductor({ bd: prisma, redis, proveedor: proveedorDesdeEn
 const revisarCalidad = crearRevisorCalidad({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 // La exportación SCORM 1.2 (HU-1202) lee los recursos del almacenamiento y guarda el ZIP como recurso PAQUETE.
 // HU-2009 · Las narraciones del paquete en MP3 mono de 64 kbps a -16 LUFS (ffmpeg en dos pasadas).
-const exportar = crearExportador({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), audioPaquete: audioPaqueteFfmpeg });
+const exportar = crearExportador({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), audioPaquete: audioPaqueteFfmpeg,
+  // ADR-027 (fase 4, entrega 2) · La voz nueva de la historia narrada del video corto.
+  historia: { sintetizar: sintetizadorDesdeEntorno(process.env), calcularBocas: calculadorBocasDesdeEntorno(process.env) },
+});
 // El audio del cliente (HU-0704): la grabación como narración (cola voz) y la limpieza de ruido (cola media), con ffmpeg.
 const grabacion = crearGrabacion({ bd: prisma, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), calcular: calculadorBocasDesdeEntorno(process.env) });
 const limpiarAudio = crearLimpieza({ bd: prisma, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime) });

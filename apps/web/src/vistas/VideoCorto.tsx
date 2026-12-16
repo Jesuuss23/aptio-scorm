@@ -6,9 +6,11 @@
 // caso); el guion la guarda y sus reglas se comprueban aquí y al exportar.
 // ADR-027 fase 4 · La plantilla «Historia» y el llamado a la acción (texto, enlace y dónde va: después del gancho, en
 // medio o al final), que el video graba como una tarjeta más.
+// ADR-027 fase 4, entrega 2 · Con «Historia», la voz del video: la del curso (sin costo) o la historia narrada con voz
+// nueva (la narración de cada pantalla la propone la IA y se edita aquí); el costo se ve y se confirma antes de exportar.
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import {
-  DURACIONES_OBJETIVO, duracionEscena, EXPLICA_PLANTILLA, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, LARGO, NOMBRE_POSICION_LLAMADO, NOMBRE_RELACION, POSICIONES_LLAMADO, pantallasElegibles, type Relacion, RELACIONES,
+  DURACIONES_OBJETIVO, duracionEscena, EXPLICA_PLANTILLA, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, LARGO, NOMBRE_POSICION_LLAMADO, NOMBRE_RELACION, NOMBRE_VOZ_CORTO, POSICIONES_LLAMADO, costoNarracionHistoria, VOCES_CORTO, pantallasElegibles, type Relacion, RELACIONES,
 } from '@aptio/schema/video-corto';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Curso, ErrorApi, type Exportacion, type Propuesta } from '../api';
@@ -38,6 +40,8 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
   const [musica, setMusica] = useState<string | null>(null);
   const [propuestoIa, setPropuestoIa] = useState<TonoMusica | undefined>(undefined);
   const [mensaje, setMensaje] = useState<{ error: boolean; texto: string } | null>(null);
+  // ADR-027 fase 4 · El costo de la voz nueva que el equipo confirmó (si cambia el texto, hay que confirmarlo de nuevo).
+  const [confirmado, setConfirmado] = useState<number | null>(null);
 
   const cargar = (lista: Propuesta[]) => {
     const p = guionDe(lista);
@@ -86,6 +90,11 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
   }
 
   const errores = guion ? erroresGuionCorto(guion, doc, idioma) : [];
+  const conVozNueva = guion?.voz === 'historia';
+  const costo = guion ? costoNarracionHistoria(guion, doc, idioma) : { caracteres: 0, usd: 0 };
+  const costoConfirmado = !conVozNueva || confirmado === costo.usd;
+  const ofreceVoz = Boolean(guion && (guion.plantilla === 'historia' || guion.escenas.some((e) => e.narracion)));
+  const usd = (n: number) => `US$ ${n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
   const duracion = guion ? duracionGuion(guion, doc, idioma) : 0;
   const cambiar = (c: Partial<GuionCorto>) => setGuion((g) => (g ? { ...g, ...c } : g));
   const escenas = guion?.escenas ?? [];
@@ -104,7 +113,7 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
     const pedidas: string[] = [];
     try {
       for (const relacion of relaciones) {
-        alPedir(await api.exportar(curso.id, { formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', videoCorto: { relacion, guion }, musica: { piezaId: musica } }));
+        alPedir(await api.exportar(curso.id, { formato: 'VIDEO_CORTO', perfilLms: 'generico', modoIdioma: 'unico', videoCorto: { relacion, guion, ...(conVozNueva ? { confirmaCostoUsd: costo.usd } : {}) }, musica: { piezaId: musica } }));
         pedidas.push(relacion);
       }
       setMensaje({ error: false, texto: `Video corto pedido en ${pedidas.join(', ')} con la versión ${curso.version} del curso: aparece en el historial cuando esté listo.` });
@@ -147,6 +156,17 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
             <span>Gancho (el inicio, 2,5 s)</span>
             <input value={guion.gancho} maxLength={LARGO.gancho} onChange={(e) => cambiar({ gancho: e.target.value })} />
           </label>
+          {ofreceVoz ? (
+            <>
+              <h3>Voz del video</h3>
+              <div className="opciones" role="group" aria-label="Voz del video corto">
+                {VOCES_CORTO.map((v) => (
+                  <button key={v} type="button" className="opcion" aria-pressed={(guion.voz ?? 'curso') === v} onClick={() => cambiar({ voz: v === 'curso' ? undefined : v })}>{NOMBRE_VOZ_CORTO[v]}</button>
+                ))}
+              </div>
+              <p className="sec">{conVozNueva ? 'Cada pantalla se dice con su narración de la historia y con la misma voz que tiene en el curso, con su boca y sus subtítulos. La voz nueva se paga en cada formato que exportes.' : 'Cada pantalla lleva la narración que ya tiene en el curso: no se paga voz.'}</p>
+            </>
+          ) : null}
           <h3>Pantallas · {escenas.length}</h3>
           <ol className="escenas-corto">
             {escenas.map((e, i) => {
@@ -167,6 +187,12 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
                     <span>Rótulo (opcional)</span>
                     <input value={e.rotulo ?? ''} maxLength={LARGO.rotulo} aria-label={`Rótulo de ${nombre}`} onChange={(ev) => cambiar({ escenas: escenas.map((x) => (x.pantallaId === e.pantallaId ? { ...x, rotulo: ev.target.value || null } : x)) })} />
                   </label>
+                  {conVozNueva ? (
+                    <label className="campo">
+                      <span>Narración de la historia</span>
+                      <textarea rows={3} value={e.narracion ?? ''} maxLength={LARGO.narracion} aria-label={`Narración de ${nombre}`} onChange={(ev) => cambiar({ escenas: escenas.map((x) => (x.pantallaId === e.pantallaId ? { ...x, narracion: ev.target.value } : x)) })} />
+                    </label>
+                  ) : null}
                   {motivos[e.pantallaId] ? <small className="sec">✦ {motivos[e.pantallaId]}</small> : null}
                 </li>
               );
@@ -216,6 +242,15 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
             <span>Título de la publicación</span>
             <input value={guion.titulo} maxLength={LARGO.titulo} onChange={(e) => cambiar({ titulo: e.target.value })} />
           </label>
+          {conVozNueva ? (
+            <div className="nota" data-costo-voz={costo.usd}>
+              <p>La voz nueva cuesta unos <b>{usd(costo.usd)}</b> por formato ({costo.caracteres} caracteres){relaciones.length > 1 ? `; con ${relaciones.length} formatos, ${usd(costo.usd * relaciones.length)}` : ''}. Es un estimado: el costo real queda en Costos.</p>
+              <label className="casilla">
+                <input type="checkbox" checked={costoConfirmado} onChange={(ev) => setConfirmado(ev.target.checked ? costo.usd : null)} />
+                <span>Confirmo el costo de la voz nueva</span>
+              </label>
+            </div>
+          ) : null}
           <p className={errores.length ? 'nota aviso' : 'nota'} data-duracion={duracion} aria-live="polite">
             Dura <b>{formatoSegundos(duracion)}</b> (pediste {objetivo} s).{errores.length ? ` ${errores[0]}` : ' Listo para exportar.'}
           </p>
@@ -230,7 +265,7 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
           </div>
           {puedeExportar ? (
             <div className="acciones-form">
-              <button className="boton primario" type="button" disabled={ocupado || errores.length > 0 || !relaciones.length} onClick={() => void exportar()}>
+              <button className="boton primario" type="button" disabled={ocupado || errores.length > 0 || !relaciones.length || !costoConfirmado} onClick={() => void exportar()}>
                 {ocupado ? 'Pidiendo el video…' : `Exportar video corto${relaciones.length > 1 ? ` (${relaciones.length} formatos)` : ''}`}
               </button>
             </div>

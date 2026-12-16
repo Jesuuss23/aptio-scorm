@@ -1545,7 +1545,7 @@ export const api = {
   /** SUP-436 · Marca como revisado todo lo traducido por la IA (los Desbordes y lo Pendiente no cambian). */
   revisarTodasTraducciones: (cursoId: string) =>
     pedir<{ revisadas: number; desbordes: number; pendientes: number }>(`/cursos/${cursoId}/traducciones/revisar-todo`, { method: 'POST' }),
-  exportar: (cursoId: string, datos: { formato: FormatoPedido; perfilLms: PerfilExportacion; modoIdioma?: ModoIdiomaExportacion; videoCorto?: { relacion: Relacion; guion: GuionCorto }; musica?: { piezaId: string | null } }) => pedir<Exportacion>(`/cursos/${cursoId}/exportaciones`, json(datos)),
+  exportar: (cursoId: string, datos: { formato: FormatoPedido; perfilLms: PerfilExportacion; modoIdioma?: ModoIdiomaExportacion; videoCorto?: { relacion: Relacion; guion: GuionCorto; confirmaCostoUsd?: number }; musica?: { piezaId: string | null } }) => pedir<Exportacion>(`/cursos/${cursoId}/exportaciones`, json(datos)),
   validar: (cursoId: string, datos: { formato: FormatoExportacion; perfilLms: PerfilExportacion; modoIdioma?: ModoIdiomaExportacion }) => pedir<Validacion>(`/cursos/${cursoId}/validar`, json(datos)),
   exportaciones: (cursoId: string) => pedir<Exportacion[]>(`/cursos/${cursoId}/exportaciones`),
   exportacion: (id: string) => pedir<Exportacion>(`/exportaciones/${id}`),

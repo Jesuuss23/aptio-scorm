@@ -5,22 +5,26 @@
     {
       "pantallaId": "p09",
       "rotulo": "El problema: apagada no es segura",
-      "motivo": "Presenta a la persona y su problema con la faja."
+      "motivo": "Presenta a la persona y su problema con la faja.",
+      "narracion": "Una operaria iba a limpiar una faja apagada. Al liberar la presión del cilindro, la faja se movió sola: nadie la había bloqueado."
     },
     {
       "pantallaId": "p08",
       "rotulo": "Lo que pasó: quedaba energía",
-      "motivo": "La energía residual que movió la faja."
+      "motivo": "La energía residual que movió la faja.",
+      "narracion": "Apagada no quería decir segura. Después de apagar puede quedar energía residual, como presión, carga o un resorte tenso."
     },
     {
       "pantallaId": "p14",
       "rotulo": "Cómo lo resolvió: aisló y bloqueó",
-      "motivo": "Los pasos que siguió la operaria para trabajar segura."
+      "motivo": "Los pasos que siguió la operaria para trabajar segura.",
+      "narracion": "Desde ese día, antes de tocar la faja, la operaria aísla, bloquea y etiqueta cada fuente de energía, y verifica la energía cero."
     },
     {
       "pantallaId": "p19",
       "rotulo": "Cómo lo resolvió: verificó antes de tocar",
-      "motivo": "La verificación de energía cero que cierra la historia."
+      "motivo": "La verificación de energía cero que cierra la historia.",
+      "narracion": "Y no se salta el paso que más se omite: después de bloquear, intenta arrancar el equipo para comprobar que la energía es cero."
     }
   ],
   "cierre": "Desde ese turno, primero bloquea y verifica.",

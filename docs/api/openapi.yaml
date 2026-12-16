@@ -18315,6 +18315,15 @@ components:
                 type: string
                 nullable: true
                 maxLength: 50
+              narracion:
+                type: string
+                maxLength: 400
+                description: ADR-027 fase 4 · La narración de la pantalla contada como historia (IA-24 v4); se dice con voz nueva si `voz` es historia
+        voz:
+          type: string
+          enum: [curso, historia]
+          default: curso
+          description: 'ADR-027 fase 4 · curso: cada pantalla con su narración, sin costo; historia: cada pantalla se dice con su `narracion` y la voz que tiene en el curso (se paga en cada exportación; pide `confirmaCostoUsd`)'
         cierre:
           type: string
           maxLength: 80
@@ -19685,6 +19694,10 @@ components:
               - '16:9'
             guion:
               $ref: '#/components/schemas/GuionCorto'
+            confirmaCostoUsd:
+              type: number
+              minimum: 0
+              description: ADR-027 fase 4 · Con `guion.voz` historia, el costo estimado de la voz nueva que el equipo confirmó (US$). Si falta o no coincide con el que calcula la API, 422 COSTO_SIN_CONFIRMAR con `costoUsd`
         musica:
           type: object
           description: |-

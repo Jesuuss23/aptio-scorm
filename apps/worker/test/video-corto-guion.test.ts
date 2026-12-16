@@ -58,7 +58,7 @@ describe.skipIf(!baseLista && !process.env.CI)('guion de video corto (HU-1901)',
       motivos: { p04: grabada.escenas[0].motivo },
     });
     expect((await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento).toEqual(loto());
-    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v3', intentos: 1 });
+    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v4', intentos: 1 });
     // El prompt lleva solo las pantallas que pueden ir en un video, dentro de <material_cliente>, y lo que queda para ellas.
     const mensaje = proveedor.llamadas[0]!.mensajes[0]!.texto;
     expect(mensaje).toContain('"tonoMusica": el tono de la música de fondo');
@@ -93,7 +93,20 @@ describe.skipIf(!baseLista && !process.env.CI)('guion de video corto (HU-1901)',
     expect(proveedor.llamadas[1]!.mensajes.at(-1)!.texto).toContain('Mito o realidad: el rótulo de la primera pantalla empieza con «Mito»');
     expect(p.titulo).toBe('Video corto · Mito o realidad: 5 pantallas, 37 s');
     expect(p.cambios).toMatchObject({ plantilla: 'mito-realidad', guion: { plantilla: 'mito-realidad', gancho: mito.gancho, escenas: [{ pantallaId: 'p04', rotulo: mito.escenas[0].rotulo }, {}, {}, {}, {}] } });
-    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v3', intentos: 2 });
+    expect(await prisma.trabajoIA.findUniqueOrThrow({ where: { id: trabajoId } })).toMatchObject({ estado: 'COMPLETADO', versionPrompt: 'IA-24.v4', intentos: 2 });
+  });
+
+  it('CP-314 · IA-24 v4 · con «Historia» el prompt pide la narración de cada pantalla y el guion la guarda', async () => {
+    const historia = JSON.parse(readFileSync(`${AI}/casos/loto/salidas/X-IA-24-video-corto-historia.json`, 'utf8'));
+    const proveedor = comoReal({ [TAREA_VIDEO_CORTO]: [JSON.stringify(historia)] });
+    const { r } = await pedir(proveedor, 'historia');
+    const p = await prisma.propuesta.findUniqueOrThrow({ where: { id: (await r).propuestaId } });
+    expect(proveedor.llamadas[0]!.mensajes[0]!.texto).toContain('Solo con la plantilla «Historia», cada escena lleva "narracion"');
+    const guion = (p.cambios as { guion: { plantilla: string; escenas: { narracion?: string }[] } }).guion;
+    expect(guion.plantilla).toBe('historia');
+    expect(guion.escenas.map((e) => e.narracion)).toEqual(historia.escenas.map((e: { narracion: string }) => e.narracion));
+    // La voz nueva no se elige sola: la decide el equipo en Entrega.
+    expect(guion).not.toHaveProperty('voz');
   });
 
   it('sin plantilla el prompt dice «libre» y el guion no la guarda', async () => {

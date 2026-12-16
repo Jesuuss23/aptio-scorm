@@ -28,7 +28,23 @@ export const TARJETA_S = { gancho: 2.5, cierre: 3, llamado: 3 } as const;
 /** Cuántas pantallas puede tener el video. */
 export const ESCENAS = { minimas: 2, maximas: 8 } as const;
 /** Largo máximo de cada texto: se leen en un teléfono, en un par de segundos. */
-export const LARGO = { titulo: 80, gancho: 80, rotulo: 50, cierre: 80, llamado: 60, enlace: 80 } as const;
+export const LARGO = { titulo: 80, gancho: 80, rotulo: 50, cierre: 80, llamado: 60, enlace: 80, narracion: 400 } as const;
+
+/**
+ * ADR-027 (fase 4, entrega 2) · La voz del video: la del curso (cada pantalla con su narración, sin costo) o la historia
+ * narrada con voz nueva (la IA reescribe la narración de cada pantalla como parte de la historia y el video la dice con
+ * la misma voz de esa pantalla). La voz nueva se paga en cada exportación y el equipo confirma su costo antes.
+ */
+export const VOCES_CORTO = ['curso', 'historia'] as const;
+export type VozCorto = (typeof VOCES_CORTO)[number];
+export const NOMBRE_VOZ_CORTO: Record<VozCorto, string> = { curso: 'La voz del curso (sin costo)', historia: 'La historia narrada con voz nueva' };
+/** Caracteres por segundo con que se estima lo que dura una narración nueva antes de decirla (español leído). */
+export const CARACTERES_POR_SEGUNDO = 15;
+/**
+ * Lo que cuesta cada millón de caracteres de voz, por proveedor (las mismas tarifas que `costoVoz` de `@aptio/ai`; una
+ * prueba las compara). Es un estimado: el costo real queda en el registro de consumo.
+ */
+export const TARIFA_VOZ_USD_MILLON = { 'eleven-v4': 80, elevenlabs: 200, google: { 'Chirp3-HD': 30, Neural2: 16, otra: 16 } } as const;
 
 /** ADR-027 (fase 4) · Dónde va la tarjeta del llamado a la acción: después del gancho, en medio de las pantallas o al final. */
 export const POSICIONES_LLAMADO = ['inicio', 'medio', 'final'] as const;
@@ -96,6 +112,8 @@ export interface EscenaCorto {
   pantallaId: string;
   /** Texto corto sobre la pantalla (arriba); null: sin rótulo. */
   rotulo: string | null;
+  /** ADR-027 (fase 4, entrega 2) · La narración de la pantalla contada como historia (IA-24 v4, plantilla «Historia»). */
+  narracion?: string;
 }
 /** El guion del video corto: lo que se exporta (después de revisarlo). */
 export interface GuionCorto {
@@ -109,6 +127,8 @@ export interface GuionCorto {
   cierre: string;
   /** ADR-027 (fase 4) · El llamado a la acción, si el equipo lo agrega. */
   llamado?: LlamadoCorto;
+  /** ADR-027 (fase 4, entrega 2) · La voz del video; sin ella, la del curso. */
+  voz?: VozCorto;
 }
 /** Salida de IA-24 v1. */
 export interface SalidaVideoCorto extends Omit<GuionCorto, 'escenas'> {
@@ -144,10 +164,22 @@ export function motivoNoElegible(p: PantallaDoc, idioma: 'es' | 'en' = 'es'): st
 /** Las pantallas que pueden ir en el video corto, en el orden del curso. */
 export const pantallasElegibles = (doc: CursoDoc, idioma: 'es' | 'en' = 'es') => pantallasDe(doc).filter((p) => !motivoNoElegible(p, idioma));
 
-/** Lo que dura el video: el gancho, el cierre, el llamado a la acción si lo hay y cada pantalla elegida. */
-export function duracionGuion(guion: Pick<GuionCorto, 'escenas' | 'llamado'>, doc: CursoDoc, idioma: 'es' | 'en' = 'es'): number {
+/** ADR-027 (fase 4, entrega 2) · Lo que se estima que dura una narración nueva antes de decirla, en milisegundos. */
+export const duracionEstimadaMs = (texto: string) => Math.round((texto.trim().length / CARACTERES_POR_SEGUNDO) * 1000);
+
+/** Lo que dura la pantalla en el video con la voz pedida: con la historia, su narración nueva estimada + 1 s. */
+export function duracionEscenaCon(p: PantallaDoc, escena: Pick<EscenaCorto, 'narracion'>, voz: VozCorto | undefined, idioma: 'es' | 'en' = 'es'): number {
+  if (voz !== 'historia') return duracionEscena(p, idioma);
+  return duracionPantalla(duracionEstimadaMs(escena.narracion ?? ''), (p as PantallaConTiempos).ajustes ?? {});
+}
+
+/**
+ * Lo que dura el video: el gancho, el cierre, el llamado a la acción si lo hay y cada pantalla elegida (con la voz
+ * nueva, estimado por el largo de su narración; el video final usa lo que dura de verdad).
+ */
+export function duracionGuion(guion: Pick<GuionCorto, 'escenas' | 'llamado' | 'voz'>, doc: CursoDoc, idioma: 'es' | 'en' = 'es'): number {
   const porId = new Map(pantallasDe(doc).map((p) => [p.id, p]));
-  const pantallas = guion.escenas.reduce((s, e) => { const p = porId.get(e.pantallaId); return s + (p ? duracionEscena(p, idioma) : 0); }, 0);
+  const pantallas = guion.escenas.reduce((s, e) => { const p = porId.get(e.pantallaId); return s + (p ? duracionEscenaCon(p, e, guion.voz, idioma) : 0); }, 0);
   return Math.round((TARJETA_S.gancho + pantallas + TARJETA_S.cierre + (guion.llamado ? TARJETA_S.llamado : 0)) * 100) / 100;
 }
 
@@ -183,6 +215,12 @@ export function erroresGuionCorto(guion: GuionCorto, doc: CursoDoc, idioma: 'es'
     largo('el texto del llamado a la acción', guion.llamado.texto, LARGO.llamado, errores);
     largo('el enlace del llamado a la acción', guion.llamado.enlace, LARGO.enlace, errores, false);
     if (!(POSICIONES_LLAMADO as readonly string[]).includes(guion.llamado.posicion)) errores.push('El llamado a la acción va al inicio, en medio o al final');
+  }
+  if (guion.voz !== undefined && !(VOCES_CORTO as readonly string[]).includes(guion.voz)) errores.push('La voz del video es la del curso o la historia narrada');
+  if (guion.voz === 'historia') {
+    const sinTexto = escenas.filter((e) => !e.narracion?.trim()).map((e) => `«${e.pantallaId}»`);
+    if (sinTexto.length) errores.push(`Con la voz nueva, cada pantalla lleva su narración (falta en ${sinTexto.join(', ')})`);
+    for (const e of escenas) largo(`la narración de «${e.pantallaId}»`, e.narracion, LARGO.narracion, errores, false);
   }
   if (!errores.length) errores.push(...erroresPlantilla(guion, doc));
   if (!errores.length) {
@@ -228,6 +266,36 @@ export function erroresPlantilla(guion: GuionCorto, doc: CursoDoc): string[] {
   return errores;
 }
 
+type VozPantalla = { proveedor?: string; voz?: string };
+
+/** Lo que cuesta decir tantos caracteres con esa voz, en US$ (estimado; ver `TARIFA_VOZ_USD_MILLON`). */
+export function costoVozUsd(caracteres: number, voz: VozPantalla | undefined): number {
+  const proveedor = voz?.proveedor ?? 'google';
+  if (proveedor === 'simulado') return 0;
+  const g = TARIFA_VOZ_USD_MILLON.google;
+  const tarifa = proveedor === 'eleven-v4' ? TARIFA_VOZ_USD_MILLON['eleven-v4'] : proveedor === 'elevenlabs' ? TARIFA_VOZ_USD_MILLON.elevenlabs
+    : (voz?.voz ?? '').includes('Chirp3-HD') ? g['Chirp3-HD'] : (voz?.voz ?? '').includes('Neural2') ? g.Neural2 : g.otra;
+  return Math.round(caracteres * tarifa) / 1_000_000;
+}
+
+/**
+ * ADR-027 (fase 4, entrega 2) · Lo que cuesta la voz nueva del guion: cada narración con la voz de su pantalla. Con la
+ * voz del curso, 0. El equipo lo confirma antes de exportar y la API lo comprueba.
+ */
+export function costoNarracionHistoria(guion: Pick<GuionCorto, 'escenas' | 'voz'>, doc: CursoDoc, idioma: 'es' | 'en' = 'es'): { caracteres: number; usd: number } {
+  if (guion.voz !== 'historia') return { caracteres: 0, usd: 0 };
+  const porId = new Map(pantallasDe(doc).map((p) => [p.id, p]));
+  let caracteres = 0;
+  let usd = 0;
+  for (const e of guion.escenas) {
+    const n = (e.narracion ?? '').trim().length;
+    const voz = (porId.get(e.pantallaId)?.narracion as { porIdioma?: Record<string, { voz?: VozPantalla } | undefined> } | undefined)?.porIdioma?.[idioma]?.voz;
+    caracteres += n;
+    usd += costoVozUsd(n, voz);
+  }
+  return { caracteres, usd: Math.round(usd * 1_000_000) / 1_000_000 };
+}
+
 /** 43.2 → «43 s»; 75 → «1:15 min». */
 export function formatoSegundos(s: number): string {
   const r = Math.round(s);
@@ -240,7 +308,7 @@ export function guionDe(s: SalidaVideoCorto, plantilla: PlantillaCorto = 'libre'
     ...(plantilla !== 'libre' ? { plantilla } : {}),
     ...(s.tonoMusica ? { tonoMusica: s.tonoMusica } : {}),
     titulo: s.titulo.trim(), gancho: s.gancho.trim(), cierre: s.cierre.trim(),
-    escenas: s.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null })),
+    escenas: s.escenas.map((e) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo?.trim() || null, ...(e.narracion?.trim() ? { narracion: e.narracion.trim() } : {}) })),
   };
 }
 
