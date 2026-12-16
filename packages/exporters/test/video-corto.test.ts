@@ -64,4 +64,20 @@ describe('video corto para redes (HU-1901)', () => {
         .toEqual({ p, segmentos: guion.escenas.length + 2, advertencias: [], enRango: true, pie: `${NOMBRE_PLANTILLA[p]} · Bloqueo y etiquetado` });
     }
   });
+
+  it('CP-312 · el llamado a la acción entra como tarjeta después del gancho, en medio o después del cierre', () => {
+    const curso = cursoLoto();
+    const datos = { curso, idioma: 'es' as const, rutas: rutasDe(curso), subtitulos: {} };
+    const tres = { ...GUION, escenas: [...GUION.escenas, { pantallaId: 'p08', rotulo: null }] };
+    const orden = (posicion: 'inicio' | 'medio' | 'final', g = tres) =>
+      planVideoCorto(datos, { ...g, llamado: { texto: 'Inscríbete', enlace: 'aulas.example.com', posicion } }).segmentos.map((s) => s.tarjeta?.tipo ?? s.pantallaId);
+    expect(orden('inicio')).toEqual(['gancho', 'llamado', 'p05', 'p04', 'p08', 'cierre']);
+    expect(orden('medio')).toEqual(['gancho', 'p05', 'llamado', 'p04', 'p08', 'cierre']);
+    expect(orden('medio', GUION)).toEqual(['gancho', 'p05', 'llamado', 'p04', 'cierre']);
+    expect(orden('final')).toEqual(['gancho', 'p05', 'p04', 'p08', 'cierre', 'llamado']);
+    const sin = planVideoCorto(datos, tres);
+    const con = planVideoCorto(datos, { ...tres, llamado: { texto: 'Inscríbete', posicion: 'final' } });
+    expect(con.segmentos.at(-1)).toMatchObject({ titulo: 'Llamado a la acción', duracionS: 3, audio: null, tarjeta: { tipo: 'llamado', texto: 'Inscríbete', pie: '' } });
+    expect(con.duracionS).toBeCloseTo(sin.duracionS + 3, 6);
+  });
 });

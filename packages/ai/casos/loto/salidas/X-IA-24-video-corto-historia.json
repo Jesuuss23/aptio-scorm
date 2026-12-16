@@ -1,0 +1,29 @@
+{
+  "titulo": "El turno en que la faja se movió",
+  "gancho": "Una operaria iba a limpiar una faja. Creía que estaba apagada.",
+  "escenas": [
+    {
+      "pantallaId": "p09",
+      "rotulo": "El problema: apagada no es segura",
+      "motivo": "Presenta a la persona y su problema con la faja."
+    },
+    {
+      "pantallaId": "p08",
+      "rotulo": "Lo que pasó: quedaba energía",
+      "motivo": "La energía residual que movió la faja."
+    },
+    {
+      "pantallaId": "p14",
+      "rotulo": "Cómo lo resolvió: aisló y bloqueó",
+      "motivo": "Los pasos que siguió la operaria para trabajar segura."
+    },
+    {
+      "pantallaId": "p19",
+      "rotulo": "Cómo lo resolvió: verificó antes de tocar",
+      "motivo": "La verificación de energía cero que cierra la historia."
+    }
+  ],
+  "cierre": "Desde ese turno, primero bloquea y verifica.",
+  "resumen": "La historia de una operaria que aprende a bloquear y verificar antes de limpiar una faja.",
+  "tonoMusica": "tension"
+}

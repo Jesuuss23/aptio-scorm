@@ -7,7 +7,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { type CursoDoc, pantallasDe } from '../src/revision.js';
 import {
   DURACION_CORTO, duracionGuion, erroresGuionCorto, erroresPlantilla, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, REGLAS_PLANTILLA, formatoSegundos, type GuionCorto, guionDe, motivoNoElegible, pantallasElegibles, relacionEnNombre,
-  type SalidaVideoCorto, TARJETA_S,
+  type SalidaVideoCorto, TARJETA_S, POSICIONES_LLAMADO, NOMBRE_POSICION_LLAMADO,
 } from '../src/video-corto.js';
 
 const leer = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'));
@@ -71,9 +71,9 @@ describe('IA-24 v2 · plantillas de video corto (HU-1902)', () => {
   const conPlantilla = (p: Exclude<PlantillaCorto, 'libre'>): GuionCorto => guionDe(leer(`../../ai/casos/loto/salidas/X-IA-24-video-corto-${p}.json`), p);
   const otras = PLANTILLAS.filter((p): p is Exclude<PlantillaCorto, 'libre'> => p !== 'libre');
 
-  it('CP-201 · las 5 salidas grabadas validan contra el esquema y pasan las reglas de su plantilla', () => {
+  it('CP-201 · las salidas grabadas validan contra el esquema y pasan las reglas de su plantilla', () => {
     const validar = new Ajv2020({ strict: false }).compile(leer('../../ai/esquemas/IA-24.salida.schema.json'));
-    expect(otras).toHaveLength(5);
+    expect(otras).toHaveLength(6);
     for (const p of otras) {
       const s = leer(`../../ai/casos/loto/salidas/X-IA-24-video-corto-${p}.json`);
       const g = conPlantilla(p);
@@ -113,5 +113,33 @@ describe('IA-24 v2 · plantillas de video corto (HU-1902)', () => {
     // El mismo guion sin plantilla vale: las reglas solo se aplican con la plantilla elegida.
     const { plantilla: _p, ...libre } = { ...pregunta, gancho: 'Apagar no basta.' };
     expect(erroresPlantilla(libre, doc)).toEqual([]);
+  });
+});
+
+// ADR-027 fase 4 · El video para redes contado como historia y el llamado a la acción.
+describe('IA-24 v3 · historia y llamado a la acción (ADR-027 fase 4)', () => {
+  const historia = (): GuionCorto => guionDe(leer('../../ai/casos/loto/salidas/X-IA-24-video-corto-historia.json'), 'historia');
+
+  it('CP-310 · la historia lleva al menos 3 pantallas, cada una con su parte de la historia', () => {
+    const h = historia();
+    expect(erroresGuionCorto(h, doc)).toEqual([]);
+    expect(h.escenas.map((e) => e.rotulo?.split(':')[0])).toEqual(['El problema', 'Lo que pasó', 'Cómo lo resolvió', 'Cómo lo resolvió']);
+    expect(NOMBRE_PLANTILLA.historia).toBe('Historia');
+    expect(erroresPlantilla({ ...h, escenas: h.escenas.slice(0, 2) }, doc)).toEqual(['Historia: lleva al menos 3 pantallas (el problema, lo que pasa y cómo lo resuelve)']);
+    expect(erroresPlantilla({ ...h, escenas: h.escenas.map((e, i) => (i === 1 ? { ...e, rotulo: null } : e)) }, doc)).toEqual(['Historia: cada pantalla lleva un rótulo con su parte de la historia (faltan en «p08»)']);
+  });
+
+  it('CP-311 · el llamado a la acción se valida y suma su tarjeta a la duración', () => {
+    const h = historia();
+    const llamado = { texto: 'Inscríbete en el curso completo', enlace: 'aulas.example.com/loto', posicion: 'final' as const };
+    expect(erroresGuionCorto({ ...h, llamado }, doc)).toEqual([]);
+    expect(duracionGuion({ ...h, llamado }, doc)).toBeCloseTo(duracionGuion(h, doc) + TARJETA_S.llamado, 2);
+    expect(erroresGuionCorto({ ...h, llamado: { ...llamado, texto: ' ' } }, doc)).toEqual(['Falta el texto del llamado a la acción']);
+    expect(erroresGuionCorto({ ...h, llamado: { ...llamado, texto: 'x'.repeat(61) } }, doc)).toEqual(['El texto del llamado a la acción tiene 61 caracteres; el máximo es 60']);
+    expect(erroresGuionCorto({ ...h, llamado: { ...llamado, enlace: 'x'.repeat(81) } }, doc)).toEqual(['El enlace del llamado a la acción tiene 81 caracteres; el máximo es 80']);
+    expect(erroresGuionCorto({ ...h, llamado: { ...llamado, posicion: 'arriba' as never } }, doc)).toEqual(['El llamado a la acción va al inicio, en medio o al final']);
+    const { enlace: _e, ...sinEnlace } = llamado;
+    expect(erroresGuionCorto({ ...h, llamado: sinEnlace }, doc)).toEqual([]);
+    expect(POSICIONES_LLAMADO.map((p) => NOMBRE_POSICION_LLAMADO[p])).toEqual(['Al inicio, después del gancho', 'En medio del video', 'Al final, después del cierre']);
   });
 });

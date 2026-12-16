@@ -4037,6 +4037,50 @@ Y un archivo que no es PDF muestra «Sube un archivo PDF»
 
 Pruebas: `apps/web/e2e/navegacion.spec.ts`.
 
+**CP-310 · Plantilla «Historia» del video corto (SUP-446)**
+
+```gherkin
+Dado el guion de LOTO propuesto con la plantilla «Historia»
+Cuando se valida contra el curso
+Entonces pasa sin errores, con los rótulos «El problema», «Lo que pasó» y «Cómo lo resolvió»
+Y con solo 2 pantallas o una pantalla sin rótulo se rechaza con la regla que falta
+```
+
+Pruebas: `packages/schema/test/video-corto.test.ts`, `apps/api/test/video-corto.e2e.test.ts`.
+
+**CP-311 · Llamado a la acción del guion (SUP-446)**
+
+```gherkin
+Dado un guion válido
+Cuando se le agrega un llamado a la acción con texto, enlace y posición
+Entonces el guion sigue válido y dura 3 s más
+Y un texto vacío o de más de 60 caracteres, un enlace de más de 80 o una posición que no existe se rechazan (422 al exportar)
+```
+
+Pruebas: `packages/schema/test/video-corto.test.ts`, `apps/api/test/video-corto.e2e.test.ts`.
+
+**CP-312 · Tarjeta del llamado en el video (SUP-446)**
+
+```gherkin
+Dado un guion con 3 pantallas y un llamado a la acción
+Cuando se arma el plan del video corto
+Entonces la tarjeta del llamado va después del gancho (inicio), después de la primera pantalla (medio) o después del cierre (final)
+Y dura 3 s, sin audio, con el enlace como pie
+```
+
+Pruebas: `packages/exporters/test/video-corto.test.ts`.
+
+**CP-313 · Revisar y exportar la historia con su llamado (SUP-446)**
+
+```gherkin
+Dado el equipo en Entrega, en «Video corto para redes»
+Cuando elige «Historia», propone el guion y agrega un llamado a la acción en medio del video
+Entonces el aviso pide el texto mientras falta, la duración sube 3 s y no hay errores de accesibilidad
+Y la exportación lleva la plantilla y el llamado
+```
+
+Pruebas: `apps/web/e2e/video-corto.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

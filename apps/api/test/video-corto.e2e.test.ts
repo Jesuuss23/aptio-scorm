@@ -21,6 +21,7 @@ const leer = (ruta: string) => JSON.parse(readFileSync(new URL(`../../../package
 const loto = () => leer('curso-esperado-es.json');
 const SALIDA = leer('salidas/X-IA-24-video-corto.json');
 const MITO = leer('salidas/X-IA-24-video-corto-mito-realidad.json');
+const HISTORIA = leer('salidas/X-IA-24-video-corto-historia.json');
 const GUION = { titulo: SALIDA.titulo, gancho: SALIDA.gancho, cierre: SALIDA.cierre, escenas: SALIDA.escenas.map((e: { pantallaId: string; rotulo: string | null }) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo })) };
 
 describe.skipIf(!hayBase && !process.env.CI)('videos cortos para redes (HU-1901)', () => {
@@ -169,5 +170,22 @@ describe.skipIf(!hayBase && !process.env.CI)('videos cortos para redes (HU-1901)
     const ultima = await prisma.exportacion.findFirstOrThrow({ where: { cursoId, formato: 'VIDEO_CORTO' }, orderBy: { creadoEn: 'desc' } });
     expect((ultima.opciones as { guion: object }).guion).not.toHaveProperty('plantilla');
     encolados.splice(0);
+  });
+
+  it('ADR-027 fase 4 · la historia con su llamado a la acción se guarda limpia; un llamado que no vale, 422', async () => {
+    const exp = `/cursos/${cursoId}/exportaciones`;
+    const guion = { plantilla: 'historia', titulo: HISTORIA.titulo, gancho: HISTORIA.gancho, cierre: HISTORIA.cierre, escenas: HISTORIA.escenas.map((e: { pantallaId: string; rotulo: string | null }) => ({ pantallaId: e.pantallaId, rotulo: e.rotulo })) };
+    const ok = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { ...guion, llamado: { texto: '  Inscríbete en el curso  ', enlace: ' ', posicion: 'medio' } } } });
+    expect(ok.status).toBe(202);
+    expect((await prisma.exportacion.findUniqueOrThrow({ where: { id: ok.body.id } })).opciones).toMatchObject({ guion: { plantilla: 'historia', llamado: { texto: 'Inscríbete en el curso', posicion: 'medio' } } });
+    expect(((await prisma.exportacion.findUniqueOrThrow({ where: { id: ok.body.id } })).opciones as { guion: { llamado: object } }).guion.llamado).not.toHaveProperty('enlace');
+    encolados.splice(0);
+    expect((await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { ...guion, llamado: { texto: 'Inscríbete', posicion: 'arriba' } } } })).status).toBe(422);
+    expect((await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { ...guion, llamado: { texto: 'x'.repeat(61), posicion: 'final' } } } })).status).toBe(422);
+    const vacio = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { ...guion, llamado: { texto: ' ', posicion: 'final' } } } });
+    expect({ status: vacio.status, codigo: vacio.body.codigo, mensaje: vacio.body.mensaje }).toEqual({ status: 422, codigo: 'GUION_NO_VALIDO', mensaje: 'Falta el texto del llamado a la acción' });
+    const sinRotulo = await como('productor').post(exp, { formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { ...guion, escenas: guion.escenas.slice(0, 2) } } });
+    expect(sinRotulo.body.mensaje).toBe('Historia: lleva al menos 3 pantallas (el problema, lo que pasa y cómo lo resuelve)');
+    expect(encolados).toHaveLength(0);
   });
 });

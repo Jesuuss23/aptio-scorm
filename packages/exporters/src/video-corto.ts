@@ -36,7 +36,15 @@ export function planVideoCorto(datos: DatosVideo, guion: GuionCorto): PlanVideo 
     inicioS = Math.round((inicioS + s.duracionS) * 1000) / 1000;
   };
   agregar({ pantallaId: '', titulo: 'Gancho', duracionS: aCuadros(TARJETA_S.gancho), audio: null, fundido: true, tarjeta: { tipo: 'gancho', texto: guion.gancho, pie: piePlantilla(guion, pie) } });
-  for (const e of guion.escenas) {
+  // ADR-027 fase 4 · El llamado a la acción es una tarjeta más: después del gancho, en medio de las pantallas o al final.
+  const { llamado } = guion;
+  const tarjetaLlamado = () => {
+    if (llamado) agregar({ pantallaId: '', titulo: 'Llamado a la acción', duracionS: aCuadros(TARJETA_S.llamado), audio: null, fundido: true, tarjeta: { tipo: 'llamado', texto: llamado.texto, pie: llamado.enlace ?? '' } });
+  };
+  const mitad = Math.floor(guion.escenas.length / 2);
+  if (llamado?.posicion === 'inicio') tarjetaLlamado();
+  for (const [i, e] of guion.escenas.entries()) {
+    if (llamado?.posicion === 'medio' && i === mitad) tarjetaLlamado();
     const p = porId.get(e.pantallaId);
     if (!p) throw new Error(`El curso ya no tiene la pantalla «${e.pantallaId}»: vuelve a proponer el guion`);
     const voz = p.narracion?.porIdioma?.[idioma];
@@ -50,6 +58,7 @@ export function planVideoCorto(datos: DatosVideo, guion: GuionCorto): PlanVideo 
     agregar({ pantallaId: p.id, titulo: textoDe(p.titulo, idioma) || p.id, duracionS, audio: ruta, ...vozDe(ruta, voz?.duracionMs), fundido: true, rotulo: e.rotulo, frases });
   }
   agregar({ pantallaId: '', titulo: 'Cierre', duracionS: aCuadros(TARJETA_S.cierre), audio: null, fundido: true, tarjeta: { tipo: 'cierre', texto: guion.cierre, pie } });
+  if (llamado?.posicion === 'final') tarjetaLlamado();
   // Los subtítulos van dibujados en el video: no hace falta una pista aparte.
   return { segmentos, duracionS: inicioS, subtitulos: 'WEBVTT\n\n', advertencias };
 }

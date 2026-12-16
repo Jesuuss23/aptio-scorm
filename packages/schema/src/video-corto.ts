@@ -24,11 +24,18 @@ export const DURACION_CORTO = { minima: 30, maxima: 90, porDefecto: 45 } as cons
 /** Las duraciones que se pueden pedir a la IA. */
 export const DURACIONES_OBJETIVO = [30, 45, 60, 90] as const;
 /** La tarjeta del gancho (al inicio) y la del cierre (al final), sin voz. */
-export const TARJETA_S = { gancho: 2.5, cierre: 3 } as const;
+export const TARJETA_S = { gancho: 2.5, cierre: 3, llamado: 3 } as const;
 /** Cuántas pantallas puede tener el video. */
 export const ESCENAS = { minimas: 2, maximas: 8 } as const;
 /** Largo máximo de cada texto: se leen en un teléfono, en un par de segundos. */
-export const LARGO = { titulo: 80, gancho: 80, rotulo: 50, cierre: 80 } as const;
+export const LARGO = { titulo: 80, gancho: 80, rotulo: 50, cierre: 80, llamado: 60, enlace: 80 } as const;
+
+/** ADR-027 (fase 4) · Dónde va la tarjeta del llamado a la acción: después del gancho, en medio de las pantallas o al final. */
+export const POSICIONES_LLAMADO = ['inicio', 'medio', 'final'] as const;
+export type PosicionLlamado = (typeof POSICIONES_LLAMADO)[number];
+export const NOMBRE_POSICION_LLAMADO: Record<PosicionLlamado, string> = { inicio: 'Al inicio, después del gancho', medio: 'En medio del video', final: 'Al final, después del cierre' };
+/** El llamado a la acción: lo que se pide («Síguenos», «Inscríbete») y, si hay, el enlace o la cuenta. Lo escribe el equipo. */
+export interface LlamadoCorto { texto: string; enlace?: string; posicion: PosicionLlamado }
 
 /** Tipos de pantalla y de bloque que en un video no se pueden responder: no entran en el video corto. */
 const TIPOS_SIN_VIDEO = new Set(['interactiva', 'evaluacion', 'video']);
@@ -38,10 +45,10 @@ const BLOQUES_SIN_VIDEO = new Set(['interaccion', 'video']);
  * HU-1902 · Plantillas del video corto: la estructura que la IA sigue y que se comprueba al validar. «libre» es el guion
  * sin plantilla de HU-1901.
  */
-export const PLANTILLAS = ['libre', 'dato-impactante', 'mito-realidad', 'paso-a-paso', 'pregunta', 'caso'] as const;
+export const PLANTILLAS = ['libre', 'dato-impactante', 'mito-realidad', 'paso-a-paso', 'pregunta', 'caso', 'historia'] as const;
 export type PlantillaCorto = (typeof PLANTILLAS)[number];
 export const NOMBRE_PLANTILLA: Record<PlantillaCorto, string> = {
-  libre: 'Libre', 'dato-impactante': 'Dato impactante', 'mito-realidad': 'Mito o realidad', 'paso-a-paso': 'Paso a paso', pregunta: 'Pregunta al espectador', caso: 'Caso',
+  libre: 'Libre', 'dato-impactante': 'Dato impactante', 'mito-realidad': 'Mito o realidad', 'paso-a-paso': 'Paso a paso', pregunta: 'Pregunta al espectador', caso: 'Caso', historia: 'Historia',
 };
 /** Lo que hace cada plantilla, para la web y para el prompt. */
 export const EXPLICA_PLANTILLA: Record<PlantillaCorto, string> = {
@@ -51,6 +58,7 @@ export const EXPLICA_PLANTILLA: Record<PlantillaCorto, string> = {
   'paso-a-paso': 'Enseña un procedimiento en orden, un paso por pantalla.',
   pregunta: 'Abre con una pregunta al espectador y la responde al final.',
   caso: 'Cuenta un caso real del curso: qué pasó, por qué y qué aprender.',
+  historia: 'Cuenta el tema como una historia: una persona con un problema, lo que pasa y cómo lo resuelve.',
 };
 
 /** HU-1902 · Las reglas de cada plantilla tal como van en el prompt de IA-24 v2 (las comprueba `erroresPlantilla`). */
@@ -76,6 +84,12 @@ export const REGLAS_PLANTILLA: Record<PlantillaCorto, string[]> = {
     'Cuenta un caso que está en el curso: al menos 3 pantallas, cada una con un rótulo de su parte («El caso», «Por qué pasó», «La lección»…).',
     'El gancho resume el caso en una frase; el cierre es la lección.',
   ],
+  historia: [
+    'Cuenta el tema como una historia con una protagonista o un protagonista del puesto, sin nombre propio (por ejemplo «Una técnica de mantenimiento»), que tiene un problema y lo resuelve con lo que enseña el curso.',
+    'El gancho presenta a esa persona y su problema en una frase.',
+    'Al menos 3 pantallas, cada una con un rótulo de su parte de la historia, en este orden: el problema, lo que pasa y cómo lo resuelve (por ejemplo «El problema: …», «Lo que pasó: …», «Cómo lo resolvió: …»).',
+    'El cierre es la lección de la historia.',
+  ],
 };
 
 export interface EscenaCorto {
@@ -93,6 +107,8 @@ export interface GuionCorto {
   gancho: string;
   escenas: EscenaCorto[];
   cierre: string;
+  /** ADR-027 (fase 4) · El llamado a la acción, si el equipo lo agrega. */
+  llamado?: LlamadoCorto;
 }
 /** Salida de IA-24 v1. */
 export interface SalidaVideoCorto extends Omit<GuionCorto, 'escenas'> {
@@ -128,11 +144,11 @@ export function motivoNoElegible(p: PantallaDoc, idioma: 'es' | 'en' = 'es'): st
 /** Las pantallas que pueden ir en el video corto, en el orden del curso. */
 export const pantallasElegibles = (doc: CursoDoc, idioma: 'es' | 'en' = 'es') => pantallasDe(doc).filter((p) => !motivoNoElegible(p, idioma));
 
-/** Lo que dura el video: las dos tarjetas más cada pantalla elegida. */
-export function duracionGuion(guion: Pick<GuionCorto, 'escenas'>, doc: CursoDoc, idioma: 'es' | 'en' = 'es'): number {
+/** Lo que dura el video: el gancho, el cierre, el llamado a la acción si lo hay y cada pantalla elegida. */
+export function duracionGuion(guion: Pick<GuionCorto, 'escenas' | 'llamado'>, doc: CursoDoc, idioma: 'es' | 'en' = 'es'): number {
   const porId = new Map(pantallasDe(doc).map((p) => [p.id, p]));
   const pantallas = guion.escenas.reduce((s, e) => { const p = porId.get(e.pantallaId); return s + (p ? duracionEscena(p, idioma) : 0); }, 0);
-  return Math.round((TARJETA_S.gancho + pantallas + TARJETA_S.cierre) * 100) / 100;
+  return Math.round((TARJETA_S.gancho + pantallas + TARJETA_S.cierre + (guion.llamado ? TARJETA_S.llamado : 0)) * 100) / 100;
 }
 
 const largo = (campo: string, texto: string | null | undefined, max: number, errores: string[], obligatorio = true) => {
@@ -162,6 +178,11 @@ export function erroresGuionCorto(guion: GuionCorto, doc: CursoDoc, idioma: 'es'
     const motivo = motivoNoElegible(p, idioma);
     if (motivo) errores.push(`La pantalla «${e.pantallaId}» no puede ir en el video: ${motivo}`);
     largo(`el rótulo de «${e.pantallaId}»`, e.rotulo, LARGO.rotulo, errores, false);
+  }
+  if (guion.llamado) {
+    largo('el texto del llamado a la acción', guion.llamado.texto, LARGO.llamado, errores);
+    largo('el enlace del llamado a la acción', guion.llamado.enlace, LARGO.enlace, errores, false);
+    if (!(POSICIONES_LLAMADO as readonly string[]).includes(guion.llamado.posicion)) errores.push('El llamado a la acción va al inicio, en medio o al final');
   }
   if (!errores.length) errores.push(...erroresPlantilla(guion, doc));
   if (!errores.length) {
@@ -200,6 +221,9 @@ export function erroresPlantilla(guion: GuionCorto, doc: CursoDoc): string[] {
   } else if (p === 'caso') {
     if (escenas.length < 3) errores.push('Caso: lleva al menos 3 pantallas (qué pasó, por qué y qué aprender)');
     if (sinRotulo.length) errores.push(`Caso: cada pantalla lleva un rótulo con su parte del caso (faltan en ${sinRotulo.join(', ')})`);
+  } else if (p === 'historia') {
+    if (escenas.length < 3) errores.push('Historia: lleva al menos 3 pantallas (el problema, lo que pasa y cómo lo resuelve)');
+    if (sinRotulo.length) errores.push(`Historia: cada pantalla lleva un rótulo con su parte de la historia (faltan en ${sinRotulo.join(', ')})`);
   }
   return errores;
 }
