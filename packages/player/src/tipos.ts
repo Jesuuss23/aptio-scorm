@@ -32,7 +32,7 @@ export type BloqueVideo = {
 };
 export type Bloque = BloqueTexto | BloqueImagen | BloquePersonaje | BloqueInteraccion | BloqueVideo;
 
-export type TipoInteraccion = 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08' | 'INT-09';
+export type TipoInteraccion = 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08' | 'INT-09' | 'INT-10';
 export interface Interaccion {
   tipo: TipoInteraccion;
   modo: 'formativa' | 'sumativa';
@@ -137,6 +137,8 @@ export interface Navegacion {
   siguienteSeHabilita?: 'siempre' | 'narracion' | 'actividad';
   mostrar?: string[];
   atajosTeclado?: boolean;
+  /** ADR-029 · En un LMS, saludar al participante con su nombre en la primera pantalla (nunca se guarda ni se envía). */
+  saludarConNombre?: boolean;
   /** HU-1105 · Al volver al paquete: preguntar (por defecto), reanudar sin preguntar o empezar siempre de cero. */
   reanudar?: 'preguntar' | 'automatica' | 'no';
 }

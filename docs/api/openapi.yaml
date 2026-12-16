@@ -6428,6 +6428,8 @@ paths:
         ACTIVIDAD_NO_EDITABLE (otras actividades), ACTIVIDAD_NO_VALIDA o CURSO_NO_VALIDO.
         HU-1829 · Con `tipo` INT-09 la decisión (INT-08) se convierte en diálogo con el personaje; 422
         SIN_PERSONAJE si la pantalla no tiene personaje y CONVERSION_NO_PERMITIDA si la actividad no es una decisión.
+        ADR-029 · Con `tipo` INT-10 una actividad formativa editable se cambia por una sopa de letras; 422
+        SOPA_SOLO_FORMATIVA si es una evaluación con nota.
       parameters:
       - name: cursoId
         in: path
@@ -14693,15 +14695,18 @@ components:
           additionalProperties: true
           description: >-
             Los datos completos de la actividad con la forma del esquema del curso según su tipo: INT-05 (preguntas con
-            enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones), INT-08 (situaciones y opciones)
-            o INT-09 (turnos del personaje con respuestas, reacciones y gestos). El modo no cambia; el tipo, solo con `tipo`.
+            enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones), INT-08 (situaciones y opciones),
+            INT-09 (turnos del personaje con respuestas, reacciones y gestos) o INT-10 (palabras de la sopa de letras,
+            con pista opcional). El modo no cambia; el tipo, solo con `tipo`.
         tipo:
           type: string
           enum:
           - INT-09
+          - INT-10
           description: >-
             HU-1829 · Convierte la decisión con consecuencias (INT-08) en diálogo con el personaje (INT-09). Solo en
-            una pantalla con personaje; los datos ya vienen con la forma del diálogo.
+            una pantalla con personaje; los datos ya vienen con la forma del diálogo. ADR-029 · INT-10 cambia una
+            actividad formativa por una sopa de letras; una evaluación con nota no se cambia.
     ExtraerKitSolicitud:
       type: object
       required:
@@ -19536,6 +19541,11 @@ components:
           type: boolean
         atajosTeclado:
           type: boolean
+        saludarConNombre:
+          type: boolean
+          description: >-
+            ADR-029 · En un LMS, saludar al participante con su nombre de pila (cmi.core.student_name) en la primera
+            pantalla. El paquete no lo guarda ni lo envía; en la vista previa y en el HTML no hay saludo.
         patronPreferidoDelCliente:
           type: boolean
           description: El patrón del curso es el preferido del cliente
@@ -19622,6 +19632,11 @@ components:
           type: boolean
         atajosTeclado:
           type: boolean
+        saludarConNombre:
+          type: boolean
+          description: >-
+            ADR-029 · En un LMS, saludar al participante con su nombre de pila (cmi.core.student_name) en la primera
+            pantalla. El paquete no lo guarda ni lo envía; en la vista previa y en el HTML no hay saludo.
         patronPreferidoDelCliente:
           type: boolean
           description: true guarda el patrón como preferido en el kit de marca del cliente

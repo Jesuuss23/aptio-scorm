@@ -409,7 +409,12 @@ export class CursosService {
       tipo = interaccion.tipo;
       if (!esActividadEditable(tipo)) throw new UnprocessableEntityException({ codigo: 'ACTIVIDAD_NO_EDITABLE', mensaje: 'Esta actividad todavía no se edita con formulario: cámbiala en Revisión con la IA' });
       // HU-1829 · La decisión se convierte en diálogo con el personaje; el esquema del curso pide el personaje en la pantalla.
-      if (dto.tipo && dto.tipo !== tipo) {
+      if (dto.tipo === 'INT-10' && dto.tipo !== tipo) {
+        // ADR-029 · La sopa de letras es solo práctica: se cambia por ella una actividad formativa, nunca una evaluación.
+        if ((interaccion as { modo?: string }).modo !== 'formativa') throw new UnprocessableEntityException({ codigo: 'SOPA_SOLO_FORMATIVA', mensaje: 'La sopa de letras es solo práctica: una evaluación con nota no se cambia por ella' });
+        tipo = dto.tipo;
+        interaccion.tipo = tipo;
+      } else if (dto.tipo && dto.tipo !== tipo) {
         if (!(tipo === 'INT-08' && dto.tipo === 'INT-09')) throw new UnprocessableEntityException({ codigo: 'CONVERSION_NO_PERMITIDA', mensaje: 'Solo una decisión con consecuencias se convierte en diálogo' });
         if (!(p.bloques as Bloque[]).some((x) => x.tipo === 'personaje')) throw new UnprocessableEntityException({ codigo: 'SIN_PERSONAJE', mensaje: 'Para convertirla en diálogo, la pantalla necesita un personaje' });
         tipo = dto.tipo;

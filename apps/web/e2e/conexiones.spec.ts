@@ -88,10 +88,14 @@ test.describe('conexiones IA (HU-1304)', () => {
     await expect(modelo.getByRole('option')).toHaveText(['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna']);
     await expect(modelo).toHaveValue('gpt-6.2-astra');
     await modelo.selectOption('gpt-6.2-sol');
-    const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/conexiones-ia/traduccion'));
+    // Se espera la respuesta, no solo el pedido: al guardar, la fila se vuelve a montar con la conexión guardada, y un
+    // cambio hecho antes de eso se perdería (el botón ya se ve desactivado mientras guarda).
+    const put = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/conexiones-ia/traduccion'));
     await traduccion.getByRole('button', { name: 'Guardar Traducción al inglés' }).focus();
     await page.keyboard.press('Enter');
-    expect((await put).postDataJSON()).toEqual({ proveedor: 'openai', modelo: 'gpt-6.2-sol', limiteGastoMensualUsd: null });
+    expect((await put).request().postDataJSON()).toEqual({ proveedor: 'openai', modelo: 'gpt-6.2-sol', limiteGastoMensualUsd: null });
+    // «Probar» vuelve a estar disponible cuando terminó de guardar y la fila ya muestra la conexión guardada.
+    await expect(traduccion.getByRole('button', { name: 'Probar Traducción al inglés' })).toBeEnabled();
     await expect(proveedor).toHaveValue('openai');
     await expect(modelo).toHaveValue('gpt-6.2-sol');
     await expect(traduccion.getByRole('button', { name: 'Guardar Traducción al inglés' })).toBeDisabled();

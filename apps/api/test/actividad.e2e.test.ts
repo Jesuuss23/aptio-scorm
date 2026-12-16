@@ -138,4 +138,29 @@ describe.skipIf(!hayBase && !process.env.CI)('editar la evaluación (HU-1814)', 
     expect(b.interaccion).toMatchObject({ tipo: 'INT-09', modo: 'formativa', datos: { personajeId: 'p17-ana', inicioId: decision.inicioId } });
     expect(await prisma.auditoria.findFirst({ where: { entidadId: cursoId, accion: 'ACTIVIDAD_EDITADA', datos: { path: ['tipo'], equals: 'INT-09' } } })).toMatchObject({ datos: { pantallaId: 'p17' } });
   });
+
+  it('ADR-029 · CP-326 · una actividad formativa se cambia por una sopa de letras; una evaluación con nota, no', async () => {
+    let c = await curso();
+    const palabras = [
+      { id: 'p26-w1', texto: { es: 'Candado' }, pista: { es: 'Asegura el bloqueo' } },
+      { id: 'p26-w2', texto: { es: 'Energía' } },
+      { id: 'p26-w3', texto: { es: 'Etiqueta' } },
+    ];
+    const sumativa = await put('instruccional', `/cursos/${cursoId}/pantallas/p28/actividad`, { version: c.version, bloqueId: 'p28-actividad', tipo: 'INT-10', datos: { palabras } });
+    expect(sumativa.status).toBe(422);
+    expect(sumativa.body.codigo).toBe('SOPA_SOLO_FORMATIVA');
+    const ruta = `/cursos/${cursoId}/pantallas/p26/actividad`;
+    const mal = await put('instruccional', ruta, { version: c.version, bloqueId: 'p26-actividad', tipo: 'INT-10', datos: { palabras: [...palabras.slice(0, 2), { id: 'p26-w3', texto: { es: 'Cero energía' } }] } });
+    expect(mal.status).toBe(422);
+    expect(mal.body).toMatchObject({ codigo: 'ACTIVIDAD_NO_VALIDA', mensaje: 'La palabra 3 debe ser una sola palabra, solo con letras (sin espacios, guiones ni cifras)' });
+    c = await curso();
+    const r = await put('instruccional', ruta, { version: c.version, bloqueId: 'p26-actividad', tipo: 'INT-10', instruccion: { es: 'Encuentra las palabras del bloqueo' }, datos: { palabras } });
+    expect(r.status).toBe(200);
+    const doc = (await curso()).documento as unknown as Doc;
+    expect(actividad(doc, 'p26').interaccion).toMatchObject({ tipo: 'INT-10', modo: 'formativa', instruccion: { es: 'Encuentra las palabras del bloqueo' }, datos: { palabras } });
+    expect(pantalla(doc, 'p26').estado).toBe('borrador');
+    // Ya es sopa: se sigue editando con el mismo formulario.
+    const otra = await put('instruccional', ruta, { version: r.body.version, bloqueId: 'p26-actividad', datos: { palabras: [...palabras, { id: 'p26-w4', texto: { es: 'Verificar' } }] } });
+    expect(otra.status).toBe(200);
+  });
 });

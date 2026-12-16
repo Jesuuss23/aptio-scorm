@@ -48,6 +48,8 @@ export interface OpcionesLms {
   modoIdioma?: 'unico' | 'mismo-paquete';
   /** HU-0804 · Recursos que se suman a los de LOTO (p. ej. el audio y los subtítulos en inglés). */
   recursosExtra?: RecursoPaquete[];
+  /** ADR-029 · El nombre que el LMS da en `cmi.core.student_name` («Apellido, Nombre»). */
+  nombre?: string;
 }
 
 export async function abrirEnLms(page: Page, curso: Curso, opciones: OpcionesLms = {}) {
@@ -57,7 +59,8 @@ export async function abrirEnLms(page: Page, curso: Curso, opciones: OpcionesLms
     ...(opciones.modoIdioma ? { modoIdioma: opciones.modoIdioma } : {}),
   });
   const consulta = opciones.consulta ? `?${opciones.consulta}` : '';
-  const pagina = opciones.sinApi ? SIN_API_HTML(consulta) : LMS_HTML.replace('src="paquete/index.html"', `src="paquete/index.html${consulta}"`);
+  const pagina = opciones.sinApi ? SIN_API_HTML(consulta) : LMS_HTML.replace('src="paquete/index.html"', `src="paquete/index.html${consulta}"`)
+    .replace("'cmi.suspend_data': '' };", `'cmi.suspend_data': ''${opciones.nombre === undefined ? '' : `, 'cmi.core.student_name': ${JSON.stringify(opciones.nombre)}`} };`);
   const archivos = await JSZip.loadAsync(zip);
   await page.route(`${LMS}/**`, async (ruta) => {
     const camino = new URL(ruta.request().url()).pathname;

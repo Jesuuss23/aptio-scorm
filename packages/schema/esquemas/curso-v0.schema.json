@@ -317,6 +317,10 @@
         },
         "atajosTeclado": {
           "type": "boolean"
+        },
+        "saludarConNombre": {
+          "type": "boolean",
+          "description": "ADR-029 · En un LMS, el paquete lee el nombre del participante (cmi.core.student_name) solo para saludarlo en la primera pantalla. No se guarda ni se envía a ningún lado, y el modo diagnóstico lo oculta. Fuera de un LMS (vista previa, HTML) no hay saludo"
         }
       }
     },
@@ -837,7 +841,8 @@
             "INT-06",
             "INT-07",
             "INT-08",
-            "INT-09"
+            "INT-09",
+            "INT-10"
           ]
         },
         "modo": {
@@ -1004,6 +1009,25 @@
             "properties": {
               "datos": {
                 "$ref": "#/$defs/datosDialogo"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "INT-10"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "datos": {
+                "$ref": "#/$defs/datosSopa"
+              },
+              "modo": {
+                "const": "formativa"
               }
             }
           }
@@ -1293,6 +1317,39 @@
                 "type": "boolean"
               },
               "retroalimentacion": {
+                "$ref": "#/$defs/textoI18n"
+              }
+            }
+          }
+        }
+      }
+    },
+    "datosSopa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "palabras"
+      ],
+      "description": "ADR-029 · INT-10 Sopa de letras (solo formativa): de 3 a 8 palabras de una sola palabra, de 3 a 12 letras cada una (sin espacios ni cifras; las tildes se quitan al armar la cuadrícula y la Ñ se conserva). La cuadrícula se arma en el reproductor, siempre igual para la misma actividad e idioma. Las reglas de largo y letras las revisa el validador",
+      "properties": {
+        "palabras": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "texto"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "texto": {
+                "$ref": "#/$defs/textoI18n"
+              },
+              "pista": {
                 "$ref": "#/$defs/textoI18n"
               }
             }

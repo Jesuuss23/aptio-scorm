@@ -166,6 +166,21 @@ test('la vista previa con cada uno de los 7 patrones pasa axe WCAG 2.2 A/AA', as
   expect(resultados).toEqual(Object.fromEntries(PATRONES.map((p) => [p, []])));
 });
 
+test('ADR-029 · CP-329 · «Saludar con el nombre» se enciende y se guarda con la navegación', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true, rol: 'DISENADOR_INSTRUCCIONAL' });
+  const { pedidos } = await simularNavegacion(page);
+  await page.goto(URL_NAVEGACION);
+  const saludo = page.getByRole('group', { name: 'Saludo' }).getByRole('checkbox', { name: /Saludar con el nombre/ });
+  await expect(saludo).not.toBeChecked();
+  await saludo.check();
+  expect(await auditar(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Guardar navegación' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Navegación guardada' })).toBeVisible();
+  expect(pedidos.at(-1)).toMatchObject({ saludarConNombre: true });
+  await page.reload();
+  await expect(page.getByRole('group', { name: 'Saludo' }).getByRole('checkbox', { name: /Saludar con el nombre/ })).toBeChecked();
+});
+
 test('SUP-104 · con Glosario encendido se escriben los términos en los dos idiomas y se guardan con la navegación', async ({ page }) => {
   await simularApi(page, { conSesion: true, conProyectos: true, rol: 'DISENADOR_INSTRUCCIONAL' });
   const { pedidos } = await simularNavegacion(page);

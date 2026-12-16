@@ -48,6 +48,8 @@ class CamposNavegacion {
   @ApiPropertyOptional({ enum: ELEMENTOS, isArray: true }) @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(ELEMENTOS.length) @IsIn(ELEMENTOS, { each: true }) mostrar?: string[];
   @ApiPropertyOptional() @IsOptional() @IsBoolean() objetivosAlInicio?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() atajosTeclado?: boolean;
+  @ApiPropertyOptional({ description: 'ADR-029 · En un LMS, saludar al participante con su nombre de pila (cmi.core.student_name) en la primera pantalla. El paquete no lo guarda ni lo envía; en la vista previa y en el HTML no hay saludo' })
+  @IsOptional() @IsBoolean() saludarConNombre?: boolean;
 }
 
 /** HU-1103 · Patrón y reglas del curso, con la versión leída y el patrón preferido del cliente (kit de marca). */

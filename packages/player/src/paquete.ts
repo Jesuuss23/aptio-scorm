@@ -75,6 +75,8 @@ export function conectarPaquete(datos: DatosPaquete, ventana: VentanaLms, regist
   const html = datos.modo === 'html';
   return conectarScorm12(html ? null : buscarApi(ventana, registro), {
     orden, idioma: datos.idioma, huella, mejorNota: datos.curso.seguimiento.notaReportada !== 'ultima', registro,
+    // ADR-029 · El nombre se lee solo en un LMS y si el curso saluda con él.
+    ...(!html && datos.curso.navegacion?.saludarConNombre === true ? { leerNombre: true } : {}),
     ...(html ? {} : { interacciones: interaccionesSumativas(datos.curso) }),
     ...(html ? { avisar: () => undefined } : {}),
   });
@@ -105,6 +107,7 @@ export function iniciarPaquete(contenedor: HTMLElement, datos: DatosPaquete, ven
     cargarSvg: async (id) => datos.svgs?.[id],
     cargarSubtitulos: async (id) => datos.subtitulos?.[id],
     ...(datos.creditos ? { creditos: datos.creditos } : {}),
+    ...(lms.nombre ? { nombreAlumno: lms.nombre } : {}),
     ...(guardado ? { reanudar: { ...guardado, preguntar } } : {}),
     alReanudar: () => { listo = true; },
     alCambiar: (e) => { if (listo) lms.reportar(e); },

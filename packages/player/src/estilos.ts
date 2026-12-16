@@ -280,6 +280,23 @@ button:disabled{cursor:not-allowed}
 .ap-afirmacion p{margin:0}
 .ap-a-la-derecha{transform:translateX(6%) rotate(2deg)}
 .ap-a-la-izquierda{transform:translateX(-6%) rotate(-2deg)}
+.ap-sopa-tablero{display:grid;gap:12px}
+.ap-sopa-grilla{display:grid;gap:2px;width:min(100%,520px);margin:0 auto;touch-action:manipulation;user-select:none}
+.ap-sopa-fila{display:grid;grid-template-columns:repeat(var(--ap-sopa-lado),minmax(24px,1fr));gap:2px}
+.ap-sopa-fila>div{display:flex}
+.ap-sopa-celda{flex:1;min-width:24px;min-height:24px;aspect-ratio:1;padding:0;border:1px solid rgba(16,32,51,.25);border-radius:6px;background:var(--ap-blanco);color:var(--ap-texto);font:700 clamp(13px,3.6vw,20px)/1 system-ui,sans-serif;cursor:pointer}
+.ap-sopa-celda.ap-sopa-en-palabra{background:var(--ap-bien-texto);color:var(--ap-blanco);border-color:var(--ap-bien-texto)}
+.ap-sopa-celda.ap-sopa-solucion{outline:3px dashed var(--ap-mal-texto);outline-offset:-3px}
+.ap-sopa-celda.ap-sopa-inicio,.ap-sopa-celda[aria-pressed=true]{background:var(--ap-texto);color:var(--ap-blanco);border-color:var(--ap-texto)}
+.ap-sopa-celda[aria-disabled=true]{cursor:default}
+.ap-sopa-palabras{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ap-sopa-item{background:var(--ap-blanco);border:1px solid rgba(16,32,51,.25);border-radius:999px;padding:4px 12px}
+.ap-sopa-item.ap-sopa-hallada{border-color:var(--ap-bien-texto);font-weight:700}
+.ap-sopa-item.ap-sopa-hallada .ap-sopa-check{color:var(--ap-bien-texto)}
+.ap-sopa-item.ap-sopa-faltante .ap-sopa-check{color:var(--ap-mal-texto)}
+.ap-sopa-pista{font-weight:400}
+.ap-saludo{margin:0;padding:8px 16px;background:var(--ap-blanco);color:var(--ap-texto);border-bottom:4px solid var(--ap-acento);font-weight:700;font-size:18px;text-align:center}
+@container (min-width:640px){.ap-sopa-tablero{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}.ap-sopa-palabras{flex-direction:column;align-items:flex-start}}
 .ap-id{align-self:flex-start;font:12px/1.4 ui-monospace,monospace;background:rgba(16,32,51,.85);color:#fff;border-radius:6px;padding:2px 6px}
 .ap-id-pantalla{position:absolute;top:8px;right:8px;z-index:2}
 @container (min-width:640px){

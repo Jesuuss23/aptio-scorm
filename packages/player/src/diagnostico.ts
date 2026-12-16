@@ -1,8 +1,8 @@
 // HU-1204 · Modo diagnóstico del paquete (CP-094, docs/08-entregas-y-lms.md): registra cómo se buscó la API SCORM 1.2
 // (cada nivel de ventana padre, las de otro origen y la ventana que abrió el curso) y cada llamada al LMS con su
 // respuesta y su código de error. El informe es un JSON para pegar en la ficha de compatibilidad del cliente.
-// Privacidad: el paquete nunca lee `cmi.core.student_id` ni `cmi.core.student_name`; si alguna llamada los tocara, su
-// valor y su respuesta se reemplazan por «[omitido]». Cada valor se recorta a 200 caracteres. Sin DOM.
+// Privacidad: el paquete nunca lee `cmi.core.student_id`; `cmi.core.student_name` solo si el curso saluda con el nombre
+// (ADR-029). En el registro, el valor y la respuesta de los dos se reemplazan por «[omitido]». Cada valor se recorta a 200 caracteres. Sin DOM.
 
 /** Versión del reproductor empaquetado (la misma de `window.AptioReproductor.version`). */
 export const VERSION_REPRODUCTOR = '0.1.0';

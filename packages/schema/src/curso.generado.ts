@@ -58,7 +58,7 @@ export type Boca = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'X';
  * via the `definition` "interaccion".
  */
 export type Interaccion = {
-  tipo: 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08' | 'INT-09';
+  tipo: 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05' | 'INT-06' | 'INT-07' | 'INT-08' | 'INT-09' | 'INT-10';
   modo: 'formativa' | 'sumativa';
   peso?: number;
   instruccion?: TextoI18N;
@@ -170,6 +170,10 @@ export interface CursoDeCapsulasEsquemaV0 {
     )[];
     objetivosAlInicio?: boolean;
     atajosTeclado?: boolean;
+    /**
+     * ADR-029 · En un LMS, el paquete lee el nombre del participante (cmi.core.student_name) solo para saludarlo en la primera pantalla. No se guarda ni se envía a ningún lado, y el modo diagnóstico lo oculta. Fuera de un LMS (vista previa, HTML) no hay saludo
+     */
+    saludarConNombre?: boolean;
   };
   gamificacion?: {
     nivel?: 'ninguna' | 'ligera' | 'completa';
@@ -2782,6 +2786,39 @@ export interface DatosDeslizar {
           retroalimentacion: TextoI18N;
         }
       ];
+}
+/**
+ * ADR-029 · INT-10 Sopa de letras (solo formativa): de 3 a 8 palabras de una sola palabra, de 3 a 12 letras cada una (sin espacios ni cifras; las tildes se quitan al armar la cuadrícula y la Ñ se conserva). La cuadrícula se arma en el reproductor, siempre igual para la misma actividad e idioma. Las reglas de largo y letras las revisa el validador
+ *
+ * This interface was referenced by `CursoDeCapsulasEsquemaV0`'s JSON-Schema
+ * via the `definition` "datosSopa".
+ */
+export interface DatosSopa {
+  /**
+   * @minItems 3
+   */
+  palabras: [
+    {
+      id: Id;
+      texto: TextoI18N;
+      pista?: TextoI18N;
+    },
+    {
+      id: Id;
+      texto: TextoI18N;
+      pista?: TextoI18N;
+    },
+    {
+      id: Id;
+      texto: TextoI18N;
+      pista?: TextoI18N;
+    },
+    ...{
+      id: Id;
+      texto: TextoI18N;
+      pista?: TextoI18N;
+    }[]
+  ];
 }
 /**
  * HU-1829 · INT-09 Diálogo con el personaje: el personaje dice algo, el participante elige qué responder y el personaje reacciona con un gesto. Puntaje = promedio del camino

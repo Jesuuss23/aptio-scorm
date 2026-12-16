@@ -68,11 +68,11 @@ export class ActividadCambioDto {
   @ApiPropertyOptional({ type: TextoI18nDto, description: 'La consigna que ve el participante' }) @IsOptional() @ValidateNested() @Type(() => TextoI18nDto) instruccion?: TextoI18nDto;
   @ApiProperty({
     type: 'object', additionalProperties: true,
-    description: 'Los datos completos de la actividad, con la misma forma que el esquema del curso según su tipo: INT-05 (preguntas con enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones), INT-08 (situaciones y opciones) o INT-09 (turnos del personaje con respuestas y reacciones). El modo no cambia; el tipo, solo con `tipo`.',
+    description: 'Los datos completos de la actividad, con la misma forma que el esquema del curso según su tipo: INT-05 (preguntas con enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones), INT-08 (situaciones y opciones), INT-09 (turnos del personaje con respuestas y reacciones) o INT-10 (palabras de la sopa de letras, con pista opcional). El modo no cambia; el tipo, solo con `tipo`.',
   })
   @IsObject() datos: Record<string, unknown>;
-  @ApiPropertyOptional({ enum: ['INT-09'], description: 'HU-1829 · Convertir la decisión con consecuencias (INT-08) en diálogo con el personaje (INT-09). Solo en una pantalla con personaje; los datos ya vienen con la forma del diálogo.' })
-  @IsOptional() @IsIn(['INT-09']) tipo?: 'INT-09';
+  @ApiPropertyOptional({ enum: ['INT-09', 'INT-10'], description: 'HU-1829 · Convertir la decisión con consecuencias (INT-08) en diálogo con el personaje (INT-09); solo en una pantalla con personaje. ADR-029 · Cambiar una actividad formativa por una sopa de letras (INT-10); una sumativa no se cambia. Los datos ya vienen con la forma del tipo nuevo.' })
+  @IsOptional() @IsIn(['INT-09', 'INT-10']) tipo?: 'INT-09' | 'INT-10';
 }
 
 export class CambioResultadoDto {

@@ -25,6 +25,7 @@ Cada interacción es un componente de `packages/interactions` que recibe datos v
 | INT-07 | Deslizar verdadero/falso | Repaso rápido de mitos y realidades | MVP |
 | INT-08 | Decisión con consecuencias | Situaciones de conducta y trabajo | MVP |
 | INT-09 | Diálogo con el personaje | Practicar una conversación difícil (corregir, persuadir, atender) | HU-1829 |
+| INT-10 | Sopa de letras (solo formativa) | Reconocer el vocabulario clave del tema | ADR-029 |
 
 ## INT-01 Memoria
 
@@ -97,3 +98,15 @@ HU-1829. Conversación ramificada: el personaje de la pantalla dice algo, el par
 - **Estado:** camino recorrido (puntajes).
 - **Edición:** formulario en el editor y en Revisión (lo que dice, respuestas, reacciones, gestos y puntaje). Una decisión (INT-08) en una pantalla con personaje se convierte en diálogo con «Convertir en diálogo»: la situación pasa a ser lo que dice el personaje y la consecuencia, su reacción.
 - **La IA genera (IA-07):** la ficha pide turnos cortos, respuestas plausibles y reacciones que expliquen por qué. Que la estructura (IA-04, IA-05) proponga INT-09 por sí sola queda para después (SUP-406).
+
+## INT-10 Sopa de letras
+
+ADR-029. Práctica formativa: el esquema no la acepta como sumativa.
+
+- **Datos:** `palabras[]` (3–8) con `texto` `{es,en}` y `pista` opcional `{es,en}`. Cada palabra es una sola, de 3 a 12 letras, sin espacios, guiones ni cifras, y no se repite en el mismo idioma (`erroresSopa` en `@aptio/schema/sopa`, que usan el validador, la API y el formulario).
+- **Cuadrícula:** el reproductor la arma con las palabras del idioma en mayúsculas, sin tildes y con la Ñ; van en horizontal (→) o vertical (↓), nunca al revés ni en diagonal; el resto se llena con letras al azar. Mide hasta 12 por 12 (celdas de al menos 24 px, WCAG 2.5.8) y sale igual para la misma pantalla, idioma e intento.
+- **Reglas:** se elige la primera letra y luego la última de una palabra (en cualquiera de los dos sentidos); elegir la misma letra o Escape anula. Cada palabra hallada se anuncia, se pinta en la cuadrícula y se marca con ✓ en la lista. Si la palabra tiene pista, la lista muestra la pista y la palabra aparece al encontrarla. «Terminar y ver las que faltan» cierra con las que faltaban marcadas con ✗ y su lugar en la cuadrícula. Puntaje = % de palabras encontradas; al encontrarlas todas termina sola.
+- **Teclado y foco:** la cuadrícula es un `grid` con una sola letra en el orden de tabulación; las flechas la recorren, Inicio y Fin van al borde de la fila y Enter o Espacio eligen. Cada celda dice su letra, fila y columna.
+- **Estado:** palabras encontradas (índices).
+- **Edición:** formulario en el editor y en Revisión. Una actividad formativa (quiz, verdadero o falso, decisión o diálogo) se cambia por una sopa con «Cambiar por una sopa de letras».
+- **La IA genera:** nada por ahora; el equipo la escribe a mano (ADR-029).

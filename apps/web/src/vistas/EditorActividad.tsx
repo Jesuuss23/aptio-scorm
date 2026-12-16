@@ -3,10 +3,13 @@
 // puntaje) y el diálogo con el personaje (HU-1829: lo que dice, las respuestas, sus reacciones y gestos; una decisión en
 // una pantalla con personaje se convierte en diálogo). Se usa en el editor y en Revisión (también por el revisor del
 // cliente si su cliente lo permite). Guardar valida antes de enviar; la pantalla vuelve a borrador.
+// ADR-029 · La sopa de letras (INT-10): palabras con pista opcional. Una actividad formativa se cambia por una sopa (la IA
+// no la propone); una evaluación con nota, no.
 import {
-  type DatosDecision, type DatosDeslizar, type DatosDialogo, type DatosQuiz, decisionADialogo, erroresActividad, idNuevo, LARGO_MAX_TEXTO_ACTIVIDAD,
-  NOMBRE_ACTIVIDAD, type PreguntaActividad, type TipoActividadEditable,
+  type DatosDecision, type DatosDeslizar, type DatosDialogo, type DatosQuiz, type DatosSopa, decisionADialogo, erroresActividad, idNuevo, LARGO_MAX_TEXTO_ACTIVIDAD,
+  NOMBRE_ACTIVIDAD, type PreguntaActividad, sopaNueva, type TipoActividadEditable,
 } from '@aptio/schema/actividad';
+import { LETRAS_SOPA, PALABRAS_SOPA } from '@aptio/schema/sopa';
 import { GESTOS_CATALOGO, NOMBRE_GESTO } from '@aptio/schema/gestos';
 import type { PantallaDoc } from '@aptio/schema/revision';
 import { useState } from 'react';
@@ -26,10 +29,10 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
   const [datos, setDatos] = useState<unknown>(() => structuredClone(actividad?.interaccion.datos ?? null));
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  // HU-1829 · La decisión convertida en diálogo se guarda con su tipo nuevo.
-  const [convertida, setConvertida] = useState(false);
+  // HU-1829 · La decisión convertida en diálogo (o, ADR-029, la actividad cambiada por una sopa) se guarda con su tipo nuevo.
+  const [convertida, setConvertida] = useState<'INT-09' | 'INT-10' | null>(null);
   if (!actividad) return null;
-  const tipo: TipoActividadEditable = convertida ? 'INT-09' : actividad.tipo;
+  const tipo: TipoActividadEditable = convertida ?? actividad.tipo;
   const sumativa = actividad.interaccion.modo === 'sumativa';
   const personajes = (pantalla.bloques as { id: string; tipo: string; nombre?: string }[]).filter((b) => b.tipo === 'personaje');
   const nombre = (datos as DatosDialogo | null)?.nombre || 'el personaje';
@@ -47,7 +50,7 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
     setOcupado(true);
     setError('');
     try {
-      await api.editarActividad(cursoId, pantalla.id, { version, bloqueId: actividad!.bloqueId, ...(conInstruccion ? { instruccion: conInstruccion } : {}), ...(convertida ? { tipo: 'INT-09' as const } : {}), datos });
+      await api.editarActividad(cursoId, pantalla.id, { version, bloqueId: actividad!.bloqueId, ...(conInstruccion ? { instruccion: conInstruccion } : {}), ...(convertida ? { tipo: convertida } : {}), datos });
       await alGuardar('Actividad guardada: la pantalla vuelve a borrador para revisarla.');
     } catch (e) {
       setError(e instanceof ErrorApi ? e.message : 'No se pudo guardar la actividad');
@@ -181,7 +184,7 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
       {tipo === 'INT-08' && personajes.length && !sumativa ? (
         <div className="nota">
           <p>La pantalla tiene un personaje: la decisión puede ser una conversación con él, con sus reacciones y gestos.</p>
-          <button type="button" className="boton" onClick={() => { setDatos(decisionADialogo(datos as DatosDecision, personajes[0]!.id)); setConvertida(true); setError(''); }}>
+          <button type="button" className="boton" onClick={() => { setDatos(decisionADialogo(datos as DatosDecision, personajes[0]!.id)); setConvertida('INT-09'); setError(''); }}>
             Convertir en diálogo
           </button>
         </div>
@@ -189,7 +192,7 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
 
       {tipo === 'INT-09' ? (
         <>
-          {convertida ? <p className="nota" role="status">Convertida en diálogo: guarda para aplicarlo o descarta los cambios para volver a la decisión.</p> : null}
+          {convertida === 'INT-09' ? <p className="nota" role="status">Convertida en diálogo: guarda para aplicarlo o descarta los cambios para volver a la decisión.</p> : null}
           {(datos as DatosDialogo).nodos.map((n, i) => (
             <fieldset key={n.id} className="grupo-actividad">
               <legend>Turno {i + 1}</legend>
@@ -213,10 +216,42 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
         </>
       ) : null}
 
+      {tipo === 'INT-10' ? (
+        <>
+          {convertida === 'INT-10' ? <p className="nota" role="status">Cambiada por una sopa de letras: escribe las palabras y guarda para aplicarlo, o descarta los cambios para volver a la actividad anterior.</p> : null}
+          <p className="sec">De {PALABRAS_SOPA.minimo} a {PALABRAS_SOPA.maximo} palabras, cada una de {LETRAS_SOPA.minimo} a {LETRAS_SOPA.maximo} letras y sin espacios. Con pista, el participante ve la pista y busca la palabra.</p>
+          {(datos as DatosSopa).palabras.map((p, i) => (
+            <fieldset key={p.id} className="grupo-actividad">
+              <legend>Palabra {i + 1}</legend>
+              <label className="campo">
+                Palabra
+                <input maxLength={LETRAS_SOPA.maximo + 4} value={p.texto.es ?? ''} onChange={(e) => cambiar((d: DatosSopa) => { d.palabras[i]!.texto = { ...d.palabras[i]!.texto, es: e.target.value }; })} />
+              </label>
+              {texto('Pista (opcional)', p.pista?.es, (v) => cambiar((d: DatosSopa) => { if (v) d.palabras[i]!.pista = { ...d.palabras[i]!.pista, es: v }; else delete d.palabras[i]!.pista; }), 1)}
+              <button type="button" className="boton" disabled={(datos as DatosSopa).palabras.length <= PALABRAS_SOPA.minimo}
+                onClick={() => cambiar((d: DatosSopa) => { d.palabras.splice(i, 1); })}>Quitar la palabra {i + 1}</button>
+            </fieldset>
+          ))}
+          <button type="button" className="boton" disabled={(datos as DatosSopa).palabras.length >= PALABRAS_SOPA.maximo}
+            onClick={() => cambiar((d: DatosSopa) => { d.palabras.push({ id: idNuevo(`${pantalla.id}-w`, d.palabras.map((x) => x.id)), texto: { es: '' } }); })}>
+            Agregar palabra
+          </button>
+        </>
+      ) : null}
+
+      {!sumativa && !convertida && tipo !== 'INT-10' ? (
+        <div className="nota">
+          <p>¿Prefieres que practique con una sopa de letras? Cambia esta actividad por una y escribe sus palabras.</p>
+          <button type="button" className="boton" onClick={() => { setDatos(sopaNueva(pantalla.id)); setConvertida('INT-10'); setInstruccion('Encuentra las palabras en la sopa de letras.'); setError(''); }}>
+            Cambiar por una sopa de letras
+          </button>
+        </div>
+      ) : null}
+
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       <div className="acciones-form">
         <button className="boton primario" type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar la actividad'}</button>
-        <button className="boton" type="button" disabled={ocupado} onClick={() => { setDatos(structuredClone(actividad.interaccion.datos)); setConvertida(false); setInstruccion(actividad.interaccion.instruccion?.es ?? ''); setError(''); }}>
+        <button className="boton" type="button" disabled={ocupado} onClick={() => { setDatos(structuredClone(actividad.interaccion.datos)); setConvertida(null); setInstruccion(actividad.interaccion.instruccion?.es ?? ''); setError(''); }}>
           Descartar cambios
         </button>
       </div>
