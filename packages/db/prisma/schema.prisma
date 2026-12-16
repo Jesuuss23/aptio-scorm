@@ -149,6 +149,7 @@ model Cliente {
   fichasPersonaje FichaPersonaje[]
   /// HU-2016 · Voces diseñadas desde una descripción.
   vocesDisenadas  VozDisenada[]
+  escenasIa       EscenaIa[]
 }
 
 model KitMarca {
@@ -2116,6 +2117,34 @@ model FichaPersonajeToma {
   ficha FichaPersonaje @relation(fields: [fichaId], references: [id], onDelete: Cascade)
 
   @@unique([fichaId, toma])
+}
+
+/// ADR-028 (entrega 2) · Escena del kit generada con IA: Nano Banana Pro con la dirección de arte del kit. Queda como
+/// propuesta hasta que el equipo la agrega a las escenas del kit (o la descarta).
+model EscenaIa {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizacionId String   @db.Uuid
+  clienteId      String   @db.Uuid
+  descripcion    String
+  /// { x, y, ancho, alto } en % del cuadro 16:9
+  zona           Json
+  /// izquierda | derecha
+  personaje      String
+  prompt         String
+  resolucion     String   @default("2K")
+  /// GENERANDO | LISTA | ERROR | DESCARTADA
+  estado         String   @default("GENERANDO")
+  motivo         String?
+  peticionId     String?  @db.Uuid
+  requestId      String?
+  recursoId      String?  @db.Uuid
+  costoUsd       Decimal  @default(0) @db.Decimal(10, 4)
+  creadoPorId    String?  @db.Uuid
+  creadoEn       DateTime @default(now())
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@index([clienteId, creadoEn])
 }
 
 /// HU-2015 (ADR-025) · Clip hablado del personaje del cliente en una pantalla: Kling AI Avatar v2 con la imagen en

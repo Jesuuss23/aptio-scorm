@@ -4642,3 +4642,12 @@ ul.fila-chips {
   .escena-kit{grid-template-columns:1fr}
   .escena-kit-medidas{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* ADR-028 (entrega 2) · Escenas generadas con IA */
+.escenas-ia{display:grid;gap:12px;margin-top:24px;padding-top:16px;border-top:1px solid var(--color-borde)}
+.escenas-ia h4{margin:0}
+.escenas-ia-opciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.escenas-ia-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.escena-ia{display:grid;gap:8px;align-content:start;padding:12px;border:1px solid var(--color-borde);border-radius:12px}
+.escena-ia p{margin:0}
+.escena-ia-espera{display:grid;place-items:center;height:100%;font-size:13px}
+@media (max-width:640px){.escenas-ia-opciones{grid-template-columns:1fr}}

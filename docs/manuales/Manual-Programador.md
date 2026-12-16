@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.57 · 16 de diciembre de 2026**
+**Versión 1.58 · 16 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -429,6 +429,7 @@ Para que un PR en rojo no se pueda fusionar, el administrador del repositorio de
 - La validación es pura y no lanza con un documento roto: devuelve los errores de esquema y lo que se pueda calcular. Solo `errores` impide exportar; el peso nunca (RN-12-2). Los textos de las alternativas están en `ALTERNATIVAS_PESO` y siguen a `docs/08-entregas-y-lms.md`.
 - Créditos (HU-1406): `armarCreditos(recursos, organizacion, idioma)` de `src/creditos.ts` arma `{ aviso, filas }` o `null`; `construirScorm12` y `construirHtml` lo reciben como `creditos`. `esDeIa` deja fuera el proveedor `aptio` (`PROVEEDOR_APTIO`). Un proveedor nuevo suma su nombre comercial en `NOMBRE_PROVEEDOR`.
 - Kit de gamificación (HU-1205): `construirKitGamificacion({ curso, marca, lms, idioma, png })` de `src/kit-gamificacion.ts` es puro; el PNG lo hace la función `png(svg, lado)` que se inyecta (en el worker, `pngDesdeSvg` de `apps/worker/src/insignias.ts` con `@resvg/resvg-js`, dependencia solo del worker). `insigniasDelCurso`, `planGamificacion`, `svgInsignia` y `guiaHtml` se pueden usar por separado; los pasos por LMS están en `src/kit-guias.ts` (`pasosGuia`, `VERIFICAR`). El ZIP sale con `comprimir`, así que es determinista.
+- Escenas generadas con IA (ADR-028, entrega 2): la API (`EscenasIaService`) guarda la fila `EscenaIa` con el prompt que arma `promptEscena` (`@aptio/schema/escenas-ia`) y encola `TAREA_FAL_ESCENA_IA`; el worker (`generarEscenaIa`) la envía con `entradaEscena` por `enviarPeticionFal` (etapa `ESCENA_KIT`) y `alCompletarEscenaIa` crea el recurso del cliente. La escena no entra al kit sola: la web la agrega a la lista y se guarda con `PUT /kit/escenas`.
 - Escenas del kit (ADR-028): `armarContenido` copia las imágenes de `kit.escenas` a `recursos/<id><ext>`, las suma a `rutas` (o a `faltantes`) y quita su `url` del kit del paquete. El worker (`exportar.ts`) carga sus filas con las de `curso.recursos` y las agrega a los créditos.
 - La API (`ExportacionesService.validar`) pide las filas de `Recurso` solo para ids con forma de UUID: los ids de ejemplo del caso LOTO no son filas y salen como faltantes.
 
@@ -722,6 +723,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.58 | 16-12-2026 | ADR-028, entrega 2: escenas generadas con IA (`@aptio/schema/escenas-ia`, tabla `EscenaIa`, `EscenasIaService`, tarea `fal-escena-ia` y `apps/worker/src/escenas-ia.ts`). |
 | 1.57 | 16-12-2026 | ADR-028: escenas del kit (`KitMarca.escenas`, `PUT /clientes/{id}/kit/escenas`, `@aptio/schema/escenas-kit`), escenario en el reproductor (`ap-escenario*`) y sus imágenes en el paquete. |
 | 1.56 | 16-12-2026 | SUP-442: `quitarFondoLiso` en `aWebpPaquete` (fondo liso transparente) y el fondo del kit por defecto en `promptNanoBanana`. |
 | 1.55 | 16-12-2026 | ADR-027: `GeneracionesService` pide los clips del personaje del cliente al aprobar VOZ_ES (`clipsPersonaje` en la revisión y en la respuesta de aprobar). |

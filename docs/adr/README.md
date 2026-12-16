@@ -14,7 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
-| ADR-028 | Escenas del kit para las pantallas: hasta 3 imágenes de escenario con la zona del contenido y el lado del narrador, alternadas por pantalla, en los dos modos del personaje (reemplaza la fase 3 de ADR-027) | Aceptada (2026-12-16), entrega 1 implementada (escenas en el kit, reproductor y paquete); generación de las escenas con IA pendiente |
+| ADR-028 | Escenas del kit para las pantallas: hasta 3 imágenes de escenario con la zona del contenido y el lado del narrador, alternadas por pantalla, en los dos modos del personaje (reemplaza la fase 3 de ADR-027) | Aceptada (2026-12-16), entregas 1 y 2 implementadas (escenas en el kit, reproductor y paquete; generación de las escenas con IA) |
 | ADR-027 | Modo del personaje elegido en el kit (narrador animado en SVG o personaje del cliente en video a pantalla completa, con el contenido encima) y video para redes como historia animada con llamados a la acción (modifica la decisión 7 de `CLAUDE.md` y precisa ADR-024 y ADR-025) | Aceptada (2026-12-16), fases 1 y 2 implementadas (modo en el kit, clips de todas las pantallas, pedidos solos al aprobar la voz, y pantalla completa en el reproductor); la fase 3 la reemplaza ADR-028; fase 4 pendiente |
 | ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
 | ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 implementada (HU-2004 a HU-2006), M3 implementada (HU-2007 a HU-2009), M4 implementada (HU-2010 y HU-2011), M5 cerrada en código (HU-2012 a HU-2016), M6 cerrada en código (HU-2017 y HU-2018) |
@@ -258,9 +258,9 @@
   - El paquete incluye las imágenes de las escenas y sus licencias en los créditos.
 - **Entregas:**
   - Entrega 1 (implementada): escenas en el kit (Clientes y kits › Escenas de las pantallas), API `PUT /clientes/{clienteId}/kit/escenas`, reproductor, vista previa y paquete.
-  - Entrega 2 (pendiente): generar las escenas con IA a partir de la dirección de arte del kit, con el costo a la vista (ADR-026).
+  - Entrega 2 (implementada): generar escenas con IA a partir de la dirección de arte del kit (Clientes y kits › Escenas de las pantallas › Generar escenas con IA), con el costo a la vista según el nivel de calidad (ADR-026). Nano Banana Pro dibuja la escena en 16:9 con la técnica, la luz y la paleta del kit (y sus referencias de estilo activas), deja libre la zona del contenido y el suelo del lado del narrador, sin personas ni texto. La escena queda como propuesta: el equipo la revisa y la agrega al kit o la descarta (nada se usa sin revisión humana).
 - **Alternativas:** un modo de escenas solo para el narrador, descartado porque el cliente con personaje propio también quiere fondos variados; fondo de escena en todas las pantallas, incluidas las actividades, descartado porque reduce el espacio de la interacción en celular.
-- **Supuestos:** la zona se define sobre la imagen en 16:9 (`object-fit: cover`); si la imagen tiene otra proporción se recorta. No verificado aún con escenas generadas por IA.
+- **Supuestos:** la zona se define sobre la imagen en 16:9 (`object-fit: cover`); si la imagen tiene otra proporción se recorta. No se verificó con Nano Banana Pro real que la imagen respete la zona libre y el lado del narrador: por eso la escena generada es una propuesta que el equipo revisa y ajusta (zona y lado) antes de usarla.
 
 ## ADR-027 · Modo del personaje en el kit y video para redes como historia animada
 

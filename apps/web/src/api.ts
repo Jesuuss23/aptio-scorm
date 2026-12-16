@@ -166,6 +166,12 @@ export interface Kit extends KitEntrada {
 }
 /** ADR-028 · Una escena del kit como la devuelve la API. */
 export type EscenaKitConUrl = EscenaKit & { url?: string };
+/** ADR-028 (entrega 2) · Una escena generada con IA, propuesta hasta que se agrega a las escenas del kit. */
+export interface EscenaIa {
+  id: string; descripcion: string; zona: EscenaKit['zona']; personaje: EscenaKit['personaje']; estado: 'GENERANDO' | 'LISTA' | 'ERROR' | 'DESCARTADA';
+  motivo: string | null; recursoId: string | null; url: string | null; licencia: string; costoUsd: number; creadoEn: string;
+}
+export interface EscenasIaRespuesta { costoEscenaUsd: number; resolucion: '2K' | '4K'; conReferencias: boolean; descripcionSugerida: string; escenas: EscenaIa[] }
 /** HU-2012 · El personaje del cliente como lo devuelve la API: con la URL de cada imagen y los avisos. */
 export interface PersonajeClienteKit extends Omit<PersonajeKit, 'referencias' | 'logosComoCapa'> {
   referencias: (ReferenciaPersonaje & { url?: string })[];
@@ -1569,6 +1575,10 @@ export const api = {
   /** ADR-027 · Los clips de todas las pantallas narradas que no tienen uno, con el costo total confirmado. */
   pedirClipsTodas: (cursoId: string, datos: { idioma?: 'es' | 'en'; confirmarCosto: boolean }) =>
     pedir<{ pedidos: number; costoEstimadoUsd: number; clips: ClipAvatar[] }>(`/cursos/${cursoId}/clips-avatar/todas`, json(datos)),
+  /** ADR-028 (entrega 2) · Escenas generadas con IA desde la dirección de arte del kit. */
+  escenasIa: (clienteId: string) => pedir<EscenasIaRespuesta>(`/clientes/${clienteId}/kit/escenas-ia`),
+  generarEscenaIa: (clienteId: string, pedido: Pick<EscenaIa, 'descripcion' | 'zona' | 'personaje'>) => pedir<EscenaIa>(`/clientes/${clienteId}/kit/escenas-ia`, json(pedido)),
+  descartarEscenaIa: (clienteId: string, escenaId: string) => pedir<void>(`/clientes/${clienteId}/kit/escenas-ia/${escenaId}`, { method: 'DELETE' }),
   /** ADR-028 · Escenas de fondo de las pantallas del kit. */
   guardarEscenas: (clienteId: string, escenas: EscenaKit[], version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/escenas`, json({ escenas, version }, 'PUT')),

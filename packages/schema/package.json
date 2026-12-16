@@ -90,6 +90,7 @@
     "./avatar-hablado": "./src/avatar-hablado.ts",
     "./modo-personaje": "./src/modo-personaje.ts",
     "./escenas-kit": "./src/escenas-kit.ts",
+    "./escenas-ia": "./src/escenas-ia.ts",
     "./voz-disenada": "./src/voz-disenada.ts"
   }
 }

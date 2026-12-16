@@ -29,6 +29,7 @@ import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { esNivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import { erroresModoPersonaje, modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
 import { type EscenaKit, erroresEscenas } from '@aptio/schema/escenas-kit';
+import { erroresPedidoEscena, LICENCIA_ESCENA_IA } from '@aptio/schema/escenas-ia';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import { conservarRetoques } from '@aptio/schema/retoques';
@@ -798,6 +799,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     Object.assign(kits.get(CLIENTE_ID)!, { escenas: [{ id: 'oficina', nombre: 'Oficina con pizarra', recursoId: '00000000-0000-4000-8000-0000000e5c01', zona: { x: 44, y: 10, ancho: 52, alto: 78 }, personaje: 'izquierda', licencia: 'Del cliente', url: oficina }] });
   }
   const fichasPersonaje = new Map<string, Record<string, unknown>>();
+  // ADR-028 (entrega 2) · Escenas generadas con IA: quedan listas en la siguiente lectura.
+  const escenasIaSim: Record<string, unknown>[] = [];
   const clipsSim: Record<string, unknown>[] = [];
   // HU-2015 · Las dos pantallas narradas con su clip posible (Pro, US$ 0,115 por segundo).
   const pantallasClips = [{ pantallaId: 'p01', titulo: 'Bienvenida', duracionS: 18.4 }, { pantallaId: 'p30', titulo: 'Cierre', duracionS: 34 }]
@@ -3017,6 +3020,40 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#DCE8F5"/></svg>')}`;
       Object.assign(actual, { escenas: escenas.map((e) => ({ ...e, nombre: e.nombre.trim(), licencia: e.licencia.trim(), url: urlDe.get(e.recursoId) ?? svg })), version: (actual.version as number) + 1 });
       return responder(200, conDireccion(actual));
+    }
+    // ADR-028 (entrega 2) · Escenas generadas con IA.
+    const escenasIaRuta = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/escenas-ia(?:\/([0-9a-f-]+))?$/);
+    if (escenasIaRuta) {
+      const actual = kits.get(escenasIaRuta[1]!);
+      if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de generar escenas' });
+      if (rol === 'PRODUCTOR' || rol === 'REVISOR_CLIENTE') return responder(403, { mensaje: 'Tu rol no puede cambiar el kit' });
+      if (req.method() === 'GET' && !escenasIaRuta[2]) {
+        const lista = escenasIaSim.filter((e) => e.estado !== 'DESCARTADA').map((e) => ({ ...e }));
+        for (const e of escenasIaSim) {
+          if (e.estado === 'GENERANDO') {
+            Object.assign(e, { estado: 'LISTA', recursoId: `00000000-0000-4000-8000-0000000e5${String(escenasIaSim.indexOf(e)).padStart(3, '0')}`, costoUsd: 0.15,
+              url: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#EFE6D6"/><rect x="50" y="10" width="100" height="60" fill="#fff"/></svg>')}` });
+          }
+        }
+        return responder(200, { costoEscenaUsd: 0.15, resolucion: '2K', conReferencias: false, descripcionSugerida: 'Oficina moderna con escritorios, pantallas y plantas', escenas: lista });
+      }
+      if (req.method() === 'POST' && !escenasIaRuta[2]) {
+        const pedido = req.postDataJSON() as { descripcion: string; zona: EscenaKit['zona']; personaje: EscenaKit['personaje'] };
+        const errores = erroresPedidoEscena(pedido);
+        if (errores.length) return responder(422, { codigo: 'ESCENA_NO_VALIDA', mensaje: errores[0] });
+        if (escenasIaSim.filter((e) => e.estado === 'GENERANDO').length >= 3) return responder(409, { codigo: 'ESCENAS_EN_CURSO', mensaje: 'Ya se están generando 3 escenas de este cliente: espera a que terminen' });
+        const nueva = { id: `00000000-0000-4000-8000-0000000e1${String(escenasIaSim.length).padStart(3, '0')}`, descripcion: pedido.descripcion.trim(), zona: pedido.zona, personaje: pedido.personaje,
+          estado: 'GENERANDO', motivo: null, recursoId: null, url: null, licencia: LICENCIA_ESCENA_IA, costoUsd: 0.15, creadoEn: new Date().toISOString() };
+        escenasIaSim.unshift(nueva);
+        return responder(202, nueva);
+      }
+      if (req.method() === 'DELETE' && escenasIaRuta[2]) {
+        const e = escenasIaSim.find((x) => x.id === escenasIaRuta[2]);
+        if (!e) return responder(404, { mensaje: 'Escena no encontrada' });
+        if (e.estado === 'GENERANDO') return responder(409, { codigo: 'ESCENA_EN_CURSO', mensaje: 'La escena todavía se está generando' });
+        e.estado = 'DESCARTADA';
+        return responder(204);
+      }
     }
     // HU-2004 · Referencias de estilo de Nano Banana Pro.
     const referenciasKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/referencias-estilo$/);

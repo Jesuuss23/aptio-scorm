@@ -4664,6 +4664,111 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/escenas-ia:
+    get:
+      tags:
+      - Clientes y kits
+      summary: Escenas generadas con IA y su costo (ADR-028, CP-303)
+      operationId: get_clientes_clienteId_kit_escenas_ia
+      description: >-
+        ADR-028, entrega 2. Las últimas 12 escenas generadas con IA (sin las descartadas), el costo de una escena con el
+        nivel de calidad del kit (2K estándar y alto, 4K máximo), si el kit tiene referencias de estilo activas y la
+        descripción sugerida (el escenario de la dirección de arte). Administración, diseño instruccional y diseño
+        gráfico. Sin kit, 404 SIN_KIT.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscenasIaRespuesta'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+    post:
+      tags:
+      - Clientes y kits
+      summary: Generar una escena con IA (ADR-028, CP-303)
+      operationId: post_clientes_clienteId_kit_escenas_ia
+      description: >-
+        ADR-028, entrega 2. Guarda el pedido con su prompt (la escena, la técnica y la luz de la dirección de arte, la
+        paleta del kit, la zona libre para el contenido y el suelo libre del lado del narrador, sin personas ni texto) y
+        lo encola para Nano Banana Pro en fal (con las referencias de estilo activas, si las hay). La escena lista queda
+        como propuesta: se agrega al kit con PUT /clientes/{clienteId}/kit/escenas. Pedido no válido, 422
+        ESCENA_NO_VALIDA; con 3 en curso, 409 ESCENAS_EN_CURSO. Auditoría ESCENA_IA_GENERADA.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoEscenaIa'
+      responses:
+        '202':
+          description: Encolada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscenaIa'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/escenas-ia/{escenaId}:
+    delete:
+      tags:
+      - Clientes y kits
+      summary: Descartar una escena generada (ADR-028, CP-303)
+      operationId: delete_clientes_clienteId_kit_escenas_ia_escenaId
+      description: >-
+        ADR-028, entrega 2. La saca de las propuestas; la imagen sigue en la biblioteca del cliente (y en el kit, si ya
+        se agregó). Una escena en curso, 409 ESCENA_EN_CURSO.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: escenaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Descartada
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
   /clientes/{clienteId}/kit/modo-personaje:
     put:
       tags:
@@ -18778,6 +18883,98 @@ components:
         url:
           type: string
           description: Solo en las respuestas; URL firmada de la imagen
+    PedidoEscenaIa:
+      type: object
+      description: ADR-028 (entrega 2) · Lo que se pide al generar una escena con IA.
+      required:
+      - descripcion
+      - zona
+      - personaje
+      properties:
+        descripcion:
+          type: string
+          maxLength: 300
+        zona:
+          $ref: '#/components/schemas/ZonaEscena'
+        personaje:
+          type: string
+          enum:
+          - izquierda
+          - derecha
+    EscenaIa:
+      type: object
+      description: ADR-028 (entrega 2) · Escena generada con IA, propuesta hasta que se agrega a las escenas del kit.
+      required:
+      - id
+      - descripcion
+      - zona
+      - personaje
+      - estado
+      - licencia
+      - costoUsd
+      - creadoEn
+      properties:
+        id:
+          type: string
+          format: uuid
+        descripcion:
+          type: string
+        zona:
+          $ref: '#/components/schemas/ZonaEscena'
+        personaje:
+          type: string
+          enum:
+          - izquierda
+          - derecha
+        estado:
+          type: string
+          enum:
+          - GENERANDO
+          - LISTA
+          - ERROR
+          - DESCARTADA
+        motivo:
+          type: string
+          nullable: true
+        recursoId:
+          type: string
+          format: uuid
+          nullable: true
+        url:
+          type: string
+          nullable: true
+          description: URL firmada de la imagen
+        licencia:
+          type: string
+        costoUsd:
+          type: number
+        creadoEn:
+          type: string
+          format: date-time
+    EscenasIaRespuesta:
+      type: object
+      required:
+      - costoEscenaUsd
+      - resolucion
+      - conReferencias
+      - descripcionSugerida
+      - escenas
+      properties:
+        costoEscenaUsd:
+          type: number
+        resolucion:
+          type: string
+          enum:
+          - 2K
+          - 4K
+        conReferencias:
+          type: boolean
+        descripcionSugerida:
+          type: string
+        escenas:
+          type: array
+          items:
+            $ref: '#/components/schemas/EscenaIa'
     ModoPersonaje:
       type: object
       description: ADR-027 · Modo del personaje en los cursos del cliente y zona del contenido sobre el clip.

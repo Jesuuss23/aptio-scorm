@@ -3936,6 +3936,53 @@ Y una imagen de otro cliente o una zona no válida responde 422, y una versión 
 
 Pruebas: `apps/api/test/referencias-estilo.e2e.test.ts`.
 
+**CP-301 · Pedido y prompt de una escena generada con IA (ADR-028)**
+
+```gherkin
+Dado un pedido con la descripción, la zona del contenido y el lado del narrador
+Cuando se valida y se arma el prompt
+Entonces se rechazan una descripción vacía o larga, una zona que se sale o es muy chica y un lado no válido
+Y el prompt pide la escena con la técnica, la luz y la paleta del kit, la zona libre, el suelo del narrador y sin personas ni texto
+Y con referencias de estilo usa el endpoint de edición, sin ellas el de texto, y a 4K cuesta el doble
+```
+
+Pruebas: `packages/schema/test/escenas-ia.test.ts`.
+
+**CP-302 · Envío de la escena a Nano Banana Pro (ADR-028)**
+
+```gherkin
+Dada una escena pedida
+Cuando el worker la procesa
+Entonces la envía una sola vez con las referencias de estilo activas del kit por URL firmada
+Y al completar la imagen queda como recurso del cliente con su procedencia y la escena pasa a LISTA
+Y si fal la rechaza la escena queda en ERROR con el motivo
+```
+
+Pruebas: `apps/worker/test/escenas-ia.test.ts`.
+
+**CP-303 · Generar, listar y descartar escenas por la API (ADR-028)**
+
+```gherkin
+Dado el kit de un cliente
+Cuando se pide una escena válida
+Entonces responde 202, guarda el prompt, encola y audita, con el costo según el nivel de calidad
+Y un pedido no válido responde 422, una cuarta escena en curso 409, otro rol 403 y otra organización 404
+Y la lista da la URL de la escena lista, y descartarla la saca de la lista
+```
+
+Pruebas: `apps/api/test/escenas-ia.e2e.test.ts`.
+
+**CP-304 · Generar una escena con IA y usarla en el kit (ADR-028)**
+
+```gherkin
+Dado el kit de un cliente
+Cuando describo la escena, elijo la zona y genero con el costo a la vista
+Entonces aparece la escena generada y al usarla pasa a las escenas del kit con su zona, su lado y su licencia
+Y se guarda, y descartarla la saca de las propuestas, sin errores de accesibilidad
+```
+
+Pruebas: `apps/web/e2e/escenas-kit.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
