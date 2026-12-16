@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.60 · 16 de diciembre de 2026**
+**Versión 1.61 · 16 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -888,6 +888,9 @@ En el editor quieto ves todos los elementos; con **▶ Reproducir** los disparad
 - **Verdadero o falso:** cada **Afirmación**, si es **Verdadera** o **Falsa**, y su **Retroalimentación**; de 4 a 12 afirmaciones.
 - **Decisión:** cada **Situación**, lo que elige el participante, su **Consecuencia** y el **Puntaje** (0 a 100). Si la pantalla tiene un personaje (como Ana), aparece **Convertir en diálogo**: la decisión pasa a ser una conversación con él. Cada situación queda como lo que dice el personaje y cada consecuencia, como su reacción. Guarda para aplicarlo o pulsa **Descartar cambios** para volver a la decisión.
 - **Diálogo con el personaje:** por cada **Turno**, **Lo que dice** el personaje y su **Gesto al decirlo**. Por cada respuesta, **Lo que responde el participante**, **Cómo reacciona** el personaje, el **Gesto de la reacción** y el **Puntaje** (0 a 100). Con el gesto en **Automático**, el personaje asiente si la respuesta vale 70 o más y niega si vale menos.
+- **Sopa de letras:** cada **Palabra** (una sola, de 3 a 12 letras, sin espacios ni números) y su **Pista (opcional)**; de 3 a 8 palabras. Con pista, el participante ve la pista y busca la palabra.
+
+**Cambiar por una sopa de letras.** Una actividad de práctica (no la evaluación con nota) se puede cambiar por una sopa de letras: pulsa **Cambiar por una sopa de letras**, revisa la **Instrucción**, escribe las palabras y guarda. Si no te convence, **Descartar cambios** vuelve a la actividad anterior. La IA no propone sopas de letras: las escribe el equipo. En la sopa, el participante toca la primera letra de una palabra y luego la última (también con el teclado: flechas y Enter). Cada palabra encontrada se marca con ✓; con **Terminar y ver las que faltan** ve las que le faltaron. Es práctica: no pone nota.
 
 **Cómo lo vive el participante.** El personaje le habla en una burbuja y el participante elige qué responderle. Su respuesta aparece como «Tú» y el personaje reacciona: la reacción se marca como buena o floja, con texto y con su gesto. Al terminar ve el resultado (el promedio de sus respuestas): si le fue bien, el personaje celebra; si no, se encoge de hombros, y puede intentarlo de nuevo. Funciona con el dedo, el ratón y el teclado, y con un lector de pantalla.
 
@@ -974,6 +977,8 @@ En el proyecto, el botón **Navegación** abre la vista del mismo nombre. El **p
 En el Mapa y en el Menú, cada parte del curso empieza en una pantalla de **sección**: LOTO tiene 3 estaciones. Una estación bloqueada muestra 🔒 hasta que se cumpla la regla.
 
 **Reglas.** El avance puede ser **Libre** (va a cualquier pantalla), **Libre con actividades obligatorias** (no salta una actividad sin hacerla) o **Secuencial** (cada pantalla en orden). **Al volver** al curso se puede preguntar «¿Continuar donde lo dejaste?», continuar sin preguntar o empezar desde el inicio. En todos los patrones, si falta una actividad, Siguiente se apaga y dice «Completa la actividad para continuar».
+
+**Saludo.** Con **Saludar con el nombre**, cuando el participante abre el curso en el LMS, la primera pantalla lo saluda con su nombre («¡Hola, Ana!») hasta que avanza. El nombre lo da el LMS: el curso no lo guarda ni lo envía a ningún lado. En la vista previa y en el HTML no hay saludo, y si el LMS no da el nombre, tampoco.
 
 **Elementos visibles.** Temario, progreso, «Pantalla X de Y» y puntos. Glosario, ayuda y accesibilidad también se encienden aquí: el **glosario** muestra los términos que escribas en **Glosario del curso** (término y definición en cada idioma; sin términos, el botón no aparece), la **ayuda** explica cómo se usa la cápsula con lo que tenga encendido, y el panel de **accesibilidad** deja al participante agrandar el texto (normal, grande o muy grande), activar alto contraste y reducir las animaciones. Lo que elija el participante se recuerda en su navegador. El inglés del glosario se escribe a mano: la traducción automática todavía no lo traduce.
 
@@ -2215,6 +2220,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.61 | 16-12-2026 | Sopa de letras como actividad de práctica (15.3) y saludo con el nombre del participante en el LMS (15.6). |
 | 1.60 | 16-12-2026 | Video corto: cada pantalla con el clip del personaje o la ilustración en grande (16.10). |
 | 1.59 | 16-12-2026 | Video corto: la historia narrada con voz nueva, con su costo a la vista (16.10). |
 | 1.58 | 16-12-2026 | Video corto: plantilla «Historia» y llamado a la acción con texto, enlace y posición (16.10). |

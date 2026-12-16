@@ -2484,7 +2484,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const p = pantallasSim().find((x) => x.id === deActividad[1]) as unknown as { estado: string; bloques: { id: string; tipo: string; interaccion?: { tipo: string; instruccion?: unknown; datos: unknown } }[] };
       const b = p?.bloques.find((x) => x.id === datos.bloqueId && x.tipo === 'interaccion');
       if (!b?.interaccion) return responder(422, { codigo: 'BLOQUE_NO_EXISTE', mensaje: 'La pantalla no tiene esa actividad' });
-      if (datos.tipo && datos.tipo !== b.interaccion.tipo) {
+      // ADR-029 · Una actividad formativa se cambia por una sopa de letras; una evaluación con nota, no.
+      if (datos.tipo === 'INT-10' && datos.tipo !== b.interaccion.tipo) {
+        if ((b.interaccion as { modo?: string }).modo !== 'formativa') return responder(422, { codigo: 'SOPA_SOLO_FORMATIVA', mensaje: 'La sopa de letras es solo práctica: una evaluación con nota no se cambia por ella' });
+      } else if (datos.tipo && datos.tipo !== b.interaccion.tipo) {
         if (b.interaccion.tipo !== 'INT-08' || datos.tipo !== 'INT-09') return responder(422, { codigo: 'CONVERSION_NO_PERMITIDA', mensaje: 'Solo una decisión con consecuencias se convierte en diálogo' });
         if (!p.bloques.some((x) => x.tipo === 'personaje')) return responder(422, { codigo: 'SIN_PERSONAJE', mensaje: 'Para convertirla en diálogo, la pantalla necesita un personaje' });
       }

@@ -111,6 +111,18 @@ describe.skipIf(!hayBase && !process.env.CI)('patrones de navegación (HU-1103)'
     expect((await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).version).toBe(antes);
   });
 
+  it('ADR-029 · CP-327 · «Saludar con el nombre» se guarda con la navegación y vuelve en el GET; un valor que no es sí o no, 422', async () => {
+    const version = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).version;
+    const r = await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version, saludarConNombre: true });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ version: version + 1, saludarConNombre: true });
+    expect(((await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento as { navegacion?: { saludarConNombre?: boolean } }).navegacion?.saludarConNombre).toBe(true);
+    expect((await como('grafico').get(`/cursos/${cursoId}/navegacion`)).body.saludarConNombre).toBe(true);
+    expect((await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: version + 1, saludarConNombre: 'Ana' })).status).toBe(422);
+    const no = await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: version + 1, saludarConNombre: false });
+    expect(no.body.saludarConNombre).toBe(false);
+  });
+
   it('SUP-104 · el glosario del curso se guarda con la navegación, vuelve en el GET y vacío se quita', async () => {
     const version = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).version;
     const glosario = [

@@ -8,6 +8,7 @@ import type { CursoDeCapsulasEsquemaV0 as Curso } from './curso.generado.js';
 import { erroresExtras } from './biblioteca.js';
 import { erroresDisparadores } from './disparadores.js';
 import { erroresMarcadores } from './marcadores.js';
+import { erroresSopa } from './sopa.js';
 
 // ajv-formats se publica como CommonJS: según el cargador, el plugin llega directo o envuelto en `default`.
 const agregarFormatos = ((formatosModulo as unknown as { default?: FormatsPlugin }).default ??
@@ -137,6 +138,8 @@ export function erroresCurso(documento: unknown): string[] {
               }
             }
           }
+          // ADR-029 · Sopa de letras: de 3 a 8 palabras de 3 a 12 letras, sin repetir.
+          if (tipo === 'INT-10') errores.push(...erroresSopa(datos).map((m) => `${m} en ${ruta}`));
           if (tipo === 'INT-09') errores.push(...erroresDialogo(datos as unknown as DatosDialogoRevisar, p as unknown as PantallaConPersonajes, ruta));
         }
         // 5. Narración: el bloque de personaje referido debe existir en la pantalla

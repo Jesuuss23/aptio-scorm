@@ -88,6 +88,11 @@ export interface OpcionesReproductor {
   reanudar?: Reanudacion & { preguntar?: boolean };
   /** HU-1105 · Lo que eligió el participante (true: Continuar). Se avisa antes de mostrar la pantalla elegida. */
   alReanudar?: (continuar: boolean) => void;
+  /**
+   * ADR-029 · El nombre de pila que dio el LMS: «¡Hola, Ana!» arriba de la pantalla con la que se entra, hasta que se
+   * cambia de pantalla. Solo se muestra; el reproductor no lo guarda ni lo envía.
+   */
+  nombreAlumno?: string | undefined;
 }
 
 export interface EstadoReproductor extends EstadoSeguimiento {
@@ -142,12 +147,15 @@ export function montar(contenedor: HTMLElement, curso: CursoReproductor, opcione
     r.destruir();
     r = montarUno(contenedor, curso, {
       ...opciones, idioma: nuevo, inicio: e.pantallaId,
+      // ADR-029 · El saludo sigue (en el idioma nuevo) solo si todavía no se cambió de pantalla.
+      nombreAlumno: saludando ? opciones.nombreAlumno : undefined,
       reanudar: { pantallaId: e.pantallaId, vistas: e.vistas, resultados: e.resultados },
     }, cambiar);
     contenedor.shadowRoot?.querySelector<HTMLElement>('.ap-idioma')?.focus();
     opciones.alCambiarIdioma?.(nuevo, r.estado());
   };
-  r = montarUno(contenedor, curso, opciones, cambiar);
+  let saludando = Boolean(opciones.nombreAlumno);
+  r = montarUno(contenedor, curso, opciones, cambiar, () => { saludando = false; });
   return {
     ir: (d) => r.ir(d),
     siguiente: () => r.siguiente(),
@@ -163,7 +171,7 @@ export function montar(contenedor: HTMLElement, curso: CursoReproductor, opcione
   };
 }
 
-function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: OpcionesReproductor, cambiarIdioma: (idioma: Idioma) => void): Reproductor {
+function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: OpcionesReproductor, cambiarIdioma: (idioma: Idioma) => void, alDejarSaludo: () => void = () => undefined): Reproductor {
   const sombra = contenedor.shadowRoot ?? contenedor.attachShadow({ mode: 'open' });
   const idioma: Idioma = opciones.idioma ?? curso.idiomas[0] ?? 'es';
   const tx = textos(idioma);
@@ -415,6 +423,9 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     ...(marco.barra === 'ninguna' || marco.barra === 'flotante' ? [anterior, siguiente] : []),
     ...(conPie ? [] : [motivo]),
   ];
+  // ADR-029 · Saludo con el nombre que dio el LMS (solo con marco y fuera de la revisión).
+  const nombre = opciones.nombreAlumno?.trim();
+  const saludo = nombre && conMarco && !revision ? h('p', { class: 'ap-saludo', role: 'status' }, tx.saludo(nombre)) : null;
   const pie = conPie ? h('footer', { class: marco.avance === 'desplazar' ? 'ap-pie ap-pie-vertical' : 'ap-pie' }, anterior, h('span', { class: 'ap-centro' }, mostrar.has('contador') ? contador : null, motivo), siguiente) : null;
   const cuerpo = h('div', { class: 'ap-cuerpo' }, temario, escena, ...flotantes);
   const raiz = h('div', {
@@ -422,6 +433,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     'data-barra': marco.barra, 'data-cabecera': String(marco.cabecera), 'data-marcador': String(marco.marcador || !marco.cabecera),
   },
     barra,
+    saludo,
     cuerpo,
     barraNarracion,
     audio,
@@ -800,6 +812,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     enMapa = false;
     actual = destino;
     maxima = Math.max(maxima, destino);
+    if (saludo?.isConnected) { saludo.remove(); alDejarSaludo(); }
     vistas.add(pantallas[destino]!.pantalla.id);
     const el = pantallaDe(destino);
     vaciar(escena, el);

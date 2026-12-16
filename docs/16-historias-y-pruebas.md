@@ -4157,6 +4157,114 @@ Entonces cada una dice si se verá con el clip del personaje, la ilustración en
 
 Pruebas: `apps/web/e2e/video-corto.spec.ts`.
 
+**CP-321 · La cuadrícula de la sopa de letras (ADR-029)**
+
+```gherkin
+Dadas las palabras CANDADO, ENERGÍA, ETIQUETA, BLOQUEO y VERIFICAR
+Cuando el reproductor arma la sopa de una pantalla
+Entonces cada palabra está en horizontal o vertical, de izquierda a derecha o de arriba abajo, sin tildes y con la Ñ
+Y la cuadrícula no pasa de 12 por 12 y sale igual para la misma pantalla, idioma e intento
+```
+
+Pruebas: `packages/player/test/sopa.test.ts`.
+
+**CP-322 · Jugar la sopa con dedo, ratón y teclado (ADR-029)**
+
+```gherkin
+Dada la sopa de LOTO con cinco palabras, dos con pista
+Cuando se elige la primera y la última letra de una palabra, también al revés, o con flechas y Enter
+Entonces la palabra se anuncia, se pinta y se marca con ✓, y una elección equivocada se anuncia sin contar
+Y «Terminar» muestra las que faltaban y el puntaje es el % de palabras encontradas
+```
+
+Pruebas: `packages/player/test/sopa.test.ts`.
+
+**CP-323 · El nombre de pila que da el LMS (ADR-029)**
+
+```gherkin
+Dado un LMS que entrega «Quispe Mamani, Ana Lucía» en cmi.core.student_name
+Cuando el curso saluda con el nombre
+Entonces el paquete lo lee una vez al entrar y saluda a «Ana»
+Y nunca lo escribe en el LMS ni en suspend_data; sin la opción, no lo pide
+```
+
+Pruebas: `packages/player/test/saludo.test.ts`.
+
+**CP-324 · El saludo en el paquete y fuera del LMS (ADR-029)**
+
+```gherkin
+Dado el paquete de LOTO con «Saludar con el nombre»
+Cuando se abre en un LMS
+Entonces la primera pantalla dice «¡Hola, Ana!» hasta que se cambia de pantalla y el diagnóstico no trae el nombre
+Y en el HTML autocontenido, en revisión o con el nombre vacío no hay saludo
+```
+
+Pruebas: `packages/player/test/saludo.test.ts`.
+
+**CP-325 · La sopa de letras en el esquema del curso (ADR-029)**
+
+```gherkin
+Dado un curso con una sopa de letras
+Cuando se valida
+Entonces es válida como formativa y no como sumativa
+Y se rechazan menos de 3 o más de 8 palabras, espacios, cifras, largos fuera de 3 a 12 y palabras repetidas
+```
+
+Pruebas: `packages/schema/test/sopa.test.ts`.
+
+**CP-326 · Cambiar una actividad formativa por una sopa en la API (ADR-029)**
+
+```gherkin
+Dado el curso LOTO
+Cuando se pide cambiar el verdadero o falso de p26 por una sopa con sus palabras
+Entonces queda como INT-10 formativa y la pantalla vuelve a borrador
+Y la evaluación con nota de p28 responde 422 SOPA_SOLO_FORMATIVA
+```
+
+Pruebas: `apps/api/test/actividad.e2e.test.ts`.
+
+**CP-327 · Guardar «Saludar con el nombre» en la navegación (ADR-029)**
+
+```gherkin
+Dado un curso
+Cuando se guarda la navegación con saludarConNombre
+Entonces vuelve en el GET y un valor que no es sí o no responde 422
+```
+
+Pruebas: `apps/api/test/navegacion.e2e.test.ts`.
+
+**CP-328 · Cambiar por una sopa de letras en Revisión (ADR-029)**
+
+```gherkin
+Dado el verdadero o falso de p26 en Revisión
+Cuando se pulsa «Cambiar por una sopa de letras», se escriben las palabras y se guarda
+Entonces una palabra con espacios se avisa antes de guardar y el formulario pasa axe sin violaciones
+Y la evaluación con nota no ofrece el cambio
+```
+
+Pruebas: `apps/web/e2e/actividad.spec.ts`.
+
+**CP-329 · Encender «Saludar con el nombre» (ADR-029)**
+
+```gherkin
+Dada la pantalla Navegación
+Cuando se marca «Saludar con el nombre» y se guarda
+Entonces se envía saludarConNombre y al volver sigue marcada
+```
+
+Pruebas: `apps/web/e2e/navegacion.spec.ts`.
+
+**CP-330 · Saludo y sopa en un LMS (ADR-029)**
+
+```gherkin
+Dado el paquete SCORM 1.2 con «Saludar con el nombre» y una sopa de letras en un LMS de prueba
+Cuando se abre y se resuelve la sopa solo con el teclado
+Entonces la portada dice «¡Hola, Ana!», el nombre no vuelve al LMS en ninguna escritura y axe no encuentra violaciones
+Y sin la opción el paquete no pide el nombre
+```
+
+Pruebas: `apps/web/e2e/sopa-saludo.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

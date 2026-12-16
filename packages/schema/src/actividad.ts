@@ -2,13 +2,22 @@
 // retroalimentación. El esquema del curso valida la forma al guardar; aquí van las reglas que el esquema no dice con
 // palabras claras (textos vacíos, una sola correcta en selección única, decisiones o diálogos que apuntan a nodos que no existen)
 // y el marcado de lo que una persona revisó. Lo comparten la API y el formulario de la web.
+// ADR-029 · La sopa de letras (INT-10) se escribe a mano: la IA no la propone. Una actividad formativa se cambia por una sopa.
+import { erroresSopa, type DatosSopa } from './sopa.js';
+
+export type { DatosSopa } from './sopa.js';
 
 /** Actividades con formulario de edición: las que tienen enunciado, opciones o afirmaciones con su retroalimentación. */
-export const TIPOS_ACTIVIDAD_EDITABLES = ['INT-05', 'INT-07', 'INT-08', 'INT-09'] as const;
+export const TIPOS_ACTIVIDAD_EDITABLES = ['INT-05', 'INT-07', 'INT-08', 'INT-09', 'INT-10'] as const;
 export type TipoActividadEditable = (typeof TIPOS_ACTIVIDAD_EDITABLES)[number];
 export const esActividadEditable = (tipo: unknown): tipo is TipoActividadEditable => TIPOS_ACTIVIDAD_EDITABLES.includes(tipo as TipoActividadEditable);
 
-export const NOMBRE_ACTIVIDAD: Record<TipoActividadEditable, string> = { 'INT-05': 'Quiz', 'INT-07': 'Verdadero o falso', 'INT-08': 'Decisión con consecuencias', 'INT-09': 'Diálogo con el personaje' };
+export const NOMBRE_ACTIVIDAD: Record<TipoActividadEditable, string> = { 'INT-05': 'Quiz', 'INT-07': 'Verdadero o falso', 'INT-08': 'Decisión con consecuencias', 'INT-09': 'Diálogo con el personaje', 'INT-10': 'Sopa de letras' };
+
+/** ADR-029 · Una sopa de letras nueva, para escribir sus palabras (se parte de una actividad formativa). */
+export function sopaNueva(prefijo: string): DatosSopa {
+  return { palabras: [1, 2, 3].map((n) => ({ id: `${prefijo}-w${n}`, texto: { es: '' } })) };
+}
 
 /** Largo máximo de cada texto de la actividad (enunciado, opción, retroalimentación, situación). */
 export const LARGO_MAX_TEXTO_ACTIVIDAD = 500;
@@ -113,6 +122,13 @@ export function erroresActividad(tipo: string, datos: unknown, instruccion?: Tex
         if (r.siguienteId && !ids.has(r.siguienteId)) errores.push(`La respuesta ${j + 1} del turno ${i + 1} lleva a un turno que no existe`);
       });
     });
+  } else if (tipo === 'INT-10') {
+    const palabras = (datos as DatosSopa).palabras ?? [];
+    palabras.forEach((p, i) => {
+      if (vacio(p.texto)) errores.push(`Falta la palabra ${i + 1}`);
+      if (p.pista && largo(p.pista)) errores.push(`La pista de la palabra ${i + 1} pasa de ${LARGO_MAX_TEXTO_ACTIVIDAD} caracteres`);
+    });
+    for (const e of erroresSopa(datos)) if (!errores.includes(e)) errores.push(e);
   } else {
     errores.push('Esta actividad todavía no se edita con formulario');
   }

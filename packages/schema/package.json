@@ -30,6 +30,7 @@
     "./generacion": "./src/generacion.ts",
     "./ilustraciones": "./src/ilustraciones.ts",
     "./actividad": "./src/actividad.ts",
+    "./sopa": "./src/sopa.ts",
     "./revision": "./src/revision.ts",
     "./calidad": "./src/calidad.ts",
     "./patch": "./src/patch.ts",

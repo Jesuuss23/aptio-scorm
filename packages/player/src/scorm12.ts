@@ -110,6 +110,11 @@ export interface OpcionesScorm12 {
    * el LMS muestre qué respondió bien o mal cada alumno. Cada intento terminado se reporta una vez.
    */
   interacciones?: Readonly<Record<string, TipoInteraccionScorm>>;
+  /**
+   * ADR-029 · true: al entrar se lee `cmi.core.student_name` solo para saludar. El nombre queda en memoria; nunca se
+   * escribe en el LMS ni en suspend_data, y el modo diagnóstico lo oculta (ELEMENTOS_PRIVADOS).
+   */
+  leerNombre?: boolean;
 }
 
 /** Vocabulario de `cmi.interactions.n.type` en SCORM 1.2. */
@@ -133,6 +138,26 @@ export interface ConexionScorm12 {
   terminar(): void;
   /** HU-0804 · Idioma que se guarda en suspend_data desde ahora (el siguiente `reportar` lo envía y hace LMSCommit). */
   cambiarIdioma(idioma: string): void;
+  /** ADR-029 · El nombre de pila del participante si se pidió `leerNombre` y el LMS lo dio; si no, ''. Solo para saludar. */
+  nombre: string;
+}
+
+/** Largo máximo del nombre con el que se saluda. */
+export const LARGO_NOMBRE = 30;
+
+/**
+ * ADR-029 · El nombre de pila a partir de `cmi.core.student_name`. SCORM 1.2 lo define como «Apellido, Nombre» y muchos
+ * LMS lo cumplen (Moodle manda «Apellido, Nombre»), pero otros mandan «Nombre Apellido»: con coma se toma lo que sigue a
+ * la coma y, en todos los casos, la primera palabra. Un nombre todo en mayúsculas pasa a «Ana». Sin letras, ''.
+ */
+export function nombrePila(valor: string): string {
+  // Sin caracteres de control ni < >: el nombre solo se muestra como texto, pero no tiene por qué traerlos.
+  const limpio = [...valor].map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 || c === '<' || c === '>' ? ' ' : c)).join('').trim();
+  const parte = limpio.includes(',') ? limpio.slice(limpio.indexOf(',') + 1) : limpio;
+  const primera = parte.trim().split(/\s+/)[0] ?? '';
+  if (!/\p{L}/u.test(primera)) return '';
+  const corto = primera.slice(0, LARGO_NOMBRE);
+  return corto.length > 1 && corto === corto.toUpperCase() ? corto.charAt(0) + corto.slice(1).toLowerCase() : corto;
 }
 
 /** Orden de los estados de SCORM 1.2 para no degradar uno ya alcanzado. */
@@ -198,6 +223,7 @@ export function conectarScorm12(api: ApiScorm12 | null, opciones: OpcionesScorm1
   /** HU-1105 · El estado más alto que tuvo el LMS en este intento: nunca se envía uno menor (un «passed» no vuelve a «incomplete»). */
   let piso = 0;
   let notaPiso: number | null = null;
+  let nombre = '';
   if (conectado) {
     inicial.entrada = leer('cmi.core.entry');
     inicial.ubicacion = leer('cmi.core.lesson_location');
@@ -212,11 +238,14 @@ export function conectarScorm12(api: ApiScorm12 | null, opciones: OpcionesScorm1
     // reanuda, hasta que el participante elige, HU-1105).
     if (inicial.estado === '' || inicial.estado === 'not attempted') escribir('cmi.core.lesson_status', 'incomplete');
     escribir('cmi.core.exit', 'suspend');
+    // ADR-029 · Solo si el curso saluda con el nombre; el valor no pasa por `escribir` ni por suspend_data.
+    if (opciones.leerNombre) nombre = nombrePila(leer('cmi.core.student_name'));
   }
 
   return {
     conectado,
     inicial,
+    nombre,
     reportar(estado) {
       if (!conectado || terminado) return false;
       let cambio = false;

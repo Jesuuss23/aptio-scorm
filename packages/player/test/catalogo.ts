@@ -106,8 +106,33 @@ export function cursoCatalogo(): CursoReproductor {
   };
 }
 
+/**
+ * ADR-029 · Sopa de letras (INT-10) de LOTO: cinco palabras del procedimiento, dos con pista. No entra en el curso del
+ * catálogo (las pruebas cuentan sus 11 pantallas); se monta aparte con `pantallaSopa`.
+ */
+export const SOPA_LOTO = {
+  palabras: [
+    { id: 'w1', texto: texto('Bloqueo', 'Lockout'), pista: texto('Lo que se hace con el candado en la fuente de energía', 'What the padlock does at the energy source') },
+    { id: 'w2', texto: texto('Candado', 'Padlock') },
+    { id: 'w3', texto: texto('Etiqueta', 'Tag'), pista: texto('Dice quién bloqueó y por qué', 'Says who locked out and why') },
+    { id: 'w4', texto: texto('Energía', 'Energy') },
+    { id: 'w5', texto: texto('Verificar', 'Verify') },
+  ],
+};
+
+/** ADR-029 · Una pantalla de LOTO (p26) con la sopa de letras en lugar de su actividad. */
+export function pantallaSopa(): Pantalla {
+  const p = structuredClone(cursoLotoBase().modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas)).find((x) => x.id === DE_LOTO['INT-07'])!);
+  p.id = 'p-sopa';
+  p.bloques = p.bloques.map((b) => (b.tipo === 'interaccion'
+    ? { ...b, interaccion: { tipo: 'INT-10', modo: 'formativa', instruccion: texto('Encuentra las palabras del bloqueo.', 'Find the lockout words.'), datos: structuredClone(SOPA_LOTO) } }
+    : b)) as Pantalla['bloques'];
+  return p;
+}
+
 /** Datos de la interacción de una pantalla del catálogo, por tipo. */
 export function datosDe(tipo: string): { id: string; modo: 'formativa' | 'sumativa'; datos: Record<string, unknown> } {
+  if (tipo === 'INT-10') return { id: 'p-sopa', modo: 'formativa', datos: structuredClone(SOPA_LOTO) as unknown as Record<string, unknown> };
   for (const p of cursoCatalogo().modulos[0]!.capsulas[0]!.pantallas) {
     for (const b of p.bloques) if (b.tipo === 'interaccion' && b.interaccion.tipo === tipo) return { id: p.id, modo: b.interaccion.modo, datos: b.interaccion.datos };
   }

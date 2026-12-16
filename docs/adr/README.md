@@ -14,6 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-029 | Sopa de letras (INT-10) como práctica formativa en el catálogo cerrado y saludo con el nombre que da el LMS, sin guardarlo ni enviarlo (precisa la decisión 6 de `CLAUDE.md` y SUP-57) | Aceptada (2026-12-16), implementada (SUP-449) |
 | ADR-028 | Escenas del kit para las pantallas: hasta 3 imágenes de escenario con la zona del contenido y el lado del narrador, alternadas por pantalla, en los dos modos del personaje (reemplaza la fase 3 de ADR-027) | Aceptada (2026-12-16), entregas 1 y 2 implementadas (escenas en el kit, reproductor y paquete; generación de las escenas con IA) |
 | ADR-027 | Modo del personaje elegido en el kit (narrador animado en SVG o personaje del cliente en video a pantalla completa, con el contenido encima) y video para redes como historia animada con llamados a la acción (modifica la decisión 7 de `CLAUDE.md` y precisa ADR-024 y ADR-025) | Aceptada (2026-12-16), fases 1 y 2 implementadas (modo en el kit, clips de todas las pantallas, pedidos solos al aprobar la voz, y pantalla completa en el reproductor); la fase 3 la reemplaza ADR-028; fase 4 implementada (plantilla «Historia», llamado a la acción, historia narrada con voz nueva y escenas con el clip o la ilustración, SUP-446 a SUP-448) |
 | ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
@@ -245,6 +246,23 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-029 · Sopa de letras y saludo con el nombre del LMS
+
+- **Contexto:** el 2026-12-16 el responsable del producto preguntó si se podía agregar una sopa de letras y pedir el nombre del alumno sin romper el esquema actual, y pidió hacer las dos («entonces hagamos las 2»). El catálogo de interacciones es cerrado (decisión 6 de `CLAUDE.md`): una interacción nueva necesita una decisión. El paquete no leía los datos del participante (SUP-57).
+- **Decisión 1 · Sopa de letras (INT-10):**
+  - Entra al catálogo cerrado como **práctica formativa**: el esquema obliga `modo: formativa`. Buscar letras ejercita el reconocimiento, no la comprensión, así que no pone nota ni va en una evaluación.
+  - Datos: de 3 a 8 palabras, cada una de una sola palabra de 3 a 12 letras, sin espacios ni cifras y sin repetir; pista opcional. Las tildes se quitan al armar la cuadrícula y la Ñ se conserva.
+  - Las palabras van en horizontal (→) o vertical (↓), nunca al revés ni en diagonal. La cuadrícula mide hasta 12 por 12 y sale siempre igual para la misma pantalla, idioma e intento.
+  - Se juega con dedo, ratón o teclado: la primera letra y luego la última; flechas, Inicio, Fin y Escape; cada palabra hallada se anuncia y se marca con ✓ (no solo con color). Si la palabra tiene pista, la lista muestra la pista. Puntaje = % de palabras encontradas; «Terminar» muestra las que faltaban.
+  - La IA **no** la propone: el equipo cambia una actividad formativa (quiz, verdadero o falso, decisión o diálogo) por una sopa en el editor o en Revisión, y escribe las palabras. Una evaluación con nota no se cambia.
+- **Decisión 2 · Saludo con el nombre:**
+  - Opción del curso en Navegación: «Saludar con el nombre» (`navegacion.saludarConNombre`, apagada por defecto).
+  - Solo dentro de un LMS: el paquete lee `cmi.core.student_name` una vez al entrar y saluda con el nombre de pila («¡Hola, Ana!») en la pantalla con la que se entra, hasta que se cambia de pantalla. Con coma («Apellido, Nombre», como lo define SCORM 1.2) se toma lo que sigue a la coma; en todos los casos, la primera palabra.
+  - El nombre queda solo en memoria: no se escribe en el LMS ni en `suspend_data`, no se envía a ningún servidor y el modo diagnóstico lo sigue ocultando como «[omitido]». Sin la opción, el paquete no lo pide.
+  - Fuera de un LMS (vista previa, HTML autocontenido, revisión) no hay saludo: Aptio no pide ni guarda el nombre del alumno.
+- **Alternativas:** sopa también sumativa, descartada porque no mide la comprensión; palabras en diagonal y al revés, descartadas por legibilidad y accesibilidad en celular; que la IA proponga la sopa, pospuesto hasta ver su uso real; pedir el nombre con un formulario dentro del curso, descartado porque guardaría un dato personal que el LMS ya tiene.
+- **Consecuencias:** el catálogo pasa a 10 interacciones (el reproductor suma un archivo; ningún patrón agrega código propio). SUP-57 cambia: el paquete puede leer `student_name` si el curso lo pide; `student_id` nunca. No se verificó en Moodle, Blackboard, Chamilo ni Canvas reales en qué formato entregan `student_name` (regla 4): si un LMS lo da vacío, no hay saludo.
 
 ## ADR-028 · Escenas del kit para las pantallas
 

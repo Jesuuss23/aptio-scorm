@@ -764,6 +764,8 @@ export interface Navegacion {
   modo?: ModoNavegacion;
   reanudar?: Reanudar;
   mostrar?: string[];
+  /** ADR-029 · Saludar con el nombre que da el LMS. */
+  saludarConNombre?: boolean;
   patronPreferido: PatronNavegacion | null;
   patronPreferidoDelCliente: boolean;
   hayKit: boolean;
@@ -780,6 +782,7 @@ export interface NavegacionCambio {
   modo?: ModoNavegacion;
   reanudar?: Reanudar;
   mostrar?: string[];
+  saludarConNombre?: boolean;
   patronPreferidoDelCliente?: boolean;
   glosario?: TerminoGlosarioCurso[];
   descargables?: Omit<DescargableCurso, 'nombre'>[];
@@ -1597,7 +1600,7 @@ export const api = {
   descartarPropuestaKit: (clienteId: string) => pedir<void>(`/clientes/${clienteId}/kit/propuesta`, { method: 'DELETE' }),
   pantallasModelo: (clienteId: string) => pedir<PantallaModelo[]>(`/clientes/${clienteId}/kit/pantallas-modelo`),
   /** HU-1814 · La actividad de una pantalla editada a mano (quiz, verdadero o falso, decisión y diálogo); HU-1829 · `tipo` convierte la decisión en diálogo. */
-  editarActividad: (cursoId: string, pantallaId: string, datos: { version: number; bloqueId: string; instruccion?: TextoI18n; datos: unknown; tipo?: 'INT-09' }) =>
+  editarActividad: (cursoId: string, pantallaId: string, datos: { version: number; bloqueId: string; instruccion?: TextoI18n; datos: unknown; tipo?: 'INT-09' | 'INT-10' }) =>
     pedir<{ version: number; estado?: string }>(`/cursos/${cursoId}/pantallas/${pantallaId}/actividad`, json(datos, 'PUT')),
   guardarPantallaModelo: (clienteId: string, datos: PantallaModeloEntrada, id?: string) =>
     id

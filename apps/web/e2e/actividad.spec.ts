@@ -51,6 +51,43 @@ test('en Revisión, verdadero o falso: se cambia la respuesta y se agrega una af
   await expect(page.getByRole('region', { name: 'Pantalla p26' }).getByText('Borrador', { exact: true })).toBeVisible();
 });
 
+test('ADR-029 · CP-328 · en Revisión, el verdadero o falso se cambia por una sopa de letras; la evaluación con nota no ofrece el cambio', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true, rol: 'DISENADOR_INSTRUCCIONAL' });
+  const guardados: Record<string, unknown>[] = [];
+  page.on('request', (r) => { if (r.method() === 'PUT' && r.url().endsWith('/pantallas/p26/actividad')) guardados.push(r.postDataJSON() as Record<string, unknown>); });
+  await page.goto(`/proyectos/${PROYECTO}/revision?pantalla=p26`);
+  const form = page.getByRole('form', { name: 'Actividad' });
+  await form.getByRole('button', { name: 'Cambiar por una sopa de letras' }).click();
+  await expect(form.getByRole('heading', { name: 'Actividad · Sopa de letras' })).toBeVisible();
+  await expect(form.getByRole('status')).toContainText('Cambiada por una sopa de letras');
+  await expect(form.getByLabel('Instrucción')).toHaveValue('Encuentra las palabras en la sopa de letras.');
+  const palabra = (n: number) => form.getByRole('group', { name: `Palabra ${n}`, exact: true });
+  await palabra(1).getByLabel('Palabra', { exact: true }).fill('Candado');
+  await palabra(1).getByLabel('Pista (opcional)').fill('Asegura el bloqueo en la fuente de energía');
+  await palabra(2).getByLabel('Palabra', { exact: true }).fill('Energía');
+  await palabra(3).getByLabel('Palabra', { exact: true }).fill('Cero energía');
+  await form.getByRole('button', { name: 'Guardar la actividad' }).click();
+  await expect(form.getByRole('alert')).toHaveText('La palabra 3 debe ser una sola palabra, solo con letras (sin espacios, guiones ni cifras)');
+  await palabra(3).getByLabel('Palabra', { exact: true }).fill('Etiqueta');
+  await form.getByRole('button', { name: 'Agregar palabra' }).click();
+  await palabra(4).getByLabel('Palabra', { exact: true }).fill('Verificar');
+  expect(await axe(page, '[aria-label="Actividad"]')).toEqual([]);
+  await form.getByRole('button', { name: 'Guardar la actividad' }).click();
+  await expect(page.getByText('Actividad guardada: la pantalla vuelve a borrador para revisarla.')).toBeVisible();
+  expect(guardados.at(-1)).toMatchObject({
+    tipo: 'INT-10', instruccion: { es: 'Encuentra las palabras en la sopa de letras.' },
+    datos: { palabras: [
+      { id: 'p26-w1', texto: { es: 'Candado' }, pista: { es: 'Asegura el bloqueo en la fuente de energía' } },
+      { id: 'p26-w2', texto: { es: 'Energía' } }, { id: 'p26-w3', texto: { es: 'Etiqueta' } }, { id: 'p26-w4', texto: { es: 'Verificar' } },
+    ] },
+  });
+  // La evaluación con nota (p28) no se cambia por una sopa.
+  await page.goto(`/proyectos/${PROYECTO}/editor?pantalla=p28`);
+  await page.getByRole('button', { name: 'Editar la actividad' }).click();
+  await expect(page.getByRole('form', { name: 'Actividad' }).getByRole('heading', { name: 'Actividad · Quiz (evaluación con nota)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cambiar por una sopa de letras' })).toHaveCount(0);
+});
+
 test('ADR-020 · el revisor del cliente edita la evaluación solo si su cliente lo permite', async ({ page }) => {
   await simularApi(page, { conSesion: true, conProyectos: true, rol: 'REVISOR_CLIENTE' });
   await page.goto(`/proyectos/${PROYECTO}/revision?pantalla=p28`);

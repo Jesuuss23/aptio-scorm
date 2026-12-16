@@ -8,8 +8,8 @@ const pregunta = (id: string, extra: object = {}) => ({
 });
 
 describe('actividad editable', () => {
-  it('solo el quiz, verdadero o falso, la decisión y el diálogo tienen formulario', () => {
-    expect(['INT-05', 'INT-07', 'INT-08', 'INT-09'].every(esActividadEditable)).toBe(true);
+  it('solo el quiz, verdadero o falso, la decisión, el diálogo y la sopa de letras tienen formulario', () => {
+    expect(['INT-05', 'INT-07', 'INT-08', 'INT-09', 'INT-10'].every(esActividadEditable)).toBe(true);
     expect(esActividadEditable('INT-01')).toBe(false);
     expect(erroresActividad('INT-01', {})).toEqual(['Esta actividad todavía no se edita con formulario']);
   });
