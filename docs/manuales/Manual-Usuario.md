@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.54 · 16 de diciembre de 2026**
+**Versión 1.55 · 16 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -326,7 +326,7 @@ En el detalle del cliente también se indica **cuántos días se guardan sus doc
 
 **Cómo se usa.**
 
-En el detalle del cliente, sección **Kit de marca**. El kit está ordenado en 7 secciones: **Identidad: colores, letras y logo**, **Narrador animado**, **Personaje propio del cliente**, **Estilo de las ilustraciones**, **Calidad y costo**, **Voces de la narración** y **Pantallas de ejemplo**. A la izquierda tienes un índice que queda fijo mientras bajas: toca una sección para abrirla e ir a ella, y debajo de cada nombre ves un resumen (por ejemplo, el estilo y la letra o la voz elegida). Cada sección se abre y se cierra tocando su título, y **Abrir todo** o **Contraer todo** lo hace con todas a la vez. Al principio solo está abierta **Identidad**; la página recuerda en tu navegador cuáles dejaste abiertas. **Guardar kit** queda siempre a la vista al pie. En el celular el índice se ve arriba como una fila de botones.
+En el detalle del cliente, sección **Kit de marca**. El kit está ordenado en 8 secciones: **Identidad: colores, letras y logo**, **Narrador animado**, **Personaje propio del cliente**, **Estilo de las ilustraciones**, **Escenas de las pantallas**, **Calidad y costo**, **Voces de la narración** y **Pantallas de ejemplo**. A la izquierda tienes un índice que queda fijo mientras bajas: toca una sección para abrirla e ir a ella, y debajo de cada nombre ves un resumen (por ejemplo, el estilo y la letra o la voz elegida). Cada sección se abre y se cierra tocando su título, y **Abrir todo** o **Contraer todo** lo hace con todas a la vez. Al principio solo está abierta **Identidad**; la página recuerda en tu navegador cuáles dejaste abiertas. **Guardar kit** queda siempre a la vista al pie. En el celular el índice se ve arriba como una fila de botones.
 
 1. **Paleta:** elige los 5 colores (primario, secundario, acento, fondo y texto).
 2. **Estilo y tipografías:** elige el estilo (por ejemplo, Industrial o Corporativo) y las letras de títulos y textos.
@@ -422,6 +422,25 @@ Los logos del cliente nunca los dibuja la IA: van encima, como capa.
 - **Personaje del cliente en video:** cada pantalla narrada lleva un clip del personaje del cliente a pantalla completa, con su fondo, y el título, el texto y las preguntas van encima. El narrador dibujado no aparece en ninguna pantalla. Debajo ves cuánto cuesta por minuto de narración y por idioma; depende del nivel de calidad. Solo se puede elegir con la ficha del personaje aprobada.
 
 Con el video, elige también **Dónde va el contenido sobre el video**: **A la izquierda**, **Arriba** o **Abajo**, según la zona que el personaje deja libre. En el celular el contenido va debajo del video. Pulsa **Guardar modo**. Si después cambias el personaje y la ficha deja de estar aprobada, los cursos vuelven a usar el narrador animado hasta que apruebes la nueva ficha.
+
+### 12.3.1 Escenas de las pantallas
+
+Una escena es una imagen de fondo a pantalla completa, como una oficina con una pizarra o un mostrador de atención, sobre la que se arman las pantallas del curso. El narrador se para dentro de la escena y el contenido va en una zona fija de la imagen. Es opcional: sin escenas, las pantallas se arman con el fondo del kit, como hasta ahora.
+
+1. En el kit, abre **Escenas de las pantallas**. Puedes tener hasta 3.
+2. Pulsa **Subir escena** y elige la imagen. Usa una imagen horizontal (16:9); si tiene otra forma, se recorta.
+3. Escribe el **nombre** de la escena y la **licencia** (quién tiene los derechos de la imagen).
+4. Elige la **zona del contenido**: **Pizarra al centro**, **Panel a la derecha** o **Panel a la izquierda**. Para ajustarla, cambia **Desde la izquierda**, **Desde arriba**, **Ancho** y **Alto** (en porcentaje); la zona pasa a decir **A medida**. La zona debe medir al menos 25 % de ancho y de alto. La miniatura muestra la zona y el lugar del narrador.
+5. Elige el **lado del narrador**: a la izquierda o a la derecha. Al elegir una zona predefinida, el narrador pasa al lado libre.
+6. Pulsa **Guardar escenas**. La vista previa del kit y los paquetes que exportes desde ese momento las usan.
+
+Cómo se usan en el curso:
+
+- Las escenas se alternan: la pantalla 1 usa la escena 1, la 2 la escena 2, la 3 la escena 3, y vuelve a empezar.
+- Las pantallas con una actividad o un video no llevan escena, para que la actividad tenga todo el espacio.
+- En la computadora la escena ocupa la pantalla y el contenido va dentro de la zona; en el celular la escena va arriba y el contenido debajo.
+- Con el **personaje del cliente en video**, las pantallas que tienen su clip lo muestran a pantalla completa en lugar de la escena.
+- **Subir la escena N** cambia la imagen y **Quitar la escena N** la saca del kit (se aplica al guardar).
 
 ### 12.4 Pantallas modelo
 
@@ -2166,6 +2185,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | --- | --- | --- |
 | 1.46 | 15-12-2026 | Nano Banana Pro por fal.ai como proveedor por defecto de las ilustraciones (12.2 y 17.2). |
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
+| 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.53 | 16-12-2026 | Con el personaje del cliente en video, aprobar la voz en español pide los clips de todas las pantallas, con su costo a la vista (14.2). |
 | 1.52 | 16-12-2026 | Cómo aparece el personaje en el curso: narrador animado o personaje del cliente en video a pantalla completa, con la zona del contenido (12.3); clips de todas las pantallas de una vez (14.2). |
 | 1.51 | 15-12-2026 | Kit de marca por secciones: índice lateral fijo, secciones que se abren y se cierran y «Guardar kit» siempre a la vista (12.2). |

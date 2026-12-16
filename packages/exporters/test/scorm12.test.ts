@@ -118,3 +118,22 @@ describe('manifiesto', () => {
     expect(new DOMParser().parseFromString(xml, 'text/xml').documentElement?.nodeName).toBe('manifest');
   });
 });
+
+// ADR-028 · CP-297 · Las imágenes de las escenas del kit van dentro del paquete, y su URL de la vista previa no.
+describe('escenas del kit en el paquete (CP-297)', () => {
+  it('copia la imagen de cada escena a recursos/, la declara en el manifiesto y deja fuera la URL firmada', async () => {
+    const escena = { id: 'escena-oficina', nombre: 'oficina.webp', datos: new Uint8Array([1, 2, 3]) };
+    const p = await construirScorm12({
+      curso: cursoLoto(), recursos: [...recursosLoto(), escena], reproductor,
+      kit: { escenas: [{ recursoId: 'escena-oficina', url: 'https://almacen.example/firmada', zona: { x: 30, y: 12, ancho: 62, alto: 66 }, personaje: 'izquierda' }, { recursoId: 'escena-perdida', zona: { x: 0, y: 0, ancho: 50, alto: 50 }, personaje: 'derecha' }] },
+    });
+    const z = await JSZip.loadAsync(p.zip);
+    expect(p.archivos).toContain('recursos/escena-oficina.webp');
+    expect(await z.file('imsmanifest.xml')!.async('string')).toContain('href="recursos/escena-oficina.webp"');
+    const datos = await z.file('datos.js')!.async('string');
+    expect(datos).toContain('"escena-oficina":"recursos/escena-oficina.webp"');
+    expect(datos).toContain('"escenas":[{"recursoId":"escena-oficina","zona":{"x":30,"y":12,"ancho":62,"alto":66},"personaje":"izquierda"}]');
+    expect(datos).not.toContain('almacen.example');
+    expect(p.faltantes).toContain('escena-perdida');
+  });
+});

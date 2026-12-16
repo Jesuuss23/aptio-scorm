@@ -150,6 +150,23 @@ button:disabled{cursor:not-allowed}
   .ap-zona-arriba .ap-capa-contenido{align-self:stretch;margin-bottom:auto}
   .ap-zona-abajo .ap-capa-contenido{align-self:stretch;margin-top:auto;margin-bottom:64px}
 }
+/* ADR-028 · Escena del kit: en el celular, la escena arriba (con el narrador) y el contenido debajo; desde 640 px, la
+   escena llena la pantalla 16:9 y el contenido va en su zona, con el narrador parado a un lado. */
+.ap-pantalla.ap-con-escenario{padding:0;gap:0}
+.ap-escenario{position:relative;aspect-ratio:16/9;overflow:hidden}
+.ap-escenario-img{display:block;width:100%;height:100%;object-fit:cover}
+.ap-escenario-personaje{position:absolute;bottom:0;height:80%;display:flex;align-items:flex-end;pointer-events:none}
+.ap-escenario-personaje.ap-lado-izquierda{left:3%}
+.ap-escenario-personaje.ap-lado-derecha{right:3%}
+.ap-escenario-personaje .ap-personaje{width:auto;height:100%}
+.ap-escenario-personaje .ap-personaje svg,.ap-escenario-personaje .ap-personaje img{width:auto;height:100%}
+.ap-escenario-zona{display:flex;flex-direction:column;gap:12px;padding:16px}
+@container (min-width:640px){
+  .ap-pantalla.ap-con-escenario{flex:0 0 auto;width:100%;aspect-ratio:16/9;min-height:0;margin:auto 0;padding:0}
+  .ap-con-escenario .ap-escenario{position:absolute;inset:0;aspect-ratio:auto}
+  .ap-escenario-zona{position:absolute;z-index:1;box-sizing:border-box;left:var(--ap-ez-x);top:var(--ap-ez-y);width:var(--ap-ez-ancho);height:var(--ap-ez-alto);overflow:auto;padding:2.2cqi 2.6cqi;border-radius:12px;background:color-mix(in srgb,var(--ap-bg) 90%,transparent)}
+  .ap-escenario-zona .ap-contenido.ap-contenido{flex-direction:column;align-items:stretch}
+}
 .ap-imagen img,.ap-video video{display:block;width:100%;height:auto;border-radius:10px}
 .ap-sin-imagen{display:grid;place-items:center;min-height:120px;width:100%;padding:12px;border:2px dashed color-mix(in srgb,currentColor 35%,transparent);border-radius:10px;font-size:13px;text-align:center;opacity:.8}
 .ap-video .ap-sin-imagen{aspect-ratio:16/9;background:#0E1512;color:#fff;border:0}

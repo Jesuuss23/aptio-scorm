@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { abiertasPorDefecto, alternar, leerAbiertas, SECCIONES_KIT, todas, todasAbiertas } from './secciones-kit';
 
 describe('secciones del kit de marca', () => {
-  it('son 7 y solo «Identidad» empieza abierta', () => {
-    expect(SECCIONES_KIT).toHaveLength(7);
+  it('son 8 y solo «Identidad» empieza abierta', () => {
+    expect(SECCIONES_KIT).toHaveLength(8);
     const a = abiertasPorDefecto();
     expect(
       Object.entries(a)

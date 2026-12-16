@@ -3,6 +3,7 @@ import type { GuionCorto, PlantillaCorto, Relacion } from '@aptio/schema/video-c
 import type { DisenoPersonaje, PropuestaPersonaje } from '@aptio/schema/personaje-ia';
 import type { NivelCalidad } from '@aptio/schema/nivel-calidad';
 import type { ModoPersonaje, ModoPersonajeKit } from '@aptio/schema/modo-personaje';
+import type { EscenaKit } from '@aptio/schema/escenas-kit';
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
@@ -157,10 +158,14 @@ export interface Kit extends KitEntrada {
   personajeCliente?: PersonajeClienteKit | null;
   /** ADR-027 · Modo del personaje; con la ficha del personaje del cliente sin aprobar, vale como narrador. */
   modoPersonaje?: ModoPersonajeKit;
+  /** ADR-028 · Escenas de fondo de las pantallas, con la URL de su imagen. */
+  escenas?: EscenaKitConUrl[];
   actualizadoEn: string;
   contraste: { textoFondo: number; cumpleAA: boolean };
   advertencias: { codigo: string; mensaje: string; colores: string[]; relacion: number }[];
 }
+/** ADR-028 · Una escena del kit como la devuelve la API. */
+export type EscenaKitConUrl = EscenaKit & { url?: string };
 /** HU-2012 · El personaje del cliente como lo devuelve la API: con la URL de cada imagen y los avisos. */
 export interface PersonajeClienteKit extends Omit<PersonajeKit, 'referencias' | 'logosComoCapa'> {
   referencias: (ReferenciaPersonaje & { url?: string })[];
@@ -1564,6 +1569,9 @@ export const api = {
   /** ADR-027 · Los clips de todas las pantallas narradas que no tienen uno, con el costo total confirmado. */
   pedirClipsTodas: (cursoId: string, datos: { idioma?: 'es' | 'en'; confirmarCosto: boolean }) =>
     pedir<{ pedidos: number; costoEstimadoUsd: number; clips: ClipAvatar[] }>(`/cursos/${cursoId}/clips-avatar/todas`, json(datos)),
+  /** ADR-028 · Escenas de fondo de las pantallas del kit. */
+  guardarEscenas: (clienteId: string, escenas: EscenaKit[], version: number) =>
+    pedir<Kit>(`/clientes/${clienteId}/kit/escenas`, json({ escenas, version }, 'PUT')),
   /** ADR-027 · Modo del personaje del kit y zona del contenido. */
   guardarModoPersonaje: (clienteId: string, datos: ModoPersonajeKit & { version: number }) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/modo-personaje`, json(datos, 'PUT')),

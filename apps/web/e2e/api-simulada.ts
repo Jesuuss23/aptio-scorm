@@ -28,6 +28,7 @@ import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresD
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { esNivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import { erroresModoPersonaje, modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
+import { type EscenaKit, erroresEscenas } from '@aptio/schema/escenas-kit';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import { conservarRetoques } from '@aptio/schema/retoques';
@@ -290,6 +291,8 @@ export interface OpcionesSimulacion {
   /** HU-2015 · Clips hablados del personaje: sin la opción, la tarjeta no aparece; «sin-ficha» la muestra sin poder pedir. */
   /** ADR-027 · `modo-cliente`: con ficha y el kit en el modo «personaje del cliente en video». */
   clipsAvatar?: 'sin-ficha' | 'con-ficha' | 'modo-cliente';
+  /** ADR-028 · El kit de Minera Andina ya trae una escena (una oficina con pizarra, el contenido a la derecha). */
+  escenasKit?: boolean;
   /** HU-2016 · Voces diseñadas del kit: sin la opción, la tarjeta no aparece; «rechazada» hace que la prueba en Eleven v4 falle. */
   vocesDisenadas?: 'normal' | 'rechazada';
 }
@@ -578,7 +581,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, clipsAvatar, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, clipsAvatar, escenasKit = false, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -790,6 +793,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
   let falla = generacion === 'falla';
   let ajena = generacion === 'ajena';
   const kits = new Map<string, Record<string, unknown>>([[CLIENTE_ID, structuredClone(KIT_MINERA)]]);
+  if (escenasKit) {
+    const oficina = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#DCE8F5"/><rect x="66" y="8" width="88" height="62" fill="#fff" stroke="#8a5a2b" stroke-width="3"/><rect x="0" y="78" width="160" height="12" fill="#B8C6D6"/></svg>')}`;
+    Object.assign(kits.get(CLIENTE_ID)!, { escenas: [{ id: 'oficina', nombre: 'Oficina con pizarra', recursoId: '00000000-0000-4000-8000-0000000e5c01', zona: { x: 44, y: 10, ancho: 52, alto: 78 }, personaje: 'izquierda', licencia: 'Del cliente', url: oficina }] });
+  }
   const fichasPersonaje = new Map<string, Record<string, unknown>>();
   const clipsSim: Record<string, unknown>[] = [];
   // HU-2015 · Las dos pantallas narradas con su clip posible (Pro, US$ 0,115 por segundo).
@@ -2968,7 +2975,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     }
     // HU-1808 · Dirección de arte del kit: guardada o propuesta desde el estilo.
     const conDireccion = (k: Record<string, unknown>) => ({
-      ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar', referenciasEstilo: k.referenciasEstilo ?? [],
+      ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar', referenciasEstilo: k.referenciasEstilo ?? [], escenas: k.escenas ?? [],
       // ADR-027 · Con la ficha del personaje del cliente sin aprobar, vale como narrador.
       modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, (k.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true),
     });
@@ -2994,6 +3001,21 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (!esNivelCalidad(nivel)) return responder(422, { codigo: 'VALIDACION', mensaje: 'nivel debe ser estandar, alto o maximo' });
       if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
       Object.assign(actual, { nivelCalidad: nivel, version: (actual.version as number) + 1 });
+      return responder(200, conDireccion(actual));
+    }
+    // ADR-028 · Escenas de fondo de las pantallas.
+    const escenasRuta = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/escenas$/);
+    if (escenasRuta && req.method() === 'PUT') {
+      const actual = kits.get(escenasRuta[1]!);
+      if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de guardar las escenas' });
+      if (rol === 'PRODUCTOR' || rol === 'REVISOR_CLIENTE') return responder(403, { mensaje: 'Tu rol no puede cambiar el kit' });
+      const { escenas, version } = req.postDataJSON() as { escenas: EscenaKit[]; version: number };
+      if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
+      const errores = erroresEscenas(escenas);
+      if (errores.length) return responder(422, { codigo: 'ESCENAS_NO_VALIDAS', mensaje: errores[0] });
+      const urlDe = new Map(((actual.escenas as { recursoId: string; url?: string }[] | undefined) ?? []).map((e) => [e.recursoId, e.url]));
+      const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#DCE8F5"/></svg>')}`;
+      Object.assign(actual, { escenas: escenas.map((e) => ({ ...e, nombre: e.nombre.trim(), licencia: e.licencia.trim(), url: urlDe.get(e.recursoId) ?? svg })), version: (actual.version as number) + 1 });
       return responder(200, conDireccion(actual));
     }
     // HU-2004 · Referencias de estilo de Nano Banana Pro.

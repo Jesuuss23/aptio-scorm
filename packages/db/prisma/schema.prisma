@@ -171,6 +171,8 @@ model KitMarca {
   personajeCliente Json?
   /// ADR-027 · Modo del personaje en el curso: { modo: narrador | cliente, zona: izquierda | arriba | abajo }. null = narrador animado.
   modoPersonaje   Json?
+  /// ADR-028 · Escenas de fondo de las pantallas: [{ id, nombre, recursoId, zona: { x, y, ancho, alto } en %, personaje: izquierda | derecha, licencia }], hasta 3.
+  escenas         Json     @default("[]")
   version         Int      @default(1)
   actualizadoEn   DateTime @updatedAt
 

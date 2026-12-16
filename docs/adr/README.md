@@ -14,7 +14,8 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
-| ADR-027 | Modo del personaje elegido en el kit (narrador animado en SVG o personaje del cliente en video a pantalla completa, con el contenido encima) y video para redes como historia animada con llamados a la acción (modifica la decisión 7 de `CLAUDE.md` y precisa ADR-024 y ADR-025) | Aceptada (2026-12-16), fases 1 y 2 implementadas (modo en el kit, clips de todas las pantallas, pedidos solos al aprobar la voz, y pantalla completa en el reproductor); fases 3 y 4 pendientes |
+| ADR-028 | Escenas del kit para las pantallas: hasta 3 imágenes de escenario con la zona del contenido y el lado del narrador, alternadas por pantalla, en los dos modos del personaje (reemplaza la fase 3 de ADR-027) | Aceptada (2026-12-16), entrega 1 implementada (escenas en el kit, reproductor y paquete); generación de las escenas con IA pendiente |
+| ADR-027 | Modo del personaje elegido en el kit (narrador animado en SVG o personaje del cliente en video a pantalla completa, con el contenido encima) y video para redes como historia animada con llamados a la acción (modifica la decisión 7 de `CLAUDE.md` y precisa ADR-024 y ADR-025) | Aceptada (2026-12-16), fases 1 y 2 implementadas (modo en el kit, clips de todas las pantallas, pedidos solos al aprobar la voz, y pantalla completa en el reproductor); la fase 3 la reemplaza ADR-028; fase 4 pendiente |
 | ADR-026 | Nivel de calidad de la generación (estándar, alto o máximo) elegido por el cliente, con el costo a la vista | Aceptada (2026-12-14), implementada en el texto (HU-2001) |
 | ADR-025 | Proveedores de IA multimedia a través de fal.ai: Nano Banana Pro (respaldo GPT Image en OpenAI), Eleven v4, música y efectos, avatar del cliente con Kling (modifica las decisiones 7 y 8 de `CLAUDE.md` y DA-03) | Aceptada (2026-12-14), fase M1 implementada (HU-2002 y HU-2003), M2 implementada (HU-2004 a HU-2006), M3 implementada (HU-2007 a HU-2009), M4 implementada (HU-2010 y HU-2011), M5 cerrada en código (HU-2012 a HU-2016), M6 cerrada en código (HU-2017 y HU-2018) |
 | ADR-024 | Personaje articulado en SVG con Web Animations: esqueleto con gestos, catálogo de personajes y gestos propuestos por la IA (precisa la decisión 7 de `CLAUDE.md` y DA-02) | Aceptada (2026-12-11), sin implementar |
@@ -245,6 +246,22 @@
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
 
+## ADR-028 · Escenas del kit para las pantallas
+
+- **Contexto:** el 2026-12-16 el responsable del producto compartió un SCORM de ejemplo hecho en Storyline (23 diapositivas, 14 videos) como referencia de lo que quieren los clientes. Su rasgo principal es una escena ilustrada recurrente a pantalla completa (por ejemplo, una oficina con pizarra) con el personaje dentro de la escena y el contenido sobre una zona fija. El reproductor armaba cada pantalla sobre el fondo plano del kit, con la ilustración al lado.
+- **Decisión (aceptada el 2026-12-16, opción «Escenas del kit, ambos modos»):**
+  - El kit acepta **hasta 3 escenas**. Cada una es una imagen de la biblioteca del cliente con su nombre, su licencia, la **zona del contenido** (desde la izquierda, desde arriba, ancho y alto, en % de la imagen; al menos 25 % de ancho y alto) y el **lado del narrador** (izquierda o derecha). Hay zonas predefinidas: pizarra, lado derecho y lado izquierdo.
+  - Las escenas se **alternan por pantalla** (pantalla 1 la escena 1, pantalla 2 la escena 2, y así en ciclo).
+  - Funciona en los **dos modos del personaje** (ADR-027): con el narrador animado, el SVG se para dentro de la escena en el lado elegido, solo en las pantallas cuya composición lo incluye; con el personaje del cliente en video, la pantalla que tiene clip lo usa a pantalla completa y la escena no se aplica.
+  - En escritorio la escena ocupa la pantalla en 16:9 y el contenido va dentro de la zona; en celular la escena va arriba como cabecera y el contenido debajo (celular primero, decisión 10).
+  - Las pantallas con una actividad o un video no llevan escena, para no achicar la interacción.
+  - El paquete incluye las imágenes de las escenas y sus licencias en los créditos.
+- **Entregas:**
+  - Entrega 1 (implementada): escenas en el kit (Clientes y kits › Escenas de las pantallas), API `PUT /clientes/{clienteId}/kit/escenas`, reproductor, vista previa y paquete.
+  - Entrega 2 (pendiente): generar las escenas con IA a partir de la dirección de arte del kit, con el costo a la vista (ADR-026).
+- **Alternativas:** un modo de escenas solo para el narrador, descartado porque el cliente con personaje propio también quiere fondos variados; fondo de escena en todas las pantallas, incluidas las actividades, descartado porque reduce el espacio de la interacción en celular.
+- **Supuestos:** la zona se define sobre la imagen en 16:9 (`object-fit: cover`); si la imagen tiene otra proporción se recorta. No verificado aún con escenas generadas por IA.
+
 ## ADR-027 · Modo del personaje en el kit y video para redes como historia animada
 
 - **Contexto:** el 2026-12-15, al ver el clip hablado del gato (Kling AI Avatar, ADR-025) junto al narrador SVG en la misma pantalla, el responsable del producto pidió otro enfoque. Si el cliente tiene su propio personaje, el SCORM completo debe usarlo: el video del personaje, con su fondo y su animación, como escena de cada pantalla, y el contenido y las preguntas encima. Asume que el costo sube a cambio de un resultado de mayor calidad. Pidió además que el video corto para redes convierta el material final del SCORM en una historia animada vertical, al estilo de las historias animadas de TikTok, con llamados a la acción. La decisión 7 de `CLAUDE.md` y ADR-025 limitan el video del personaje a «bienvenida, cierre y mensajes clave», y ADR-024 deja al SVG como personaje de las pantallas.
@@ -263,7 +280,7 @@
   - Fases propuestas:
     - P1: modo en el kit y clips por pantalla en la generación, con costo previo.
     - P2: capa de contenido y zona libre en el reproductor.
-    - P3: fondos variados y preguntas sobre el clip.
+    - P3: fondos variados y preguntas sobre el clip (los fondos variados los reemplaza ADR-028, escenas del kit).
     - P4: video para redes como historia, con llamados a la acción.
   - No se dice que Kling cambie el fondo de un clip ni que ofrezca estilos de animación hasta verificarlo con una prueba real.
 

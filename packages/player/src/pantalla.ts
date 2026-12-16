@@ -7,7 +7,7 @@ import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepa
 import { t, type Textos } from './textos.ts';
 import { esPieza, piezaSvg } from './biblioteca.ts';
 import { elementoVideo } from './video.ts';
-import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, Idioma, ModoPersonajeReproductor, Pantalla, RolColor } from './tipos.ts';
+import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, EscenaReproductor, Idioma, ModoPersonajeReproductor, Pantalla, RolColor } from './tipos.ts';
 
 export interface ContextoPantalla {
   idioma: Idioma;
@@ -27,6 +27,13 @@ export interface ContextoPantalla {
   capasQuietas?: boolean;
   /** ADR-027 · Modo del personaje del kit: con «cliente», el SVG no se dibuja y el clip va a pantalla completa. */
   modoPersonaje?: ModoPersonajeReproductor | undefined;
+  /** ADR-028 · La escena del kit que le toca a esta pantalla (se alternan); sin ella, la disposición de siempre. */
+  escena?: EscenaReproductor | null | undefined;
+}
+
+/** ADR-028 · Las pantallas con actividad o video no llevan escena: necesitan todo el espacio. */
+export function admiteEscena(p: Pantalla): boolean {
+  return p.tipo !== 'video' && !p.bloques.some((b) => b.tipo === 'interaccion' || b.tipo === 'video');
 }
 
 /**
@@ -177,6 +184,10 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   const sinSvg = conClip || modoCliente;
   const completa = conClip && modoCliente;
   let fondoClip: HTMLElement | null = null;
+  // ADR-028 · Con escena: la imagen a pantalla completa, el contenido en su zona y el narrador parado dentro.
+  const urlEscena = ctx.escena && admiteEscena(p) ? (ctx.escena.url ?? (ctx.escena.recursoId ? ctx.urlRecurso(ctx.escena.recursoId) : undefined)) : undefined;
+  const escena = urlEscena ? ctx.escena! : null;
+  const enEscena: Node[] = [];
 
   for (const b of p.bloques) {
     if (sinSvg && b.tipo === 'personaje') continue;
@@ -221,7 +232,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
           posar(svg, figura, p.ajustes?.[b.id], b.pose, ctx.capasQuietas === true);
         }, () => undefined);
       }
-      medios.push(figura);
+      (escena ? enEscena : medios).push(figura);
     } else if (b.tipo === 'imagen') {
       const url = ctx.urlRecurso(b.recursoId);
       const alt = b.decorativa ? '' : t(b.alt, ctx.idioma);
@@ -247,17 +258,26 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   if (!conTitulo) texto.unshift(h('h2', { class: 'ap-titulo-pantalla', id: idTitulo, tabindex: '-1' }, t(p.titulo, ctx.idioma)));
 
   const extras = (p.extras ?? []).filter((e) => !(sinSvg && e.tipo === 'personaje'));
-  const conCapas = TIPOS_CON_CAPAS.has(p.tipo);
+  // ADR-028 · La escena del kit reemplaza a las capas decorativas del fondo.
+  const conCapas = TIPOS_CON_CAPAS.has(p.tipo) && !escena;
   const quietas = ctx.capasQuietas === true;
   const seccion = h('section', {
-    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
-    style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px`, 'data-pantalla': p.id, 'aria-labelledby': idTitulo,
+    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${escena && !fondoClip ? ` ap-con-escenario ap-escenario-${escena.personaje}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
+    style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px${escena && !fondoClip ? `;--ap-ez-x:${escena.zona.x}%;--ap-ez-y:${escena.zona.y}%;--ap-ez-ancho:${escena.zona.ancho}%;--ap-ez-alto:${escena.zona.alto}%` : ''}`,
+    'data-pantalla': p.id, 'aria-labelledby': idTitulo,
   },
   ctx.revision ? h('span', { class: 'ap-id ap-id-pantalla' }, p.id) : null,
   fondoClip,
   ...(() => {
     const contenido = h('div', { class: 'ap-contenido' }, h('div', { class: 'ap-texto' }, texto), medios.length ? h('div', { class: 'ap-medios' }, medios) : null);
-    return fondoClip ? [h('div', { class: 'ap-capa-contenido' }, contenido, actividades)] : [contenido, ...actividades];
+    if (fondoClip) return [h('div', { class: 'ap-capa-contenido' }, contenido, actividades)];
+    if (escena) {
+      return [
+        h('div', { class: 'ap-escenario', 'aria-hidden': 'true' }, h('img', { class: 'ap-escenario-img', src: urlEscena!, alt: '' }), enEscena.length ? h('div', { class: `ap-escenario-personaje ap-lado-${escena.personaje}` }, enEscena) : null),
+        h('div', { class: 'ap-escenario-zona' }, contenido, actividades),
+      ];
+    }
+    return [contenido, ...actividades];
   })(),
   extras.length ? h('div', { class: 'ap-extras' }, extras.map((e) => dibujarExtra(e, p, ctx))) : null);
   if (conCapas) seccion.prepend(capasEscena(seccion, quietas));

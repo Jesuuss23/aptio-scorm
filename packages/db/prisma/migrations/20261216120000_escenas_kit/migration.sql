@@ -1,0 +1,1 @@
+ALTER TABLE "KitMarca" ADD COLUMN "escenas" JSONB NOT NULL DEFAULT '[]';

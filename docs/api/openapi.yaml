@@ -4610,6 +4610,60 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/escenas:
+    put:
+      tags:
+      - Clientes y kits
+      summary: Guardar las escenas del kit (ADR-028, CP-300)
+      operationId: put_clientes_clienteId_kit_escenas
+      description: >-
+        ADR-028. Hasta 3 escenas para las pantallas: una imagen de la biblioteca del cliente con su nombre, licencia,
+        zona del contenido (en % de la imagen, al menos 25 % de ancho y alto) y lado del narrador. Se alternan por
+        pantalla. Reemplaza la lista completa; una lista vacía quita las escenas. Administración, diseño instruccional y
+        diseño gráfico. Usa la versión del kit (409 si cambió); sin kit, 404 SIN_KIT; reglas no cumplidas o una imagen
+        que no es de este cliente, 422 ESCENAS_NO_VALIDAS. Auditoría ESCENAS_KIT_GUARDADAS.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - escenas
+              - version
+              properties:
+                escenas:
+                  type: array
+                  maxItems: 3
+                  items:
+                    $ref: '#/components/schemas/EscenaKit'
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KitMarca'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/modo-personaje:
     put:
       tags:
@@ -15349,6 +15403,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/ModoPersonaje'
           description: ADR-027 · Con la ficha del personaje del cliente sin aprobar, vale como narrador
+        escenas:
+          type: array
+          description: ADR-028 · Escenas de las pantallas (hasta 3), con la URL firmada de cada imagen.
+          items:
+            $ref: '#/components/schemas/EscenaKit'
         referenciasEstilo:
           type: array
           description: HU-2004 · Referencias de estilo de Nano Banana Pro (hasta 3 activas).
@@ -18659,6 +18718,66 @@ components:
         creadoEn:
           type: string
           format: date-time
+    ZonaEscena:
+      type: object
+      description: ADR-028 · Zona del contenido sobre la escena, en % de la imagen.
+      required:
+      - x
+      - y
+      - ancho
+      - alto
+      properties:
+        x:
+          type: number
+          minimum: 0
+          maximum: 100
+        y:
+          type: number
+          minimum: 0
+          maximum: 100
+        ancho:
+          type: number
+          minimum: 25
+          maximum: 100
+        alto:
+          type: number
+          minimum: 25
+          maximum: 100
+    EscenaKit:
+      type: object
+      description: ADR-028 · Escena del kit para las pantallas.
+      required:
+      - id
+      - nombre
+      - recursoId
+      - zona
+      - personaje
+      - licencia
+      properties:
+        id:
+          type: string
+          maxLength: 40
+        nombre:
+          type: string
+          maxLength: 60
+        recursoId:
+          type: string
+          format: uuid
+          description: Imagen de la biblioteca del cliente
+        zona:
+          $ref: '#/components/schemas/ZonaEscena'
+        personaje:
+          type: string
+          enum:
+          - izquierda
+          - derecha
+          description: Lado del narrador dentro de la escena
+        licencia:
+          type: string
+          maxLength: 200
+        url:
+          type: string
+          description: Solo en las respuestas; URL firmada de la imagen
     ModoPersonaje:
       type: object
       description: ADR-027 · Modo del personaje en los cursos del cliente y zona del contenido sobre el clip.

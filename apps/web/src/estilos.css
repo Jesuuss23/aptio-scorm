@@ -4625,3 +4625,20 @@ ul.fila-chips {
     white-space: nowrap;
   }
 }
+
+/* ADR-028 · Escenas del kit: la imagen con la zona del contenido y el lado del narrador marcados encima. */
+.escenas-kit{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.escena-kit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;padding:12px;border:1px solid var(--color-borde);border-radius:12px}
+.escena-kit-vista{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:var(--color-suave)}
+.escena-kit-vista img{display:block;width:100%;height:100%;object-fit:cover}
+.escena-kit-zona{position:absolute;display:grid;place-items:center;border:2px dashed var(--color-cobalto);border-radius:6px;background:color-mix(in srgb,var(--color-cobalto) 16%,transparent);color:var(--color-cobalto);font-size:13px;font-weight:700}
+.escena-kit-personaje{position:absolute;bottom:4%;width:14%;height:60%;display:grid;place-items:center;border-radius:6px;background:color-mix(in srgb,var(--color-naranja) 30%,transparent);font-size:12px;font-weight:700}
+.escena-kit-personaje-izquierda{left:3%}
+.escena-kit-personaje-derecha{right:3%}
+.escena-kit-campos{display:grid;gap:8px}
+.escena-kit-medidas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.escena-kit-medidas legend{font-size:13px;margin-bottom:4px}
+@media (max-width:720px){
+  .escena-kit{grid-template-columns:1fr}
+  .escena-kit-medidas{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

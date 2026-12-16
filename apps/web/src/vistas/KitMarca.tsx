@@ -10,6 +10,7 @@ import { BOCAS, ESTILOS_KIT, FUENTES_KIT, KIT_INICIAL, type Paleta, revisarPalet
 import { DireccionArteKit } from './DireccionArteKit';
 import { NivelCalidadKit } from './NivelCalidad';
 import { ReferenciasEstiloKit } from './ReferenciasEstiloKit';
+import { EscenasKit } from './EscenasKit';
 import { PersonajeClienteKit } from './PersonajeClienteKit';
 import { VocesDisenadasKit } from './VocesDisenadasKit';
 import { PantallasModelo } from './PantallasModelo';
@@ -127,6 +128,7 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
     cliente: kit?.personajeCliente ? `${kit.personajeCliente.nombre} · ${kit.modoPersonaje?.modo === 'cliente' ? 'en video' : 'narrador animado'}` : 'Sin personaje propio',
     voces: NOMBRE_PROVEEDOR_VOZ[datos.voces.es?.proveedor ?? 'google'],
     calidad: kit?.nivelCalidad ? CATALOGO_CALIDAD[kit.nivelCalidad]?.nombre : undefined,
+    escenas: kit?.escenas?.length ? `${kit.escenas.length} ${kit.escenas.length === 1 ? 'escena' : 'escenas'}` : 'Sin escenas',
   };
   const bloqueado = !puedeEditar || ocupado;
   const seccion = (id: SeccionKit, children: ReactNode) => (
@@ -296,6 +298,17 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
             alConflicto={() => setConflicto(true)}
           />
           </>)}
+
+          {seccion('escenas', <EscenasKit
+            clienteId={clienteId}
+            kit={kit}
+            puedeEditar={puedeEditar}
+            alGuardar={(k) => {
+              setKit(k);
+              setDatos({ ...datos, version: k.version });
+            }}
+            alConflicto={() => setConflicto(true)}
+          />)}
 
           {seccion('calidad', <NivelCalidadKit
             clienteId={clienteId}
