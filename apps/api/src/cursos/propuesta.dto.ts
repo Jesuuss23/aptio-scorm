@@ -19,7 +19,7 @@ export class PropuestaSolicitudDto {
   @ApiPropertyOptional({ enum: MODOS_PATRON_DTO, description: 'HU-1104 · Con `tipo: patron`: recomendar uno del catálogo o crear un personalizado' }) @IsOptional() @IsIn(MODOS_PATRON_DTO) modo?: string;
   @ApiPropertyOptional({ maxLength: 300, description: 'HU-1104 · Con `modo: crear`: cómo debe ser el patrón (obligatoria)' }) @IsOptional() @Transform(recortar) @IsString() @MaxLength(300) descripcion?: string;
   @ApiPropertyOptional({ enum: DURACIONES_OBJETIVO, default: 45, description: 'HU-1901 · Con `tipo: video-corto`: cuánto debe durar el video, en segundos' }) @IsOptional() @IsIn(DURACIONES_OBJETIVO) duracionObjetivoS?: number;
-  @ApiPropertyOptional({ enum: PLANTILLAS, default: 'libre', description: 'HU-1902 · Con `tipo: video-corto`: la estructura que sigue el guion (dato impactante, mito o realidad, paso a paso, pregunta al espectador o caso); libre: la elige la IA' }) @IsOptional() @IsIn(PLANTILLAS) plantilla?: string;
+  @ApiPropertyOptional({ enum: PLANTILLAS, default: 'libre', description: 'HU-1902 · Con `tipo: video-corto`: la estructura que sigue el guion (dato impactante, mito o realidad, paso a paso, pregunta al espectador, caso o historia); libre: la elige la IA' }) @IsOptional() @IsIn(PLANTILLAS) plantilla?: string;
 }
 
 export class FiltroPropuestasDto {

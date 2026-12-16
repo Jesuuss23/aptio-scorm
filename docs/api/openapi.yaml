@@ -17870,6 +17870,7 @@ components:
           - paso-a-paso
           - pregunta
           - caso
+          - historia
           default: libre
           description: HU-1902 · Con `tipo` video-corto, la estructura que sigue el guion (IA-24 v2). libre la elige la IA; una plantilla que no existe responde 422
     PatronOpcion:
@@ -18255,6 +18256,7 @@ components:
           - paso-a-paso
           - pregunta
           - caso
+          - historia
           description: HU-1902 · La plantilla con que se pidió
         duracionS:
           type: number
@@ -18288,6 +18290,7 @@ components:
           - paso-a-paso
           - pregunta
           - caso
+          - historia
           description: HU-1902 · La plantilla del guion; al exportar se comprueban sus reglas (422 GUION_NO_VALIDO). Sin ella, libre
         titulo:
           type: string
@@ -18316,6 +18319,25 @@ components:
           type: string
           maxLength: 80
           description: La frase final, sola en pantalla 3 s
+        llamado:
+          type: object
+          description: ADR-027 fase 4 · El llamado a la acción, una tarjeta de 3 s más en el video. Sin él, el video no lo lleva
+          required:
+          - texto
+          - posicion
+          properties:
+            texto:
+              type: string
+              maxLength: 60
+              description: Lo que se pide al espectador
+            enlace:
+              type: string
+              maxLength: 80
+              description: El enlace o la dirección que se muestra debajo del texto
+            posicion:
+              type: string
+              enum: [inicio, medio, final]
+              description: 'inicio: después del gancho; medio: a la mitad de las pantallas; final: después del cierre'
     GestosPropuestos:
       type: object
       description: HU-1825 · La línea de gestos propuesta por IA-23 v1 (ya validada con `erroresGestos`) y la que resulta,

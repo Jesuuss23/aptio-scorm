@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.57 · 16 de diciembre de 2026**
+**Versión 1.58 · 16 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1296,8 +1296,11 @@ Ten en cuenta:
 | Paso a paso | Enseña un procedimiento en orden, un paso por pantalla, cada una con su rótulo. |
 | Pregunta al espectador | El gancho es una pregunta (termina en «?») y el cierre la responde. |
 | Caso | Cuenta un caso del curso en al menos 3 pantallas, cada una con un rótulo de su parte («El caso», «Por qué pasó», «La lección»). |
+| Historia | Cuenta el tema como la historia de una persona del puesto, sin nombre propio, que tiene un problema y lo resuelve con lo que enseña el curso. Al menos 3 pantallas con rótulos «El problema:», «Lo que pasó:» y «Cómo lo resolvió:»; el cierre es la lección. |
 
 Cuando el guion tiene plantilla, arriba lo dice. Si al ajustarlo dejas de cumplir una de sus reglas, el aviso de la duración te dice cuál y no deja exportar hasta corregirla. Si quieres salirte de la plantilla, elige **Libre** y propón otro guion. El gancho del video muestra el nombre de la plantilla junto al título del curso. Revisa siempre que la cifra, el mito o el caso sean del curso: la IA tiene la orden de no inventarlos, pero quien decide eres tú.
+
+**Llamado a la acción.** Debajo del cierre, marca **Agregar un llamado a la acción** para sumar una tarjeta de 3 segundos que le pide algo al espectador, por ejemplo «Inscríbete en el curso completo». Escribe el **texto del llamado** (hasta 60 caracteres) y, si quieres, el **enlace** (hasta 80), que se ve debajo del texto. Elige dónde va: **Al inicio, después del gancho**, **En medio del video** o **Al final, después del cierre** (viene marcado). La duración del video suma esos 3 segundos y, mientras falte el texto, el aviso lo dice y no deja exportar. La IA no escribe el llamado: lo pones tú, en el idioma del video.
 
 ## 17. Empresa: rentabilidad, conexiones y operación
 
@@ -2197,6 +2200,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.58 | 16-12-2026 | Video corto: plantilla «Historia» y llamado a la acción con texto, enlace y posición (16.10). |
 | 1.57 | 16-12-2026 | Recursos descargables: PDF con su título en Navegación y botón «Recursos» en el curso (15.6). |
 | 1.53 | 16-12-2026 | Con el personaje del cliente en video, aprobar la voz en español pide los clips de todas las pantallas, con su costo a la vista (14.2). |
 | 1.52 | 16-12-2026 | Cómo aparece el personaje en el curso: narrador animado o personaje del cliente en video a pantalla completa, con la zona del contenido (12.3); clips de todas las pantallas de una vez (14.2). |

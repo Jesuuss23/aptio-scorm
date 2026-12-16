@@ -32,8 +32,8 @@ export interface SegmentoVideo {
   vozS?: number;
   /** Con «ninguna» la pantalla entra y sale sin fundido. */
   fundido: boolean;
-  /** HU-1901 · Video corto: una tarjeta con texto y los colores del kit en lugar de una pantalla (el gancho o el cierre). */
-  tarjeta?: { tipo: 'gancho' | 'cierre'; texto: string; pie: string };
+  /** HU-1901 · Video corto: una tarjeta con texto y los colores del kit en lugar de una pantalla (el gancho, el cierre o el llamado a la acción). */
+  tarjeta?: { tipo: 'gancho' | 'cierre' | 'llamado'; texto: string; pie: string };
   /** HU-1901 · Video corto: el texto corto sobre la pantalla. */
   rotulo?: string | null;
   /** HU-1901 · Video corto: los subtítulos de la pantalla, dibujados en el video (segundos desde que empieza). */

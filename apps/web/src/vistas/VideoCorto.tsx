@@ -4,9 +4,11 @@
 // historial. Las reglas (duración, pantallas que pueden ir) son las mismas que valida la API: `@aptio/schema/video-corto`.
 // HU-1902 · Antes de pedir el guion se elige la plantilla (dato impactante, mito o realidad, paso a paso, pregunta o
 // caso); el guion la guarda y sus reglas se comprueban aquí y al exportar.
+// ADR-027 fase 4 · La plantilla «Historia» y el llamado a la acción (texto, enlace y dónde va: después del gancho, en
+// medio o al final), que el video graba como una tarjeta más.
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import {
-  DURACIONES_OBJETIVO, duracionEscena, EXPLICA_PLANTILLA, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, LARGO, NOMBRE_RELACION, pantallasElegibles, type Relacion, RELACIONES,
+  DURACIONES_OBJETIVO, duracionEscena, EXPLICA_PLANTILLA, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, LARGO, NOMBRE_POSICION_LLAMADO, NOMBRE_RELACION, POSICIONES_LLAMADO, pantallasElegibles, type Relacion, RELACIONES,
 } from '@aptio/schema/video-corto';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Curso, ErrorApi, type Exportacion, type Propuesta } from '../api';
@@ -186,6 +188,30 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
             <span>Cierre (el final, 3 s)</span>
             <input value={guion.cierre} maxLength={LARGO.cierre} onChange={(e) => cambiar({ cierre: e.target.value })} />
           </label>
+          <fieldset className="editor-glosario llamado-corto">
+            <legend>Llamado a la acción</legend>
+            <label className="casilla">
+              <input type="checkbox" checked={Boolean(guion.llamado)} onChange={(e) => cambiar({ llamado: e.target.checked ? { texto: '', posicion: 'final' } : undefined })} />
+              <span>Agregar un llamado a la acción (una tarjeta de 3 s)</span>
+            </label>
+            {guion.llamado ? (
+              <>
+                <label className="campo">
+                  <span>Texto del llamado</span>
+                  <input value={guion.llamado.texto} maxLength={LARGO.llamado} placeholder="Por ejemplo: Inscríbete en el curso completo" onChange={(e) => cambiar({ llamado: { ...guion.llamado!, texto: e.target.value } })} />
+                </label>
+                <label className="campo">
+                  <span>Enlace (opcional)</span>
+                  <input value={guion.llamado.enlace ?? ''} maxLength={LARGO.enlace} onChange={(e) => { const { enlace: _e, ...resto } = guion.llamado!; cambiar({ llamado: e.target.value ? { ...resto, enlace: e.target.value } : resto }); }} />
+                </label>
+                <div className="opciones" role="group" aria-label="Dónde va el llamado a la acción">
+                  {POSICIONES_LLAMADO.map((x) => (
+                    <button key={x} type="button" className="opcion" aria-pressed={guion.llamado!.posicion === x} onClick={() => cambiar({ llamado: { ...guion.llamado!, posicion: x } })}>{NOMBRE_POSICION_LLAMADO[x]}</button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </fieldset>
           <label className="campo">
             <span>Título de la publicación</span>
             <input value={guion.titulo} maxLength={LARGO.titulo} onChange={(e) => cambiar({ titulo: e.target.value })} />

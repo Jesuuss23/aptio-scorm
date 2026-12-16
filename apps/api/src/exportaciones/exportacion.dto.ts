@@ -3,7 +3,7 @@ import { ESTADOS_TRABAJO } from '@aptio/schema/generacion';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
 import { TONOS_MUSICA } from '@aptio/schema/biblioteca-audio';
-import { LARGO, PLANTILLAS, RELACIONES } from '@aptio/schema/video-corto';
+import { LARGO, PLANTILLAS, POSICIONES_LLAMADO, RELACIONES } from '@aptio/schema/video-corto';
 
 export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JSON', 'KIT_GAMIFICACION', 'VIDEO', 'VIDEO_CORTO'] as const;
 
@@ -11,6 +11,12 @@ export const FORMATOS = ['SCORM12', 'SCORM12_DINAMICO', 'SCORM2004', 'HTML', 'JS
 export class EscenaCortoDto {
   @ApiProperty() @IsString() @MaxLength(100) pantallaId: string;
   @ApiProperty({ type: String, nullable: true, maxLength: LARGO.rotulo, description: 'Texto corto sobre la pantalla; null: sin rótulo' }) @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(LARGO.rotulo) rotulo: string | null;
+}
+/** ADR-027 fase 4 · El llamado a la acción: una tarjeta de 3 s con el texto y el enlace, en la posición elegida. */
+export class LlamadoCortoDto {
+  @ApiProperty({ maxLength: LARGO.llamado, description: 'Lo que se pide al espectador (por ejemplo «Inscríbete en el curso completo»)' }) @IsString() @MaxLength(LARGO.llamado) texto: string;
+  @ApiPropertyOptional({ maxLength: LARGO.enlace, description: 'El enlace o la dirección que se muestra debajo del texto' }) @IsOptional() @IsString() @MaxLength(LARGO.enlace) enlace?: string;
+  @ApiProperty({ enum: POSICIONES_LLAMADO, description: 'inicio: después del gancho; medio: a la mitad de las pantallas; final: después del cierre' }) @IsIn(POSICIONES_LLAMADO) posicion: (typeof POSICIONES_LLAMADO)[number];
 }
 /** HU-1901 · El guion revisado del video corto (el que propone IA-24, con los cambios del equipo). */
 export class GuionCortoDto {
@@ -20,6 +26,7 @@ export class GuionCortoDto {
   @ApiProperty({ maxLength: LARGO.gancho, description: 'La frase del inicio, sola en pantalla 2,5 s' }) @IsString() @MaxLength(LARGO.gancho) gancho: string;
   @ApiProperty({ type: [EscenaCortoDto], description: 'De 2 a 8 pantallas del curso, en el orden del video' }) @IsArray() @ArrayMaxSize(8) @ValidateNested({ each: true }) @Type(() => EscenaCortoDto) escenas: EscenaCortoDto[];
   @ApiProperty({ maxLength: LARGO.cierre, description: 'La frase final, sola en pantalla 3 s' }) @IsString() @MaxLength(LARGO.cierre) cierre: string;
+  @ApiPropertyOptional({ type: LlamadoCortoDto, description: 'ADR-027 fase 4 · El llamado a la acción, una tarjeta más del video. Sin él, el video no lo lleva' }) @IsOptional() @ValidateNested() @Type(() => LlamadoCortoDto) llamado?: LlamadoCortoDto;
 }
 /** HU-1901 · Con VIDEO_CORTO: el formato y el guion. */
 export class VideoCortoEntradaDto {

@@ -13,7 +13,7 @@ import type { Idioma } from '@aptio/player';
  */
 export const MEZCLA = { lufs: -14, picoDbtp: -1, lra: 11, musicaDb: -18, duckingDb: 12, rampaS: 0.3, efectoDb: -6, finMusicaS: 2 } as const;
 
-/** Los efectos de cada video: al pasar de una pantalla a otra y al entrar una tarjeta (gancho o cierre). */
+/** Los efectos de cada video: al pasar de una pantalla a otra y al entrar una tarjeta (gancho, cierre o llamado). */
 export const EFECTOS_VIDEO: Record<'curso' | PlantillaCorto, { transicion: UsoEfecto | null; tarjeta: UsoEfecto | null }> = {
   // El video del curso es largo: un efecto en cada una de sus pantallas cansa. Va sin efectos.
   curso: { transicion: null, tarjeta: null },
@@ -23,6 +23,7 @@ export const EFECTOS_VIDEO: Record<'curso' | PlantillaCorto, { transicion: UsoEf
   'paso-a-paso': { transicion: 'clic', tarjeta: 'pop' },
   pregunta: { transicion: 'whoosh', tarjeta: 'pop' },
   caso: { transicion: 'whoosh', tarjeta: 'campana' },
+  historia: { transicion: 'whoosh', tarjeta: 'pop' },
 };
 
 /** Un tramo en que habla la voz, en segundos del video. */

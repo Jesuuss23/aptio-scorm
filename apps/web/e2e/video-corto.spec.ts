@@ -118,7 +118,7 @@ test('CP-204 · el guion se pide con la plantilla elegida y sus reglas se compru
   await page.goto(`/proyectos/${PROYECTO}/entrega`);
   const seccion = page.getByRole('region', { name: 'Video corto para redes' });
   const plantillas = seccion.getByRole('group', { name: 'Plantilla del video corto' });
-  await expect(plantillas.getByRole('button')).toHaveText(['Libre', 'Dato impactante', 'Mito o realidad', 'Paso a paso', 'Pregunta al espectador', 'Caso']);
+  await expect(plantillas.getByRole('button')).toHaveText(['Libre', 'Dato impactante', 'Mito o realidad', 'Paso a paso', 'Pregunta al espectador', 'Caso', 'Historia']);
   await expect(plantillas.getByRole('button', { name: 'Libre' })).toHaveAttribute('aria-pressed', 'true');
   await plantillas.getByRole('button', { name: 'Mito o realidad' }).click();
   await expect(seccion.locator('[data-plantilla]')).toHaveText('Desmiente una creencia común: cada pantalla es un mito o la realidad.');
@@ -150,4 +150,59 @@ test('CP-204 · el guion se pide con la plantilla elegida y sus reglas se compru
   expect(pedidos).toHaveLength(1);
   expect(pedidos[0]).toMatchObject({ formato: 'VIDEO_CORTO', videoCorto: { relacion: '9:16', guion: { plantilla: 'mito-realidad' } } });
   expect((pedidos[0]!.videoCorto as { guion: { escenas: unknown[] } }).guion.escenas[0]).toEqual({ pantallaId: 'p04', rotulo: 'Mito: apagar basta' });
+});
+
+// ADR-027 fase 4 · CP-313 · El video contado como historia: la plantilla «Historia» va en el pedido, el guion llega con
+// el problema, lo que pasó y cómo lo resolvió; el llamado a la acción suma su tarjeta, se comprueba y va en la exportación.
+test('CP-313 · la historia con su llamado a la acción se revisa y se exporta (axe sin violaciones)', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true });
+  const pedidosIA: Record<string, unknown>[] = [];
+  const pedidos: Record<string, unknown>[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith(`/cursos/${CURSO}/propuestas`)) pedidosIA.push(r.postDataJSON() as Record<string, unknown>);
+  });
+  await page.route('**/api/v1/eventos', (r) => r.fulfill({ status: 204, body: '' }));
+  await page.route(`**/api/v1/cursos/${CURSO}/publicaciones`, (r) => r.fulfill({ json: [] }));
+  await page.route(`**/api/v1/cursos/${CURSO}/exportaciones`, (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ json: [] });
+    const pedido = r.request().postDataJSON() as Record<string, unknown> & { videoCorto?: { relacion: string } };
+    pedidos.push(pedido);
+    return r.fulfill({ status: 202, json: { id: `00000000-0000-4000-8000-00000000e40${pedidos.length + 1}`, cursoId: CURSO, formato: pedido.formato, perfilLms: 'generico', modoIdioma: 'unico', versionCurso: 1, estado: 'EN_COLA', bytes: null, informe: null, motivo: null, nombreArchivo: null, descargaUrl: null, creadoEn: new Date().toISOString(), relacion: pedido.videoCorto?.relacion } });
+  });
+
+  await page.goto(`/proyectos/${PROYECTO}/entrega`);
+  const seccion = page.getByRole('region', { name: 'Video corto para redes' });
+  await seccion.getByRole('group', { name: 'Plantilla del video corto' }).getByRole('button', { name: 'Historia' }).click();
+  await expect(seccion.locator('[data-plantilla]')).toHaveText('Cuenta el tema como una historia: una persona con un problema, lo que pasa y cómo lo resuelve.');
+  await seccion.getByRole('button', { name: '✦ Proponer guion' }).click();
+  await expect(seccion.getByRole('status').filter({ hasText: 'La IA propuso el guion' })).toBeVisible({ timeout: 10_000 });
+  expect(pedidosIA).toEqual([{ tipo: 'video-corto', duracionObjetivoS: 45, plantilla: 'historia' }]);
+
+  const guion = seccion.getByRole('group', { name: 'Guion del video corto' });
+  await expect(guion.locator('[data-guion-plantilla]')).toContainText('Plantilla Historia');
+  await expect(guion.getByLabel('Rótulo de 9. Un ejemplo de planta')).toHaveValue('El problema: apagada no es segura');
+  await expect(guion.getByLabel('Rótulo de 8. La energía residual')).toHaveValue('Lo que pasó: quedaba energía');
+  await expect(guion.getByLabel('Rótulo de 14. Pasos 4 a 6')).toHaveValue('Cómo lo resolvió: aisló y bloqueó');
+  const duracion = guion.locator('[data-duracion]');
+  await expect(duracion).toContainText('Listo para exportar.');
+  const sinLlamado = Number(await duracion.getAttribute('data-duracion'));
+
+  // El llamado a la acción: suma 3 s, pide su texto y va donde se elija.
+  await guion.getByLabel('Agregar un llamado a la acción (una tarjeta de 3 s)').check();
+  await expect(duracion).toContainText('Falta el texto del llamado a la acción');
+  await expect(guion.getByRole('button', { name: /Exportar video corto/ })).toBeDisabled();
+  expect(Number(await duracion.getAttribute('data-duracion'))).toBeCloseTo(sinLlamado + 3, 2);
+  await guion.getByLabel('Texto del llamado').fill('Inscríbete en el curso completo');
+  await guion.getByLabel('Enlace (opcional)').fill('aulas.example.com/loto');
+  const posiciones = guion.getByRole('group', { name: 'Dónde va el llamado a la acción' });
+  await expect(posiciones.getByRole('button', { name: 'Al final, después del cierre' })).toHaveAttribute('aria-pressed', 'true');
+  await posiciones.getByRole('button', { name: 'En medio del video' }).click();
+  await expect(duracion).toContainText('Listo para exportar.');
+
+  const axe = await new AxeBuilder({ page }).include('section.video-corto').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(axe.violations).toEqual([]);
+
+  await guion.getByRole('button', { name: /Exportar video corto/ }).click();
+  await expect(seccion.getByRole('status').filter({ hasText: 'Video corto pedido en' })).toBeVisible();
+  expect(pedidos[0]).toMatchObject({ formato: 'VIDEO_CORTO', videoCorto: { guion: { plantilla: 'historia', llamado: { texto: 'Inscríbete en el curso completo', enlace: 'aulas.example.com/loto', posicion: 'medio' } } } });
 });
