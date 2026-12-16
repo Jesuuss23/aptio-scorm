@@ -31,7 +31,7 @@ export interface DireccionArte {
   proveedor: ProveedorImagen;
   /**
    * HU-2004 · Solo Nano Banana Pro: el espacio libre que deja para el texto («white», «light beige») y la franja de suelo
-   * que se repite en la serie («soil», «floor», «table surface»; vacío si no hay). Sin ellos: «white» y sin suelo.
+   * que se repite en la serie («soil», «floor», «table surface»; vacío si no hay). Sin ellos: el color de fondo del kit y sin suelo.
    */
   fondo?: string;
   suelo?: string;

@@ -3859,6 +3859,17 @@ Y con el narrador animado la voz se aprueba con «Aprobar y continuar», sin not
 
 Pruebas: `apps/web/e2e/clips-generacion.spec.ts`.
 
+**CP-294 · Ilustraciones sin recuadro de fondo (SUP-442)**
+
+```gherkin
+Dada una ilustración con el motivo sobre un fondo liso de un color
+Cuando la etapa la convierte al WebP del paquete
+Entonces el fondo unido al borde queda transparente y el motivo, incluido su blanco interior, sigue opaco
+Y una escena que llena el cuadro, con el borde variado, no cambia
+```
+
+Pruebas: `apps/worker/test/nano-banana.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
