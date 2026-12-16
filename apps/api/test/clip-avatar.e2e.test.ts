@@ -6,6 +6,7 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hashearClave, prisma, Rol } from '@aptio/db';
+import { ETAPAS } from '@aptio/schema/generacion';
 import { KIT_INICIAL } from '@aptio/schema/marca';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -187,5 +188,44 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
     // Si la ficha deja de estar aprobada, el kit vale como narrador.
     await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: false } } });
     expect((await como('grafico').get(`/clientes/${clienteId}/kit`)).body.modoPersonaje).toEqual({ modo: 'narrador', zona: 'abajo' });
+  });
+
+  // ADR-027 · CP-292 · Al aprobar la voz en español con el personaje del cliente en video, se piden los clips que faltan.
+  it('la revisión de la voz muestra los clips y su costo, y al aprobarla se piden solos (CP-292)', async () => {
+    const pc = (await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId } })).personajeCliente as Record<string, unknown>;
+    await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: true }, modoPersonaje: { modo: 'cliente', zona: 'izquierda' } } });
+    await prisma.clipAvatar.updateMany({ where: { cursoId }, data: { estado: 'ERROR' } });
+    const { proyectoId } = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId }, select: { proyectoId: true } });
+    const nueva = async () => prisma.generacion.create({
+      data: {
+        organizacionId: orgId, proyectoId, estado: 'EN_REVISION', parametros: { pantallas: 30 }, iniciadoPorId: usuarioId,
+        etapas: { create: ETAPAS.map((etapa, i) => ({ etapa, orden: i + 1, estado: etapa === 'VOZ_ES' ? 'EN_REVISION' as const : i < ETAPAS.indexOf('VOZ_ES') ? 'COMPLETADO' as const : 'EN_COLA' as const })) },
+      },
+    });
+    const g = await nueva();
+    const revision = (await como('productor').get(`/generaciones/${g.id}/etapas/VOZ_ES`)).body;
+    const lista = (await como('productor').get(`/cursos/${cursoId}/clips-avatar`)).body;
+    expect(lista.pendientes).toEqual(['p01', 'p02', 'p03']);
+    expect(revision.clipsPersonaje).toEqual({ pendientes: 3, costoEstimadoUsd: lista.costoPendientesUsd, modelo: 'standard' });
+    // Otra etapa no lo trae.
+    expect((await como('productor').get(`/generaciones/${g.id}/etapas/STORYBOARD_GUION`)).body.clipsPersonaje).toBeUndefined();
+
+    const antes = encolados.length;
+    const aprobada = await como('productor').post(`/generaciones/${g.id}/etapas/VOZ_ES/aprobar`, {});
+    expect(aprobada.status).toBe(202);
+    expect(aprobada.body.clipsPersonaje).toEqual({ pendientes: 3, pedidos: 3, costoEstimadoUsd: lista.costoPendientesUsd, modelo: 'standard' });
+    expect(encolados.length - antes).toBe(3);
+    expect(await prisma.clipAvatar.count({ where: { cursoId, estado: 'GENERANDO' } })).toBe(3);
+    await prisma.generacion.delete({ where: { id: g.id } });
+
+    // Con el narrador animado (o sin pendientes) no se pide nada y la aprobación sigue igual.
+    await prisma.clipAvatar.updateMany({ where: { cursoId }, data: { estado: 'ERROR' } });
+    await prisma.kitMarca.update({ where: { clienteId }, data: { modoPersonaje: { modo: 'narrador', zona: 'izquierda' } } });
+    const g2 = await nueva();
+    expect((await como('productor').get(`/generaciones/${g2.id}/etapas/VOZ_ES`)).body.clipsPersonaje).toBeNull();
+    const sinClips = await como('productor').post(`/generaciones/${g2.id}/etapas/VOZ_ES/aprobar`, {});
+    expect(sinClips.status).toBe(202);
+    expect(sinClips.body.clipsPersonaje).toBeUndefined();
+    expect(await prisma.clipAvatar.count({ where: { cursoId, estado: 'GENERANDO' } })).toBe(0);
   });
 });

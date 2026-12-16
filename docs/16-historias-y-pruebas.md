@@ -3834,6 +3834,31 @@ Y al confirmarlo se piden los 2 clips y el botón desaparece
 
 Pruebas: `apps/web/e2e/modo-personaje.spec.ts`.
 
+**CP-292 · La generación pide los clips al aprobar la voz (ADR-027, API)**
+
+```gherkin
+Dado el kit con el personaje del cliente en video, la ficha aprobada y tres pantallas narradas sin clip
+Cuando se abre la revisión de «Voz en español»
+Entonces trae los 3 clips pendientes, su costo total y el modelo
+Y al aprobarla se encolan los 3 clips y la respuesta dice cuántos se pidieron
+Y con el narrador animado la revisión no trae clips y la aprobación no pide ninguno
+```
+
+Pruebas: `apps/api/test/clip-avatar.e2e.test.ts`.
+
+**CP-293 · Aprobar la voz con los clips a la vista (ADR-027, web)**
+
+```gherkin
+Dado el kit con el personaje del cliente en video y dos pantallas narradas sin clip
+Cuando la generación llega a la revisión de «Voz en español»
+Entonces una nota dice que al aprobar se piden 2 clips y cuánto cuestan
+Y el botón dice «Aprobar y hacer 2 clips»
+Y al aprobar, la generación avisa que se están haciendo con un enlace a Personaje y voz
+Y con el narrador animado la voz se aprueba con «Aprobar y continuar», sin nota
+```
+
+Pruebas: `apps/web/e2e/clips-generacion.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

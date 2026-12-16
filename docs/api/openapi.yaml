@@ -5750,7 +5750,10 @@ paths:
       description: >-
         ADR-017. La etapa que espera revisión (EN_REVISION) queda terminada, se guarda la ronda APROBADA y la generación
         vuelve a la cola para seguir con la siguiente. Administración, diseño instruccional y producción. 409
-        ETAPA_SIN_REVISION si la etapa no espera revisión. Fase 3: en las etapas 1 a 4 se pueden enviar textos
+        ETAPA_SIN_REVISION si la etapa no espera revisión. ADR-027: al aprobar VOZ_ES con el kit en «personaje del
+        cliente en video» y la ficha aprobada, se piden los clips de las pantallas narradas sin clip (como
+        `POST /cursos/{id}/clips-avatar/todas` con el costo confirmado en la revisión) y la respuesta trae
+        `clipsPersonaje` con `pedidos`; si no se pueden pedir, la aprobación sigue igual. Fase 3: en las etapas 1 a 4 se pueden enviar textos
         corregidos (`ediciones`); se guardan en la propuesta, que es la que reciben las etapas siguientes, y en la ronda.
         HU-1823: en PANTALLAS los campos son los textos visibles de cada pantalla (`titulo`, `subtitulo`, `datoGrande`,
         `texto`, `burbuja`, `dato`, `item-N-titulo` e `item-N-texto`); además se cambian los bloques de texto del curso
@@ -16274,6 +16277,38 @@ components:
             description: HU-1812 · Solo en ILUSTRACIONES, para el gasto previsto antes de encolar
             allOf:
             - $ref: '#/components/schemas/GastoImagenes'
+          clipsPersonaje:
+            description: >-
+              ADR-027 · Solo en VOZ_ES: los clips del personaje del cliente que se piden al aprobar y su costo; null con
+              el narrador animado, sin ficha aprobada o sin pantallas pendientes
+            anyOf:
+            - $ref: '#/components/schemas/ClipsPersonaje'
+            - type: object
+              nullable: true
+    ClipsPersonaje:
+      type: object
+      description: ADR-027 · Los clips del personaje del cliente que se piden al aprobar la voz en español
+      required:
+      - pendientes
+      - costoEstimadoUsd
+      - modelo
+      properties:
+        pendientes:
+          type: integer
+          example: 8
+          description: Pantallas narradas sin clip en curso ni listo
+        costoEstimadoUsd:
+          type: number
+          example: 20.23
+        modelo:
+          type: string
+          enum:
+          - pro
+          - standard
+        pedidos:
+          type: integer
+          example: 8
+          description: Solo en la respuesta de aprobar
     GastoImagenes:
       type: object
       description: HU-1812 · Lo gastado en imágenes en el mes de Lima contra el límite de la conexión de imágenes
@@ -17006,6 +17041,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        clipsPersonaje:
+          description: ADR-027 · Solo al aprobar VOZ_ES con el personaje del cliente en video, los clips que se pidieron
+          allOf:
+          - $ref: '#/components/schemas/ClipsPersonaje'
     Trabajo:
       type: object
       description: Trabajo largo en una cola (TrabajoIA). Amplía Trabajo202.
