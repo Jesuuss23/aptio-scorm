@@ -22,6 +22,7 @@ import {
 } from '@aptio/exporters';
 import { modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
 import { escenasDe } from '@aptio/schema/escenas-kit';
+import { idsDescargables } from '@aptio/schema/descargables';
 import type { CursoReproductor, KitReproductor } from '@aptio/player';
 import type { Redis } from 'ioredis';
 import { pngDesdeSvg } from './insignias.js';
@@ -252,7 +253,9 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       // Los recursos del curso son filas de Recurso (uuid); el material del cliente (documento) nunca va en el paquete.
       // ADR-028 · Las imágenes de las escenas del kit también van en el paquete.
       const escenasKit = escenasDe(exp.curso.proyecto.cliente.kit?.escenas);
-      const ids = [...curso.recursos.filter((r) => r.tipo !== 'documento' && UUID.test(r.id)).map((r) => r.id), ...escenasKit.map((e) => e.recursoId).filter((id) => UUID.test(id))];
+      // Los documentos descargables para el alumno sí van.
+      const descargables = idsDescargables(curso);
+      const ids = [...curso.recursos.filter((r) => (r.tipo !== 'documento' || descargables.has(r.id)) && UUID.test(r.id)).map((r) => r.id), ...escenasKit.map((e) => e.recursoId).filter((id) => UUID.test(id))];
       const filas = await bd.recurso.findMany({ where: { id: { in: ids }, organizacionId }, select: { id: true, nombre: true, claveS3: true, tipo: true, mime: true, proveedor: true, modelo: true, licencia: true } });
       // HU-1815 · El SCORM dinámico solo lee los SVG y los WebVTT, que van como texto en los datos; el resto lo sirve el
       // servidor desde el almacenamiento.

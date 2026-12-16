@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { LIMITE_TITULO_DESCARGABLE, MAX_DESCARGABLES } from '@aptio/schema/descargables';
 
 /** Los mismos valores que `navegacion` en el esquema del curso (curso-v0.schema.json). */
 export const PATRONES = ['clasico', 'historias', 'vertical', 'mapa', 'hub', 'ramificado', 'inmersivo', 'personalizado'] as const;
@@ -21,6 +22,22 @@ export class TerminoGlosarioDto {
   @ApiProperty({ type: TextoGlosarioDto }) @ValidateNested() @Type(() => TextoGlosarioDto) definicion: TextoGlosarioDto;
 }
 
+class TituloDescargableDto {
+  @ApiPropertyOptional({ maxLength: LIMITE_TITULO_DESCARGABLE }) @IsOptional() @IsString() @MaxLength(LIMITE_TITULO_DESCARGABLE) es?: string;
+  @ApiPropertyOptional({ maxLength: LIMITE_TITULO_DESCARGABLE }) @IsOptional() @IsString() @MaxLength(LIMITE_TITULO_DESCARGABLE) en?: string;
+}
+
+/** Un documento PDF del curso que el alumno descarga desde «Recursos». */
+export class DescargableDto {
+  @ApiProperty({ pattern: '^[a-z0-9][a-z0-9-]{1,63}$' }) @IsString() @Matches(/^[a-z0-9][a-z0-9-]{1,63}$/) id: string;
+  @ApiProperty({ format: 'uuid', description: 'PDF subido al proyecto (no material del cliente)' }) @IsUUID() recursoId: string;
+  @ApiProperty({ type: TituloDescargableDto }) @ValidateNested() @Type(() => TituloDescargableDto) titulo: TituloDescargableDto;
+}
+
+export class DescargableVistaDto extends DescargableDto {
+  @ApiProperty({ example: 'Guía LOTO.pdf' }) nombre: string;
+}
+
 class CamposNavegacion {
   @ApiPropertyOptional({ enum: PATRONES }) @IsOptional() @IsIn(PATRONES) patron?: string;
   @ApiPropertyOptional({ description: 'Solo con patrón personalizado; lo valida el esquema del curso (HU-1104)', type: Object })
@@ -37,6 +54,7 @@ class CamposNavegacion {
 export class NavegacionDto extends CamposNavegacion {
   @ApiProperty({ description: 'Versión del curso leída (para el PUT)' }) version: number;
   @ApiProperty({ type: [TerminoGlosarioDto], description: 'SUP-104 · Glosario del curso que muestra el reproductor' }) glosario: TerminoGlosarioDto[];
+  @ApiProperty({ type: [DescargableVistaDto], description: 'SUP-445 · Documentos que el reproductor ofrece en «Recursos»' }) descargables: DescargableVistaDto[];
   @ApiProperty({ description: 'El patrón del curso es el preferido del cliente' }) patronPreferidoDelCliente: boolean;
   @ApiProperty({ enum: PATRONES, nullable: true, type: String, description: 'Preferido del cliente guardado en su kit de marca' }) patronPreferido: string | null;
   @ApiProperty({ description: 'El cliente tiene kit de marca (sin kit no se puede guardar el preferido)' }) hayKit: boolean;
@@ -49,4 +67,6 @@ export class NavegacionCambioDto extends CamposNavegacion {
   @IsOptional() @IsBoolean() patronPreferidoDelCliente?: boolean;
   @ApiPropertyOptional({ type: [TerminoGlosarioDto], description: 'SUP-104 · Reemplaza el glosario del curso (vacío lo quita)' })
   @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => TerminoGlosarioDto) glosario?: TerminoGlosarioDto[];
+  @ApiPropertyOptional({ type: [DescargableDto], description: 'SUP-445 · Reemplaza los documentos descargables (vacío los quita)' })
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_DESCARGABLES) @ValidateNested({ each: true }) @Type(() => DescargableDto) descargables?: DescargableDto[];
 }

@@ -20,7 +20,7 @@
 // barras, con marcador y botones flotantes). El personalizado usa su patrón base. Siguiente bloqueado dice por qué.
 import { colorLegible } from './contraste.ts';
 import { abrirCreditos } from './creditos.ts';
-import { abrirAccesibilidad, abrirAyuda, abrirGlosario, aplicarPreferencias, guardarPreferencias, leerPreferencias } from './paneles.ts';
+import { abrirAccesibilidad, abrirAyuda, abrirGlosario, abrirRecursos, aplicarPreferencias, guardarPreferencias, leerPreferencias } from './paneles.ts';
 import { animarBoca, bocaEn, mostrarBoca, parpadear } from './boca.ts';
 import { h, vaciar } from './dom.ts';
 import { ACTIVIDADES, type ContextoActividad } from './interacciones/index.ts';
@@ -335,9 +335,17 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       h('span', { 'aria-hidden': 'true' }, glifoTexto), h('span', { class: 'ap-oculto' }, nombre));
     return b;
   };
+  // Recursos descargables: los PDF del curso con su URL (sin URL, por ejemplo un archivo que falta, no se ofrecen).
+  const nombres = new Map((curso.recursos ?? []).map((r) => [r.id, r.nombre]));
+  const descargables = conMarco && mostrar.has('recursos')
+    ? (curso.descargables ?? [])
+      .flatMap((d) => { const url = urlRecurso(d.recursoId); return url ? [{ id: d.id, titulo: d.titulo, url, nombre: nombres.get(d.recursoId) ?? `${d.id}.pdf` }] : []; })
+    : [];
+  const conRecursos = descargables.length > 0;
+  const botonRecursos = conRecursos ? herramienta('⤓', tx.recursos, (b) => abrirRecursos({ raiz, tx, idioma, descargables, volver: b }), 'ap-boton-recursos') : null;
   const botonGlosario = conGlosario ? herramienta('A–Z', tx.glosario, (b) => abrirGlosario({ raiz, tx, idioma, terminos: glosario, volver: b }), 'ap-boton-glosario') : null;
   const botonAyuda = conAyuda
-    ? herramienta('?', tx.ayuda, (b) => abrirAyuda({ raiz, tx, volver: b, atajos, conTemario: mostrar.has('temario') && marco.menu === 'temario', conAccesibilidad, conGlosario }), 'ap-boton-ayuda')
+    ? herramienta('?', tx.ayuda, (b) => abrirAyuda({ raiz, tx, volver: b, atajos, conTemario: mostrar.has('temario') && marco.menu === 'temario', conAccesibilidad, conGlosario, conRecursos }), 'ap-boton-ayuda')
     : null;
   const botonAccesibilidad = conAccesibilidad
     ? herramienta('Aa', tx.accesibilidad, (b) => abrirAccesibilidad({
@@ -376,7 +384,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   // Mapa de misiones y Menú de temas: «← Mapa» o «← Temas» vuelve a elegir estación.
   const botonMapa = h('button', { type: 'button', class: 'ap-boton-barra ap-volver-mapa', onclick: () => verMapa(true) }, glifo('← '), hub ? tx.temas : tx.mapa);
   const conTemario = mostrar.has('temario') && marco.menu === 'temario';
-  const herramientas = [botonSubtitulos, botonGlosario, botonAyuda, botonAccesibilidad, botonIdioma, botonCreditos];
+  const herramientas = [botonSubtitulos, botonGlosario, botonRecursos, botonAyuda, botonAccesibilidad, botonIdioma, botonCreditos];
   const menu = esMapa ? botonMapa : conTemario ? botonTemario : null;
   const conProgreso = mostrar.has('progreso') && marco.progreso !== 'ninguno';
   const progresoEn = (fila: boolean) => !conProgreso ? null

@@ -1,5 +1,6 @@
 // Validación del documento del curso: esquema v0.2 (Ajv, JSON Schema 2020-12) más las reglas
 // que JSON Schema no puede expresar. La usan por igual la API, el worker y la web (CP-002).
+import { MAX_DESCARGABLES } from './descargables.js';
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 import formatosModulo, { type FormatsPlugin } from 'ajv-formats';
 import esquema from '../esquemas/curso-v0.schema.json' with { type: 'json' };
@@ -163,6 +164,18 @@ export function erroresCurso(documento: unknown): string[] {
   const tiposRecurso = new Map((curso.recursos ?? []).map((r) => [r.id, r.tipo as string]));
   for (const m of curso.modulos) for (const c of m.capsulas) for (const p of c.pantallas) errores.push(...erroresExtras(p.id, p.extras, tiposRecurso));
 
+  // 10. Recursos descargables: cada uno apunta a un documento PDF del curso, sin repetir id ni documento.
+  const descargables = (curso as { descargables?: { id: string; recursoId: string }[] }).descargables ?? [];
+  const mimes = new Map((curso.recursos ?? []).map((r) => [r.id, r.mime]));
+  const vistosDescargables = new Set<string>();
+  for (const d of descargables) {
+    if (vistosDescargables.has(d.id)) errores.push(`El descargable "${d.id}" está repetido`);
+    vistosDescargables.add(d.id);
+    if (tiposRecurso.get(d.recursoId) !== 'documento' || mimes.get(d.recursoId) !== 'application/pdf') errores.push(`El descargable "${d.id}" debe ser un PDF del curso`);
+  }
+  if (new Set(descargables.map((d) => d.recursoId)).size !== descargables.length) errores.push('Dos descargables usan el mismo documento');
+  if (descargables.length > MAX_DESCARGABLES) errores.push(`El curso admite hasta ${MAX_DESCARGABLES} descargables`);
+
   // 8. Coherencia de idiomas
   if (curso.modoIdioma === 'unico' && curso.idiomas.length !== 1) errores.push("modoIdioma 'unico' exige exactamente un idioma");
   if (curso.modoIdioma !== 'unico' && curso.idiomas.length < 2) {
@@ -238,3 +251,5 @@ export function erroresDialogo(d: DatosDialogoRevisar, p: PantallaConPersonajes,
   if (profundidad > MAX_PROFUNDIDAD_DIALOGO) errores.push(`el diálogo tiene ${profundidad} de profundidad; como mucho ${MAX_PROFUNDIDAD_DIALOGO} en ${ruta}`);
   return errores;
 }
+
+export { MAX_DESCARGABLES } from './descargables.js';

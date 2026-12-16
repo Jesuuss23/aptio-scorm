@@ -19388,6 +19388,33 @@ components:
           $ref: '#/components/schemas/TextoGlosario'
         definicion:
           $ref: '#/components/schemas/TextoGlosario'
+    DescargableCurso:
+      type: object
+      description: SUP-445. Un PDF del curso que el participante descarga desde «Recursos»
+      required:
+      - id
+      - recursoId
+      - titulo
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,63}$
+        recursoId:
+          type: string
+          format: uuid
+          description: PDF subido a este proyecto por el equipo (no material del cliente)
+        titulo:
+          type: object
+          properties:
+            es:
+              type: string
+              maxLength: 120
+            en:
+              type: string
+              maxLength: 120
+        nombre:
+          type: string
+          description: Solo en las respuestas; el nombre del archivo
     TextoGlosario:
       type: object
       properties:
@@ -19409,12 +19436,18 @@ components:
       - patronPreferidoDelCliente
       - hayKit
       - glosario
+      - descargables
       properties:
         glosario:
           type: array
           description: SUP-104. Glosario del curso que muestra el reproductor
           items:
             $ref: '#/components/schemas/TerminoGlosarioCurso'
+        descargables:
+          type: array
+          description: SUP-445. PDF que el reproductor ofrece en «Recursos», con el nombre del archivo
+          items:
+            $ref: '#/components/schemas/DescargableCurso'
         version:
           type: integer
           description: Versión del curso leída (para el PUT)
@@ -19494,6 +19527,12 @@ components:
           description: SUP-104. Reemplaza el glosario del curso; vacío lo quita. 422 GLOSARIO_REPETIDO con ids repetidos y GLOSARIO_INCOMPLETO si un término no tiene texto o definición
           items:
             $ref: '#/components/schemas/TerminoGlosarioCurso'
+        descargables:
+          type: array
+          maxItems: 10
+          description: SUP-445. Reemplaza los PDF descargables; vacío los quita. Entran a los recursos del curso y los que se quitan salen. 422 DESCARGABLE_NO_VALIDO si no es un PDF subido a este proyecto (el material del cliente no sirve), DESCARGABLE_REPETIDO y DESCARGABLE_SIN_TITULO
+          items:
+            $ref: '#/components/schemas/DescargableCurso'
         version:
           type: integer
           minimum: 1

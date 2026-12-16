@@ -8,6 +8,8 @@ import type { Textos } from './textos.ts';
 import type { Idioma, TextoI18n } from './tipos.ts';
 
 export interface TerminoGlosario { id: string; termino: TextoI18n; definicion: TextoI18n }
+/** Un documento del curso para descargar, con la URL ya resuelta (en el paquete, su ruta en `recursos/`). */
+export interface Descargable { id: string; titulo: TextoI18n; url: string; nombre: string }
 
 interface OpcionesDialogo {
   raiz: HTMLElement;
@@ -91,10 +93,24 @@ export function abrirGlosario(o: { raiz: HTMLElement; tx: Textos; idioma: Idioma
   });
 }
 
+// ---------- Recursos descargables ----------
+
+/** Los documentos del curso, cada uno con su enlace de descarga. */
+export function abrirRecursos(o: { raiz: HTMLElement; tx: Textos; idioma: Idioma; descargables: readonly Descargable[]; volver: HTMLElement }): () => void {
+  const { tx, idioma } = o;
+  const lista = h('ul', { class: 'ap-recursos-lista' }, ...o.descargables.map((d) => {
+    const titulo = t(d.titulo, idioma) || d.nombre;
+    return h('li', { 'data-descargable': d.id },
+      h('a', { href: d.url, download: d.nombre, target: '_blank', rel: 'noopener', class: 'ap-recurso-enlace' },
+        h('span', { 'aria-hidden': 'true', class: 'ap-recurso-icono' }, '⤓'), h('span', {}, titulo), h('span', { class: 'ap-recurso-tipo' }, ` (${tx.recursoPdf})`)));
+  }));
+  return abrirDialogo({ raiz: o.raiz, tx, id: 'recursos', titulo: tx.recursos, volver: o.volver, contenido: [h('p', {}, tx.recursosIntro), lista] });
+}
+
 // ---------- Ayuda ----------
 
 /** Cómo se usa el curso, con lo que este curso tiene encendido. */
-export function abrirAyuda(o: { raiz: HTMLElement; tx: Textos; volver: HTMLElement; atajos: boolean; conTemario: boolean; conAccesibilidad: boolean; conGlosario: boolean }): () => void {
+export function abrirAyuda(o: { raiz: HTMLElement; tx: Textos; volver: HTMLElement; atajos: boolean; conTemario: boolean; conAccesibilidad: boolean; conGlosario: boolean; conRecursos?: boolean }): () => void {
   const { tx } = o;
   const seccion = (titulo: string, ...textos: string[]) => h('section', { class: 'ap-ayuda-seccion' }, h('h3', {}, titulo), ...textos.map((x) => h('p', {}, x)));
   return abrirDialogo({
@@ -106,6 +122,7 @@ export function abrirAyuda(o: { raiz: HTMLElement; tx: Textos; volver: HTMLEleme
       seccion(tx.subtitulos, tx.ayudaSubtitulos),
       seccion(tx.ayudaAvanceTitulo, tx.ayudaAvance),
       o.conGlosario ? seccion(tx.glosario, tx.ayudaGlosario) : null,
+      o.conRecursos ? seccion(tx.recursos, tx.ayudaRecursos) : null,
       o.conAccesibilidad ? seccion(tx.accesibilidad, tx.ayudaAccesibilidad) : null,
     ],
   });

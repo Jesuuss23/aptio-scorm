@@ -769,7 +769,10 @@ export interface Navegacion {
   hayKit: boolean;
   /** SUP-104 · Glosario del curso que muestra el reproductor. */
   glosario: TerminoGlosarioCurso[];
+  /** SUP-445 · PDF del curso que el alumno descarga desde «Recursos». */
+  descargables: DescargableCurso[];
 }
+export interface DescargableCurso { id: string; recursoId: string; titulo: { es?: string; en?: string }; nombre?: string }
 export interface TerminoGlosarioCurso { id: string; termino: { es?: string; en?: string }; definicion: { es?: string; en?: string } }
 export interface NavegacionCambio {
   version: number;
@@ -779,6 +782,7 @@ export interface NavegacionCambio {
   mostrar?: string[];
   patronPreferidoDelCliente?: boolean;
   glosario?: TerminoGlosarioCurso[];
+  descargables?: Omit<DescargableCurso, 'nombre'>[];
 }
 /** Editan la navegación administración y diseño instruccional; diseño gráfico y producción solo ven (M14). */
 export const EDITAN_NAVEGACION: Rol[] = ['ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL'];
