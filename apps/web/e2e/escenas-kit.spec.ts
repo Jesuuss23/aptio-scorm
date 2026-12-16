@@ -53,3 +53,35 @@ test('CP-299 · la vista previa pone la escena de fondo y el contenido en su zon
   const axe = await new AxeBuilder({ page }).include('.vista-previa-reproductor').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 });
+
+test('CP-304 · se genera una escena con IA, con el costo a la vista, y se usa en el kit', async ({ page }) => {
+  await simularApi(page, { conSesion: true, rol: 'DISENADOR_INSTRUCCIONAL' });
+  await page.goto(`/clientes/${CLIENTE_ID}`);
+  await abrirSeccionKit(page, 'Escenas de las pantallas');
+  const bloque = page.getByRole('group', { name: 'Escenas de las pantallas' });
+  const ia = bloque.getByRole('group', { name: 'Generar escenas con IA' });
+  // La descripción parte del escenario de la dirección de arte del kit.
+  await expect(ia.getByLabel('Qué se ve en la escena')).toHaveValue('Oficina moderna con escritorios, pantallas y plantas');
+  await ia.getByLabel('Qué se ve en la escena').fill('Mostrador de atención al ciudadano');
+  await ia.getByLabel('Zona libre para el contenido').selectOption('izquierda');
+  await expect(ia.getByLabel('Lado libre para el narrador')).toHaveValue('derecha');
+  await ia.getByRole('button', { name: 'Generar escena (US$ 0.15)' }).click();
+  await expect(ia.getByText('Generando…').first()).toBeVisible();
+  // Al terminar aparece la imagen y se puede usar.
+  await expect(ia.getByRole('img', { name: 'Escena generada 1: Mostrador de atención al ciudadano' })).toBeVisible({ timeout: 10_000 });
+
+  const axe = await new AxeBuilder({ page }).include('[aria-label="Generar escenas con IA"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+
+  await ia.getByRole('button', { name: 'Usar la escena generada 1' }).click();
+  await expect(bloque.getByLabel('Nombre de la escena 1')).toHaveValue('Mostrador de atención al ciudadano');
+  await expect(bloque.getByLabel('Zona del contenido de la escena 1')).toHaveValue('izquierda');
+  await expect(bloque.getByLabel('Licencia de la escena 1')).toHaveValue(/Nano Banana Pro/);
+  await expect(ia.getByRole('button', { name: 'Escena generada 1 en uso' })).toBeDisabled();
+  await bloque.getByRole('button', { name: 'Guardar escenas' }).click();
+  await expect(bloque.getByRole('status')).toHaveText('Escenas guardadas: la vista previa y los paquetes que exportes desde ahora las usan');
+
+  // Descartar la saca de las propuestas.
+  await ia.getByRole('button', { name: 'Descartar la escena generada 1' }).click();
+  await expect(ia.getByRole('img')).toHaveCount(0);
+});

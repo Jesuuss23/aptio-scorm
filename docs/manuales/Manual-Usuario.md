@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.55 · 16 de diciembre de 2026**
+**Versión 1.56 · 16 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -441,6 +441,14 @@ Cómo se usan en el curso:
 - En la computadora la escena ocupa la pantalla y el contenido va dentro de la zona; en el celular la escena va arriba y el contenido debajo.
 - Con el **personaje del cliente en video**, las pantallas que tienen su clip lo muestran a pantalla completa en lugar de la escena.
 - **Subir la escena N** cambia la imagen y **Quitar la escena N** la saca del kit (se aplica al guardar).
+
+**Generar escenas con IA.** Si el cliente no tiene sus propias escenas, la IA puede dibujarlas con el estilo y los colores del kit:
+
+1. En **Escenas de las pantallas**, baja a **Generar escenas con IA**.
+2. En **Qué se ve en la escena** describe el lugar (por ejemplo, «Mostrador de atención al ciudadano»). Viene escrito el escenario de la dirección de arte del kit.
+3. Elige la **Zona libre para el contenido** y el **Lado libre para el narrador**. La IA deja esa parte de la imagen lisa para el texto y el suelo libre para el narrador. No dibuja personas ni textos.
+4. Pulsa **Generar escena**: el botón muestra el costo, que depende del nivel de calidad del kit. Puedes pedir hasta 3 a la vez.
+5. Cuando la escena aparezca, revísala. Si te sirve, pulsa **Usar la escena generada N**: pasa a la lista de escenas con su zona, su lado y su licencia. Ajusta lo que haga falta y pulsa **Guardar escenas**. Si no te sirve, pulsa **Descartar la escena generada N**.
 
 ### 12.4 Pantallas modelo
 
@@ -2186,6 +2194,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.46 | 15-12-2026 | Nano Banana Pro por fal.ai como proveedor por defecto de las ilustraciones (12.2 y 17.2). |
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
+| 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
 | 1.53 | 16-12-2026 | Con el personaje del cliente en video, aprobar la voz en español pide los clips de todas las pantallas, con su costo a la vista (14.2). |
 | 1.52 | 16-12-2026 | Cómo aparece el personaje en el curso: narrador animado o personaje del cliente en video a pantalla completa, con la zona del contenido (12.3); clips de todas las pantallas de una vez (14.2). |
 | 1.51 | 15-12-2026 | Kit de marca por secciones: índice lateral fijo, secciones que se abren y se cierran y «Guardar kit» siempre a la vista (12.2). |

@@ -9,6 +9,8 @@ import { GlosarioController } from './glosario.controller.js';
 import { GlosarioService } from './glosario.service.js';
 import { FichaPersonajeController } from './ficha-personaje.controller.js';
 import { FichaPersonajeService } from './ficha-personaje.service.js';
+import { EscenasIaController } from './escenas-ia.controller.js';
+import { EscenasIaService } from './escenas-ia.service.js';
 import { VozDisenadaController } from './voz-disenada.controller.js';
 import { VozDisenadaService } from './voz-disenada.service.js';
 import { KitController } from './kit.controller.js';
@@ -22,8 +24,8 @@ import { PantallasModeloService } from './pantallas-modelo.service.js';
 
 @Module({
   imports: [RecursosModule, TrabajosModule],
-  controllers: [ClientesController, KitController, KitExtraccionController, PersonajeIaController, PantallasModeloController, GlosarioController, FichasController, FichaPersonajeController, VozDisenadaController],
-  providers: [ClientesService, KitService, KitExtraccionService, PersonajeIaService, PantallasModeloService, GlosarioService, FichasService, FichaPersonajeService, VozDisenadaService],
+  controllers: [ClientesController, KitController, KitExtraccionController, PersonajeIaController, PantallasModeloController, GlosarioController, FichasController, FichaPersonajeController, EscenasIaController, VozDisenadaController],
+  providers: [ClientesService, KitService, KitExtraccionService, PersonajeIaService, PantallasModeloService, GlosarioService, FichasService, FichaPersonajeService, EscenasIaService, VozDisenadaService],
   exports: [ClientesService, PantallasModeloService, GlosarioService],
 })
 export class ClientesModule {}

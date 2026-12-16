@@ -6,7 +6,8 @@ import {
   type EscenaKit, erroresEscenas, LADOS_PERSONAJE_ESCENA, LIMITES_ESCENA, MAX_ESCENAS, NOMBRE_LADO_ESCENA, type ZonaEscena, ZONAS_ESCENA_PREDEFINIDAS,
   type ZonaPredefinida,
 } from '@aptio/schema/escenas-kit';
-import { api, ErrorApi, type EscenaKitConUrl, type Kit } from '../api';
+import { api, ErrorApi, type EscenaIa, type EscenaKitConUrl, type Kit } from '../api';
+import { EscenasIaKit } from './EscenasIaKit';
 
 const MIME_ESCENA = 'image/png,image/jpeg,image/webp';
 const MEDIDAS: { campo: keyof ZonaEscena; nombre: string }[] = [
@@ -58,6 +59,13 @@ export function EscenasKit({ clienteId, kit, puedeEditar, alGuardar, alConflicto
     setSubiendo(false);
   }
   const errores = erroresEscenas(escenas.map(sinUrl));
+  /** ADR-028 (entrega 2) · Una escena generada pasa a la lista con su zona, su lado y la licencia del proveedor. */
+  const usar = (g: EscenaIa) => {
+    if (!g.recursoId || escenas.length >= MAX_ESCENAS) return;
+    const nombre = g.descripcion.length > LIMITES_ESCENA.nombre ? `${g.descripcion.slice(0, LIMITES_ESCENA.nombre - 1).trimEnd()}…` : g.descripcion;
+    setEscenas((antes) => [...antes, { id: idNuevo(), nombre, recursoId: g.recursoId!, zona: { ...g.zona }, personaje: g.personaje, licencia: g.licencia, url: g.url ?? undefined }]);
+    setAviso('Escena agregada: pulsa Guardar escenas para usarla');
+  };
   async function guardar() {
     if (!kit) return;
     setGuardando(true);
@@ -166,6 +174,7 @@ export function EscenasKit({ clienteId, kit, puedeEditar, alGuardar, alConflicto
           </button>
         </div>
       ) : null}
+      {puedeEditar ? <EscenasIaKit clienteId={clienteId} usadas={escenas.map((e) => e.recursoId)} lleno={escenas.length >= MAX_ESCENAS} alUsar={usar} /> : null}
     </div>
   );
 }
