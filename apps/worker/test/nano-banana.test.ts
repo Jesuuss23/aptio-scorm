@@ -8,7 +8,7 @@ import { DIRECCION_BASE, type IlustracionesCurso } from '@aptio/schema/ilustraci
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EJECUTORES } from '../src/etapas/index.js';
-import { aWebpPaquete, crearEtapaIlustraciones } from '../src/etapas/ilustraciones.js';
+import { aWebpPaquete, crearEtapaIlustraciones, quitarFondoLiso } from '../src/etapas/ilustraciones.js';
 import { baseLista, escenario, etapaDe } from './apoyo-generacion.js';
 
 /** Un PNG de 2752 × 1536 como los que devuelve Nano Banana Pro en 2K (con formas, para que pese algo). */
@@ -41,6 +41,33 @@ describe('CP-226 · WebP del paquete', () => {
     expect([m.format, m.width, m.height]).toEqual(['webp', 1920, 1080]);
     expect(w.datos.byteLength).toBeLessThan(200 * 1024);
     expect((await sharp(Buffer.from((await aWebpPaquete(pngFal, '1:1')).datos)).metadata()).height).toBe(1920);
+  });
+
+  // CP-294 · Regla «Fondo liso del color de fondo del kit»: el fondo liso queda transparente, sin recuadro blanco.
+  it('deja transparente el fondo liso unido al borde y conserva el motivo, también su blanco interior (CP-294)', async () => {
+    const png = await sharp(Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="#ffffff"/>'
+      + '<circle cx="1000" cy="450" r="300" fill="#2E7D6B"/><circle cx="1000" cy="450" r="80" fill="#ffffff"/></svg>',
+    )).png().toBuffer();
+    const w = await aWebpPaquete(png);
+    const { data, info } = await sharp(Buffer.from(w.datos)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const alfa = (x: number, y: number) => data[(y * info.width + x) * 4 + 3];
+    expect(info.channels).toBe(4);
+    expect([alfa(5, 5), alfa(200, 540), alfa(1910, 1070)]).toEqual([0, 0, 0]);
+    // El motivo y el blanco de su centro (no unido al borde) siguen opacos.
+    expect(alfa(1200 * 1.2, 540)).toBe(255);
+    expect(alfa(1200, 540)).toBe(255);
+    expect(w.datos.byteLength).toBeLessThan(200 * 1024);
+  });
+
+  it('no toca una escena que llena el cuadro (borde variado) (CP-294)', () => {
+    const ancho = 40;
+    const alto = 20;
+    const px = new Uint8Array(ancho * alto * 4);
+    for (let i = 0; i < ancho * alto; i++) px.set([(i * 37) % 256, (i * 91) % 256, (i * 13) % 256, 255], i * 4);
+    const antes = px.slice();
+    expect(quitarFondoLiso(px, ancho, alto)).toBe(false);
+    expect(px).toEqual(antes);
   });
 });
 

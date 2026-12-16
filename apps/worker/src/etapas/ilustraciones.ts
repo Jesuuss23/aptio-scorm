@@ -61,13 +61,73 @@ export async function aWebpPaquete(png: Uint8Array, relacion: RelacionAspecto = 
   const [a, b] = relacion.split(':').map(Number) as [number, number];
   const ancho = a >= b ? ANCHO_WEBP_PAQUETE : Math.round((ANCHO_WEBP_PAQUETE * a) / b);
   const alto = Math.round((ancho * b) / a);
+  // El fondo liso que rodea al motivo queda transparente, para que la imagen se apoye sobre el fondo de cada pantalla
+  // (claro u oscuro) sin un recuadro de otro color.
+  const { data: crudo, info: dim } = await sharp(png).resize({ width: ancho, height: alto, fit: 'cover' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const pixeles = new Uint8Array(crudo.buffer, crudo.byteOffset, crudo.byteLength);
+  quitarFondoLiso(pixeles, dim.width, dim.height);
+  const base = sharp(Buffer.from(pixeles), { raw: { width: dim.width, height: dim.height, channels: 4 } });
   let ultimo: { datos: Uint8Array; ancho: number; alto: number; calidad: number } | undefined;
   for (const calidad of [80, 70, 60, 50]) {
-    const { data, info } = await sharp(png).resize({ width: ancho, height: alto, fit: 'cover' }).webp({ quality: calidad }).toBuffer({ resolveWithObject: true });
+    const { data, info } = await base.clone().webp({ quality: calidad, alphaQuality: 90 }).toBuffer({ resolveWithObject: true });
     ultimo = { datos: new Uint8Array(data), ancho: info.width, alto: info.height, calidad };
     if (data.byteLength <= PESO_MAX_WEBP) break;
   }
   return ultimo!;
+}
+
+/** Distancia de color (el mayor canal) bajo la cual un píxel es parte del fondo liso. */
+const TOLERANCIA_FONDO = 18;
+/** Parte del borde que debe ser del mismo color para tratarlo como fondo liso (el suelo puede ocupar el borde inferior). */
+const BORDE_LISO_MIN = 0.6;
+
+/**
+ * Regla de la dirección de arte «Fondo liso del color de fondo del kit»: si el borde de la imagen es mayormente de un
+ * solo color, ese fondo (lo unido al borde) queda transparente, con el contorno suavizado. Una escena que llena el
+ * cuadro, con un borde variado, no se toca. Trabaja sobre RGBA en el lugar; devuelve si quitó el fondo.
+ */
+export function quitarFondoLiso(px: Uint8Array, ancho: number, alto: number): boolean {
+  const borde: number[] = [];
+  for (let x = 0; x < ancho; x++) borde.push(x, (alto - 1) * ancho + x);
+  for (let y = 1; y < alto - 1; y++) borde.push(y * ancho, y * ancho + ancho - 1);
+  // El color del fondo: la mediana de cada canal en el borde.
+  const mediana = (c: number) => {
+    const v = borde.map((i) => px[i * 4 + c]!).sort((a, b) => a - b);
+    return v[v.length >> 1]!;
+  };
+  const ref = [mediana(0), mediana(1), mediana(2)] as const;
+  const distancia = (i: number) => Math.max(Math.abs(px[i * 4]! - ref[0]), Math.abs(px[i * 4 + 1]! - ref[1]), Math.abs(px[i * 4 + 2]! - ref[2]));
+  const lisos = borde.filter((i) => px[i * 4 + 3]! > 0 && distancia(i) <= TOLERANCIA_FONDO);
+  if (lisos.length < borde.length * BORDE_LISO_MIN) return false;
+  // Relleno desde el borde: solo el fondo unido al borde, nunca un blanco dentro del motivo.
+  const fondo = new Uint8Array(ancho * alto);
+  const pila = lisos.slice();
+  for (const i of pila) fondo[i] = 1;
+  while (pila.length) {
+    const i = pila.pop()!;
+    const x = i % ancho;
+    for (const j of [x > 0 ? i - 1 : -1, x < ancho - 1 ? i + 1 : -1, i - ancho, i + ancho]) {
+      if (j < 0 || j >= fondo.length || fondo[j]) continue;
+      if (distancia(j) <= TOLERANCIA_FONDO) {
+        fondo[j] = 1;
+        pila.push(j);
+      }
+    }
+  }
+  for (let i = 0; i < fondo.length; i++) {
+    if (fondo[i]) {
+      px[i * 4 + 3] = 0;
+      continue;
+    }
+    // Contorno: el píxel del motivo que toca el fondo y se le parece queda semitransparente (sin halo).
+    const x = i % ancho;
+    const tocaFondo = (x > 0 && fondo[i - 1]) || (x < ancho - 1 && fondo[i + 1]) || fondo[i - ancho] || fondo[i + ancho];
+    if (tocaFondo) {
+      const d = distancia(i);
+      if (d < TOLERANCIA_FONDO * 3) px[i * 4 + 3] = Math.round((px[i * 4 + 3]! * (d - TOLERANCIA_FONDO)) / (TOLERANCIA_FONDO * 2));
+    }
+  }
+  return true;
 }
 
 type SalidaIa11 = {
@@ -117,6 +177,8 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
     const origenDireccion: OrigenDireccion = elegida.origen;
     // La paleta con la que se compusieron las pantallas: la del kit o la del estilo base.
     const paleta: Paleta = (kit?.paleta as Paleta | undefined) ?? pantallasEtapa.kit.paleta;
+    // Regla «Fondo liso del color de fondo del kit»: sin un fondo propio en la dirección, el del kit (antes, blanco).
+    const fondoKit = `plain flat ${paleta.fondo}`;
     const notas = ctx.indicaciones ? [...(previo?.notas ?? []), ...notasDeIndicaciones(ctx)].slice(-12) : (previo?.notas ?? []);
     const muestraIds = lote && previo?.muestraIds?.length ? previo.muestraIds.filter((id) => pedidos.some((p) => p.pedidoId === id)) : elegirMuestra(pedidos);
     const objetivo = lote ? pedidos : pedidos.filter((p) => muestraIds.includes(p.pedidoId));
@@ -386,7 +448,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         // HU-2004 · Con Nano Banana Pro se edita la ilustración actual (va como primera imagen) con la indicación del revisor.
         const editarClave = fal && !x.reutilizada ? (x.original ?? (await ctx.bd.recurso.findUnique({ where: { id: x.recursoId }, select: { claveS3: true } }))?.claveS3) : undefined;
         const conPersonaje = Boolean(x.conPersonaje && refsPersonaje.length);
-        const prompt = editarClave ? promptRehacerNanoBanana(indicaciones, { conPersonaje }) : fal && refsDe(conPersonaje).length ? promptNanoBanana({ asunto: `${sujeto}. Requested changes: ${cambios}`, fondo: direccion.fondo, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. Requested changes: ${cambios}. ${estilo}`;
+        const prompt = editarClave ? promptRehacerNanoBanana(indicaciones, { conPersonaje }) : fal && refsDe(conPersonaje).length ? promptNanoBanana({ asunto: `${sujeto}. Requested changes: ${cambios}`, fondo: direccion.fondo || fondoKit, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. Requested changes: ${cambios}. ${estilo}`;
         const formato = fal ? 'png' : x.mime === 'image/svg+xml' ? 'svg' : 'png';
         const relacionAspecto: RelacionAspecto = fal ? (x.uso === 'icono' ? '1:1' : '16:9') : (x.relacionAspecto ?? (x.uso === 'icono' ? '1:1' : '4:3'));
         const d = await dibujar(x, { prompt, formato, relacionAspecto, alt: x.alt, variantes: r.variantes ?? 1, ...(editarClave ? { editarClave } : {}), ...(conPersonaje ? { conPersonaje } : {}) });
@@ -449,7 +511,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       // HU-2014 · El personaje solo en escenas y principales que IA-11 marcó, con la ficha aprobada.
       const conPersonaje = Boolean(fal && refsPersonaje.length && ia?.conPersonaje && (p.uso === 'principal' || p.uso === 'escena'));
       // SUP-431 · Sin referencias, el prompt de Nano Banana Pro lleva el estilo de la dirección de arte en texto.
-      const prompt = fal && refsDe(conPersonaje).length ? promptNanoBanana({ asunto: sujeto, fondo: direccion.fondo, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. ${estilo}`;
+      const prompt = fal && refsDe(conPersonaje).length ? promptNanoBanana({ asunto: sujeto, fondo: direccion.fondo || fondoKit, suelo: direccion.suelo, notas, ...personajeEnPrompt(conPersonaje) }) : `${sujeto}. ${estilo}`;
       const formato = fal ? 'png' : (ia?.formato ?? 'svg');
       const relacionAspecto: RelacionAspecto = fal ? (p.uso === 'icono' ? '1:1' : '16:9') : (ia?.relacionAspecto ?? (p.uso === 'icono' ? '1:1' : '4:3'));
       const d = await dibujar(p, { prompt, ...(ia?.evitar && !fal ? { evitar: ia.evitar } : {}), formato, relacionAspecto, alt, ...(fal && nivel.propuestas > 1 ? { variantes: nivel.propuestas } : {}), ...(conPersonaje ? { conPersonaje } : {}) });
