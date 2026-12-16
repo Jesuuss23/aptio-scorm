@@ -16,6 +16,7 @@ export function ClipsAvatar({ cursoId, puedeGenerar }: { cursoId: string; puedeG
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
+  const [confirmarTodas, setConfirmarTodas] = useState(false);
 
   const cargar = async () => setDatos(await api.clipsAvatar(cursoId));
   useEffect(() => { api.clipsAvatar(cursoId).then(setDatos, () => undefined); }, [cursoId]);
@@ -47,6 +48,24 @@ export function ClipsAvatar({ cursoId, puedeGenerar }: { cursoId: string; puedeG
     }
   }
 
+  /** ADR-027 · Los clips de todas las pantallas narradas que faltan, con el costo total ya confirmado. */
+  async function generarTodas() {
+    setOcupado(true);
+    setError('');
+    setAviso('');
+    try {
+      const r = await api.pedirClipsTodas(cursoId, { confirmarCosto: true });
+      setAviso(`Se están haciendo ${r.pedidos} clips (unos ${usd(r.costoEstimadoUsd)}). Tardan unos minutos: puedes seguir trabajando.`);
+      setConfirmarTodas(false);
+      await cargar();
+    } catch (e) {
+      setError(e instanceof ErrorApi ? e.message : 'No se pudieron pedir los clips.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+  const nPendientes = datos.pendientes?.length ?? 0;
+
   return (
     <section className="tarjeta clips-avatar" aria-labelledby="clips-avatar-titulo">
       <h2 id="clips-avatar-titulo">Clips hablados del personaje</h2>
@@ -58,6 +77,33 @@ export function ClipsAvatar({ cursoId, puedeGenerar }: { cursoId: string; puedeG
         <p className="nota aviso" role="note">{datos.motivo}. Hasta entonces no se pueden hacer clips.</p>
       ) : puedeGenerar ? (
         <>
+          {datos.modoPersonaje === 'cliente' ? (
+            <p className="nota" role="note">
+              El kit usa el personaje del cliente en video: cada pantalla narrada lleva su clip a pantalla completa, con el contenido encima.
+            </p>
+          ) : null}
+          {nPendientes ? (
+            <div className="clips-todas">
+              {confirmarTodas ? (
+                <div className="nota aviso" role="alertdialog" aria-labelledby="clips-todas-pregunta">
+                  <p id="clips-todas-pregunta">
+                    ¿Seguro que quieres hacer {nPendientes} {nPendientes === 1 ? 'clip' : 'clips'}? Costarán unos {usd(datos.costoPendientesUsd)} con {NOMBRE_KLING[datos.modelo as ModeloKling]}.
+                  </p>
+                  <div className="acciones-form">
+                    <button className="boton primario" type="button" disabled={ocupado} onClick={() => void generarTodas()}>
+                      {ocupado ? 'Pidiendo…' : `Sí, hacer ${nPendientes} ${nPendientes === 1 ? 'clip' : 'clips'}`}
+                    </button>
+                    <button className="boton" type="button" disabled={ocupado} onClick={() => setConfirmarTodas(false)}>Cancelar</button>
+                  </div>
+                </div>
+              ) : (
+                <button className={`boton${datos.modoPersonaje === 'cliente' ? ' primario' : ''}`} type="button" disabled={ocupado} onClick={() => { setConfirmarTodas(true); setAviso(''); }}>
+                  ✦ Hacer los clips de todas las pantallas ({nPendientes}, {usd(datos.costoPendientesUsd)})
+                </button>
+              )}
+              <p className="sec">Las pantallas con la narración lista que todavía no tienen clip: {datos.pendientes.join(', ')}.</p>
+            </div>
+          ) : null}
           <label className="campo">
             Pantalla del clip
             <select value={pantallaId} onChange={(e) => { setPantallaId(e.target.value); setConfirmado(false); setAviso(''); }}>

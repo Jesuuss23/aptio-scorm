@@ -13,6 +13,7 @@ import { ReferenciasEstiloKit } from './ReferenciasEstiloKit';
 import { PersonajeClienteKit } from './PersonajeClienteKit';
 import { VocesDisenadasKit } from './VocesDisenadasKit';
 import { PantallasModelo } from './PantallasModelo';
+import { ModoPersonajeKit } from './ModoPersonajeKit';
 import { PropuestaKitPanel } from './PropuestaKit';
 import { IndiceKit, SeccionKitPlegable } from './SeccionesKit';
 import { idSeccionKit, type SeccionKit, useSeccionesKit } from './secciones-kit';
@@ -123,7 +124,7 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
   const resumen: Partial<Record<SeccionKit, string>> = {
     identidad: `${datos.estilo} · ${datos.tipografias.titulos}`,
     narrador: kit?.personaje?.nombre || (kit?.personaje ? 'Elegido' : 'Sin narrador'),
-    cliente: kit?.personajeCliente?.nombre ?? 'Sin personaje propio',
+    cliente: kit?.personajeCliente ? `${kit.personajeCliente.nombre} · ${kit.modoPersonaje?.modo === 'cliente' ? 'en video' : 'narrador animado'}` : 'Sin personaje propio',
     voces: NOMBRE_PROVEEDOR_VOZ[datos.voces.es?.proveedor ?? 'google'],
     calidad: kit?.nivelCalidad ? CATALOGO_CALIDAD[kit.nivelCalidad]?.nombre : undefined,
   };
@@ -249,7 +250,8 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
             alConflicto={() => setConflicto(true)}
           />)}
 
-          {seccion('cliente', <PersonajeClienteKit
+          {seccion('cliente', <>
+          <PersonajeClienteKit
             clienteId={clienteId}
             kit={kit}
             puedeEditar={puedeEditar}
@@ -259,7 +261,18 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
               setDatos({ ...datos, version: k.version });
             }}
             alConflicto={() => setConflicto(true)}
-          />)}
+          />
+          <ModoPersonajeKit
+            clienteId={clienteId}
+            kit={kit}
+            puedeEditar={puedeEditar}
+            alGuardar={(k) => {
+              setKit(k);
+              setDatos({ ...datos, version: k.version });
+            }}
+            alConflicto={() => setConflicto(true)}
+          />
+          </>)}
 
           {seccion('ilustraciones', <>
           <DireccionArteKit

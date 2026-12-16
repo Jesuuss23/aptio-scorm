@@ -20,6 +20,7 @@ import {
   armarContenido, armarCreditos, codigoReproductor, construirEnvoltorio, type ContenidoPaquete, construirHtml, construirKitGamificacion, construirScorm12, type EntradaScorm12, fuentesDelKit, LMS_KIT, type LmsKit,
   MIME_VIDEO, urlApiPublica, urlServidorDinamico,
 } from '@aptio/exporters';
+import { modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
 import type { CursoReproductor, KitReproductor } from '@aptio/player';
 import type { Redis } from 'ioredis';
 import { pngDesdeSvg } from './insignias.js';
@@ -287,7 +288,11 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
 
       const k = exp.curso.proyecto.cliente.kit;
       const kit: KitReproductor | undefined = k
-        ? { paleta: k.paleta as KitReproductor['paleta'] & object, tipografias: k.tipografias as KitReproductor['tipografias'] & object, personaje: (k.personaje as { nombre?: string } | null)?.nombre ?? null }
+        ? {
+          paleta: k.paleta as KitReproductor['paleta'] & object, tipografias: k.tipografias as KitReproductor['tipografias'] & object, personaje: (k.personaje as { nombre?: string } | null)?.nombre ?? null,
+          // ADR-027 · El paquete usa el modo del kit: con el personaje del cliente, sus clips a pantalla completa.
+          modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, (k.personajeCliente as { fichaAprobada?: boolean } | null)?.fichaAprobada === true),
+        }
         : undefined;
       // Créditos con los recursos de los idiomas que van en el paquete (los de otro idioma no entran, SUP-49).
       const bilingue = exp.modoIdioma === 'mismo-paquete';

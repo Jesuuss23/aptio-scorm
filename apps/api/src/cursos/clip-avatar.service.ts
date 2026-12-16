@@ -4,6 +4,7 @@
 // costo. El worker lo hace en la cola `fal` (TAREA_FAL_CLIP_AVATAR) y lo pone en la pantalla como bloque de video.
 import { COLA_FAL, type DatosFalClipAvatar, opcionesRedis, prefijoColas, TAREA_FAL_CLIP_AVATAR } from '@aptio/colas';
 import type { ClipAvatar } from '@aptio/db';
+import { costoClipsCursoUsd, modoPersonajeDe } from '@aptio/schema/modo-personaje';
 import { COSTO_SEG_KLING, costoClipUsd, MAX_SEG_SIN_CONFIRMAR, type ModeloKling, modeloKlingDe } from '@aptio/schema/avatar-hablado';
 import { puedeUsarPersonaje } from '@aptio/schema/ficha-personaje';
 import { nivelEfectivo } from '@aptio/schema/nivel-calidad';
@@ -14,7 +15,7 @@ import { Queue } from 'bullmq';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
-import type { ClipAvatarDto, ClipAvatarEntradaDto, ClipsAvatarDto } from './clip-avatar.dto.js';
+import type { ClipAvatarDto, ClipAvatarEntradaDto, ClipsAvatarDto, ClipsTodasDto, ClipsTodasEntradaDto } from './clip-avatar.dto.js';
 import { CursosService } from './cursos.service.js';
 
 type Curso = Awaited<ReturnType<CursosService['buscar']>>;
@@ -44,15 +45,22 @@ export class ClipAvatarService implements OnModuleDestroy {
   }
 
   /** El personaje con su ficha aprobada y el plano medio de esa ficha; o por qué no se puede. */
-  private async personaje(c: Curso): Promise<{ imagenRecursoId: string | null; motivo: string | null; modelo: ModeloKling }> {
-    const p = await this.bd.proyecto.findUniqueOrThrow({ where: { id: c.proyectoId }, select: { clienteId: true, nivelCalidad: true, cliente: { select: { kit: { select: { nivelCalidad: true, personajeCliente: true } } } } } });
+  private async personaje(c: Curso): Promise<{ imagenRecursoId: string | null; motivo: string | null; modelo: ModeloKling; modoPersonaje: 'narrador' | 'cliente' }> {
+    const p = await this.bd.proyecto.findUniqueOrThrow({ where: { id: c.proyectoId }, select: { clienteId: true, nivelCalidad: true, cliente: { select: { kit: { select: { nivelCalidad: true, personajeCliente: true, modoPersonaje: true } } } } } });
     const modelo = modeloKlingDe(nivelEfectivo(p.nivelCalidad, p.cliente.kit?.nivelCalidad));
     const pk = p.cliente.kit?.personajeCliente as PersonajeKit | null | undefined;
-    if (!pk) return { imagenRecursoId: null, motivo: 'El kit del cliente no tiene personaje propio', modelo };
-    if (!puedeUsarPersonaje(pk)) return { imagenRecursoId: null, motivo: 'La ficha del personaje del cliente no está aprobada', modelo };
+    if (!pk) return { imagenRecursoId: null, motivo: 'El kit del cliente no tiene personaje propio', modelo, modoPersonaje: 'narrador' };
+    if (!puedeUsarPersonaje(pk)) return { imagenRecursoId: null, motivo: 'La ficha del personaje del cliente no está aprobada', modelo, modoPersonaje: 'narrador' };
+    const modoPersonaje = modoPersonajeDe(p.cliente.kit?.modoPersonaje).modo;
     const ficha = await this.bd.fichaPersonaje.findFirst({ where: { clienteId: p.clienteId, estado: 'APROBADA' }, orderBy: { aprobadaEn: 'desc' }, include: { tomas: true } });
     const plano = ficha?.tomas.find((t) => t.toma === 'plano_medio' && t.estado === 'LISTA')?.recursoId ?? null;
-    return { imagenRecursoId: plano, motivo: plano ? null : 'La ficha aprobada no tiene la imagen en plano medio', modelo };
+    return { imagenRecursoId: plano, motivo: plano ? null : 'La ficha aprobada no tiene la imagen en plano medio', modelo, modoPersonaje };
+  }
+
+  /** ADR-027 · Las pantallas narradas sin clip en curso ni listo en ese idioma. */
+  private async pendientes(c: Curso, idioma: string) {
+    const conClip = new Set((await this.bd.clipAvatar.findMany({ where: { cursoId: c.id, idioma, estado: { in: ['GENERANDO', 'LISTO'] } }, select: { pantallaId: true } })).map((x) => x.pantallaId));
+    return (await this.pantallas(c, idioma)).filter((p) => !conClip.has(p.pantallaId));
   }
 
   /** Pantallas con la narración lista en el idioma: su duración es la del clip. */
@@ -80,10 +88,14 @@ export class ClipAvatarService implements OnModuleDestroy {
 
   async listar(u: UsuarioSesion, cursoId: string, idioma: 'es' | 'en' = 'es'): Promise<ClipsAvatarDto> {
     const c = await this.cursos.buscar(u, cursoId);
-    const { imagenRecursoId, motivo, modelo } = await this.personaje(c);
+    const { imagenRecursoId, motivo, modelo, modoPersonaje } = await this.personaje(c);
     const pantallas = (await this.pantallas(c, idioma)).map(({ pantallaId, titulo, duracionS }) => ({ pantallaId, titulo, duracionS, costoEstimadoUsd: costoClipUsd(duracionS, modelo) }));
     const clips = await this.bd.clipAvatar.findMany({ where: { cursoId: c.id }, orderBy: { creadoEn: 'desc' } });
-    return { disponible: Boolean(imagenRecursoId), motivo, modelo, costoSegUsd: COSTO_SEG_KLING[modelo], pantallas, clips: await Promise.all(clips.map((x) => this.aDto(x))) };
+    const pendientes = await this.pendientes(c, idioma);
+    return {
+      disponible: Boolean(imagenRecursoId), motivo, modelo, costoSegUsd: COSTO_SEG_KLING[modelo], pantallas, clips: await Promise.all(clips.map((x) => this.aDto(x))),
+      modoPersonaje, pendientes: pendientes.map((p) => p.pantallaId), costoPendientesUsd: costoClipsCursoUsd(pendientes.map((p) => p.duracionS), modelo),
+    };
   }
 
   async crear(u: UsuarioSesion, cursoId: string, dto: ClipAvatarEntradaDto): Promise<ClipAvatarDto> {
@@ -117,5 +129,39 @@ export class ClipAvatarService implements OnModuleDestroy {
     }
     await this.bd.auditoria.create({ data: { organizacionId: c.organizacionId, usuarioId: u.id, accion: 'CLIP_AVATAR_PEDIDO', entidad: 'ClipAvatar', entidadId: clip.id, datos: { cursoId: c.id, pantallaId: dto.pantallaId, idioma, modelo, duracionS: pantalla.duracionS, costoEstimadoUsd } } });
     return this.aDto(clip);
+  }
+
+  /**
+   * ADR-027 · Los clips de todas las pantallas narradas que no tienen uno, para el modo «personaje del cliente». Pide
+   * confirmar el costo total siempre: sin confirmar, 409 CONFIRMAR_COSTO con el total y cuántos son.
+   */
+  async crearTodas(u: UsuarioSesion, cursoId: string, dto: ClipsTodasEntradaDto): Promise<ClipsTodasDto> {
+    const c = await this.cursos.buscar(u, cursoId);
+    const idioma = dto.idioma ?? 'es';
+    const { imagenRecursoId, motivo, modelo } = await this.personaje(c);
+    if (!imagenRecursoId) throw new ConflictException({ codigo: 'SIN_FICHA_APROBADA', mensaje: `${motivo}: apruébala en Clientes › Kit de marca` });
+    const pendientes = await this.pendientes(c, idioma);
+    if (!pendientes.length) throw new UnprocessableEntityException({ codigo: 'SIN_PENDIENTES', mensaje: 'Todas las pantallas narradas ya tienen su clip o se está haciendo' });
+    const costoEstimadoUsd = costoClipsCursoUsd(pendientes.map((p) => p.duracionS), modelo);
+    if (!dto.confirmarCosto) {
+      throw new ConflictException({ codigo: 'CONFIRMAR_COSTO', mensaje: `Son ${pendientes.length} clips y costarían unos US$ ${costoEstimadoUsd.toFixed(2)}: confírmalo para seguir`, detalles: [{ pedidos: pendientes.length, costoEstimadoUsd }] });
+    }
+    const clips: ClipAvatar[] = [];
+    for (const p of pendientes) {
+      const clip = await this.bd.clipAvatar.create({
+        data: {
+          organizacionId: c.organizacionId, cursoId: c.id, pantallaId: p.pantallaId, idioma, modelo, duracionS: p.duracionS, costoEstimadoUsd: costoClipUsd(p.duracionS, modelo),
+          imagenRecursoId, audioRecursoId: p.audioRecursoId, subtitulosRecursoId: p.subtitulosRecursoId, creadoPorId: u.id,
+        },
+      });
+      try {
+        await this.encolar({ clipId: clip.id });
+        clips.push(clip);
+      } catch {
+        clips.push(await this.bd.clipAvatar.update({ where: { id: clip.id }, data: { estado: 'ERROR', motivo: 'No se pudo encolar el clip' } }));
+      }
+    }
+    await this.bd.auditoria.create({ data: { organizacionId: c.organizacionId, usuarioId: u.id, accion: 'CLIPS_AVATAR_PEDIDOS', entidad: 'Curso', entidadId: c.id, datos: { idioma, modelo, pedidos: clips.length, pantallas: pendientes.map((p) => p.pantallaId), costoEstimadoUsd } } });
+    return { pedidos: clips.length, costoEstimadoUsd, clips: await Promise.all(clips.map((x) => this.aDto(x))) };
   }
 }

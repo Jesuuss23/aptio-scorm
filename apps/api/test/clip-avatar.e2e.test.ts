@@ -6,6 +6,7 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hashearClave, prisma, Rol } from '@aptio/db';
+import { KIT_INICIAL } from '@aptio/schema/marca';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import request from 'supertest';
@@ -88,6 +89,7 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
   const como = (quien: string) => ({
     get: (ruta: string) => request(servidor).get(`/api/v1${ruta}`).set('Cookie', cookies[quien]!),
     post: (ruta: string, datos: object) => request(servidor).post(`/api/v1${ruta}`).set('Cookie', cookies[quien]!).send(datos),
+    put: (ruta: string, datos: object) => request(servidor).put(`/api/v1${ruta}`).set('Cookie', cookies[quien]!).send(datos),
   });
 
   it('pide el clip con la ficha aprobada, el costo a la vista y la confirmación pasados los 30 s (CP-263)', async () => {
@@ -129,5 +131,61 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
     // Con nivel estándar, Standard.
     await prisma.proyecto.updateMany({ where: { organizacionId: orgId }, data: { nivelCalidad: 'estandar' } });
     expect((await como('instruccional').get(ruta)).body).toMatchObject({ modelo: 'standard', costoSegUsd: 0.0562 });
+  });
+
+  // ADR-027 · CP-288 · El modo del personaje en el kit y los clips de todas las pantallas narradas.
+  it('el kit elige el personaje del cliente en video con la ficha aprobada y pide los clips que faltan con el costo total (CP-288)', async () => {
+    const kitRuta = `/clientes/${clienteId}/kit/modo-personaje`;
+    const ruta = `/cursos/${cursoId}/clips-avatar`;
+    const version = async () => (await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId } })).version;
+    const pc = (await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId } })).personajeCliente as Record<string, unknown>;
+    // El kit completo, para que la API lo devuelva con su contraste.
+    await prisma.kitMarca.update({ where: { clienteId }, data: { paleta: KIT_INICIAL.paleta, tipografias: KIT_INICIAL.tipografias } });
+
+    // Sin la ficha aprobada no se elige el personaje del cliente; el narrador sí.
+    await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: false } } });
+    const sinFicha = await como('grafico').put(kitRuta, { modo: 'cliente', zona: 'izquierda', version: await version() });
+    expect(sinFicha.status).toBe(409);
+    expect(sinFicha.body).toMatchObject({ codigo: 'SIN_FICHA_APROBADA', mensaje: 'Para usar el personaje del cliente en video, primero aprueba su ficha' });
+    expect((await como('grafico').put(kitRuta, { modo: 'narrador', zona: 'arriba', version: await version() })).body.modoPersonaje).toEqual({ modo: 'narrador', zona: 'arriba' });
+    expect((await como('productor').put(kitRuta, { modo: 'narrador', zona: 'arriba', version: await version() })).status).toBe(403);
+    expect((await como('grafico').put(kitRuta, { modo: 'otro', zona: 'arriba', version: await version() })).status).toBe(422);
+
+    await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: true } } });
+    const v = await version();
+    const ok = await como('grafico').put(kitRuta, { modo: 'cliente', zona: 'abajo', version: v });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ modoPersonaje: { modo: 'cliente', zona: 'abajo' }, version: v + 1 });
+    expect((await como('grafico').put(kitRuta, { modo: 'cliente', zona: 'abajo', version: v })).status).toBe(409);
+    expect(await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'MODO_PERSONAJE_GUARDADO' } })).toBe(2);
+
+    // p01 y p02 ya tienen su clip en curso: falta p03, que se narra ahora; un clip con error vuelve a contar.
+    const audio = randomUUID();
+    await prisma.recurso.create({ data: { id: audio, organizacionId: orgId, clienteId, tipo: 'AUDIO', origen: 'GENERADO', claveS3: `org/${orgId}/${audio}`, mime: 'audio/mpeg', bytes: 10n, hash: audio, nombre: 'p03.mp3' } });
+    await prisma.narracion.create({ data: { cursoId, pantallaId: 'p03', idioma: 'es', textoHash: 'x', origen: 'tts', audioRecursoId: audio, estado: 'ACTUALIZADA' } });
+    const lista = (await como('productor').get(ruta)).body;
+    expect(lista).toMatchObject({ modoPersonaje: 'cliente', modelo: 'standard', pendientes: ['p03'] });
+    const p03 = (lista.pantallas as { pantallaId: string; costoEstimadoUsd: number }[]).find((p) => p.pantallaId === 'p03')!;
+    expect(lista.costoPendientesUsd).toBe(p03.costoEstimadoUsd);
+    await prisma.clipAvatar.updateMany({ where: { cursoId, pantallaId: 'p01' }, data: { estado: 'ERROR' } });
+    const ambos = (await como('productor').get(ruta)).body;
+    expect(ambos.pendientes).toEqual(['p01', 'p03']);
+
+    const sinConfirmar = await como('productor').post(`${ruta}/todas`, { confirmarCosto: false });
+    expect(sinConfirmar.status).toBe(409);
+    expect(sinConfirmar.body).toMatchObject({ codigo: 'CONFIRMAR_COSTO', mensaje: `Son 2 clips y costarían unos US$ ${ambos.costoPendientesUsd.toFixed(2)}: confírmalo para seguir` });
+    expect((await como('grafico').post(`${ruta}/todas`, { confirmarCosto: true })).status).toBe(403);
+    const antes = encolados.length;
+    const todas = await como('productor').post(`${ruta}/todas`, { confirmarCosto: true });
+    expect(todas.status).toBe(202);
+    expect(todas.body).toMatchObject({ pedidos: 2, costoEstimadoUsd: ambos.costoPendientesUsd });
+    expect((todas.body.clips as { pantallaId: string; estado: string }[]).map((c) => [c.pantallaId, c.estado])).toEqual([['p01', 'GENERANDO'], ['p03', 'GENERANDO']]);
+    expect(encolados.length - antes).toBe(2);
+    expect(await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'CLIPS_AVATAR_PEDIDOS' } })).toBe(1);
+    expect((await como('productor').post(`${ruta}/todas`, { confirmarCosto: true })).body).toMatchObject({ codigo: 'SIN_PENDIENTES' });
+
+    // Si la ficha deja de estar aprobada, el kit vale como narrador.
+    await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: false } } });
+    expect((await como('grafico').get(`/clientes/${clienteId}/kit`)).body.modoPersonaje).toEqual({ modo: 'narrador', zona: 'abajo' });
   });
 });

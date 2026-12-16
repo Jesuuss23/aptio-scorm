@@ -4610,6 +4610,57 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/modo-personaje:
+    put:
+      tags:
+      - Clientes y kits
+      summary: Guardar el modo del personaje del kit (ADR-027, CP-288)
+      operationId: put_clientes_clienteId_kit_modo_personaje
+      description: >-
+        ADR-027. Cómo aparece el personaje en los cursos del cliente: `narrador` (el personaje SVG animado, el más
+        económico) o `cliente` (el clip de Kling AI Avatar del personaje del cliente a pantalla completa en cada
+        pantalla narrada, sin el SVG), y la `zona` del clip donde va el contenido. `cliente` pide la ficha del personaje
+        del cliente aprobada (409 SIN_FICHA_APROBADA). Administración, diseño instruccional y diseño gráfico. Usa la
+        versión del kit (409 si cambió); sin kit, 404 SIN_KIT; valores fuera del catálogo, 422. Auditoría
+        MODO_PERSONAJE_GUARDADO.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ModoPersonaje'
+              - type: object
+                required:
+                - version
+                properties:
+                  version:
+                    type: integer
+                    minimum: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KitMarca'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/extraer:
     post:
       tags:
@@ -6869,6 +6920,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClipAvatar'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
+  /cursos/{cursoId}/clips-avatar/todas:
+    post:
+      tags:
+      - Personaje y voz
+      summary: Pedir los clips de todas las pantallas narradas (ADR-027, CP-288)
+      operationId: post_cursos_cursoId_clips_avatar_todas
+      description: >-
+        ADR-027. Encola un clip hablado (como el de HU-2015) por cada pantalla con la narración lista en el idioma que
+        no tiene un clip en curso ni listo. Siempre pide `confirmarCosto`: sin él, 409 CONFIRMAR_COSTO con el total y
+        cuántos son. Sin ficha aprobada, 409 SIN_FICHA_APROBADA; sin pantallas pendientes, 422 SIN_PENDIENTES.
+        Administración, diseño instruccional y producción. Auditoría CLIPS_AVATAR_PEDIDOS.
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - confirmarCosto
+              properties:
+                idioma:
+                  type: string
+                  enum:
+                  - es
+                  - en
+                  default: es
+                confirmarCosto:
+                  type: boolean
+      responses:
+        '202':
+          description: Clips encolados
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - pedidos
+                - costoEstimadoUsd
+                - clips
+                properties:
+                  pedidos:
+                    type: integer
+                    example: 8
+                  costoEstimadoUsd:
+                    type: number
+                    example: 20.23
+                  clips:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ClipAvatar'
         '401':
           $ref: '#/components/responses/NoAutenticado'
         '403':
@@ -15224,6 +15342,10 @@ components:
           - $ref: '#/components/schemas/PersonajeCliente'
           nullable: true
           description: HU-2012 · El personaje propio del cliente; null si no tiene
+        modoPersonaje:
+          allOf:
+          - $ref: '#/components/schemas/ModoPersonaje'
+          description: ADR-027 · Con la ficha del personaje del cliente sin aprobar, vale como narrador
         referenciasEstilo:
           type: array
           description: HU-2004 · Referencias de estilo de Nano Banana Pro (hasta 3 activas).
@@ -18498,6 +18620,24 @@ components:
         creadoEn:
           type: string
           format: date-time
+    ModoPersonaje:
+      type: object
+      description: ADR-027 · Modo del personaje en los cursos del cliente y zona del contenido sobre el clip.
+      required:
+      - modo
+      - zona
+      properties:
+        modo:
+          type: string
+          enum:
+          - narrador
+          - cliente
+        zona:
+          type: string
+          enum:
+          - izquierda
+          - arriba
+          - abajo
     ClipsAvatar:
       type: object
       required:
@@ -18507,7 +18647,25 @@ components:
       - costoSegUsd
       - pantallas
       - clips
+      - modoPersonaje
+      - pendientes
+      - costoPendientesUsd
       properties:
+        modoPersonaje:
+          type: string
+          enum:
+          - narrador
+          - cliente
+          description: ADR-027 · Modo del personaje del kit
+        pendientes:
+          type: array
+          description: ADR-027 · Pantallas narradas sin clip en curso ni listo en el idioma
+          items:
+            type: string
+        costoPendientesUsd:
+          type: number
+          example: 20.23
+          description: ADR-027 · Lo que costarían los clips de las pantallas pendientes
         disponible:
           type: boolean
         motivo:

@@ -3774,6 +3774,66 @@ Entonces ve sus campos desactivados
 
 Pruebas: `apps/web/e2e/kit-secciones.spec.ts`.
 
+**CP-287 · El modo del personaje y su costo (ADR-027)**
+
+```gherkin
+Dado un kit sin modo guardado
+Entonces usa el narrador animado con el contenido a la izquierda
+Y el personaje del cliente en video pide su ficha aprobada
+Y su costo es el de Kling por segundo de narración (unos US$ 20 en Standard por 6 minutos)
+```
+
+Pruebas: `packages/schema/test/modo-personaje.test.ts`.
+
+**CP-288 · El modo se guarda en el kit y los clips que faltan se piden juntos (ADR-027)**
+
+```gherkin
+Dado un cliente con su personaje propio
+Cuando elige el personaje del cliente en video sin la ficha aprobada
+Entonces la API responde 409 SIN_FICHA_APROBADA
+Cuando la ficha está aprobada y lo guarda con el contenido abajo
+Entonces el kit lo devuelve y queda en la auditoría
+Y en el curso, los clips de las pantallas narradas sin clip se piden con el costo total confirmado
+Y sin confirmar responde 409 CONFIRMAR_COSTO con el total; sin pendientes, 422 SIN_PENDIENTES
+```
+
+Pruebas: `apps/api/test/clip-avatar.e2e.test.ts`.
+
+**CP-289 · El clip a pantalla completa con el contenido encima (ADR-027)**
+
+```gherkin
+Dado el kit con el personaje del cliente en video y la zona «arriba»
+Cuando el alumno abre una pantalla con su clip
+Entonces el clip es el fondo y el título va en una capa arriba
+Y ninguna pantalla muestra el personaje SVG
+Y con el narrador animado la pantalla del clip no va a pantalla completa
+```
+
+Pruebas: `packages/player/test/clip-avatar.test.ts`.
+
+**CP-290 · Elegir el personaje del cliente en video en el kit (ADR-027)**
+
+```gherkin
+Dado el personaje del cliente guardado con la ficha por aprobar
+Entonces «Personaje del cliente en video» no se puede elegir y dice por qué
+Cuando se aprueba la ficha
+Entonces se elige, muestra el costo por minuto y pide la zona del contenido
+Y al guardarlo el índice del kit dice «en video» y sigue elegido al recargar
+```
+
+Pruebas: `apps/web/e2e/modo-personaje.spec.ts`.
+
+**CP-291 · Hacer los clips de todas las pantallas (ADR-027)**
+
+```gherkin
+Dado el kit con el personaje del cliente en video y dos pantallas narradas sin clip
+Cuando el productor pulsa «Hacer los clips de todas las pantallas»
+Entonces se le pregunta si está seguro con el costo total
+Y al confirmarlo se piden los 2 clips y el botón desaparece
+```
+
+Pruebas: `apps/web/e2e/modo-personaje.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

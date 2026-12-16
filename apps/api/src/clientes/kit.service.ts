@@ -8,11 +8,13 @@ import { sanearSvg } from '@aptio/almacen';
 import { type DisenoPersonaje, disenoDe, erroresDiseno, svgPersonajeDiseno, TAREA_PERSONAJE } from '@aptio/schema/personaje-ia';
 import { personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { VOCES_APTIO, type VozKit } from '@aptio/schema/voz';
+import { erroresModoPersonaje, modoPersonajeDe, modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
+import { puedeUsarPersonaje } from '@aptio/schema/ficha-personaje';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
-import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
+import type { DireccionArteEntradaDto, KitDto, KitEntradaDto, ModoPersonajeEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 
 /** Kit de marca del cliente (HU-0202). Cambiar la paleta no regenera contenido: el reproductor la aplica al mostrar (RN-02-1). */
 @Injectable()
@@ -190,6 +192,27 @@ export class KitService {
     const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
     await this.bd.auditoria.create({
       data: { organizacionId, usuarioId: u.id, accion: 'NIVEL_CALIDAD_GUARDADO', entidad: 'KitMarca', entidadId: kit.id, datos: { clienteId, anterior: actual.nivelCalidad, nivel: dto.nivel, version: kit.version } },
+    });
+    return this.aDto(kit);
+  }
+
+  /**
+   * ADR-027 · Guarda el modo del personaje: narrador animado o el personaje del cliente en video a pantalla completa, y
+   * dónde va el contenido sobre el clip. El personaje del cliente pide su ficha aprobada (HU-2013).
+   */
+  async guardarModoPersonaje(u: UsuarioSesion, clienteId: string, dto: ModoPersonajeEntradaDto): Promise<KitDto> {
+    const organizacionId = await this.cliente(u, clienteId);
+    const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true, modoPersonaje: true, personajeCliente: true } });
+    if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de elegir el modo del personaje' });
+    const pc = actual.personajeCliente as PersonajeKit | null;
+    const modo = { modo: dto.modo, zona: dto.zona };
+    const errores = erroresModoPersonaje(modo, Boolean(pc && puedeUsarPersonaje(pc)));
+    if (errores.length) throw new ConflictException({ codigo: 'SIN_FICHA_APROBADA', mensaje: errores[0], detalles: errores.map((error) => ({ error })) });
+    const { count } = await this.bd.kitMarca.updateMany({ where: { clienteId, version: dto.version }, data: { modoPersonaje: modo, version: { increment: 1 } } });
+    if (count === 0) throw this.conflicto(actual.version);
+    const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
+    await this.bd.auditoria.create({
+      data: { organizacionId, usuarioId: u.id, accion: 'MODO_PERSONAJE_GUARDADO', entidad: 'KitMarca', entidadId: kit.id, datos: { clienteId, anterior: modoPersonajeDe(actual.modoPersonaje), ...modo, version: kit.version } },
     });
     return this.aDto(kit);
   }
@@ -388,6 +411,7 @@ export class KitService {
       nivelCalidad: k.nivelCalidad,
       referenciasEstilo: await this.referenciasDto(k.referenciasEstilo),
       personajeCliente: await this.personajeClienteDto(k.personajeCliente),
+      modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, puedeUsarPersonaje(k.personajeCliente as PersonajeKit | null)),
       version: k.version,
       actualizadoEn: k.actualizadoEn.toISOString(),
       contraste: { textoFondo, cumpleAA },
@@ -395,3 +419,4 @@ export class KitService {
     };
   }
 }
+

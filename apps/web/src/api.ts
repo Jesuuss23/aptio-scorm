@@ -2,6 +2,7 @@
 import type { GuionCorto, PlantillaCorto, Relacion } from '@aptio/schema/video-corto';
 import type { DisenoPersonaje, PropuestaPersonaje } from '@aptio/schema/personaje-ia';
 import type { NivelCalidad } from '@aptio/schema/nivel-calidad';
+import type { ModoPersonaje, ModoPersonajeKit } from '@aptio/schema/modo-personaje';
 import type { CambioCorreccion, InformeAlineacion as InformeAlineacionBase, NivelBloom, PantallaAfectada } from '@aptio/schema/alineacion';
 import type { AjusteElemento, Disparador, ElementoExtra } from '@aptio/player';
 import type { DefinicionModelo, Paleta } from '@aptio/schema/marca';
@@ -154,6 +155,8 @@ export interface Kit extends KitEntrada {
   referenciasEstilo: ReferenciaEstiloKit[];
   /** HU-2012 (ADR-025) · El personaje propio del cliente (null si no tiene), con las URL de sus imágenes. */
   personajeCliente?: PersonajeClienteKit | null;
+  /** ADR-027 · Modo del personaje; con la ficha del personaje del cliente sin aprobar, vale como narrador. */
+  modoPersonaje?: ModoPersonajeKit;
   actualizadoEn: string;
   contraste: { textoFondo: number; cumpleAA: boolean };
   advertencias: { codigo: string; mensaje: string; colores: string[]; relacion: number }[];
@@ -183,6 +186,10 @@ export interface ClipsAvatar {
   disponible: boolean; motivo: string | null; modelo: string; costoSegUsd: number;
   pantallas: { pantallaId: string; titulo: string; duracionS: number; costoEstimadoUsd: number }[];
   clips: ClipAvatar[];
+  /** ADR-027 · Modo del personaje del kit, pantallas narradas sin clip y lo que costarían. */
+  modoPersonaje: ModoPersonaje;
+  pendientes: string[];
+  costoPendientesUsd: number;
 }
 
 export interface FichaPersonaje {
@@ -1548,6 +1555,12 @@ export const api = {
   clipsAvatar: (cursoId: string) => pedir<ClipsAvatar>(`/cursos/${cursoId}/clips-avatar`),
   pedirClipAvatar: (cursoId: string, datos: { pantallaId: string; confirmarCosto?: boolean }) =>
     pedir<ClipAvatar>(`/cursos/${cursoId}/clips-avatar`, json(datos)),
+  /** ADR-027 · Los clips de todas las pantallas narradas que no tienen uno, con el costo total confirmado. */
+  pedirClipsTodas: (cursoId: string, datos: { idioma?: 'es' | 'en'; confirmarCosto: boolean }) =>
+    pedir<{ pedidos: number; costoEstimadoUsd: number; clips: ClipAvatar[] }>(`/cursos/${cursoId}/clips-avatar/todas`, json(datos)),
+  /** ADR-027 · Modo del personaje del kit y zona del contenido. */
+  guardarModoPersonaje: (clienteId: string, datos: ModoPersonajeKit & { version: number }) =>
+    pedir<Kit>(`/clientes/${clienteId}/kit/modo-personaje`, json(datos, 'PUT')),
   guardarDireccionArte: (clienteId: string, direccion: DireccionArte | null, version: number) =>
     pedir<Kit>(`/clientes/${clienteId}/kit/direccion-arte`, json({ direccion, version }, 'PUT')),
   // HU-0206 · Kit propuesto desde un curso anterior (ZIP) o un manual de marca (PDF).
