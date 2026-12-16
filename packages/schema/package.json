@@ -88,6 +88,7 @@
     "./personaje-kit": "./src/personaje-kit.ts",
     "./ficha-personaje": "./src/ficha-personaje.ts",
     "./avatar-hablado": "./src/avatar-hablado.ts",
+    "./modo-personaje": "./src/modo-personaje.ts",
     "./voz-disenada": "./src/voz-disenada.ts"
   }
 }

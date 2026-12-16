@@ -8,6 +8,18 @@ export class ClipAvatarEntradaDto {
   @ApiPropertyOptional({ description: 'Confirma el costo de un clip de más de 30 s (si no, 409 CONFIRMAR_COSTO)' }) @IsOptional() @IsBoolean() confirmarCosto?: boolean;
 }
 
+/** ADR-027 · Los clips de todas las pantallas narradas que todavía no tienen uno (en curso o listo). */
+export class ClipsTodasEntradaDto {
+  @ApiPropertyOptional({ enum: ['es', 'en'], default: 'es' }) @IsOptional() @IsIn(['es', 'en']) idioma?: 'es' | 'en';
+  @ApiProperty({ description: 'Confirma el costo total (si no, 409 CONFIRMAR_COSTO con el total)' }) @IsBoolean() confirmarCosto: boolean;
+}
+
+export class ClipsTodasDto {
+  @ApiProperty({ example: 8, description: 'Clips pedidos' }) pedidos: number;
+  @ApiProperty({ example: 20.23 }) costoEstimadoUsd: number;
+  @ApiProperty({ type: () => [ClipAvatarDto] }) clips: ClipAvatarDto[];
+}
+
 export class ClipAvatarDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ example: 'p01' }) pantallaId: string;
@@ -40,4 +52,7 @@ export class ClipsAvatarDto {
   @ApiProperty({ example: 0.115 }) costoSegUsd: number;
   @ApiProperty({ type: [PantallaClipDto], description: 'Pantallas con la narración lista en el idioma pedido' }) pantallas: PantallaClipDto[];
   @ApiProperty({ type: [ClipAvatarDto] }) clips: ClipAvatarDto[];
+  @ApiProperty({ enum: ['narrador', 'cliente'], description: 'ADR-027 · Modo del personaje del kit' }) modoPersonaje: string;
+  @ApiProperty({ type: [String], description: 'ADR-027 · Pantallas narradas sin clip en curso ni listo en el idioma' }) pendientes: string[];
+  @ApiProperty({ example: 20.23, description: 'ADR-027 · Lo que costarían los clips de las pantallas pendientes' }) costoPendientesUsd: number;
 }

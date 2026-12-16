@@ -4,7 +4,7 @@
 // pantalla no la reproduce aparte (no hay botón «Escuchar»).
 import { afterEach, describe, expect, it } from 'vitest';
 import { montar } from '../src/reproductor.ts';
-import type { BloqueVideo, CursoReproductor } from '../src/tipos.ts';
+import type { BloqueVideo, CursoReproductor, ModoPersonajeReproductor } from '../src/tipos.ts';
 import { cursoLotoBase } from './catalogo.ts';
 
 const URLS: Record<string, string> = { 'vid-clip': 'https://cdn/clip.mp4', 'poster-clip': 'https://cdn/clip.webp', 'vtt-p18': 'https://cdn/p18.vtt', 'audio-p18': 'https://cdn/p18.mp3' };
@@ -21,11 +21,14 @@ function curso(narracionIncluida: boolean): CursoReproductor {
   return c;
 }
 
-function abrir(narracionIncluida: boolean) {
+function abrir(narracionIncluida: boolean, modoPersonaje?: ModoPersonajeReproductor, pantalla = 'p18') {
   const contenedor = document.createElement('div');
   document.body.replaceChildren(contenedor);
-  const r = montar(contenedor, curso(narracionIncluida), { idioma: 'es', revision: true, urlRecurso: (id) => URLS[id] });
-  r.ir('p18');
+  const c = curso(narracionIncluida);
+  // Otra pantalla, sin clip, también con el personaje del kit.
+  c.modulos.flatMap((m) => m.capsulas.flatMap((x) => x.pantallas)).find((x) => x.id === 'p01')!.bloques.push({ id: 'p01-personaje', tipo: 'personaje', recursoId: 'personaje-kit' } as never);
+  const r = montar(contenedor, c, { idioma: 'es', revision: true, urlRecurso: (id) => URLS[id], ...(modoPersonaje ? { kit: { modoPersonaje } } : {}) });
+  r.ir(pantalla);
   return contenedor.shadowRoot!;
 }
 
@@ -55,5 +58,28 @@ describe('clip hablado en el reproductor (CP-261)', () => {
     const sin = abrir(false);
     expect(sin.querySelectorAll('.ap-personaje').length).toBeGreaterThan(0);
     expect(sin.querySelector('[data-pantalla="p18"]')!.classList.contains('ap-con-clip')).toBe(false);
+  });
+
+  // ADR-027 · CP-289 · En el modo «personaje del cliente» el clip va a pantalla completa y el contenido encima.
+  it('con el personaje del cliente en video, el clip es el fondo y el contenido va en la zona del kit', () => {
+    const raiz = abrir(true, { modo: 'cliente', zona: 'arriba' });
+    const seccion = raiz.querySelector('[data-pantalla="p18"]')!;
+    expect([...seccion.classList]).toEqual(expect.arrayContaining(['ap-pantalla-completa', 'ap-zona-arriba']));
+    expect(seccion.querySelector('.ap-clip-fondo video')!.getAttribute('src')).toBe('https://cdn/clip.mp4');
+    const capa = seccion.querySelector('.ap-capa-contenido')!;
+    expect(capa.querySelector('.ap-titulo-pantalla')).not.toBeNull();
+    expect(capa.querySelector('video')).toBeNull();
+    expect(raiz.querySelectorAll('.ap-personaje')).toHaveLength(0);
+  });
+
+  it('en ese modo, una pantalla sin clip tampoco muestra el personaje SVG; con el narrador, sí', () => {
+    const cliente = abrir(true, { modo: 'cliente', zona: 'izquierda' }, 'p01');
+    expect(cliente.querySelector('[data-pantalla="p01"]')!.classList.contains('ap-pantalla-completa')).toBe(false);
+    expect(cliente.querySelectorAll('[data-pantalla="p01"] .ap-personaje')).toHaveLength(0);
+    const narrador = abrir(true, { modo: 'narrador', zona: 'izquierda' }, 'p01');
+    expect(narrador.querySelectorAll('[data-pantalla="p01"] .ap-personaje').length).toBeGreaterThan(0);
+    // Con el narrador, la pantalla del clip no va a pantalla completa (SUP-438).
+    const conClip = abrir(true, { modo: 'narrador', zona: 'izquierda' });
+    expect(conClip.querySelector('[data-pantalla="p18"]')!.classList.contains('ap-pantalla-completa')).toBe(false);
   });
 });

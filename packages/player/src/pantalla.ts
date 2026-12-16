@@ -7,7 +7,7 @@ import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepa
 import { t, type Textos } from './textos.ts';
 import { esPieza, piezaSvg } from './biblioteca.ts';
 import { elementoVideo } from './video.ts';
-import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, Idioma, Pantalla, RolColor } from './tipos.ts';
+import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, Idioma, ModoPersonajeReproductor, Pantalla, RolColor } from './tipos.ts';
 
 export interface ContextoPantalla {
   idioma: Idioma;
@@ -25,6 +25,8 @@ export interface ContextoPantalla {
   alSiguiente?: (() => void) | undefined;
   /** HU-1817 · Capas de la escena sin movimiento (el editor las muestra quietas para poder elegir y mover). */
   capasQuietas?: boolean;
+  /** ADR-027 · Modo del personaje del kit: con «cliente», el SVG no se dibuja y el clip va a pantalla completa. */
+  modoPersonaje?: ModoPersonajeReproductor | undefined;
 }
 
 /**
@@ -169,9 +171,15 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   // SUP-438 · Con el clip hablado del personaje del cliente (HU-2015), el clip es el personaje: el SVG del kit no se
   // dibuja al lado (se verían dos personajes) y el clip ocupa el lugar principal de la pantalla.
   const conClip = p.bloques.some((b) => b.tipo === 'video' && b.narracionIncluida === true);
+  // ADR-027 · En el modo «personaje del cliente» el SVG no aparece en ninguna pantalla, y la que tiene clip lo pone a
+  // pantalla completa con el contenido encima, en la zona libre que eligió el kit.
+  const modoCliente = ctx.modoPersonaje?.modo === 'cliente';
+  const sinSvg = conClip || modoCliente;
+  const completa = conClip && modoCliente;
+  let fondoClip: HTMLElement | null = null;
 
   for (const b of p.bloques) {
-    if (conClip && b.tipo === 'personaje') continue;
+    if (sinSvg && b.tipo === 'personaje') continue;
     // HU-0602 · Retoques del editor sobre el elemento (tamaño, color del kit, alineación y animación).
     const aj = <E extends HTMLElement>(el: E): E => aplicarAjuste(el, p.ajustes?.[b.id], b.tipo) as E;
     if (b.tipo !== 'texto' || !sufijo(b).startsWith('item-')) items = null;
@@ -220,12 +228,15 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
       medios.push(aj(h('figure', { class: 'ap-imagen', 'data-bloque': b.id },
         url ? h('img', { src: url, alt }) : h('span', { class: 'ap-sin-imagen', role: b.decorativa ? null : 'img', 'aria-label': b.decorativa ? null : alt }, alt || ctx.tx.imagenPendiente))));
     } else if (b.tipo === 'video') {
-      if (ctx.video) medios.push(ctx.video(b, p));
+      let el: HTMLElement;
+      if (ctx.video) el = ctx.video(b, p);
       else {
         const url = ctx.urlRecurso(b.recursoId);
-        medios.push(h('figure', { class: 'ap-video', 'data-bloque': b.id },
-          url ? elementoVideo(b, url, { urlRecurso: ctx.urlRecurso, idioma: ctx.idioma, tx: ctx.tx }) : h('span', { class: 'ap-sin-imagen' }, ctx.tx.videoPendiente)));
+        el = h('figure', { class: 'ap-video', 'data-bloque': b.id },
+          url ? elementoVideo(b, url, { urlRecurso: ctx.urlRecurso, idioma: ctx.idioma, tx: ctx.tx }) : h('span', { class: 'ap-sin-imagen' }, ctx.tx.videoPendiente));
       }
+      if (completa && b.narracionIncluida && !fondoClip) fondoClip = h('div', { class: 'ap-clip-fondo' }, el);
+      else medios.push(el);
     } else if (b.tipo === 'interaccion') {
       actividades.push(h('div', { class: 'ap-actividad', 'data-bloque': b.id, 'data-interaccion': b.interaccion.tipo },
         ctx.revision ? h('span', { class: 'ap-id' }, `${b.interaccion.tipo} · ${b.interaccion.modo}`) : null,
@@ -235,16 +246,19 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   }
   if (!conTitulo) texto.unshift(h('h2', { class: 'ap-titulo-pantalla', id: idTitulo, tabindex: '-1' }, t(p.titulo, ctx.idioma)));
 
-  const extras = (p.extras ?? []).filter((e) => !(conClip && e.tipo === 'personaje'));
+  const extras = (p.extras ?? []).filter((e) => !(sinSvg && e.tipo === 'personaje'));
   const conCapas = TIPOS_CON_CAPAS.has(p.tipo);
   const quietas = ctx.capasQuietas === true;
   const seccion = h('section', {
-    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
+    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
     style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px`, 'data-pantalla': p.id, 'aria-labelledby': idTitulo,
   },
   ctx.revision ? h('span', { class: 'ap-id ap-id-pantalla' }, p.id) : null,
-  h('div', { class: 'ap-contenido' }, h('div', { class: 'ap-texto' }, texto), medios.length ? h('div', { class: 'ap-medios' }, medios) : null),
-  actividades,
+  fondoClip,
+  ...(() => {
+    const contenido = h('div', { class: 'ap-contenido' }, h('div', { class: 'ap-texto' }, texto), medios.length ? h('div', { class: 'ap-medios' }, medios) : null);
+    return fondoClip ? [h('div', { class: 'ap-capa-contenido' }, contenido, actividades)] : [contenido, ...actividades];
+  })(),
   extras.length ? h('div', { class: 'ap-extras' }, extras.map((e) => dibujarExtra(e, p, ctx))) : null);
   if (conCapas) seccion.prepend(capasEscena(seccion, quietas));
   return seccion;

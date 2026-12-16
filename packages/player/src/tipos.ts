@@ -185,6 +185,13 @@ export interface KitReproductor {
   paleta?: Partial<Record<RolColor, string>>;
   tipografias?: { titulos?: string; textos?: string };
   personaje?: string | null;
+  /** ADR-027 · Modo del personaje: con «cliente», sin SVG y el clip a pantalla completa con el contenido en `zona`. */
+  modoPersonaje?: ModoPersonajeReproductor | null;
+}
+
+export interface ModoPersonajeReproductor {
+  modo: 'narrador' | 'cliente';
+  zona: 'izquierda' | 'arriba' | 'abajo';
 }
 
 /** Resultado de una actividad: puntaje 0–100 o null si no califica (tarjetas, exploración). */

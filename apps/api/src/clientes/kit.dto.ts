@@ -4,6 +4,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, Is
 import { LIMITES_DIRECCION, MAX_REFERENCIAS_ACTIVAS, MODOS_TONOS_SVG, ORIGENES_REFERENCIA, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
+import { MODOS_PERSONAJE, ZONAS_CONTENIDO } from '@aptio/schema/modo-personaje';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
 import { PROVEEDORES_VOZ_KIT } from '@aptio/schema/voz';
 import { LICENCIAS_PERSONAJE, LIMITES_PERSONAJE, ORIGENES_VOZ_PERSONAJE, VISTAS_PERSONAJE } from '@aptio/schema/personaje-kit';
@@ -115,6 +116,16 @@ export class DireccionArteEntradaDto {
 }
 
 /** HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente. */
+/** ADR-027 · Modo del personaje en el curso y dónde va el contenido sobre el clip. */
+export class ModoPersonajeDto {
+  @ApiProperty({ enum: MODOS_PERSONAJE, description: 'narrador: personaje SVG animado; cliente: clip del personaje del cliente a pantalla completa' }) @IsIn(MODOS_PERSONAJE) modo: (typeof MODOS_PERSONAJE)[number];
+  @ApiProperty({ enum: ZONAS_CONTENIDO, description: 'Zona del clip donde va el contenido' }) @IsIn(ZONAS_CONTENIDO) zona: (typeof ZONAS_CONTENIDO)[number];
+}
+
+export class ModoPersonajeEntradaDto extends ModoPersonajeDto {
+  @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
+}
+
 export class NivelCalidadEntradaDto {
   @ApiProperty({ enum: NIVELES_CALIDAD }) @IsIn(NIVELES_CALIDAD) nivel: (typeof NIVELES_CALIDAD)[number];
   @ApiProperty({ description: 'Versión leída del kit (RN-02-3)' }) @IsInt() @Min(1) version: number;
@@ -188,6 +199,7 @@ export class KitDto {
   @ApiProperty({ enum: NIVELES_CALIDAD, description: 'HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente' }) nivelCalidad: string;
   @ApiProperty({ type: [ReferenciaEstiloDto], description: 'HU-2004 (ADR-025) · Referencias de estilo para Nano Banana Pro' }) referenciasEstilo: ReferenciaEstiloDto[];
   @ApiProperty({ type: PersonajeClienteDto, nullable: true, description: 'HU-2012 (ADR-025) · Personaje propio del cliente (su avatar); null si no tiene' }) personajeCliente: PersonajeClienteDto | null;
+  @ApiProperty({ type: ModoPersonajeDto, description: 'ADR-027 · Modo del personaje; con la ficha del personaje del cliente sin aprobar, vale como narrador' }) modoPersonaje: ModoPersonajeDto;
   @ApiProperty() version: number;
   @ApiProperty() actualizadoEn: string;
   @ApiProperty({ type: ContrasteDto }) contraste: ContrasteDto;

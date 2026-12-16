@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, type Curso, ErrorApi, type Kit } from '../api';
 import { navegar } from '../ruta';
 import './fuentes-kit';
+import { kitReproductor } from './kit-reproductor';
 
 const DISPOSITIVOS = [
   { id: 'celular', nombre: 'Celular' },
@@ -34,7 +35,7 @@ export function PantallaDesplegada({ proyectoId, pantallaId, alCerrar }: { proye
   useEffect(() => {
     if (!curso || !contenedor.current) return;
     const r = montar(contenedor.current, curso.documento as unknown as CursoReproductor, {
-      kit: kit ? { paleta: kit.paleta, tipografias: kit.tipografias, personaje: kit.personaje?.nombre ?? null } : {},
+      kit: kitReproductor(kit),
       revision: true,
       inicio: ultima.current,
       urlRecurso: (id) => curso.urlsRecursos?.[id],

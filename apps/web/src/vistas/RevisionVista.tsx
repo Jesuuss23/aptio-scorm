@@ -21,6 +21,7 @@ import { abiertosPorPantalla, type FiltroRevision, filtrarPantallas, textoContad
 import { PanelComentarios } from './PanelComentarios';
 import { actividadDe } from './actividad';
 import { EditorActividad } from './EditorActividad';
+import { kitReproductor } from './kit-reproductor';
 
 type Filtro = FiltroRevision;
 const NOMBRE_ESTADO: Record<string, string> = { borrador: 'Borrador', 'propuesta-ia': 'Propuesta de la IA', aprobado: 'Aprobada' };
@@ -179,7 +180,7 @@ export function RevisionVista({ proyectoId, rol, alCargar, pantallaId = null }: 
   useEffect(() => {
     if (!enEscena || !actualId || !escenario.current) return;
     const r = montar(escenario.current, enEscena as unknown as CursoReproductor, {
-      kit: kit ? { paleta: kit.paleta, tipografias: kit.tipografias, personaje: kit.personaje?.nombre ?? null } : {},
+      kit: kitReproductor(kit),
       revision: true,
       marco: false,
       inicio: actualId,

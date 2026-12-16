@@ -6,6 +6,7 @@ import type { CursoDoc } from '@aptio/schema/revision';
 import { useEffect, useRef } from 'react';
 import type { Kit } from '../api';
 import { type ConDisposicion, cursoConDiseno, nombreDiseno, opcionesDiseno } from './disenos-pantalla';
+import { kitReproductor } from './kit-reproductor';
 
 const ESTILO_MINIATURA = '.ap-id{display:none}';
 
@@ -15,7 +16,7 @@ function Miniatura({ documento, pantalla, disposicion, kit }: { documento: Curso
   useEffect(() => {
     if (!ref.current) return;
     const r = montar(ref.current, cursoConDiseno(documento, pantalla, disposicion), {
-      kit: kit ? { paleta: kit.paleta, tipografias: kit.tipografias, personaje: kit.personaje?.nombre ?? null } : {},
+      kit: kitReproductor(kit),
       revision: true,
       marco: false,
     });

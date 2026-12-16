@@ -495,7 +495,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     const p = pantallas[i]!.pantalla;
     let el = dibujadas.get(p.id);
     if (!el) {
-      el = dibujarPantalla(p, { idioma, tx, paleta, urlRecurso, revision, actividad: crearActividad, video: crearVideo, cargarSvg, alSiguiente: opciones.sinAcciones ? undefined : () => irA(actual + 1, true), capasQuietas: opciones.sinTiempos === true });
+      el = dibujarPantalla(p, { idioma, tx, paleta, urlRecurso, revision, actividad: crearActividad, video: crearVideo, cargarSvg, alSiguiente: opciones.sinAcciones ? undefined : () => irA(actual + 1, true), capasQuietas: opciones.sinTiempos === true, modoPersonaje: opciones.kit?.modoPersonaje ?? undefined });
       if (!opciones.sinTiempos) escalonar(el, p);
       dibujadas.set(p.id, el);
     }

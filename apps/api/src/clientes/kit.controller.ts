@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Put } from '@nestjs/common
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Roles, type UsuarioSesion } from '../comun/roles.js';
 import { UsuarioActual } from '../comun/usuario-actual.js';
-import { DireccionArteEntradaDto, KitDto, KitEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
+import { DireccionArteEntradaDto, KitDto, KitEntradaDto, ModoPersonajeEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 import { KitService } from './kit.service.js';
 
 /** Permisos de docs/14-modulos.md: el productor ve el kit, el revisor del cliente no. */
@@ -63,6 +63,18 @@ export class KitController {
     @Body() dto: NivelCalidadEntradaDto,
   ): Promise<KitDto> {
     return this.kits.guardarNivelCalidad(u, clienteId, dto);
+  }
+
+  /** ADR-027 · Modo del personaje en el curso (narrador animado o personaje del cliente en video) y zona del contenido. */
+  @Put('modo-personaje')
+  @Roles('ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'DISENADOR_GRAFICO')
+  @ApiOkResponse({ type: KitDto, description: 'Con el personaje del cliente sin ficha aprobada, 409 SIN_FICHA_APROBADA; con otra versión, 409' })
+  guardarModoPersonaje(
+    @UsuarioActual() u: UsuarioSesion,
+    @Param('clienteId', ParseUUIDPipe) clienteId: string,
+    @Body() dto: ModoPersonajeEntradaDto,
+  ): Promise<KitDto> {
+    return this.kits.guardarModoPersonaje(u, clienteId, dto);
   }
 
   /** HU-2004 (ADR-025) · Referencias de estilo que Nano Banana Pro recibe con cada ilustración del cliente. */

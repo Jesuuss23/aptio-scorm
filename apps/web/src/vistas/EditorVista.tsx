@@ -54,6 +54,7 @@ import { marcasDisparo } from './disparadores-panel';
 import { nombreDiseno } from './disenos-pantalla';
 import { type AccionesRetoque, BarraElemento, PanelPropiedades } from './propiedades';
 import './fuentes-kit';
+import { kitReproductor } from './kit-reproductor';
 
 const NOMBRE_ESTADO: Record<string, string> = { borrador: 'Borrador', 'propuesta-ia': 'Propuesta de la IA', aprobado: 'Aprobada' };
 const mensajeDe = (e: unknown, otro: string) => (e instanceof ErrorApi ? e.message : otro);
@@ -448,7 +449,7 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   useEffect(() => {
     if (!documento || !actual || !lienzo.current || kit === undefined) return;
     const r = montar(lienzo.current, documento as unknown as CursoReproductor, {
-      kit: kit ? { paleta: kit.paleta, tipografias: kit.tipografias, personaje: kit.personaje?.nombre ?? null } : {},
+      kit: kitReproductor(kit),
       revision: true,
       marco: false,
       inicio: actual.id,

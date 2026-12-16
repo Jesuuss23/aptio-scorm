@@ -27,6 +27,7 @@ import { erroresPersonajeKit, normalizarPersonaje, avisosPersonajeKit, type Pers
 import { type DecisionesImagenes, direccionDesdeKit, erroresDecisiones, erroresDireccion, erroresReferencias, esProveedorRico, type IlustracionesCurso, respaldoDe, normalizarDireccion, type DireccionArte, type ReferenciaEstilo } from '@aptio/schema/ilustraciones';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { esNivelCalidad, nivelEfectivo } from '@aptio/schema/nivel-calidad';
+import { erroresModoPersonaje, modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
 import { cursoConPropuesta, huellaPantalla, patchDe } from '@aptio/schema/propuesta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import { conservarRetoques } from '@aptio/schema/retoques';
@@ -287,7 +288,8 @@ export interface OpcionesSimulacion {
   /** HU-0704 · El proyecto tiene la grabación del gerente transcrita («Grabacion_gerente.wav», 3 s) en Material del cliente. */
   conAudioCliente?: boolean;
   /** HU-2015 · Clips hablados del personaje: sin la opción, la tarjeta no aparece; «sin-ficha» la muestra sin poder pedir. */
-  clipsAvatar?: 'sin-ficha' | 'con-ficha';
+  /** ADR-027 · `modo-cliente`: con ficha y el kit en el modo «personaje del cliente en video». */
+  clipsAvatar?: 'sin-ficha' | 'con-ficha' | 'modo-cliente';
   /** HU-2016 · Voces diseñadas del kit: sin la opción, la tarjeta no aparece; «rechazada» hace que la prueba en Eleven v4 falle. */
   vocesDisenadas?: 'normal' | 'rechazada';
 }
@@ -2378,10 +2380,29 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       return responder(200, c);
     }
     // HU-2015 · Clips hablados: el clip pedido queda «Haciéndose» y la siguiente consulta lo trae listo (Pro, 720p).
-    if (ruta === `/cursos/${CURSO_ID}/clips-avatar` && clipsAvatar) {
+    const rutaClips = ruta === `/cursos/${CURSO_ID}/clips-avatar` || ruta === `/cursos/${CURSO_ID}/clips-avatar/todas`;
+    if (rutaClips && clipsAvatar) {
       const pantallas = [{ pantallaId: 'p01', titulo: 'Bienvenida', duracionS: 18.4 }, { pantallaId: 'p30', titulo: 'Cierre', duracionS: 34 }]
         .map((p) => ({ ...p, costoEstimadoUsd: Math.round(p.duracionS * 0.115 * 100) / 100 }));
-      const base = { modelo: 'pro', costoSegUsd: 0.115 };
+      // ADR-027 · Las pantallas narradas sin clip en curso ni listo, y lo que costarían.
+      const pendientes = pantallas.filter((p) => !clipsSim.some((c) => c.pantallaId === p.pantallaId && c.estado !== 'ERROR'));
+      const base = {
+        modelo: 'pro', costoSegUsd: 0.115, modoPersonaje: clipsAvatar === 'modo-cliente' ? 'cliente' : 'narrador',
+        pendientes: pendientes.map((p) => p.pantallaId), costoPendientesUsd: Math.round(pendientes.reduce((s, p) => s + p.duracionS, 0) * 0.115 * 100) / 100,
+      };
+      const nuevoClip = (p: (typeof pantallas)[number]) => ({
+        id: `00000000-0000-4000-8000-0000000c1${String(clipsSim.length).padStart(3, '0')}`, pantallaId: p.pantallaId, idioma: 'es', estado: 'GENERANDO', modelo: 'pro', respaldo: false, motivoRespaldo: null,
+        duracionS: p.duracionS, costoEstimadoUsd: p.costoEstimadoUsd, costoUsd: 0, motivo: null, url: null, posterUrl: null, bytes: null, creadoEn: new Date().toISOString(), consultas: 0,
+      });
+      if (ruta.endsWith('/todas') && req.method() === 'POST') {
+        if (clipsAvatar === 'sin-ficha') return responder(409, { codigo: 'SIN_FICHA_APROBADA', mensaje: 'Aprueba la ficha del personaje en el kit antes de hacer clips' });
+        if (rol === 'REVISOR_CLIENTE' || rol === 'DISENADOR_GRAFICO') return responder(403, { mensaje: 'Tu rol no puede pedir clips' });
+        if (!pendientes.length) return responder(422, { codigo: 'SIN_PENDIENTES', mensaje: 'Todas las pantallas narradas ya tienen su clip o se está haciendo' });
+        const { confirmarCosto } = req.postDataJSON() as { confirmarCosto: boolean };
+        if (!confirmarCosto) return responder(409, { codigo: 'CONFIRMAR_COSTO', mensaje: `Son ${pendientes.length} clips y costarían unos US$ ${base.costoPendientesUsd.toFixed(2)}: confírmalo para seguir` });
+        const nuevos = pendientes.map((p) => { const n = nuevoClip(p); clipsSim.unshift(n); return n; });
+        return responder(202, { pedidos: nuevos.length, costoEstimadoUsd: base.costoPendientesUsd, clips: nuevos.map(({ consultas: _c, ...c }) => c) });
+      }
       if (clipsAvatar === 'sin-ficha') {
         if (req.method() === 'POST') return responder(409, { codigo: 'SIN_FICHA_APROBADA', mensaje: 'Aprueba la ficha del personaje en el kit antes de hacer clips' });
         return responder(200, { ...base, disponible: false, motivo: 'El kit del cliente no tiene la ficha del personaje aprobada', pantallas: [], clips: [] });
@@ -2407,10 +2428,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         if (p.duracionS > 30 && !confirmarCosto) {
           return responder(409, { codigo: 'CONFIRMAR_COSTO', mensaje: `El clip dura ${p.duracionS.toFixed(1)} s (más de 30 s) y costaría unos US$ ${p.costoEstimadoUsd.toFixed(2)}: confírmalo para seguir` });
         }
-        const nuevo = {
-          id: `00000000-0000-4000-8000-0000000c1${String(clipsSim.length).padStart(3, '0')}`, pantallaId, idioma: 'es', estado: 'GENERANDO', modelo: 'pro', respaldo: false, motivoRespaldo: null,
-          duracionS: p.duracionS, costoEstimadoUsd: p.costoEstimadoUsd, costoUsd: 0, motivo: null, url: null, posterUrl: null, bytes: null, creadoEn: new Date().toISOString(), consultas: 0,
-        };
+        const nuevo = nuevoClip(p);
         clipsSim.unshift(nuevo);
         const { consultas: _c, ...cuerpo } = nuevo;
         return responder(202, cuerpo);
@@ -2934,7 +2952,24 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       return responder(200, actual);
     }
     // HU-1808 · Dirección de arte del kit: guardada o propuesta desde el estilo.
-    const conDireccion = (k: Record<string, unknown>) => ({ ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar', referenciasEstilo: k.referenciasEstilo ?? [] });
+    const conDireccion = (k: Record<string, unknown>) => ({
+      ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar', referenciasEstilo: k.referenciasEstilo ?? [],
+      // ADR-027 · Con la ficha del personaje del cliente sin aprobar, vale como narrador.
+      modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, (k.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true),
+    });
+    // ADR-027 · Modo del personaje del kit.
+    const modoKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/modo-personaje$/);
+    if (modoKit && req.method() === 'PUT') {
+      const actual = kits.get(modoKit[1]!);
+      if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de elegir el modo del personaje' });
+      if (rol === 'PRODUCTOR' || rol === 'REVISOR_CLIENTE') return responder(403, { mensaje: 'Tu rol no puede cambiar el kit' });
+      const { modo, zona, version } = req.postDataJSON() as { modo: string; zona: string; version: number };
+      const errores = erroresModoPersonaje({ modo, zona }, (actual.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true);
+      if (errores.length) return responder(409, { codigo: 'SIN_FICHA_APROBADA', mensaje: errores[0] });
+      if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
+      Object.assign(actual, { modoPersonaje: { modo, zona }, version: (actual.version as number) + 1 });
+      return responder(200, conDireccion(actual));
+    }
     // HU-2001 · Nivel de calidad del cliente.
     const nivelKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/nivel-calidad$/);
     if (nivelKit && req.method() === 'PUT') {

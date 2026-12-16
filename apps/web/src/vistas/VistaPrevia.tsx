@@ -11,6 +11,7 @@ import { api, type Curso, ErrorApi, type Kit, type Proyecto } from '../api';
 import { navegar } from '../ruta';
 import './fuentes-kit';
 import { esModo, esPatron, NOMBRE_MODO, NOMBRE_PATRON } from './patrones-navegacion';
+import { kitReproductor } from './kit-reproductor';
 
 const DISPOSITIVOS = [
   { id: 'celular', nombre: 'Celular' },
@@ -63,7 +64,7 @@ export function VistaPrevia({ proyectoId, alCargar, prueba }: { proyectoId: stri
       ? { ...doc, navegacion: { ...doc.navegacion, ...(probando ? { patron: probando } : {}), ...(modoProbado ? { modo: modoProbado } : {}) } }
       : doc;
     const r = montar(contenedor.current, conPrueba, {
-      kit: kit ? { paleta: kit.paleta, tipografias: kit.tipografias, personaje: kit.personaje?.nombre ?? null } : {},
+      kit: kitReproductor(kit),
       revision,
       urlRecurso: (id) => curso.urlsRecursos?.[id],
       cargarSvg: async (id) => curso.svgPersonajes?.[id],

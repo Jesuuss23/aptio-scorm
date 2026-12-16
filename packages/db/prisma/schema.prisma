@@ -169,6 +169,8 @@ model KitMarca {
   referenciasEstilo Json   @default("[]")
   /// HU-2012 (ADR-025) · Personaje propio del cliente (su avatar): { nombre, descripcionPrompt, referencias[], escenarioRecursoId, voz, logosComoCapa, derechos, fichaAprobada }. null = sin personaje del cliente.
   personajeCliente Json?
+  /// ADR-027 · Modo del personaje en el curso: { modo: narrador | cliente, zona: izquierda | arriba | abajo }. null = narrador animado.
+  modoPersonaje   Json?
   version         Int      @default(1)
   actualizadoEn   DateTime @updatedAt
 
