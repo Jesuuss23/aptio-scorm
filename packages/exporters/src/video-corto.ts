@@ -20,6 +20,21 @@ const textoDe = (t: Partial<Record<string, string>> | undefined, idioma: string)
 export const piePlantilla = (guion: GuionCorto, titulo: string): string =>
   (guion.plantilla && guion.plantilla !== 'libre' ? [NOMBRE_PLANTILLA[guion.plantilla], titulo].filter(Boolean).join(' · ') : titulo);
 
+type BloqueEscena = { tipo: string; recursoId?: string; narracionIncluida?: boolean; decorativa?: boolean };
+
+/**
+ * ADR-027 (fase 4, entrega 3) · La escena de una pantalla en el video corto: primero el clip hablado del personaje del
+ * cliente (salvo con la voz nueva de la historia, que el clip no dice), después su primera ilustración no decorativa y,
+ * sin ninguna, nada (se graba la pantalla del curso). Solo cuenta un archivo que viene en el paquete.
+ */
+export function escenaDe(p: { bloques: unknown[] }, rutas: Record<string, string>, vozNueva = false): SegmentoVideo['escena'] | null {
+  const bloques = p.bloques as BloqueEscena[];
+  const clip = vozNueva ? undefined : bloques.find((b) => b.tipo === 'video' && b.narracionIncluida === true && b.recursoId && rutas[b.recursoId]);
+  if (clip) return { tipo: 'clip', ruta: rutas[clip.recursoId!]! };
+  const imagen = bloques.find((b) => b.tipo === 'imagen' && b.decorativa !== true && b.recursoId && rutas[b.recursoId]);
+  return imagen ? { tipo: 'ilustracion', ruta: rutas[imagen.recursoId!]! } : null;
+}
+
 /**
  * HU-1901 · El plan del video corto. Una pantalla que no está en el curso es un error (el guion se validó antes con
  * `erroresGuionCorto`, así que solo pasa si el curso cambió entre la validación y la exportación).
@@ -55,7 +70,8 @@ export function planVideoCorto(datos: DatosVideo, guion: GuionCorto): PlanVideo 
     const frases: FraseVideo[] = (vtt ? leerVtt(vtt) : [])
       .map((c) => ({ desdeS: c.inicioMs / 1000, hastaS: Math.min(c.finMs / 1000, duracionS), texto: c.texto }))
       .filter((f) => f.hastaS > f.desdeS);
-    agregar({ pantallaId: p.id, titulo: textoDe(p.titulo, idioma) || p.id, duracionS, audio: ruta, ...vozDe(ruta, voz?.duracionMs), fundido: true, rotulo: e.rotulo, frases });
+    const escena = escenaDe(p, datos.rutas, guion.voz === 'historia');
+    agregar({ pantallaId: p.id, titulo: textoDe(p.titulo, idioma) || p.id, duracionS, audio: ruta, ...vozDe(ruta, voz?.duracionMs), fundido: true, ...(escena ? { escena } : {}), rotulo: e.rotulo, frases });
   }
   agregar({ pantallaId: '', titulo: 'Cierre', duracionS: aCuadros(TARJETA_S.cierre), audio: null, fundido: true, tarjeta: { tipo: 'cierre', texto: guion.cierre, pie } });
   if (llamado?.posicion === 'final') tarjetaLlamado();

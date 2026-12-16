@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import {
   argsAplicarMezcla, argsMedirMezcla, EFECTOS_VIDEO, MEZCLA, momentosEfectos, tramosVoz,
-  argsTramo, argsUnir, CALIDAD_CUADRO, CAPTURA_JS, type ContenidoPaquete, cuadroDe, cuadrosDe, cuadrosEn, type DatosVideo, FORMATOS_CORTO, listaConcat, paginaCaptura, type PlanVideo, planVideo,
+  argsTramo, argsTramoClip, argsUnir, CALIDAD_CUADRO, capaDe, CAPTURA_JS, type ContenidoPaquete, cuadroDe, cuadrosDe, cuadrosEn, type DatosVideo, FORMATOS_CORTO, listaConcat, paginaCaptura, type PlanVideo, planVideo,
   planVideoCorto, tramoDe, VENTANA_CAPTURA, VIDEO,
 } from '@aptio/exporters';
 import type { GuionCorto, Relacion } from '@aptio/schema/video-corto';
@@ -103,12 +103,21 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
       await pagina.clock.pauseAt(1000);
       await pagina.goto(pathToFileURL(join(carpeta, 'captura.html')).href, { waitUntil: 'load' });
       const msCuadro = 1000 / video.fps;
-      type Captura = { preparar: (id: string) => Promise<string>; tarjeta: (texto: string, pie: string) => Promise<string>; rotular: (texto: string | null, frases: unknown[]) => void };
+      type Captura = {
+        preparar: (id: string) => Promise<string>; tarjeta: (texto: string, pie: string) => Promise<string>; rotular: (texto: string | null, frases: unknown[]) => void;
+        escena: (tipo: string, ruta: string, duracionS: number) => Promise<string>;
+      };
       for (const s of plan.segmentos) {
         if (s.tarjeta) {
           // HU-1901 · El gancho o el cierre: una tarjeta con los colores y las letras del kit, sin voz.
           await pagina.evaluate((t) => (window as unknown as Captura).tarjeta(t.texto, t.pie), s.tarjeta)
             .catch((e: unknown) => { throw conMotivo(`No se pudo dibujar la tarjeta ${s.numero}`, e); });
+        } else if (s.escena) {
+          // ADR-027 (fase 4, entrega 3) · La escena en lugar de la pantalla: la ilustración en grande o, con el clip, la
+          // página transparente con solo el rótulo y los subtítulos (ffmpeg pone el clip debajo).
+          await pagina.evaluate((x) => (window as unknown as Captura).escena(x.tipo, x.ruta, x.duracionS), { ...s.escena, duracionS: s.duracionS })
+            .catch((e: unknown) => { throw conMotivo(`No se pudo dibujar la escena de la pantalla ${s.numero}`, e); });
+          await pagina.evaluate((x) => (window as unknown as Captura).rotular(x.rotulo, x.frases), { rotulo: s.rotulo ?? null, frases: s.frases ?? [] });
         } else {
           const vista = await pagina.evaluate((id) => (window as unknown as Captura).preparar(id), s.pantallaId)
             .catch((e: unknown) => { throw conMotivo(`No se pudo dibujar la pantalla ${s.numero}`, e); });
@@ -123,8 +132,11 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
           // El reloj avanza en milisegundos enteros sin acumular error: el cuadro c cae en su segundo exacto.
           if (c > 0) await pagina.clock.runFor(Math.round(c * msCuadro) - Math.round((c - 1) * msCuadro));
           const cambio = await pagina.evaluate(() => (window as unknown as { sincronizar: () => boolean }).sincronizar());
-          const archivo = join(dir, cuadroDe(c));
-          if (c > 0 && !cambio) await copyFile(join(dir, cuadroDe(c - 1)), archivo);
+          const transparente = s.escena?.tipo === 'clip';
+          const nombre = transparente ? capaDe : cuadroDe;
+          const archivo = join(dir, nombre(c));
+          if (c > 0 && !cambio) await copyFile(join(dir, nombre(c - 1)), archivo);
+          else if (transparente) await pagina.screenshot({ path: archivo, type: 'png', omitBackground: true });
           else await pagina.screenshot({ path: archivo, type: 'jpeg', quality: CALIDAD_CUADRO });
           hechos++;
           if (hechos % video.fps === 0) await opciones.progreso?.((hechos / totalCuadros) * 0.8);
@@ -141,12 +153,14 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
     for (const s of plan.segmentos) {
       const captura = join(carpeta, cuadrosDe(s));
       const tramo = join(carpeta, tramoDe(s));
+      const clip = s.escena?.tipo === 'clip' ? join(carpeta, s.escena.ruta) : null;
+      const args = (audio: string | null) => (clip ? argsTramoClip(s, captura, clip, audio, tramo, video) : argsTramo(s, captura, audio, tramo, video));
       try {
-        await ejecutar('ffmpeg', argsTramo(s, captura, s.audio ? join(carpeta, s.audio) : null, tramo, video), { maxBuffer: 8 * 1024 * 1024 });
+        await ejecutar('ffmpeg', args(s.audio ? join(carpeta, s.audio) : null), { maxBuffer: 8 * 1024 * 1024 });
       } catch (e) {
         if (!s.audio) throw conMotivo(`ffmpeg no pudo armar la pantalla ${s.numero}`, e);
         ilegibles.push(s.numero);
-        await ejecutar('ffmpeg', argsTramo(s, captura, null, tramo, video), { maxBuffer: 8 * 1024 * 1024 })
+        await ejecutar('ffmpeg', args(null), { maxBuffer: 8 * 1024 * 1024 })
           .catch((e2: unknown) => { throw conMotivo(`ffmpeg no pudo armar la pantalla ${s.numero}`, e2); });
       }
       // Los cuadros ya están en el tramo: se borran para no llenar el disco.

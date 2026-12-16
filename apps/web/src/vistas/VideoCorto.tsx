@@ -8,9 +8,10 @@
 // medio o al final), que el video graba como una tarjeta más.
 // ADR-027 fase 4, entrega 2 · Con «Historia», la voz del video: la del curso (sin costo) o la historia narrada con voz
 // nueva (la narración de cada pantalla la propone la IA y se edita aquí); el costo se ve y se confirma antes de exportar.
+// Entrega 3 · Cada pantalla dice qué se verá: el clip del personaje, la ilustración en grande o la pantalla del curso.
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import {
-  DURACIONES_OBJETIVO, duracionEscena, EXPLICA_PLANTILLA, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, LARGO, NOMBRE_POSICION_LLAMADO, NOMBRE_RELACION, NOMBRE_VOZ_CORTO, POSICIONES_LLAMADO, costoNarracionHistoria, VOCES_CORTO, pantallasElegibles, type Relacion, RELACIONES,
+  DURACIONES_OBJETIVO, duracionEscena, EXPLICA_PLANTILLA, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, duracionGuion, erroresGuionCorto, formatoSegundos, type GuionCorto, LARGO, NOMBRE_POSICION_LLAMADO, NOMBRE_RELACION, NOMBRE_VOZ_CORTO, POSICIONES_LLAMADO, costoNarracionHistoria, VOCES_CORTO, escenaCorto, NOMBRE_ESCENA_CORTO, pantallasElegibles, type Relacion, RELACIONES,
 } from '@aptio/schema/video-corto';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Curso, ErrorApi, type Exportacion, type Propuesta } from '../api';
@@ -177,6 +178,7 @@ export function VideoCorto({ curso, puedeExportar, alPedir }: { curso: Curso; pu
                   <div className="escena-cabecera">
                     <b>{nombre}</b>
                     <span className="sec">{p ? formatoSegundos(duracionEscena(p, idioma)) : '—'}</span>
+                    {p ? <span className="sec" data-escena-tipo={escenaCorto(p, conVozNueva)}>{NOMBRE_ESCENA_CORTO[escenaCorto(p, conVozNueva)]}</span> : null}
                     <span className="acciones-escena">
                       <button type="button" className="boton" disabled={i === 0} aria-label={`Subir ${nombre}`} onClick={() => mover(i, -1)}>↑</button>
                       <button type="button" className="boton" disabled={i === escenas.length - 1} aria-label={`Bajar ${nombre}`} onClick={() => mover(i, 1)}>↓</button>

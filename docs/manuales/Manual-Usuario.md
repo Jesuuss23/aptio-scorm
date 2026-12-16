@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.59 · 16 de diciembre de 2026**
+**Versión 1.60 · 16 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1309,6 +1309,14 @@ Cuando el guion tiene plantilla, arriba lo dice. Si al ajustarlo dejas de cumpli
 
 Con la voz nueva ves cuánto cuesta por formato y, si exportas varios formatos, el total: la voz se paga en cada formato que exportas. Marca **Confirmo el costo de la voz nueva** para poder exportar; si cambias una narración, el costo cambia y debes confirmarlo otra vez. Es un estimado: el costo real aparece en Costos. La duración del video también es un estimado hasta que se graba. Revisa que la narración no agregue datos que el curso no dice.
 
+**Qué se ve en cada pantalla.** Junto a la duración de cada pantalla del guion ves su escena:
+
+- **Clip del personaje:** si la pantalla tiene el clip hablado del personaje del cliente, el video lo muestra a pantalla completa, con el rótulo y los subtítulos encima.
+- **Ilustración en grande:** si no tiene clip, su ilustración llena la pantalla con un acercamiento lento.
+- **Pantalla del curso:** si no tiene ninguna, se graba la pantalla del curso en movimiento, como siempre.
+
+Con la voz nueva de la historia no se usa el clip, porque el personaje diría otras palabras: va la ilustración.
+
 ## 17. Empresa: rentabilidad, conexiones y operación
 
 ### 17.1 Rentabilidad y costo de IA
@@ -2207,6 +2215,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.60 | 16-12-2026 | Video corto: cada pantalla con el clip del personaje o la ilustración en grande (16.10). |
 | 1.59 | 16-12-2026 | Video corto: la historia narrada con voz nueva, con su costo a la vista (16.10). |
 | 1.58 | 16-12-2026 | Video corto: plantilla «Historia» y llamado a la acción con texto, enlace y posición (16.10). |
 | 1.57 | 16-12-2026 | Recursos descargables: PDF con su título en Navegación y botón «Recursos» en el curso (15.6). |

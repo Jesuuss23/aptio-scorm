@@ -156,9 +156,27 @@ export function duracionEscena(p: PantallaDoc, idioma: 'es' | 'en' = 'es'): numb
 
 /** Por qué una pantalla no puede ir en el video corto; null si puede. */
 export function motivoNoElegible(p: PantallaDoc, idioma: 'es' | 'en' = 'es'): string | null {
-  if (TIPOS_SIN_VIDEO.has(p.tipo) || p.bloques.some((b) => BLOQUES_SIN_VIDEO.has(b.tipo))) return 'tiene una actividad o un video, que en un video no se responden';
+  // ADR-027 (fase 4, entrega 3) · El clip hablado del personaje del cliente no es un video que se mire: es la escena.
+  const esClip = (b: { tipo: string }) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida === true;
+  if (TIPOS_SIN_VIDEO.has(p.tipo) || p.bloques.some((b) => BLOQUES_SIN_VIDEO.has(b.tipo) && !esClip(b))) return 'tiene una actividad o un video, que en un video no se responden';
   if (!p.narracion?.porIdioma?.[idioma]?.recursoAudioId) return `no tiene narración en ${idioma === 'en' ? 'inglés' : 'español'}`;
   return null;
+}
+
+/** ADR-027 (fase 4, entrega 3) · Lo que se ve en el video en lugar de la pantalla del curso. */
+export type EscenaVideoCorto = 'clip' | 'ilustracion' | 'pantalla';
+export const NOMBRE_ESCENA_CORTO: Record<EscenaVideoCorto, string> = { clip: 'Clip del personaje', ilustracion: 'Ilustración en grande', pantalla: 'Pantalla del curso' };
+
+/**
+ * ADR-027 (fase 4, entrega 3) · La escena de la pantalla en el video corto: su clip hablado del personaje del cliente
+ * (salvo con la voz nueva de la historia: el clip dice la narración del curso), si no su primera ilustración no
+ * decorativa y, si no, la pantalla del curso. El exportador además exige que el archivo esté (`escenaDe`).
+ */
+export function escenaCorto(p: PantallaDoc, vozNueva = false): EscenaVideoCorto {
+  const bloques = p.bloques as { tipo: string; recursoId?: string; narracionIncluida?: boolean; decorativa?: boolean }[];
+  if (!vozNueva && bloques.some((b) => b.tipo === 'video' && b.narracionIncluida === true && b.recursoId)) return 'clip';
+  if (bloques.some((b) => b.tipo === 'imagen' && b.decorativa !== true && b.recursoId)) return 'ilustracion';
+  return 'pantalla';
 }
 
 /** Las pantallas que pueden ir en el video corto, en el orden del curso. */

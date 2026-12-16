@@ -7,7 +7,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { type CursoDoc, pantallasDe } from '../src/revision.js';
 import {
   DURACION_CORTO, duracionGuion, erroresGuionCorto, erroresPlantilla, NOMBRE_PLANTILLA, type PlantillaCorto, PLANTILLAS, REGLAS_PLANTILLA, formatoSegundos, type GuionCorto, guionDe, motivoNoElegible, pantallasElegibles, relacionEnNombre,
-  type SalidaVideoCorto, TARJETA_S, POSICIONES_LLAMADO, NOMBRE_POSICION_LLAMADO, costoNarracionHistoria, costoVozUsd, duracionEstimadaMs,
+  type SalidaVideoCorto, TARJETA_S, POSICIONES_LLAMADO, NOMBRE_POSICION_LLAMADO, costoNarracionHistoria, costoVozUsd, duracionEstimadaMs, escenaCorto, NOMBRE_ESCENA_CORTO,
 } from '../src/video-corto.js';
 
 const leer = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'));
@@ -168,5 +168,26 @@ describe('IA-24 v4 · historia narrada con voz nueva (ADR-027 fase 4, entrega 2)
     expect(costoVozUsd(1_000_000, { proveedor: 'eleven-v4', voz: 'x' })).toBe(80);
     expect(costoVozUsd(1_000_000, { proveedor: 'google', voz: 'es-US-Chirp3-HD-A' })).toBe(30);
     expect(costoVozUsd(1_000_000, { proveedor: 'simulado' })).toBe(0);
+  });
+});
+
+// ADR-027 fase 4, entrega 3 · La escena de cada pantalla: el clip del personaje primero, después la ilustración.
+describe('escenas del video corto (ADR-027 fase 4, entrega 3)', () => {
+  it('CP-318 · el clip hablado no saca a la pantalla del video y es su escena; sin clip, la ilustración; con la voz nueva, nunca el clip', () => {
+    const pantalla = (id: string) => structuredClone(pantallasDe(doc).find((p) => p.id === id)!);
+    const p04 = pantalla('p04');
+    const clip = { id: 'b-clip', tipo: 'video', recursoId: 'clip-p04', narracionIncluida: true } as unknown as (typeof p04.bloques)[number];
+    expect(escenaCorto(p04)).toBe('pantalla');
+    p04.bloques.push(clip);
+    expect(motivoNoElegible(p04)).toBeNull();
+    expect(escenaCorto(p04)).toBe('clip');
+    expect(escenaCorto(p04, true)).toBe('pantalla');
+    // Un video que se mira (sin la narración) sigue fuera.
+    p04.bloques.push({ id: 'b-vid', tipo: 'video', recursoId: 'vid-x' } as unknown as (typeof p04.bloques)[number]);
+    expect(motivoNoElegible(p04)).toMatch(/actividad o un video/);
+    expect(escenaCorto(pantalla('p05'))).toBe('ilustracion');
+    expect(escenaCorto(pantalla('p16'))).toBe('ilustracion');
+    expect(escenaCorto(pantalla('p09'))).toBe('pantalla');
+    expect(NOMBRE_ESCENA_CORTO.clip).toBe('Clip del personaje');
   });
 });

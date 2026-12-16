@@ -4126,6 +4126,37 @@ Y si cambia una narración debe confirmar otra vez; al exportar se envían la vo
 
 Pruebas: `apps/web/e2e/video-corto.spec.ts`.
 
+**CP-318 · La escena de cada pantalla del video corto (SUP-448)**
+
+```gherkin
+Dado un guion con una pantalla que tiene el clip hablado del personaje y otra con una ilustración
+Cuando se arma el plan del video corto
+Entonces la primera lleva el clip y la segunda la ilustración; sin el archivo del clip o con la voz nueva, no hay clip
+Y un clip hablado no saca a la pantalla del video, pero un video que se mira sí
+```
+
+Pruebas: `packages/schema/test/video-corto.test.ts`, `packages/exporters/test/video-corto.test.ts`.
+
+**CP-319 · El clip y la ilustración a pantalla completa en el video grabado (SUP-448)**
+
+```gherkin
+Dado el video corto de LOTO con un clip en p04 y la ilustración de p05
+Cuando se graba con Chromium y ffmpeg
+Entonces en p05 se ve la ilustración y en p04 el clip con el rótulo encima y la voz de la pantalla
+```
+
+Pruebas: `apps/worker/test/video-corto.test.ts`.
+
+**CP-320 · Ver qué escena lleva cada pantalla (SUP-448)**
+
+```gherkin
+Dado el guion propuesto en «Video corto para redes»
+Cuando se revisan sus pantallas
+Entonces cada una dice si se verá con el clip del personaje, la ilustración en grande o la pantalla del curso
+```
+
+Pruebas: `apps/web/e2e/video-corto.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

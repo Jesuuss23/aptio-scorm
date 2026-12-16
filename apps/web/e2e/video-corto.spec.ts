@@ -183,6 +183,9 @@ test('CP-313 · la historia con su llamado a la acción se revisa y se exporta (
   await expect(guion.getByLabel('Rótulo de 9. Un ejemplo de planta')).toHaveValue('El problema: apagada no es segura');
   await expect(guion.getByLabel('Rótulo de 8. La energía residual')).toHaveValue('Lo que pasó: quedaba energía');
   await expect(guion.getByLabel('Rótulo de 14. Pasos 4 a 6')).toHaveValue('Cómo lo resolvió: aisló y bloqueó');
+  // ADR-027 fase 4, entrega 3 · CP-320 · Cada pantalla dice qué escena lleva en el video.
+  await expect(guion.locator('[data-escena="p08"] [data-escena-tipo]')).toHaveText('Ilustración en grande');
+  await expect(guion.locator('[data-escena="p09"] [data-escena-tipo]')).toHaveText('Pantalla del curso');
   const duracion = guion.locator('[data-duracion]');
   await expect(duracion).toContainText('Listo para exportar.');
   const sinLlamado = Number(await duracion.getAttribute('data-duracion'));
