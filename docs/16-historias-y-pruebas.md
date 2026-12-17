@@ -4349,6 +4349,27 @@ Entonces se abre el editor en esa pantalla
 
 Pruebas: `apps/web/e2e/ir-a-corregir.spec.ts`.
 
+**CP-339 · El título que pide otra actividad avisa**
+
+```gherkin
+Dada p15 «Ordena los pasos» con la actividad cambiada a sopa de letras
+Cuando corre el control de calidad
+Entonces hay un aviso de coherencia «El título pide «ordenar» pero la actividad es «Sopa de letras»…» con la ruta del título
+Y un título sin verbo de actividad, o el caso LOTO tal cual, no avisan
+```
+
+Pruebas: `packages/schema/test/calidad.test.ts`.
+
+**CP-340 · Barra de pasos del proyecto**
+
+```gherkin
+Dado un proyecto generado con pantallas por aprobar
+Cuando abro el proyecto
+Entonces la barra marca Material y Generar como hechos y Revisar como siguiente paso, y su enlace abre Revisión
+```
+
+Pruebas: `apps/web/e2e/pasos-proyecto.spec.ts`, `apps/web/src/vistas/pasos-proyecto.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

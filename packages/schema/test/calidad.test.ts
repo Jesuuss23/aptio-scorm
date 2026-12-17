@@ -120,3 +120,26 @@ describe('control de calidad: alineación y faltantes', () => {
     expect(observacionesRegla(doc).some((o) => o.pantallaId === 'p10')).toBe(false);
   });
 });
+
+describe('control de calidad: título y actividad (SUP-453)', () => {
+  it('CP-339 · el título que pide otra actividad avisa, con la ruta del título; LOTO no avisa', () => {
+    expect(observacionesRegla(loto())).toEqual([]);
+    const doc = loto();
+    const p15 = pantalla(doc, 'p15');
+    // Como en el piloto: «Ordena los pasos» y la actividad pasó a sopa de letras.
+    bloque(p15, 'interaccion').interaccion!.tipo = 'INT-10';
+    const obs = observacionesRegla(doc).filter((o) => o.categoria === 'coherencia');
+    const iTitulo = p15.bloques.findIndex((b) => b.tipo === 'texto' && b.rol === 'titulo');
+    expect(obs).toEqual([{
+      pantallaId: 'p15', tipo: 'CALIDAD', severidad: 'aviso', categoria: 'coherencia',
+      mensaje: 'El título pide «ordenar» pero la actividad es «Sopa de letras»: cambia el título para que diga qué hay que hacer.',
+      ruta: `/modulos/0/capsulas/0/pantallas/14/bloques/${iTitulo}`,
+    }]);
+    // «¿Qué energía es? Clasifícala» sobre ordenar pasos también avisa; un título sin verbo de actividad, no.
+    p15.titulo = { es: '¿Qué energía es? Clasifícala' };
+    bloque(p15, 'interaccion').interaccion!.tipo = 'INT-03';
+    expect(observacionesRegla(doc).filter((o) => o.categoria === 'coherencia').map((o) => o.mensaje)).toEqual(['El título pide «clasificar» pero la actividad es «Ordenar pasos»: cambia el título para que diga qué hay que hacer.']);
+    p15.titulo = { es: 'Los pasos del bloqueo' };
+    expect(observacionesRegla(doc).filter((o) => o.categoria === 'coherencia')).toEqual([]);
+  });
+});

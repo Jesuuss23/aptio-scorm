@@ -84,7 +84,7 @@ test('traducir los pendientes de LOTO: avance por lotes, estados y CP-077 (lo Re
 
   // Desde el detalle del proyecto, «Idiomas» lleva a PNT-11.
   await page.goto(`/proyectos/${PROYECTO}`);
-  await page.getByRole('link', { name: 'Idiomas' }).click();
+  await page.getByRole('link', { name: 'Idiomas', exact: true }).click();
   await expect(page).toHaveURL(`/proyectos/${PROYECTO}/idiomas`);
   await expect(page.getByRole('heading', { name: 'Idiomas', level: 1 })).toBeVisible();
   await expect(page.getByText('291 textos · 290 pendientes · 0 traducidos por IA · 0 desbordes · 1 revisados')).toBeVisible();

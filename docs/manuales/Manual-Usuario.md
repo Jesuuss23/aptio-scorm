@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.64 · 17 de diciembre de 2026**
+**Versión 1.65 · 17 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -552,6 +552,8 @@ En **Inicio → Proyectos** ves todos los proyectos con su **estado**, su **avan
 
 Al abrir un proyecto ves su **resumen**, los **datos técnicos** (que puedes completar en cualquier momento con **Guardar datos técnicos**), el **nivel de calidad**, el **material del cliente** y la **generación del SCORM**.
 
+**Pasos del proyecto.** Debajo del nombre, una barra muestra el camino: **Material**, **Generar**, **Revisar**, **Idiomas** (si el curso es bilingüe) y **Entregar**. Lo hecho lleva ✓ y el **siguiente paso** va resaltado, con una línea que dice qué hacer («Sigue: Revisar. Corrige y aprueba cada pantalla»). Cada paso es un enlace al lugar donde se hace.
+
 **Nivel de calidad del curso.** Por defecto el curso sigue **El del cliente**, el que se eligió en su kit (12.2); la etiqueta **Se usa** dice cuál es hoy. Si este curso necesita otro, elige **Estándar**, **Alto** o **Máximo**, mira lo que cuesta y pulsa **Guardar nivel del curso**. Se aplica a lo que se genere desde ahí; para aplicarlo a una etapa ya hecha, rehazla.
 
 ### 13.4 Material del cliente
@@ -919,6 +921,8 @@ En **Revisión**, la tarjeta **Control de calidad** junta dos tipos de observaci
 Cada observación muestra su gravedad (**Bloquea la entrega**, **Aviso** o **Información**) y su categoría (por ejemplo, **Accesibilidad** o **Exactitud**).
 
 **✦ Revisar con IA.** Pide a la IA que revise toda la cápsula. Una barra muestra el avance por lotes («Lote 1 de 3 revisado») y, al terminar, el aviso **Revisión terminada** con cuántas dejó la IA y cuántas las reglas. Cada revisión nueva reemplaza las observaciones de la IA que seguían abiertas. La generación también la hace sola en su etapa 10. Si ya hay una revisión en curso en el proyecto, espera a que termine.
+
+**Título y actividad.** Si el título pide una actividad y la pantalla tiene otra (por ejemplo, «Ordena los pasos» con una sopa de letras, porque cambiaste la actividad), aparece un aviso de **Coherencia**: cambia el título para que diga qué hay que hacer.
 
 **Ir a corregir.** Cada observación lleva al lugar donde se arregla: al editor, con la pantalla abierta y el elemento ya elegido; a **Idiomas**, si es del inglés; o a **Alineación**, si una actividad no tiene objetivo.
 
@@ -2231,6 +2235,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.65 | 17-12-2026 | Barra de pasos del proyecto (13.3) y aviso cuando el título pide otra actividad (15.4). |
 | 1.64 | 17-12-2026 | **Reemplazar imagen** en el editor (15.3), **Ir a corregir** en Control de calidad (15.4) y en Entrega (16.1), y **✎ Editar** desde la lista de Revisión y la Vista previa (15.1 y 15.3). |
 | 1.63 | 17-12-2026 | Escenario 16:9: en la computadora cada pantalla se ve entera, sin scroll, con el narrador a un lado; las actividades llevan escena y las escenas se eligen por tipo de pantalla (Escenas de las pantallas). |
 | 1.62 | 17-12-2026 | Correcciones del piloto LOTO: número de pantallas libre de 5 a 120 (13.2), etapas 9 y 11 con **Ir a Idiomas** e **Ir a Entrega**, nombres de las etapas de voz en inglés y reintento en el nivel máximo (14.1), muestra de pronunciación con Eleven v4 (12.5) e imágenes livianas en el paquete (16.1). |
