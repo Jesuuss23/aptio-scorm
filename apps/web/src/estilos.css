@@ -1187,6 +1187,22 @@ ul.fila-chips {
   outline: 2px solid var(--color-cobalto);
   outline-offset: 2px;
 }
+/* SUP-452 · «✎» lleva al editor de esa pantalla sin elegirla antes. */
+.revision-pantallas > li {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.revision-pantallas > li > .revision-pantalla {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.revision-pantalla-editar {
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 .revision-centro,
 .revision-lateral {
   display: flex;

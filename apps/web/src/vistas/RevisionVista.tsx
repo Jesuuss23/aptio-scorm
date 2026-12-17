@@ -328,6 +328,10 @@ export function RevisionVista({ proyectoId, rol, alCargar, pantallaId = null }: 
                     ) : null}
                   </span>
                 </button>
+                {editan ? (
+                  <a className="boton revision-pantalla-editar" href={`/proyectos/${proyectoId}/editor?pantalla=${p.id}`} aria-label={`Editar ${p.titulo.es ?? p.titulo.en}`} title="Editar esta pantalla"
+                    onClick={(e) => { e.preventDefault(); navegar(`/proyectos/${proyectoId}/editor?pantalla=${p.id}`); }}><span aria-hidden="true">✎</span></a>
+                ) : null}
               </li>
             ))}
           </ol>
@@ -381,7 +385,7 @@ export function RevisionVista({ proyectoId, rol, alCargar, pantallaId = null }: 
         <aside className="revision-lateral">
           {editan ? <AjustarConIA ocupado={ocupado} calculando={pedido !== null} alPedir={(tipo, texto) => void pedirIA(tipo, texto)} /> : null}
           <PanelComentarios cursoId={curso.id} pantallaId={actual.id} comentarios={comentarios} resuelven={resuelven} alCambiar={recargarComentarios} />
-          <ControlCalidad cursoId={curso.id} pantallaId={actual.id} observaciones={observaciones} editan={editan} alCambiar={recargar} />
+          <ControlCalidad cursoId={curso.id} pantallaId={actual.id} observaciones={observaciones} editan={editan} alCambiar={recargar} proyectoId={proyectoId} pantalla={actual} />
           <section className="tarjeta kit-bloque" aria-label="Origen">
             <h2>Origen</h2>
             <p>

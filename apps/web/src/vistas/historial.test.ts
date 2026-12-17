@@ -19,9 +19,17 @@ describe('historial del editor', () => {
   it('la foto es una copia: cambiar la pantalla después no la toca', () => {
     const p = p01({ ajustes: { 'p01-sub': { color: 'acento' } } });
     const f = fotoDe(p);
-    expect(f).toEqual({ titulo: { es: 'Bloqueo' }, textos: { 'p01-sub': { es: 'Sub', en: 'Sub EN' } }, narracion: { es: 'Hola' }, disposicion: 'idea', ajustes: { 'p01-sub': { color: 'acento' } }, extras: [], disparadores: [] });
+    expect(f).toEqual({ titulo: { es: 'Bloqueo' }, textos: { 'p01-sub': { es: 'Sub', en: 'Sub EN' } }, narracion: { es: 'Hola' }, disposicion: 'idea', ajustes: { 'p01-sub': { color: 'acento' } }, extras: [], disparadores: [], imagenes: { 'p01-img': 'img' } });
     (p as unknown as { ajustes: Record<string, unknown> }).ajustes['p01-sub'] = { color: 'primario' };
     expect(f.ajustes['p01-sub']).toEqual({ color: 'acento' });
+  });
+
+  it('SUP-452 · deshacer «Reemplazar imagen» manda solo la imagen anterior de ese bloque', () => {
+    const antes = fotoDe(p01());
+    const reemplazada = p01();
+    (reemplazada.bloques.find((b) => b.id === 'p01-img') as unknown as { recursoId: string }).recursoId = 'subida';
+    expect(cambioHacia(reemplazada, antes)).toEqual({ imagenes: { 'p01-img': 'img' } });
+    expect((conFoto(reemplazada, antes).bloques.find((b) => b.id === 'p01-img') as unknown as { recursoId: string }).recursoId).toBe('img');
   });
 
   it('HU-0610 · deshacer vuelve la lista de disparadores y la manda entera', () => {

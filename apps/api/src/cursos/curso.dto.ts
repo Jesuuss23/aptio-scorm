@@ -39,6 +39,11 @@ export class PantallaCambioDto {
   })
   @IsOptional() @IsArray() disparadores?: Record<string, unknown>[];
   @ApiPropertyOptional({
+    type: 'object', additionalProperties: { type: 'string' },
+    description: 'Piloto LOTO (SUP-452) · Reemplazar imagen: clave = id del bloque de imagen de la pantalla, valor = la imagen nueva (una del curso o una imagen o SVG subido al proyecto). Conserva el lugar, el tamaño, la animación y el texto alternativo, que conviene revisar. 422 BLOQUE_NO_EXISTE si el bloque no es una imagen de la pantalla y RECURSO_NO_VALIDO si la imagen no sirve.',
+  })
+  @IsOptional() @IsObject() imagenes?: Record<string, string>;
+  @ApiPropertyOptional({
     type: 'object', additionalProperties: { type: 'array', items: { $ref: '#/components/schemas/MarcadorVideo' } },
     description: 'HU-0901 · Marcadores del video por id del bloque de video: la lista completa (capítulos y puntos incluidos). El tiempo es un entero desde 0 que no pasa la duración del video si se conoce; los ids no se repiten; una pregunta trae enunciado, al menos 2 opciones y exactamente 1 correcta. 422 BLOQUE_NO_EXISTE si el bloque no es un video de la pantalla y MARCADOR_NO_VALIDO si no.',
   })

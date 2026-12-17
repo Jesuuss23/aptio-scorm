@@ -82,7 +82,7 @@ const ESTILOS_EDICION = `
 `;
 
 type PantallaConAjustes = PantallaDoc & { ajustes?: Record<string, AjusteElemento> };
-type CambioPantalla = CambioTexto | { ajustes: Record<string, AjusteElemento | null> } | { disposicion: string; ajustes?: Record<string, AjusteElemento | null> } | { disparadores: Disparador[] };
+type CambioPantalla = CambioTexto | { ajustes: Record<string, AjusteElemento | null> } | { disposicion: string; ajustes?: Record<string, AjusteElemento | null> } | { disparadores: Disparador[] } | { imagenes: Record<string, string> };
 /** HU-0607 · Lo que se ve y falta guardar de una pantalla tras deshacer o rehacer. */
 type Pendiente = { foto: Foto; motivo: 'deshacer' | 'rehacer' };
 /** Espera tras la última pulsación de deshacer o rehacer antes de guardar (RN-06-5). */
@@ -90,8 +90,11 @@ const ESPERA_GUARDADO_MS = 1000;
 
 type Guardar = (pantalla: PantallaDoc, bloqueId: string, escrito: string) => Promise<boolean>;
 
-export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
-  proyectoId: string; pantallaId: string | null; rol: Rol; alCargar: (nombre: string) => void;
+export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, alCargar }: {
+  proyectoId: string; pantallaId: string | null;
+  /** SUP-452 · «Ir a corregir»: el elemento que llega elegido. */
+  elementoId?: string | null;
+  rol: Rol; alCargar: (nombre: string) => void;
 }) {
   const [curso, setCurso] = useState<Curso | null>(null);
   // undefined: el kit aún no llega. El lienzo espera al kit para no volver a montarse a mitad de una edición.
@@ -104,7 +107,11 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
   const [escribiendo, setEscribiendo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   // HU-0602 · Elemento elegido (de una pantalla) y el tamaño que se veía al elegirlo; «Ver animación» vuelve a montar.
-  const [elegido, setElegido] = useState<{ pantallaId: string; bloqueId: string; tamanoVisto: number } | null>(null);
+  // SUP-452 · «Ir a corregir» llega con el elemento ya elegido (si no está en la pantalla, no se marca nada).
+  const [elegido, setElegido] = useState<{ pantallaId: string; bloqueId: string; tamanoVisto: number } | null>(
+    () => (pantallaId && elementoId ? { pantallaId, bloqueId: elementoId, tamanoVisto: 2 } : null));
+  // SUP-452 · «Reemplazar imagen»: la imagen elegida espera la nueva en el panel Imágenes.
+  const [reemplazando, setReemplazando] = useState<string | null>(null);
   const [repeticion, setRepeticion] = useState(0);
   // HU-0603 · Modo de trabajo del editor (SUP-42): en Automático la disposición acomoda; en Libre se mueve.
   const [modo, setModo] = useState<'auto' | 'libre'>('auto');
@@ -896,6 +903,28 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
       setElegido({ pantallaId: actual.id, bloqueId: nuevo.id, tamanoVisto: 2 });
     }
   };
+  /** SUP-452 · La imagen elegida (un bloque de imagen o un extra imagen) que espera su reemplazo. */
+  const reemplazo = reemplazando && reemplazando === elegidoId && bloque?.tipo === 'imagen' ? { id: bloque.id, nombre: datosElegido!.nombre, extra: Boolean(extraElegido) } : null;
+  /** SUP-452 · Pone otra imagen en lugar de la elegida, en su mismo lugar y tamaño; Ctrl+Z devuelve la anterior. */
+  const reemplazarImagen = async (origen: { pieza: PiezaKit } | { recursoId: string; nombre: string }) => {
+    if (!reemplazo) return;
+    const listo = 'Imagen reemplazada en su mismo lugar. Revisa su texto alternativo; Ctrl+Z devuelve la anterior.';
+    let hecho: boolean;
+    if (reemplazo.extra) {
+      const lista = extras.map((e) => {
+        if (e.id !== reemplazo.id) return e;
+        const nuevo = { ...e, ...('pieza' in origen ? { pieza: origen.pieza } : { recursoId: origen.recursoId }) };
+        if ('pieza' in origen) delete nuevo.recursoId;
+        else delete nuevo.pieza;
+        return nuevo;
+      });
+      hecho = await enviar(actual, { extras: lista }, listo);
+    } else {
+      if ('pieza' in origen) return;
+      hecho = await enviar(actual, { imagenes: { [reemplazo.id]: origen.recursoId } }, listo);
+    }
+    if (hecho) setReemplazando(null);
+  };
   /** HU-0609 · Sube una imagen propia y la agrega; soltada en el lienzo, queda centrada en ese punto (CP-070). */
   const subirImagen = async (archivo: File, punto?: { x: number; y: number; caja: { ancho: number; alto: number } }) => {
     const motivo = motivoImagen(archivo);
@@ -913,7 +942,8 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
       setBiblioteca((b) => [recurso, ...b.filter((x) => x.id !== recurso.id)]);
       api.bibliotecaProyecto(proyectoId).then(setBiblioteca, () => undefined);
       const posicion = punto ? posicionSoltada(punto, punto.caja, ANCHO_IMAGEN, proporcion) : undefined;
-      await agregarImagen({ recursoId: recurso.id, nombre: recurso.nombre }, posicion);
+      if (reemplazo && !punto) await reemplazarImagen({ recursoId: recurso.id, nombre: recurso.nombre });
+      else await agregarImagen({ recursoId: recurso.id, nombre: recurso.nombre }, posicion);
     } catch (e) {
       setAviso('');
       setError(mensajeDe(e, `No se pudo subir «${archivo.name}»`));
@@ -984,6 +1014,10 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
     alEliminar: () => {
       if (extraElegido) void quitar(actual, extraElegido.id);
     },
+    alReemplazarImagen: bloque?.tipo === 'imagen' && editan ? () => {
+      setReemplazando(bloque.id);
+      setPestana('imagenes');
+    } : undefined,
   };
   /** HU-0605 · Aplica otro diseño; se deshace con el historial (HU-0607), que devuelve también sus ajustes. */
   const cambiarDiseno = (disposicion: string) => {
@@ -1027,8 +1061,9 @@ export function EditorVista({ proyectoId, pantallaId, rol, alCargar }: {
           <PanelIzquierdo pestana={pestana} alCambiarPestana={setPestana} capas={capas} elegidoId={elegidoId} ocupado={ocupado}
             alAgregar={(t) => void agregar(t)} alElegirCapa={elegirCapa} alAlternarOculto={alternarOculto}
             imagenes={<PanelImagenes paleta={paleta} biblioteca={biblioteca} ocupado={ocupado || !editan} subiendo={subiendo}
-              alPieza={(p) => void agregarImagen({ pieza: p })} alSubir={(a) => void subirImagen(a)}
-              alUsar={(r) => void agregarImagen({ recursoId: r.id, nombre: r.nombre })} />}
+              reemplazo={reemplazo ? { nombre: reemplazo.nombre, conPiezas: reemplazo.extra } : null} alCancelarReemplazo={() => setReemplazando(null)}
+              alPieza={(p) => void (reemplazo ? reemplazarImagen({ pieza: p }) : agregarImagen({ pieza: p }))} alSubir={(a) => void subirImagen(a)}
+              alUsar={(r) => void (reemplazo ? reemplazarImagen({ recursoId: r.id, nombre: r.nombre }) : agregarImagen({ recursoId: r.id, nombre: r.nombre }))} />}
             disenos={<PanelDisenos documento={documento!} pantalla={actual} kit={kit ?? null} ocupado={ocupado} alElegir={cambiarDiseno} />} />
         </div>
         <section className="editor-lienzo" aria-label={`Lienzo de la pantalla ${actual.id}`}>

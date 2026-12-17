@@ -185,7 +185,7 @@ export function App() {
       ) : vista?.sub === 'revision' ? (
         <RevisionVista key={vista.id} proyectoId={vista.id!} rol={usuario.rol} alCargar={alCargar} pantallaId={new URLSearchParams(busqueda).get('pantalla')} />
       ) : vista?.sub === 'editor' ? (
-        <EditorVista key={vista.id} proyectoId={vista.id!} pantallaId={new URLSearchParams(busqueda).get('pantalla')} rol={usuario.rol} alCargar={alCargar} />
+        <EditorVista key={vista.id} proyectoId={vista.id!} pantallaId={new URLSearchParams(busqueda).get('pantalla')} elementoId={new URLSearchParams(busqueda).get('elemento')} rol={usuario.rol} alCargar={alCargar} />
       ) : vista?.activo === '/' && vista.id ? (
         <ProyectoDetalle key={vista.id} id={vista.id} rol={usuario.rol} alCargar={alCargar} />
       ) : vista?.activo === '/' ? (

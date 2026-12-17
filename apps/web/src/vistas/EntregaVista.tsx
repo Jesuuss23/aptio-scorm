@@ -20,6 +20,8 @@ import { perfilPropuesto } from '@aptio/schema/proyecto';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Curso, ErrorApi, EXPORTAN, type Exportacion, type FormatoExportacion, type ModoIdiomaExportacion, type PerfilExportacion, type Proyecto, type PublicacionDinamica, type Rol, type Validacion } from '../api';
 import { navegar } from '../ruta';
+import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
+import { urlEditor, usoDeRecurso } from './ir-a-corregir';
 import { CreditosLicencias } from './CreditosLicencias';
 import { KitGamificacion } from './KitGamificacion';
 import { VideoCorto } from './VideoCorto';
@@ -235,6 +237,8 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   // HU-1816 · Lo que el video muestra distinto que el SCORM (pantallas quietas, sin voz); advierte, no bloquea.
   const avisosVideo = video ? v?.advertencias.filter((a) => /^El video muestra|en el video/.test(a) && !/^Falta/.test(a)) ?? [] : [];
   const sinAlinear = v?.objetivosSinAlinear ?? 0;
+  // SUP-452 · «Ir a corregir» del primer archivo que falta: la pantalla que lo usa, con ese elemento elegido.
+  const usoFaltante = v?.recursosFaltantes?.length ? usoDeRecurso(pantallasDe(curso.documento as unknown as CursoDoc), v.recursosFaltantes[0]!) : null;
   const hayPaquete = lista.some((e) => e.estado === 'COMPLETADO' && e.formato !== 'KIT_GAMIFICACION');
   const irARevision = (
     <a href={`/proyectos/${proyectoId}/revision`} onClick={(e) => { e.preventDefault(); navegar(`/proyectos/${proyectoId}/revision`); }}>Ir a revisión</a>
@@ -311,7 +315,12 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                       </>
                     )}
                     {avisosVideo.map((a) => <Comprobacion key={a} ok={false}>{a}</Comprobacion>)}
-                    <Comprobacion ok={!otrasAdvertencias.length}>{otrasAdvertencias[0] ?? 'Están todos los archivos del idioma exportado'}</Comprobacion>
+                    <Comprobacion ok={!otrasAdvertencias.length}>
+                      {otrasAdvertencias[0] ?? 'Están todos los archivos del idioma exportado'}
+                      {otrasAdvertencias.length && usoFaltante ? (
+                        <> <a href={urlEditor(proyectoId, usoFaltante.pantallaId, usoFaltante.elementoId)} onClick={(e) => { e.preventDefault(); navegar(urlEditor(proyectoId, usoFaltante.pantallaId, usoFaltante.elementoId)); }}>Ir a corregir en {usoFaltante.pantallaId}</a></>
+                      ) : null}
+                    </Comprobacion>
                     <Comprobacion ok={!sinAprobar}>
                       {sinAprobar ? <>{sinAprobar} de {total} pantallas sin aprobar. Puedes exportar igual; revísalas antes de entregar al cliente. {irARevision}</> : 'Todas las pantallas están aprobadas'}
                     </Comprobacion>

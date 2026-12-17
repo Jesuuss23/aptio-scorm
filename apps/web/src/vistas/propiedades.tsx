@@ -24,6 +24,8 @@ export interface AccionesRetoque {
   alEliminar: () => void;
   /** HU-1824 · Gesto del personaje; null vuelve al de su pose. */
   alGesto?: (gesto: string | null) => void;
+  /** SUP-452 · Abre el panel Imágenes para poner otra en lugar de la elegida. */
+  alReemplazarImagen?: () => void;
 }
 interface Elegido {
   nombre: string;
@@ -163,6 +165,12 @@ export function PanelPropiedades({ elegido, paleta, ocupado, modo, acciones, dis
       {elegido.tipo === 'personaje' && acciones.alGesto ? <CampoGesto elegido={elegido} ocupado={ocupado} alGesto={acciones.alGesto} /> : null}
       {tiempo ? <TiempoElemento key={`${elegido.nombre}-${tiempo.inicioS}-${tiempo.finS}`} tiempo={tiempo} ocupado={ocupado} /> : null}
       {elegido.extra && alCambiarExtra ? <DatosExtra key={`${elegido.extra.id}:${elegido.extra.texto?.es ?? ''}`} extra={elegido.extra} imagenes={imagenes} revisarAlt={revisarAlt} ocupado={ocupado} alCambiar={alCambiarExtra} /> : null}
+      {elegido.tipo === 'imagen' && acciones.alReemplazarImagen ? (
+        <div className="campo">
+          <button type="button" className="boton primario" disabled={ocupado} onClick={acciones.alReemplazarImagen}>Reemplazar imagen</button>
+          <span className="ayuda">Elige otra del proyecto o sube una nueva: queda en el mismo lugar y tamaño.</span>
+        </div>
+      ) : null}
       <div className="acciones-form">
         <button type="button" className="boton" onClick={acciones.alVerAnimacion}>▶ Ver animación</button>
         {elegido.ajuste ? <button type="button" className="boton" disabled={ocupado} onClick={acciones.alRestablecer}>Restablecer</button> : null}

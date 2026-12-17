@@ -6,13 +6,21 @@ import { type CategoriaObservacion, NOMBRE_CATEGORIA, TOPE_OBSERVACIONES_IA } fr
 import { ORIGEN_REVISAR_TIEMPO } from '@aptio/schema/tiempos';
 import { useEffect, useRef, useState } from 'react';
 import { api, ErrorApi, type Observacion } from '../api';
+import { navegar } from '../ruta';
+import { destinoObservacion } from './ir-a-corregir';
 
 const CONSULTA_MS = 2000;
 const NOMBRE_SEVERIDAD = { info: 'Información', aviso: 'Aviso', 'bloquea-entrega': 'Bloquea la entrega' } as const;
 const CLASE_SEVERIDAD = { info: '', aviso: 'aviso', 'bloquea-entrega': 'error' } as const;
 const mensajeDe = (e: unknown, otro: string) => (e instanceof ErrorApi ? e.message : otro);
 
-function ListaObservaciones({ lista, editan, ocupada, alDescartar, nombre }: { lista: Observacion[]; editan: boolean; ocupada: string | null; alDescartar: (o: Observacion) => void; nombre: string }) {
+type PantallaMin = { id: string; bloques: { id: string }[] };
+
+function ListaObservaciones({ lista, editan, ocupada, alDescartar, nombre, proyectoId, pantalla }: {
+  lista: Observacion[]; editan: boolean; ocupada: string | null; alDescartar: (o: Observacion) => void; nombre: string;
+  /** SUP-452 · Para «Ir a corregir». */
+  proyectoId?: string; pantalla?: PantallaMin;
+}) {
   return (
     <ul className="revision-observaciones" aria-label={nombre}>
       {lista.map((o) => (
@@ -25,6 +33,10 @@ function ListaObservaciones({ lista, editan, ocupada, alDescartar, nombre }: { l
           </span>
           <span>{o.mensaje}</span>
           {o.sugerencia ? <span className="sec">Sugerencia: {o.sugerencia}</span> : null}
+          {(() => {
+            const d = proyectoId ? destinoObservacion(proyectoId, o, pantalla) : null;
+            return d ? <a className="boton chico" href={d.href} aria-label={`${d.texto}: ${o.mensaje}`} onClick={(e) => { e.preventDefault(); navegar(d.href); }}>{d.texto}</a> : null;
+          })()}
           {editan && o.origen === 'ia' ? (
             <button type="button" className="boton chico" disabled={ocupada === o.id} aria-label={`Descartar: ${o.mensaje}`} onClick={() => alDescartar(o)}>Descartar</button>
           ) : null}
@@ -34,8 +46,9 @@ function ListaObservaciones({ lista, editan, ocupada, alDescartar, nombre }: { l
   );
 }
 
-export function ControlCalidad({ cursoId, pantallaId, observaciones, editan, alCambiar }: {
+export function ControlCalidad({ cursoId, pantallaId, observaciones, editan, alCambiar, proyectoId, pantalla }: {
   cursoId: string; pantallaId: string; observaciones: Observacion[]; editan: boolean; alCambiar: () => Promise<unknown>;
+  proyectoId?: string; pantalla?: PantallaMin;
 }) {
   const [avance, setAvance] = useState<{ id: string; progreso: number; mensaje: string } | null>(null);
   const [ocupada, setOcupada] = useState<string | null>(null);
@@ -127,12 +140,12 @@ export function ControlCalidad({ cursoId, pantallaId, observaciones, editan, alC
       {aviso ? <div className="nota validado" role="status">{aviso}</div> : null}
       {tope ? <div className="nota aviso">La IA llegó al tope de {TOPE_OBSERVACIONES_IA} observaciones: revisa estas y vuelve a correr la revisión.</div> : null}
       {deLaPantalla.length ? (
-        <ListaObservaciones lista={deLaPantalla} editan={editan} ocupada={ocupada} alDescartar={(o) => void descartar(o)} nombre="Observaciones de la pantalla" />
+        <ListaObservaciones lista={deLaPantalla} editan={editan} ocupada={ocupada} alDescartar={(o) => void descartar(o)} nombre="Observaciones de la pantalla" proyectoId={proyectoId} pantalla={pantalla} />
       ) : <p className="sec">Sin observaciones abiertas.</p>}
       {delCurso.length ? (
         <>
           <h3>Del curso</h3>
-          <ListaObservaciones lista={delCurso} editan={editan} ocupada={ocupada} alDescartar={(o) => void descartar(o)} nombre="Observaciones del curso" />
+          <ListaObservaciones lista={delCurso} editan={editan} ocupada={ocupada} alDescartar={(o) => void descartar(o)} nombre="Observaciones del curso" proyectoId={proyectoId} />
         </>
       ) : null}
     </section>
