@@ -27,6 +27,14 @@ export class FichaPersonajeController {
     return this.fichas.generar(u, clienteId);
   }
 
+  @Post(':fichaId/toma-verde')
+  @HttpCode(202)
+  @Roles('ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL', 'DISENADOR_GRAFICO')
+  @ApiAcceptedResponse({ type: FichaPersonajeDto, description: 'ADR-031 · Encola la toma sobre verde (una imagen) de la ficha APROBADA, para el clip «solo el personaje». Sin aprobar, 409 FICHA_NO_APROBADA; ya en curso, 409 FICHA_EN_CURSO' })
+  tomaVerde(@UsuarioActual() u: UsuarioSesion, @Param('clienteId', ParseUUIDPipe) clienteId: string, @Param('fichaId', ParseUUIDPipe) fichaId: string): Promise<FichaPersonajeDto> {
+    return this.fichas.tomaVerde(u, clienteId, fichaId);
+  }
+
   @Post(':fichaId/aprobar')
   @HttpCode(200)
   @Roles('ADMINISTRADOR', 'DISENADOR_INSTRUCCIONAL')

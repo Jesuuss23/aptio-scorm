@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { type ClienteFal, clienteFalSimulado } from '@aptio/ai';
 import { prisma } from '@aptio/db';
-import { promptToma, TOMAS_FICHA } from '@aptio/schema/ficha-personaje';
+import { promptToma, TOMA_VERDE, TOMAS_FICHA } from '@aptio/schema/ficha-personaje';
 import type { PersonajeKit } from '@aptio/schema/personaje-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DependenciasFal } from '../src/fal.js';
@@ -83,5 +83,20 @@ describe.skipIf(!baseLista && !process.env.CI)('ficha del personaje del cliente 
     const tomas = await prisma.fichaPersonajeToma.findMany({ where: { fichaId: f.id }, orderBy: { toma: 'asc' } });
     expect(tomas.filter((t) => t.estado === 'ERROR')).toHaveLength(1);
     expect(tomas.find((t) => t.estado === 'ERROR')!.motivo).toContain('content policy violation');
+  });
+
+  it('ADR-031 (CP-342) · la toma sobre verde de una ficha aprobada se genera sola y la ficha sigue aprobada', async () => {
+    const f = await ficha();
+    await prisma.fichaPersonajeToma.updateMany({ where: { fichaId: f.id }, data: { estado: 'LISTA', peticionId: randomUUID() } });
+    await prisma.fichaPersonaje.update({ where: { id: f.id }, data: { estado: 'APROBADA' } });
+    await prisma.fichaPersonajeToma.create({ data: { fichaId: f.id, toma: TOMA_VERDE, prompt: promptToma(TOMA_VERDE, personaje(), false) } });
+    const cliente = clienteFalSimulado();
+    expect(await generarFicha(prisma, deps(cliente), f.id)).toBe('APROBADA');
+    expect(cliente.enviados).toHaveLength(1);
+    expect(cliente.enviados[0]!.input).toMatchObject({ aspect_ratio: '16:9' });
+    expect((cliente.enviados[0]!.input as { prompt: string }).prompt).toContain('green');
+    const verde = await prisma.fichaPersonajeToma.findFirstOrThrow({ where: { fichaId: f.id, toma: TOMA_VERDE } });
+    expect(verde.estado).toBe('LISTA');
+    expect(verde.recursoId).toBeTruthy();
   });
 });

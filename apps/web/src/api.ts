@@ -1569,6 +1569,8 @@ export const api = {
   fichaPersonaje: (clienteId: string) => pedir<{ ficha: FichaPersonaje | null }>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`),
   generarFichaPersonaje: (clienteId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`, { method: 'POST' }),
   aprobarFichaPersonaje: (clienteId: string, fichaId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha/${fichaId}/aprobar`, { method: 'POST' }),
+  /** ADR-031 · La toma sobre verde de la ficha aprobada, para el clip «solo el personaje». */
+  tomaVerdeFichaPersonaje: (clienteId: string, fichaId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha/${fichaId}/toma-verde`, { method: 'POST' }),
   /** HU-2016 (ADR-025) · Voces diseñadas del kit. */
   vocesDisenadas: (clienteId: string) => pedir<VozDisenada[]>(`/clientes/${clienteId}/kit/voces-disenadas`),
   disenarVoz: (clienteId: string, datos: { nombre: string; descripcion: string; texto: string }) =>

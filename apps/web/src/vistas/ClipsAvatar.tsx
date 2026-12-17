@@ -79,7 +79,7 @@ export function ClipsAvatar({ cursoId, puedeGenerar }: { cursoId: string; puedeG
         <>
           {datos.modoPersonaje === 'cliente' ? (
             <p className="nota" role="note">
-              El kit usa el personaje del cliente en video: cada pantalla narrada lleva su clip a pantalla completa, con el contenido encima.
+              El kit usa el personaje del cliente en video: cada pantalla narrada lleva su clip, como el kit lo indica (solo el personaje en la escena, o a pantalla completa con su fondo).
             </p>
           ) : null}
           {nPendientes ? (

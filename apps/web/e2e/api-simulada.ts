@@ -3009,11 +3009,11 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const actual = kits.get(modoKit[1]!);
       if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de elegir el modo del personaje' });
       if (rol === 'PRODUCTOR' || rol === 'REVISOR_CLIENTE') return responder(403, { mensaje: 'Tu rol no puede cambiar el kit' });
-      const { modo, zona, version } = req.postDataJSON() as { modo: string; zona: string; version: number };
-      const errores = erroresModoPersonaje({ modo, zona }, (actual.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true);
+      const { modo, zona, fondo, version } = req.postDataJSON() as { modo: string; zona: string; fondo?: string; version: number };
+      const errores = erroresModoPersonaje({ modo, zona, fondo }, (actual.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true);
       if (errores.length) return responder(409, { codigo: 'SIN_FICHA_APROBADA', mensaje: errores[0] });
       if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
-      Object.assign(actual, { modoPersonaje: { modo, zona }, version: (actual.version as number) + 1 });
+      Object.assign(actual, { modoPersonaje: { modo, zona, fondo: fondo ?? (actual.modoPersonaje as { fondo?: string } | undefined)?.fondo ?? 'recortado' }, version: (actual.version as number) + 1 });
       return responder(200, conDireccion(actual));
     }
     // HU-2001 · Nivel de calidad del cliente.
@@ -3135,7 +3135,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       }
     }
     // HU-2013 · La ficha del personaje: al generar queda GENERANDO; la siguiente consulta la trae PROPUESTA con sus imágenes.
-    const fichaKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje-cliente\/ficha(?:\/([0-9a-f-]+)\/aprobar)?$/);
+    const fichaKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje-cliente\/ficha(?:\/([0-9a-f-]+)\/(aprobar|toma-verde))?$/);
     if (fichaKit) {
       const actual = kits.get(fichaKit[1]!);
       const ficha = fichasPersonaje.get(fichaKit[1]!) ?? null;
@@ -3143,6 +3143,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const lista = (f: Record<string, unknown>) => ({ ...f, estado: 'PROPUESTA', tomas: (f.tomas as Record<string, unknown>[]).map((t, i) => ({ ...t, estado: 'LISTA', recursoId: `00000000-0000-4000-8000-00000000f${i}0`, url: svg(['#7A4E9C', '#2F5DA8', '#3C8D5A', '#C2702A'][i]!), costoUsd: 0.15 })) });
       if (req.method() === 'GET' && !fichaKit[2]) {
         if (ficha?.estado === 'GENERANDO') fichasPersonaje.set(fichaKit[1]!, lista(ficha));
+        // ADR-031 · La toma sobre verde queda lista en la siguiente lectura.
+        else if (ficha && (ficha.tomas as Record<string, unknown>[]).some((t) => t.estado === 'GENERANDO')) {
+          fichasPersonaje.set(fichaKit[1]!, { ...ficha, tomas: (ficha.tomas as Record<string, unknown>[]).map((t) => (t.estado === 'GENERANDO' ? { ...t, estado: 'LISTA', recursoId: '00000000-0000-4000-8000-00000000f0f0', url: svg('#00B140'), costoUsd: 0.15 } : t)) });
+        }
         return responder(200, { ficha });
       }
       if (req.method() === 'POST' && !fichaKit[2]) {
@@ -3155,6 +3159,14 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         };
         fichasPersonaje.set(fichaKit[1]!, nueva);
         return responder(202, nueva);
+      }
+      if (req.method() === 'POST' && fichaKit[3] === 'toma-verde') {
+        if (rol !== 'ADMINISTRADOR' && rol !== 'DISENADOR_INSTRUCCIONAL' && rol !== 'DISENADOR_GRAFICO') return responder(403, { mensaje: 'Tu rol no puede pedir la toma' });
+        if (!ficha || ficha.estado !== 'APROBADA') return responder(409, { codigo: 'FICHA_NO_APROBADA', mensaje: 'Aprueba la ficha antes de pedir la toma sobre verde' });
+        const sinVerde = (ficha.tomas as Record<string, unknown>[]).filter((t) => t.toma !== 'plano_verde');
+        const conVerde = { ...ficha, tomas: [...sinVerde, { toma: 'plano_verde', nombre: 'Plano medio sobre verde, para recortar', estado: 'GENERANDO', motivo: null, recursoId: null, url: null, costoUsd: 0 }] };
+        fichasPersonaje.set(fichaKit[1]!, conVerde);
+        return responder(202, conVerde);
       }
       if (req.method() === 'POST' && fichaKit[2]) {
         if (rol !== 'ADMINISTRADOR' && rol !== 'DISENADOR_INSTRUCCIONAL') return responder(403, { mensaje: 'Tu rol no puede aprobar la ficha' });

@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.65 · 17 de diciembre de 2026**
+**Versión 1.66 · 17 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -412,6 +412,8 @@ Ten en cuenta:
 
 Si cambias el personaje y lo guardas, la ficha anterior deja de valer y hay que generar y aprobar otra.
 
+**Toma sobre verde.** Con la ficha aprobada aparece **Generar la toma sobre verde (US$ 0.15)**. La IA dibuja al personaje en plano medio sobre un fondo verde liso; es la imagen que se anima en el clip «solo el personaje», y el curso quita el verde al reproducirlo. Revisa que sea la misma persona y que no lleve nada verde encima (se borraría con el fondo). Si no te convence, pulsa **Rehacer la toma sobre verde**. La ficha sigue aprobada.
+
 Con la ficha aprobada, la etapa **Ilustraciones** pone al personaje en las escenas donde una persona hace la acción o explica; los íconos y los fondos siguen sin personas. Para eso el kit debe dibujar con **Nano Banana Pro** o **GPT Image**: con Recraft la etapa avisa y dibuja sin él. Al revisar la muestra, comprueba que se lo reconozca; si no, rehaz esa imagen con una indicación.
 
 Los logos del cliente nunca los dibuja la IA: van encima, como capa.
@@ -419,9 +421,14 @@ Los logos del cliente nunca los dibuja la IA: van encima, como capa.
 **Cómo aparece el personaje en el curso.** Debajo del personaje del cliente eliges cómo aparece el personaje en los cursos de este cliente:
 
 - **Narrador animado:** el personaje dibujado del kit habla con su boca y sus gestos. Es la opción más económica y la que viene elegida.
-- **Personaje del cliente en video:** cada pantalla narrada lleva un clip del personaje del cliente a pantalla completa, con su fondo, y el título, el texto y las preguntas van encima. El narrador dibujado no aparece en ninguna pantalla. Debajo ves cuánto cuesta por minuto de narración y por idioma; depende del nivel de calidad. Solo se puede elegir con la ficha del personaje aprobada.
+- **Personaje del cliente en video:** cada pantalla narrada lleva un clip del personaje del cliente hablando. El narrador dibujado no aparece en ninguna pantalla. Debajo ves cuánto cuesta por minuto de narración y por idioma; depende del nivel de calidad. Solo se puede elegir con la ficha del personaje aprobada.
 
-Con el video, elige también **Dónde va el contenido sobre el video**: **A la izquierda**, **Arriba** o **Abajo**, según la zona que el personaje deja libre. En el celular el contenido va debajo del video. Pulsa **Guardar modo**. Si después cambias el personaje y la ficha deja de estar aprobada, los cursos vuelven a usar el narrador animado hasta que apruebes la nueva ficha.
+Con el video, elige el **Fondo del clip**:
+
+- **Solo el personaje, en la escena del kit** (viene elegido): el personaje aparece sin fondo, parado en la escena como el narrador, y el contenido va a su lado. Necesita la **toma sobre verde** de la ficha; sin ella, Personaje y voz dice dónde generarla.
+- **Con su fondo, a pantalla completa:** el video ocupa toda la pantalla y el contenido va encima. Elige también **Dónde va el contenido sobre el video**: **A la izquierda**, **Arriba** o **Abajo**, según la zona que el personaje deja libre. En el celular el contenido va debajo del video.
+
+Pulsa **Guardar modo**. Los clips que ya estaban hechos se quedan como se hicieron: para cambiarlos, rehazlos en Personaje y voz. Si después cambias el personaje y la ficha deja de estar aprobada, los cursos vuelven a usar el narrador animado hasta que apruebes la nueva ficha.
 
 ### 12.3.1 Escenas de las pantallas
 
@@ -441,7 +448,7 @@ Cómo se usan en el curso:
 - En la computadora cada pantalla es un cuadro 16:9 que se ve entero, sin scroll, como una diapositiva: se agranda o se achica con la ventana. Si el texto no cabe en la zona, la letra baja un poco; si aun así no cabe, la zona se puede desplazar, y conviene recortar el texto.
 - El narrador va de cuerpo entero a un lado, sin tapar el contenido, y aparece desde el inicio de la pantalla.
 - En el celular vertical, o si el alumno agranda el texto en **Accesibilidad**, la escena va arriba y el contenido debajo.
-- Con el **personaje del cliente en video**, las pantallas que tienen su clip lo muestran a pantalla completa en lugar de la escena.
+- Con el **personaje del cliente en video** y **solo el personaje**, el personaje del clip se para en la escena como el narrador, con un botón para escucharlo. Con **con su fondo**, las pantallas que tienen su clip lo muestran a pantalla completa en lugar de la escena.
 - **Subir la escena N** cambia la imagen y **Quitar la escena N** la saca del kit (se aplica al guardar).
 
 **Generar escenas con IA.** Si el cliente no tiene sus propias escenas, la IA puede dibujarlas con el estilo y los colores del kit:
@@ -2235,6 +2242,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.66 | 17-12-2026 | Personaje del cliente sin fondo: toma sobre verde en la ficha y fondo del clip «solo el personaje» o «con su fondo» (12.3, 12.3.1). |
 | 1.65 | 17-12-2026 | Barra de pasos del proyecto (13.3) y aviso cuando el título pide otra actividad (15.4). |
 | 1.64 | 17-12-2026 | **Reemplazar imagen** en el editor (15.3), **Ir a corregir** en Control de calidad (15.4) y en Entrega (16.1), y **✎ Editar** desde la lista de Revisión y la Vista previa (15.1 y 15.3). |
 | 1.63 | 17-12-2026 | Escenario 16:9: en la computadora cada pantalla se ve entera, sin scroll, con el narrador a un lado; las actividades llevan escena y las escenas se eligen por tipo de pantalla (Escenas de las pantallas). |

@@ -4,6 +4,9 @@
 // respaldo a los 20 min). Al completar, ffmpeg descarta el audio de Kling, pone la narración original normalizada y
 // lo deja a 720p con `+faststart`; el póster es el plano medio en WebP. El clip entra a su pantalla como bloque de video
 // con los subtítulos de la narración y `narracionIncluida`. Si Pro falla, se reenvía con Standard y queda registrado.
+// ADR-031 · Si la imagen es la toma sobre verde de la ficha («solo el personaje»), Kling recibe el prompt del fondo verde
+// liso, el clip y el póster se recortan a un retrato 3:4 (540 × 720) y el bloque lleva `croma` para que el reproductor
+// quite el verde.
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -13,7 +16,8 @@ import { promisify } from 'node:util';
 import { costoFal } from '@aptio/ai';
 import type { Prisma, PrismaClient } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
-import { argsPosprocesoClip, bloqueClipId, costoClipUsd, entradaKling, type ModeloKling, NOMBRE_KLING } from '@aptio/schema/avatar-hablado';
+import { argsPosprocesoClip, bloqueClipId, costoClipUsd, entradaKling, type ModeloKling, NOMBRE_KLING, TAMANO_RETRATO } from '@aptio/schema/avatar-hablado';
+import { TOMA_VERDE, VERDE_CROMA } from '@aptio/schema/ficha-personaje';
 import sharp from 'sharp';
 import { type AlCompletarFal, type AlFallarFal, type DependenciasFal, enviarPeticionFal } from './fal.js';
 
@@ -24,6 +28,10 @@ export const LICENCIA_CLIP = 'Kling AI Avatar v2 en fal.ai · uso comercial (pla
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 500);
 type DepsClip = DependenciasFal & { urlFirmada: (clave: string) => Promise<string> };
+
+/** ADR-031 · ¿La imagen del clip es la toma sobre verde de una ficha? */
+const esTomaVerde = async (bd: PrismaClient, recursoId: string): Promise<boolean> =>
+  Boolean(await bd.fichaPersonajeToma.findFirst({ where: { recursoId, toma: TOMA_VERDE }, select: { id: true } }));
 
 /** Envía el clip a Kling con el modelo que tiene guardado. Devuelve su estado. */
 export async function generarClip(bd: PrismaClient, deps: DepsClip, clipId: string): Promise<string> {
@@ -38,7 +46,8 @@ export async function generarClip(bd: PrismaClient, deps: DepsClip, clipId: stri
     if (!imagen) throw new Error('No se encontró la imagen en plano medio de la ficha del personaje');
     if (!audio) throw new Error('No se encontró el audio de la narración de la pantalla');
     const curso = await bd.curso.findUniqueOrThrow({ where: { id: clip.cursoId }, select: { proyectoId: true } });
-    const { endpoint, entrada } = entradaKling(clip.modelo as ModeloKling, { imagen: await deps.urlFirmada(imagen), audio: await deps.urlFirmada(audio) });
+    const verde = await esTomaVerde(bd, clip.imagenRecursoId);
+    const { endpoint, entrada } = entradaKling(clip.modelo as ModeloKling, { imagen: await deps.urlFirmada(imagen), audio: await deps.urlFirmada(audio) }, { verde });
     const p = await enviarPeticionFal(bd, deps, { etapa: ETAPA_AVATAR_HABLADO, endpoint, entrada, esVideo: true, organizacionId: clip.organizacionId, proyectoId: curso.proyectoId, referencia: { clipId } });
     // Si Pro falló y ya se reenvió con Standard (crearAlFallarClip), la petición vigente es la de Standard.
     await bd.clipAvatar.updateMany({ where: { id: clipId, peticionId: null, modelo: clip.modelo }, data: { peticionId: p.id, requestId: p.requestId } });
@@ -60,7 +69,7 @@ async function duracionDe(ruta: string): Promise<number> {
 type CursoDoc = { modulos: { capsulas: { pantallas: { id: string; bloques: Record<string, unknown>[] }[] }[] }[]; recursos: Record<string, unknown>[] };
 
 /** Pone (o reemplaza) el bloque de video del clip en su pantalla, con el póster y los subtítulos de la narración. */
-async function llevarAlCurso(bd: PrismaClient, clip: { cursoId: string; pantallaId: string; idioma: string; subtitulosRecursoId: string | null }, video: { id: string; bytes: number; duracionMs: number }, posterId: string): Promise<void> {
+async function llevarAlCurso(bd: PrismaClient, clip: { cursoId: string; pantallaId: string; idioma: string; subtitulosRecursoId: string | null }, video: { id: string; bytes: number; duracionMs: number }, posterId: string, verde: boolean): Promise<void> {
   for (let intento = 0; intento < 3; intento++) {
     const actual = await bd.curso.findUniqueOrThrow({ where: { id: clip.cursoId } });
     const doc = structuredClone(actual.documento) as unknown as CursoDoc;
@@ -71,6 +80,7 @@ async function llevarAlCurso(bd: PrismaClient, clip: { cursoId: string; pantalla
     const bloque = {
       id, tipo: 'video', recursoId: video.id, poster: posterId, narracionIncluida: true, marcadores: [], reglas: { impedirAdelantar: false, porcentajeMinimo: 0 },
       ...(clip.subtitulosRecursoId ? { subtitulos: { [clip.idioma]: clip.subtitulosRecursoId } } : {}),
+      ...(verde ? { croma: VERDE_CROMA } : {}),
     };
     pantalla.bloques = anterior ? pantalla.bloques.map((b) => (b.id === id ? bloque : b)) : [bloque, ...pantalla.bloques];
     const fuera = new Set([anterior?.recursoId, anterior?.poster].filter(Boolean));
@@ -111,19 +121,22 @@ export function crearAlCompletarClip(almacen: { leer: (clave: string) => Promise
       await writeFile(join(carpeta, 'kling.mp4'), await almacen.leer(mp4.clave));
       await writeFile(join(carpeta, 'narracion'), await almacen.leer(clave(clip.audioRecursoId)));
       const imagen = await almacen.leer(clave(clip.imagenRecursoId));
+      const verde = await esTomaVerde(bd, clip.imagenRecursoId);
+      const posproceso = () => argsPosprocesoClip(join(carpeta, 'kling.mp4'), join(carpeta, 'narracion'), join(carpeta, 'clip.mp4'), { recortado: verde });
       try {
-        await ejecutar('ffmpeg', argsPosprocesoClip(join(carpeta, 'kling.mp4'), join(carpeta, 'narracion'), join(carpeta, 'clip.mp4')), { maxBuffer: 8 * 1024 * 1024 });
+        await ejecutar('ffmpeg', posproceso(), { maxBuffer: 8 * 1024 * 1024 });
       } catch (e) {
         // Modo simulado (sin FAL_KEY): fal no devuelve un video de verdad; el clip es el plano medio quieto con la
         // narración, para probar el flujo completo. Con fal real, el error se informa.
         if (!peticion.requestId?.startsWith('sim-')) throw e;
         await writeFile(join(carpeta, 'plano.png'), await sharp(Buffer.from(imagen)).resize({ width: 1920, height: 1072, fit: 'cover' }).png().toBuffer());
         await ejecutar('ffmpeg', ['-y', '-loop', '1', '-i', join(carpeta, 'plano.png'), '-i', join(carpeta, 'narracion'), '-map', '0:v', '-map', '1:a', '-r', '30', '-c:v', 'libx264', '-tune', 'stillimage', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', join(carpeta, 'kling.mp4')], { maxBuffer: 8 * 1024 * 1024 });
-        await ejecutar('ffmpeg', argsPosprocesoClip(join(carpeta, 'kling.mp4'), join(carpeta, 'narracion'), join(carpeta, 'clip.mp4')), { maxBuffer: 8 * 1024 * 1024 });
+        await ejecutar('ffmpeg', posproceso(), { maxBuffer: 8 * 1024 * 1024 });
       }
       const cuerpo = new Uint8Array(await readFile(join(carpeta, 'clip.mp4')));
       const segundos = await duracionDe(join(carpeta, 'clip.mp4'));
-      const poster = new Uint8Array(await sharp(Buffer.from(imagen)).resize({ width: 1280, height: 720, fit: 'cover' }).webp({ quality: 80 }).toBuffer());
+      const marco = verde ? { width: TAMANO_RETRATO.ancho, height: TAMANO_RETRATO.alto } : { width: 1280, height: 720 };
+      const poster = new Uint8Array(await sharp(Buffer.from(imagen)).resize({ ...marco, fit: 'cover' }).webp({ quality: 80 }).toBuffer());
       const { clienteId, id: proyectoId } = clip.curso.proyecto;
       const videoId = randomUUID();
       const posterId = randomUUID();
@@ -146,7 +159,7 @@ export function crearAlCompletarClip(almacen: { leer: (clave: string) => Promise
         },
       });
       await bd.peticionIA.update({ where: { id: peticion.id }, data: { costoUsd: costo } });
-      await llevarAlCurso(bd, clip, { id: videoId, bytes: cuerpo.byteLength, duracionMs: Math.round(segundos * 1000) }, posterId);
+      await llevarAlCurso(bd, clip, { id: videoId, bytes: cuerpo.byteLength, duracionMs: Math.round(segundos * 1000) }, posterId, verde);
       await bd.clipAvatar.update({ where: { id: clipId }, data: { estado: 'LISTO', videoRecursoId: videoId, posterRecursoId: posterId, bytes: cuerpo.byteLength, costoUsd: costo, duracionS: segundos } });
     } catch (e) {
       await bd.clipAvatar.update({ where: { id: clipId }, data: { estado: 'ERROR', motivo: mensaje(e) } });

@@ -5,8 +5,12 @@ import { costoClipsCursoUsd, costoClipsPorMinutoUsd, erroresModoPersonaje, MODO_
 describe('modo del personaje (ADR-027)', () => {
   it('un kit sin modo usa el narrador animado con el contenido a la izquierda', () => {
     expect(modoPersonajeDe(null)).toEqual(MODO_PERSONAJE_POR_DEFECTO);
-    expect(modoPersonajeDe({ modo: 'otro', zona: 'centro' })).toEqual({ modo: 'narrador', zona: 'izquierda' });
-    expect(modoPersonajeDe({ modo: 'cliente', zona: 'arriba' })).toEqual({ modo: 'cliente', zona: 'arriba' });
+    expect(modoPersonajeDe({ modo: 'otro', zona: 'centro' })).toEqual({ modo: 'narrador', zona: 'izquierda', fondo: 'recortado' });
+    expect(modoPersonajeDe({ modo: 'cliente', zona: 'arriba' })).toEqual({ modo: 'cliente', zona: 'arriba', fondo: 'recortado' });
+    // ADR-031 · El clip con su fondo se conserva; un valor desconocido vuelve a «solo el personaje».
+    expect(modoPersonajeDe({ modo: 'cliente', zona: 'arriba', fondo: 'video' }).fondo).toBe('video');
+    expect(modoPersonajeDe({ modo: 'cliente', zona: 'arriba', fondo: 'otro' }).fondo).toBe('recortado');
+    expect(erroresModoPersonaje({ modo: 'cliente', zona: 'izquierda', fondo: 'otro' }, true)).toEqual(['Elige el fondo del clip: solo el personaje o con su fondo']);
   });
 
   it('el personaje del cliente en video pide su ficha aprobada', () => {

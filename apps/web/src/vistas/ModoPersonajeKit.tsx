@@ -1,10 +1,11 @@
 // ADR-027 · Cómo aparece el personaje en los cursos del cliente. «Narrador animado» es el personaje dibujado del kit
 // (el más económico). «Personaje del cliente en video» pone en cada pantalla narrada el clip del personaje del cliente
 // a pantalla completa, con su fondo, y el contenido encima en la zona que se elige. Pide la ficha aprobada y muestra el
-// costo por minuto de narración según el nivel de calidad.
+// costo por minuto de narración según el nivel de calidad. ADR-031 · Por defecto el clip va «solo el personaje»:
+// recortado de la toma sobre verde y parado en la escena del kit; «con su fondo» es la pantalla completa de ADR-027.
 import { useState } from 'react';
 import { modeloKlingDe, NOMBRE_KLING } from '@aptio/schema/avatar-hablado';
-import { costoClipsPorMinutoUsd, type ModoPersonaje, MODO_PERSONAJE_POR_DEFECTO, NOMBRE_MODO_PERSONAJE, NOMBRE_ZONA, ZONAS_CONTENIDO, type ZonaContenido } from '@aptio/schema/modo-personaje';
+import { costoClipsPorMinutoUsd, type FondoClip, type ModoPersonaje, MODO_PERSONAJE_POR_DEFECTO, NOMBRE_FONDO_CLIP, NOMBRE_MODO_PERSONAJE, NOMBRE_ZONA, ZONAS_CONTENIDO, type ZonaContenido } from '@aptio/schema/modo-personaje';
 import { api, ErrorApi, type Kit } from '../api';
 
 const usd = (n: number) => `US$ ${n.toFixed(2)}`;
@@ -15,6 +16,7 @@ export function ModoPersonajeKit({ clienteId, kit, puedeEditar, alGuardar, alCon
   const guardado = kit?.modoPersonaje ?? MODO_PERSONAJE_POR_DEFECTO;
   const [modo, setModo] = useState<ModoPersonaje | null>(null);
   const [zona, setZona] = useState<ZonaContenido | null>(null);
+  const [fondo, setFondo] = useState<FondoClip | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
@@ -22,22 +24,24 @@ export function ModoPersonajeKit({ clienteId, kit, puedeEditar, alGuardar, alCon
 
   const m = modo ?? guardado.modo;
   const z = zona ?? guardado.zona;
+  const f = fondo ?? guardado.fondo ?? MODO_PERSONAJE_POR_DEFECTO.fondo;
   const fichaAprobada = kit.personajeCliente?.fichaAprobada === true;
   const modelo = modeloKlingDe(kit.nivelCalidad ?? 'estandar');
   const porMinuto = costoClipsPorMinutoUsd(modelo);
-  const cambiado = m !== guardado.modo || z !== guardado.zona;
+  const cambiado = m !== guardado.modo || z !== guardado.zona || f !== (guardado.fondo ?? MODO_PERSONAJE_POR_DEFECTO.fondo);
 
   async function guardar() {
     if (!kit) return;
     setGuardando(true);
     setError('');
     try {
-      const k = await api.guardarModoPersonaje(clienteId, { modo: m, zona: z, version: kit.version });
+      const k = await api.guardarModoPersonaje(clienteId, { modo: m, zona: z, fondo: f, version: kit.version });
       alGuardar(k);
       setModo(null);
       setZona(null);
+      setFondo(null);
       setAviso(m === 'cliente'
-        ? 'Guardado: los cursos del cliente usan su personaje en video. Pide los clips en Personaje y voz, con «Hacer los clips de todas las pantallas».'
+        ? `Guardado: los cursos del cliente usan su personaje en video${f === 'recortado' ? ', solo el personaje en la escena del kit (necesita la toma sobre verde de la ficha)' : ''}. Pide los clips en Personaje y voz, con «Hacer los clips de todas las pantallas».`
         : 'Guardado: los cursos del cliente usan el narrador animado.');
     } catch (e) {
       if (e instanceof ErrorApi && e.estado === 409 && e.codigo !== 'SIN_FICHA_APROBADA') alConflicto();
@@ -62,13 +66,31 @@ export function ModoPersonajeKit({ clienteId, kit, puedeEditar, alGuardar, alCon
           <input type="radio" name="modo-personaje" checked={m === 'cliente'} disabled={!fichaAprobada} onChange={() => { setModo('cliente'); setAviso(''); }} />
           <span>
             <b>{NOMBRE_MODO_PERSONAJE.cliente}</b>
-            <small>Cada pantalla narrada lleva el clip del personaje del cliente a pantalla completa, con su fondo, y el contenido encima. El personaje dibujado no aparece.</small>
+            <small>Cada pantalla narrada lleva el clip del personaje del cliente hablando. El personaje dibujado no aparece.</small>
             <small>Unos {usd(porMinuto)} por minuto de narración y por idioma, con {NOMBRE_KLING[modelo]} (según el nivel de calidad).</small>
             {!fichaAprobada ? <small>Primero agrega el personaje del cliente y aprueba su ficha.</small> : null}
           </span>
         </label>
       </fieldset>
       {m === 'cliente' ? (
+        <fieldset className="sin-borde" disabled={!puedeEditar || guardando}>
+          <legend>Fondo del clip</legend>
+          <label className="casilla">
+            <input type="radio" name="fondo-clip" checked={f === 'recortado'} onChange={() => { setFondo('recortado'); setAviso(''); }} />
+            {NOMBRE_FONDO_CLIP.recortado}
+          </label>
+          <label className="casilla">
+            <input type="radio" name="fondo-clip" checked={f === 'video'} onChange={() => { setFondo('video'); setAviso(''); }} />
+            {NOMBRE_FONDO_CLIP.video}
+          </label>
+          <p className="sec">
+            {f === 'recortado'
+              ? 'El personaje aparece sin fondo, parado en la escena del kit como el narrador, y el contenido a su lado. Usa la toma sobre verde de la ficha del personaje.'
+              : 'El video ocupa toda la pantalla, con el fondo que trae, y el contenido va encima en la zona que elijas.'}
+          </p>
+        </fieldset>
+      ) : null}
+      {m === 'cliente' && f === 'video' ? (
         <fieldset className="sin-borde" disabled={!puedeEditar || guardando}>
           <legend>Dónde va el contenido sobre el video</legend>
           {ZONAS_CONTENIDO.map((x) => (

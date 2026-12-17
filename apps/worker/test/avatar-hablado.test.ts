@@ -13,6 +13,7 @@ import { type ClienteFal, clienteFalSimulado } from '@aptio/ai';
 import { prisma } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
 import { ENDPOINT_KLING, MAX_KB_POR_SEG } from '@aptio/schema/avatar-hablado';
+import { TOMA_VERDE } from '@aptio/schema/ficha-personaje';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crearAlCompletarClip, crearAlFallarClip, ETAPA_AVATAR_HABLADO, generarClip, LICENCIA_CLIP } from '../src/avatar-hablado.js';
@@ -62,8 +63,8 @@ describe.skipIf(!baseLista && !process.env.CI)('clip hablado del personaje (HU-2
     };
     return d;
   };
-  const clip = (modelo = 'pro') => prisma.clipAvatar.create({
-    data: { organizacionId: orgId, cursoId, pantallaId: 'p01', modelo, duracionS: 3, costoEstimadoUsd: 0.35, imagenRecursoId: ids.plano, audioRecursoId: ids.audio, subtitulosRecursoId: ids.vtt, creadoPorId: usuarioId },
+  const clip = (modelo = 'pro', imagenRecursoId = ids.plano) => prisma.clipAvatar.create({
+    data: { organizacionId: orgId, cursoId, pantallaId: 'p01', modelo, duracionS: 3, costoEstimadoUsd: 0.35, imagenRecursoId, audioRecursoId: ids.audio, subtitulosRecursoId: ids.vtt, creadoPorId: usuarioId },
   });
   const bloque = async () => {
     const doc = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento as { modulos: { capsulas: { pantallas: { id: string; bloques: Record<string, unknown>[] }[] }[] }[] };
@@ -154,4 +155,25 @@ describe.skipIf(!baseLista && !process.env.CI)('clip hablado del personaje (HU-2
     expect(s.streams.find((x) => x.codec_type === 'video')).toMatchObject({ width: 1280, height: 720 });
     expect(Number(s.format.duration)).toBeGreaterThan(2.9);
   });
+
+  it('ADR-031 (CP-343) · con la toma sobre verde, Kling pide el fondo verde liso y el clip queda en retrato 540 × 720 con croma', async () => {
+    const verdeId = randomUUID();
+    const png = new Uint8Array(await sharp({ create: { width: 2752, height: 1536, channels: 3, background: '#00b140' } }).png().toBuffer());
+    const clave = `org/${orgId}/${clienteId}/${verdeId}`;
+    almacen.set(clave, png);
+    await prisma.recurso.create({ data: { id: verdeId, organizacionId: orgId, clienteId, tipo: 'IMAGEN', origen: 'GENERADO', claveS3: clave, mime: 'image/png', bytes: BigInt(png.byteLength), hash: verdeId, nombre: 'verde.png' } });
+    await prisma.fichaPersonaje.create({ data: { organizacionId: orgId, clienteId, versionKit: 1, creadoPorId: usuarioId, estado: 'APROBADA', tomas: { create: [{ toma: TOMA_VERDE, prompt: 'p', estado: 'LISTA', recursoId: verdeId }] } } });
+    const c = await clip('pro', verdeId);
+    const cliente = clienteFalSimulado();
+    expect(await generarClip(prisma, deps(cliente), c.id)).toBe('LISTO');
+    expect((cliente.enviados[0]!.input as { prompt: string }).prompt).toContain('flat green background');
+    const hecho = await prisma.clipAvatar.findUniqueOrThrow({ where: { id: c.id } });
+    const s = await sonda(almacen.get((await prisma.recurso.findUniqueOrThrow({ where: { id: hecho.videoRecursoId! } })).claveS3)!);
+    expect(s.streams.find((x) => x.codec_type === 'video')).toMatchObject({ width: 540, height: 720 });
+    const poster = almacen.get((await prisma.recurso.findUniqueOrThrow({ where: { id: hecho.posterRecursoId! } })).claveS3)!;
+    expect(await sharp(Buffer.from(poster)).metadata()).toMatchObject({ width: 540, height: 720 });
+    expect(await bloque()).toMatchObject({ tipo: 'video', recursoId: hecho.videoRecursoId, croma: '#00b140' });
+    const doc = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento;
+    expect(validarCurso(doc).valido).toBe(true);
+  }, 60_000);
 });

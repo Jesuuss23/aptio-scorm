@@ -4,7 +4,7 @@
 // queda como recurso del cliente con su procedencia y la toma pasa a LISTA; con las 4 listas la ficha queda PROPUESTA.
 // Con el cliente simulado (sin FAL_KEY) se completa en el acto.
 import type { PrismaClient } from '@aptio/db';
-import { entradaToma, estadoDeTomas, TOMAS_FICHA, type TomaFicha } from '@aptio/schema/ficha-personaje';
+import { entradaToma, estadoDeTomas, ordenToma, type TomaFicha } from '@aptio/schema/ficha-personaje';
 import type { PersonajeKit } from '@aptio/schema/personaje-kit';
 import { type AlCompletarFal, type AlFallarFal, type DependenciasFal, enviarPeticionFal } from './fal.js';
 
@@ -25,12 +25,14 @@ async function actualizarEstado(bd: PrismaClient, fichaId: string): Promise<void
 export async function generarFicha(bd: PrismaClient, deps: DependenciasFal & { urlFirmada: (clave: string) => Promise<string> }, fichaId: string): Promise<string> {
   const ficha = await bd.fichaPersonaje.findUnique({ where: { id: fichaId }, include: { tomas: true } });
   if (!ficha) return 'desconocida';
-  if (ficha.estado !== 'GENERANDO') return ficha.estado;
+  // ADR-031 · La toma sobre verde se pide aparte, con la ficha ya aprobada: también se genera.
+  const conVerdePendiente = ficha.estado === 'APROBADA' && ficha.tomas.some((t) => t.estado === 'GENERANDO' && !t.peticionId);
+  if (ficha.estado !== 'GENERANDO' && !conVerdePendiente) return ficha.estado;
   const kit = await bd.kitMarca.findUnique({ where: { clienteId: ficha.clienteId }, select: { personajeCliente: true } });
   const personaje = kit?.personajeCliente as PersonajeKit | null | undefined;
-  // En el orden de la ficha (frente, plano medio, perfil, escenario): la base no garantiza el orden de las filas.
+  // En el orden de la ficha (frente, plano medio, perfil, escenario y la verde): la base no garantiza el orden de las filas.
   const pendientes = ficha.tomas.filter((t) => t.estado === 'GENERANDO' && !t.peticionId)
-    .sort((a, b) => TOMAS_FICHA.indexOf(a.toma as TomaFicha) - TOMAS_FICHA.indexOf(b.toma as TomaFicha));
+    .sort((a, b) => ordenToma(a.toma) - ordenToma(b.toma));
   if (!personaje) {
     await bd.fichaPersonajeToma.updateMany({ where: { fichaId, estado: 'GENERANDO' }, data: { estado: 'ERROR', motivo: 'El kit ya no tiene el personaje del cliente' } });
     await actualizarEstado(bd, fichaId);

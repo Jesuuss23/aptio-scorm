@@ -1824,6 +1824,11 @@
                 "type": "boolean",
                 "description": "HU-2015 · El video trae la narración de la pantalla (clip hablado del personaje): la pantalla no la reproduce aparte."
               },
+              "croma": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "description": "ADR-031 · El clip va sobre este verde croma: el reproductor lo quita y muestra solo al personaje, parado en la escena."
+              },
               "subtitulos": {
                 "type": "object",
                 "additionalProperties": false,

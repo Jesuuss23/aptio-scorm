@@ -133,9 +133,27 @@ describe.skipIf(!hayBase && !process.env.CI)('ficha del personaje del cliente (H
     const acciones = (await prisma.auditoria.findMany({ where: { organizacionId: orgId, entidad: 'FichaPersonaje' } })).map((a) => a.accion).sort();
     expect(acciones).toEqual(['FICHA_PERSONAJE_APROBADA', 'FICHA_PERSONAJE_GENERADA']);
 
+    // ADR-031 (CP-344) · La toma sobre verde se pide con la ficha aprobada: una imagen más, al final, sin tocar la aprobación.
+    expect((await como('productor').post(`${ficha}/${g.body.id}/toma-verde`)).status).toBe(403);
+    expect((await como('ajeno').post(`${ficha}/${g.body.id}/toma-verde`)).status).toBe(404);
+    const verde = await como('grafico').post(`${ficha}/${g.body.id}/toma-verde`);
+    expect(verde.status).toBe(202);
+    expect(verde.body.estado).toBe('APROBADA');
+    expect(verde.body.tomas.map((t: { toma: string }) => t.toma)).toEqual(['frente', 'plano_medio', 'perfil', 'escenario', 'plano_verde']);
+    expect(verde.body.tomas.at(-1)).toMatchObject({ toma: 'plano_verde', nombre: 'Plano medio sobre verde, para recortar', estado: 'GENERANDO' });
+    expect(encoladas.at(-1)).toBe(g.body.id);
+    expect((await como('grafico').post(`${ficha}/${g.body.id}/toma-verde`)).body).toMatchObject({ codigo: 'FICHA_EN_CURSO' });
+    // Rehacerla con error vuelve a GENERANDO sin otra fila.
+    await prisma.fichaPersonajeToma.updateMany({ where: { fichaId: g.body.id, toma: 'plano_verde' }, data: { estado: 'ERROR', motivo: 'x' } });
+    expect((await como('grafico').post(`${ficha}/${g.body.id}/toma-verde`)).status).toBe(202);
+    expect(await prisma.fichaPersonajeToma.count({ where: { fichaId: g.body.id, toma: 'plano_verde' } })).toBe(1);
+    expect(await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'FICHA_TOMA_VERDE_PEDIDA' } })).toBe(2);
+    await prisma.fichaPersonajeToma.updateMany({ where: { fichaId: g.body.id, toma: 'plano_verde' }, data: { estado: 'LISTA' } });
+
     // Una ficha nueva convive con la aprobada hasta que se aprueba; al aprobarla, la anterior queda reemplazada.
     const otra = await como('instruccional').post(ficha);
     await completar(otra.body.id);
+    expect((await como('grafico').post(`${ficha}/${otra.body.id}/toma-verde`)).body).toMatchObject({ codigo: 'FICHA_NO_APROBADA' });
     await como('instruccional').post(`${ficha}/${otra.body.id}/aprobar`);
     expect((await prisma.fichaPersonaje.findUniqueOrThrow({ where: { id: g.body.id } })).estado).toBe('REEMPLAZADA');
 

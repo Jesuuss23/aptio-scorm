@@ -6,10 +6,20 @@ import type { PersonajeKit } from './personaje-kit.js';
 
 /** Las 4 tomas de la ficha, en orden. */
 export const TOMAS_FICHA = ['frente', 'plano_medio', 'perfil', 'escenario'] as const;
-export type TomaFicha = (typeof TOMAS_FICHA)[number];
+/**
+ * ADR-031 · La toma para el clip «solo el personaje»: el plano medio sobre verde croma liso, centrado. No es parte de la
+ * ficha que se aprueba: se pide aparte, también sobre una ficha ya aprobada, cuando el kit usa el personaje recortado.
+ */
+export const TOMA_VERDE = 'plano_verde' as const;
+export type TomaFicha = (typeof TOMAS_FICHA)[number] | typeof TOMA_VERDE;
+/** El verde croma de la toma y del clip (el reproductor lo quita). */
+export const VERDE_CROMA = '#00b140';
 export const NOMBRE_TOMA: Record<TomaFicha, string> = {
   frente: 'De frente, cuerpo entero', plano_medio: 'Plano medio, a punto de hablar', perfil: 'De perfil', escenario: 'En su escenario',
+  plano_verde: 'Plano medio sobre verde, para recortar',
 };
+/** El orden de cada toma en la ficha (la verde, al final). */
+export const ordenToma = (t: string): number => (t === TOMA_VERDE ? TOMAS_FICHA.length : TOMAS_FICHA.indexOf(t as (typeof TOMAS_FICHA)[number]));
 
 export const ESTADOS_TOMA = ['GENERANDO', 'LISTA', 'ERROR'] as const;
 export type EstadoToma = (typeof ESTADOS_TOMA)[number];
@@ -22,7 +32,7 @@ export const COSTO_TOMA_USD = 0.15;
 export const COSTO_FICHA_USD = Math.round(TOMAS_FICHA.length * COSTO_TOMA_USD * 100) / 100;
 
 /** La proporción de cada toma: las de cuerpo entero y perfil en vertical; el plano medio y el escenario en 16:9. */
-export const RELACION_TOMA: Record<TomaFicha, '3:4' | '16:9'> = { frente: '3:4', plano_medio: '16:9', perfil: '3:4', escenario: '16:9' };
+export const RELACION_TOMA: Record<TomaFicha, '3:4' | '16:9'> = { frente: '3:4', plano_medio: '16:9', perfil: '3:4', escenario: '16:9', plano_verde: '16:9' };
 
 const ESTILO = 'Create a new illustration in exactly the same flat vector style as the reference images.';
 const SIN_TEXTO = 'No text, no letters, no logos. Any ID badge is blank.';
@@ -39,6 +49,7 @@ export function promptToma(toma: TomaFicha, p: Pick<PersonajeKit, 'descripcionPr
     frente: 'New shot: full body, standing, facing the viewer, neutral friendly expression, arms relaxed. Plain light background.',
     plano_medio: `New shot: medium close-up from the waist up, facing the viewer directly, smiling warmly with the mouth closed, as if about to speak, one hand slightly raised in a friendly gesture. The face is large and clearly visible. The character stands on the right third of the image. ${fondo} Leave clean empty space on the left for text.`,
     perfil: 'New shot: full body side profile view, facing left, standing naturally. Plain light background.',
+    plano_verde: `New shot: medium close-up from the waist up, facing the viewer directly, smiling warmly with the mouth closed, as if about to speak, one hand slightly raised in a friendly gesture. The face is large and clearly visible. The character is centered in the image. Background: one flat, uniform chroma key green (${VERDE_CROMA}) filling the whole image, with no shadows, no gradients, no floor and no objects. Do not use that green on the character.`,
     escenario: conEscenario
       ? 'New scene: the character inside the same setting as the setting reference, keeping its elements, doing a typical task of the job. Place the character on the right two thirds of the image.'
       : 'New scene: the character in a typical workplace for the job, doing a typical task. Place the character on the right two thirds of the image.',

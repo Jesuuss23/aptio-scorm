@@ -148,16 +148,17 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
     const sinFicha = await como('grafico').put(kitRuta, { modo: 'cliente', zona: 'izquierda', version: await version() });
     expect(sinFicha.status).toBe(409);
     expect(sinFicha.body).toMatchObject({ codigo: 'SIN_FICHA_APROBADA', mensaje: 'Para usar el personaje del cliente en video, primero aprueba su ficha' });
-    expect((await como('grafico').put(kitRuta, { modo: 'narrador', zona: 'arriba', version: await version() })).body.modoPersonaje).toEqual({ modo: 'narrador', zona: 'arriba' });
+    expect((await como('grafico').put(kitRuta, { modo: 'narrador', zona: 'arriba', version: await version() })).body.modoPersonaje).toEqual({ modo: 'narrador', zona: 'arriba', fondo: 'recortado' });
     expect((await como('productor').put(kitRuta, { modo: 'narrador', zona: 'arriba', version: await version() })).status).toBe(403);
     expect((await como('grafico').put(kitRuta, { modo: 'otro', zona: 'arriba', version: await version() })).status).toBe(422);
 
     await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: true } } });
     const v = await version();
-    const ok = await como('grafico').put(kitRuta, { modo: 'cliente', zona: 'abajo', version: v });
+    // A pantalla completa (ADR-027): Kling anima el plano medio con su fondo.
+    const ok = await como('grafico').put(kitRuta, { modo: 'cliente', zona: 'abajo', fondo: 'video', version: v });
     expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject({ modoPersonaje: { modo: 'cliente', zona: 'abajo' }, version: v + 1 });
-    expect((await como('grafico').put(kitRuta, { modo: 'cliente', zona: 'abajo', version: v })).status).toBe(409);
+    expect(ok.body).toMatchObject({ modoPersonaje: { modo: 'cliente', zona: 'abajo', fondo: 'video' }, version: v + 1 });
+    expect((await como('grafico').put(kitRuta, { modo: 'cliente', zona: 'abajo', fondo: 'video', version: v })).status).toBe(409);
     expect(await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'MODO_PERSONAJE_GUARDADO' } })).toBe(2);
 
     // p01 y p02 ya tienen su clip en curso: falta p03, que se narra ahora; un clip con error vuelve a contar.
@@ -187,13 +188,13 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
 
     // Si la ficha deja de estar aprobada, el kit vale como narrador.
     await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: false } } });
-    expect((await como('grafico').get(`/clientes/${clienteId}/kit`)).body.modoPersonaje).toEqual({ modo: 'narrador', zona: 'abajo' });
+    expect((await como('grafico').get(`/clientes/${clienteId}/kit`)).body.modoPersonaje).toEqual({ modo: 'narrador', zona: 'abajo', fondo: 'video' });
   });
 
   // ADR-027 · CP-292 · Al aprobar la voz en español con el personaje del cliente en video, se piden los clips que faltan.
   it('la revisión de la voz muestra los clips y su costo, y al aprobarla se piden solos (CP-292)', async () => {
     const pc = (await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId } })).personajeCliente as Record<string, unknown>;
-    await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: true }, modoPersonaje: { modo: 'cliente', zona: 'izquierda' } } });
+    await prisma.kitMarca.update({ where: { clienteId }, data: { personajeCliente: { ...pc, fichaAprobada: true }, modoPersonaje: { modo: 'cliente', zona: 'izquierda', fondo: 'video' } } });
     await prisma.clipAvatar.updateMany({ where: { cursoId }, data: { estado: 'ERROR' } });
     const { proyectoId } = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId }, select: { proyectoId: true } });
     const nueva = async () => prisma.generacion.create({
@@ -227,5 +228,25 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
     expect(sinClips.status).toBe(202);
     expect(sinClips.body.clipsPersonaje).toBeUndefined();
     expect(await prisma.clipAvatar.count({ where: { cursoId, estado: 'GENERANDO' } })).toBe(0);
+  });
+
+  // ADR-031 · CP-345 · «Solo el personaje»: el clip anima la toma sobre verde; sin ella, se dice dónde pedirla.
+  it('con el fondo «solo el personaje», el clip usa la toma sobre verde de la ficha (CP-345)', async () => {
+    const ruta = `/cursos/${cursoId}/clips-avatar`;
+    await prisma.clipAvatar.updateMany({ where: { cursoId }, data: { estado: 'ERROR' } });
+    await prisma.kitMarca.update({ where: { clienteId }, data: { modoPersonaje: { modo: 'cliente', zona: 'izquierda', fondo: 'recortado' } } });
+    expect((await como('productor').get(ruta)).body).toMatchObject({ disponible: false, motivo: 'Falta la toma sobre verde del personaje', modoPersonaje: 'cliente' });
+    const sin = await como('productor').post(ruta, { pantallaId: 'p01' });
+    expect(sin.status).toBe(409);
+    expect(sin.body).toMatchObject({ codigo: 'SIN_FICHA_APROBADA', mensaje: 'Falta la toma sobre verde del personaje: genérala en Clientes › Kit de marca › Ficha del personaje, o elige «a pantalla completa» en el modo del personaje' });
+
+    const verde = randomUUID();
+    await prisma.recurso.create({ data: { id: verde, organizacionId: orgId, clienteId, tipo: 'IMAGEN', origen: 'GENERADO', claveS3: `org/${orgId}/${verde}`, mime: 'image/png', bytes: 10n, hash: verde, nombre: 'verde.png' } });
+    const ficha = await prisma.fichaPersonaje.findFirstOrThrow({ where: { clienteId, estado: 'APROBADA' } });
+    await prisma.fichaPersonajeToma.create({ data: { fichaId: ficha.id, toma: 'plano_verde', estado: 'LISTA', prompt: 'x', recursoId: verde } });
+    expect((await como('productor').get(ruta)).body).toMatchObject({ disponible: true, motivo: null });
+    const ok = await como('productor').post(ruta, { pantallaId: 'p01' });
+    expect(ok.status).toBe(202);
+    expect(await prisma.clipAvatar.findUniqueOrThrow({ where: { id: ok.body.id } })).toMatchObject({ imagenRecursoId: verde });
   });
 });

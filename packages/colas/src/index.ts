@@ -276,7 +276,8 @@ export const TAREA_FAL_PIEZA_AUDIO = 'fal-pieza-audio';
 export interface DatosFalPiezaAudio { piezaId: string }
 /** HU-2013 · Generar las tomas de la ficha del personaje del cliente. */
 export const TAREA_FAL_FICHA_PERSONAJE = 'fal-ficha-personaje';
-export interface DatosFalFichaPersonaje { fichaId: string }
+/** `tomaId`: solo al pedir la toma sobre verde de una ficha aprobada (ADR-031). */
+export interface DatosFalFichaPersonaje { fichaId: string; tomaId?: string }
 /** ADR-028 (entrega 2) · Generar una escena del kit con IA (Nano Banana Pro). */
 export const TAREA_FAL_ESCENA_IA = 'fal-escena-ia';
 export interface DatosFalEscenaIa { escenaId: string }
