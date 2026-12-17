@@ -39,7 +39,7 @@ export interface SegmentoVideo {
    * hablado del personaje del cliente, a pantalla completa (lo pone ffmpeg; la página solo dibuja el rótulo y los
    * subtítulos encima); `ilustracion`: la ilustración de la pantalla en grande con un acercamiento lento.
    */
-  escena?: { tipo: 'clip' | 'ilustracion'; ruta: string };
+  escena?: { tipo: 'clip' | 'ilustracion'; ruta: string; croma?: string };
   /** HU-1901 · Video corto: el texto corto sobre la pantalla. */
   rotulo?: string | null;
   /** HU-1901 · Video corto: los subtítulos de la pantalla, dibujados en el video (segundos desde que empieza). */
@@ -142,21 +142,21 @@ export const tramoDe = (s: Pick<SegmentoVideo, 'numero'>) => `tramo-${String(s.n
  * pantalla (sin botones ni marco) y espera fuentes e imágenes; `window.empezar()` corre la pantalla desde el segundo 0;
  * `window.sincronizar()` deja cada animación en el instante del reloj falso y dice si algo cambió desde el cuadro anterior.
  */
-export function paginaCaptura(idioma: Idioma): string {
+export function paginaCaptura(idioma: Idioma, hojaFuentes: string | null = null): string {
   return `<!doctype html>
 <html lang="${idioma}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Captura</title>
-<style>html,body{margin:0;padding:0;overflow:hidden;background:#fff}#curso{width:100vw;height:100vh;overflow:hidden}
+${hojaFuentes ? `<link rel="stylesheet" href="${hojaFuentes}">\n` : ''}<style>html,body{margin:0;padding:0;overflow:hidden;background:#fff}#curso{width:100vw;height:100vh;overflow:hidden}
 #tarjeta,#rotulo,#frase{position:fixed;box-sizing:border-box;display:none;font-family:var(--cap-titulos);z-index:10}
 #tarjeta{inset:0;align-items:center;justify-content:center;flex-direction:column;gap:4vmin;padding:9vmin;background:var(--cap-primario);color:var(--cap-blanco);text-align:center}
 #tarjeta.ver{display:flex}
 #tarjeta p{margin:0;font-weight:800;line-height:1.15;font-size:8.5vmin;max-width:24ch;animation:cap-entra .6s ease-out both}
 #tarjeta small{font-size:3.6vmin;font-family:var(--cap-textos);opacity:.85;animation:cap-entra .6s .25s ease-out both}
 #tarjeta::before{content:'';width:14vmin;height:1.6vmin;border-radius:1vmin;background:var(--cap-acento);animation:cap-entra .6s ease-out both}
-#rotulo{bottom:17vmin;left:4vmin;max-width:calc(100% - 8vmin);padding:1.6vmin 3vmin;border-radius:1.6vmin;background:var(--cap-acento);color:var(--cap-texto);font-weight:800;font-size:4.6vmin;line-height:1.2;animation:cap-entra .5s .2s ease-out both}
+#rotulo{top:5vmin;left:4vmin;max-width:calc(100% - 8vmin);padding:1.6vmin 3vmin;border-radius:1.6vmin;background:var(--cap-acento);color:var(--cap-texto);font-weight:800;font-size:4.6vmin;line-height:1.2;animation:cap-entra .5s .2s ease-out both}
 #frase{left:50%;bottom:6vmin;transform:translateX(-50%);max-width:calc(100% - 10vmin);padding:1.4vmin 2.6vmin;border-radius:1.4vmin;background:rgba(0,0,0,.72);color:#fff;font-family:var(--cap-textos);font-weight:700;font-size:4.2vmin;line-height:1.3;text-align:center}
 #rotulo.ver,#frase.ver{display:block}
 #escena{position:fixed;inset:0;display:none;overflow:hidden;background:var(--cap-primario);z-index:5}
@@ -368,8 +368,17 @@ export function argsTramo(s: Pick<SegmentoVideo, 'duracionS' | 'audio' | 'fundid
  * para llenar el formato y con su último cuadro quieto si dura menos), encima los cuadros transparentes con el rótulo y
  * los subtítulos, y la voz de la pantalla (la misma que dice el clip). El sonido del clip no se usa.
  */
-export function argsTramoClip(s: Pick<SegmentoVideo, 'duracionS' | 'fundido'>, capas: string, clip: string, audio: string | null, salida: string, video: { ancho: number; alto: number; fps: number } = VIDEO): string[] {
+export function argsTramoClip(
+  s: Pick<SegmentoVideo, 'duracionS' | 'fundido'>, capas: string, clip: string, audio: string | null, salida: string, video: { ancho: number; alto: number; fps: number } = VIDEO,
+  recorte: { croma: string; fondo: string } | null = null,
+): string[] {
   const { ancho, alto, fps } = video;
+  // ADR-031 · El clip «solo el personaje» viene sobre verde: se quita el verde y el personaje se para abajo, al centro,
+  // sobre el color principal del kit (85 % del alto), en lugar de llenar el cuadro con su fondo.
+  const altoPersonaje = Math.round((alto * 0.85) / 2) * 2;
+  const base = recorte
+    ? `color=c=${recorte.fondo.replace('#', '0x')}:s=${ancho}x${alto}:r=${fps}:d=${n(s.duracionS)}[fondo];[0:v]chromakey=${recorte.croma.replace('#', '0x')}:0.12:0.06,despill=type=green,scale=-2:${altoPersonaje}:flags=lanczos,setsar=1,fps=${fps},tpad=stop_mode=clone:stop_duration=${n(s.duracionS)}[personaje];[fondo][personaje]overlay=(W-w)/2:H-h:shortest=1[base]`
+    : `[0:v]scale=${ancho}:${alto}:force_original_aspect_ratio=increase,crop=${ancho}:${alto},setsar=1,fps=${fps},tpad=stop_mode=clone:stop_duration=${n(s.duracionS)}[base]`;
   const total = cuadrosEn(s.duracionS, fps);
   const fundido = s.fundido ? Math.min(VIDEO.fundidoS, s.duracionS / 4) : 0;
   const fundidos = fundido ? `,fade=t=in:st=0:d=${n(fundido)},fade=t=out:st=${n(s.duracionS - fundido)}:d=${n(fundido)}` : '';
@@ -383,7 +392,7 @@ export function argsTramoClip(s: Pick<SegmentoVideo, 'duracionS' | 'fundido'>, c
     '-framerate', String(fps), '-start_number', '0', '-i', `${capas}/${PATRON_CAPA}`,
     ...(audio ? ['-i', audio] : ['-f', 'lavfi', '-t', n(s.duracionS), '-i', `anullsrc=r=${VIDEO.audioHz}:cl=stereo`]),
     '-filter_complex', [
-      `[0:v]scale=${ancho}:${alto}:force_original_aspect_ratio=increase,crop=${ancho}:${alto},setsar=1,fps=${fps},tpad=stop_mode=clone:stop_duration=${n(s.duracionS)}[base]`,
+      base,
       `[1:v]scale=${ancho}:${alto}:flags=lanczos,format=rgba[capa]`,
       `[base][capa]overlay=0:0${fundidos},format=yuv420p[v]`,
       `[2:a]${filtrosAudio}[a]`,

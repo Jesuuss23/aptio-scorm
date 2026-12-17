@@ -20,19 +20,18 @@ const textoDe = (t: Partial<Record<string, string>> | undefined, idioma: string)
 export const piePlantilla = (guion: GuionCorto, titulo: string): string =>
   (guion.plantilla && guion.plantilla !== 'libre' ? [NOMBRE_PLANTILLA[guion.plantilla], titulo].filter(Boolean).join(' · ') : titulo);
 
-type BloqueEscena = { tipo: string; recursoId?: string; narracionIncluida?: boolean; decorativa?: boolean };
+type BloqueEscena = { tipo: string; recursoId?: string; narracionIncluida?: boolean; decorativa?: boolean; croma?: string };
 
 /**
- * ADR-027 (fase 4, entrega 3) · La escena de una pantalla en el video corto: primero el clip hablado del personaje del
- * cliente (salvo con la voz nueva de la historia, que el clip no dice), después su primera ilustración no decorativa y,
- * sin ninguna, nada (se graba la pantalla del curso). Solo cuenta un archivo que viene en el paquete.
+ * ADR-027 (fase 4, entrega 3) · La escena de una pantalla en el video corto: el clip hablado del personaje del cliente
+ * (salvo con la voz nueva de la historia, que el clip no dice) y, sin clip, nada: se graba la pantalla del curso tal
+ * como se compone (piloto LOTO, SUP-455: la ilustración sola, recortada al formato, se veía pobre y sin el texto). El
+ * clip sobre verde (ADR-031) lleva su `croma` para que ffmpeg lo recorte. Solo cuenta un archivo que viene en el paquete.
  */
 export function escenaDe(p: { bloques: unknown[] }, rutas: Record<string, string>, vozNueva = false): SegmentoVideo['escena'] | null {
   const bloques = p.bloques as BloqueEscena[];
   const clip = vozNueva ? undefined : bloques.find((b) => b.tipo === 'video' && b.narracionIncluida === true && b.recursoId && rutas[b.recursoId]);
-  if (clip) return { tipo: 'clip', ruta: rutas[clip.recursoId!]! };
-  const imagen = bloques.find((b) => b.tipo === 'imagen' && b.decorativa !== true && b.recursoId && rutas[b.recursoId]);
-  return imagen ? { tipo: 'ilustracion', ruta: rutas[imagen.recursoId!]! } : null;
+  return clip ? { tipo: 'clip', ruta: rutas[clip.recursoId!]!, ...(clip.croma ? { croma: clip.croma } : {}) } : null;
 }
 
 /**

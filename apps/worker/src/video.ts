@@ -16,7 +16,7 @@ import { promisify } from 'node:util';
 import {
   argsAplicarMezcla, argsMedirMezcla, EFECTOS_VIDEO, MEZCLA, momentosEfectos, tramosVoz,
   argsTramo, argsTramoClip, argsUnir, CALIDAD_CUADRO, capaDe, CAPTURA_JS, type ContenidoPaquete, cuadroDe, cuadrosDe, cuadrosEn, type DatosVideo, FORMATOS_CORTO, listaConcat, paginaCaptura, type PlanVideo, planVideo,
-  planVideoCorto, tramoDe, VENTANA_CAPTURA, VIDEO,
+  planVideoCorto, tramoDe, VENTANA_CAPTURA, VIDEO, HOJA_FUENTES,
 } from '@aptio/exporters';
 import type { GuionCorto, Relacion } from '@aptio/schema/video-corto';
 import { leerMedicion } from './extraer/audio-paquete.js';
@@ -75,6 +75,9 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
   const video = opciones.video ?? formato?.video ?? VIDEO;
   const ventana = formato?.ventana ?? VENTANA_CAPTURA;
   const datos = contenido.datos as unknown as DatosVideo;
+  // ADR-031 · El fondo del clip recortado en el video corto: el color principal del kit.
+  const primario = (datos as unknown as { kit?: { paleta?: { primario?: string } } }).kit?.paleta?.primario;
+  const colorFondo = primario && /^#[0-9a-fA-F]{6}$/.test(primario) ? primario : '#1f3a5f';
   const plan = opciones.corto ? planVideoCorto(datos, opciones.corto.guion) : planVideo(datos);
   if (!plan.segmentos.length) throw new Error('El curso no tiene pantallas: no hay nada que poner en el video');
   const carpeta = await mkdtemp(join(tmpdir(), 'aptio-video-'));
@@ -84,7 +87,8 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
       await mkdir(dirname(destino), { recursive: true });
       await writeFile(destino, cuerpo);
     }
-    await writeFile(join(carpeta, 'captura.html'), paginaCaptura(contenido.idioma));
+    // SUP-455 · Las tipografías del kit (si van en el paquete) también en la captura: el rótulo, los subtítulos y las tarjetas las usan.
+    await writeFile(join(carpeta, 'captura.html'), paginaCaptura(contenido.idioma, contenido.contenido.has(HOJA_FUENTES) ? HOJA_FUENTES : null));
     await writeFile(join(carpeta, 'captura.js'), CAPTURA_JS);
 
     // 1. Cada pantalla, cuadro a cuadro, en una ventana del formato (16:9 en el video narrado) escalada al tamaño del video. El reloj de la página es falso:
@@ -154,7 +158,8 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
       const captura = join(carpeta, cuadrosDe(s));
       const tramo = join(carpeta, tramoDe(s));
       const clip = s.escena?.tipo === 'clip' ? join(carpeta, s.escena.ruta) : null;
-      const args = (audio: string | null) => (clip ? argsTramoClip(s, captura, clip, audio, tramo, video) : argsTramo(s, captura, audio, tramo, video));
+      const recorte = s.escena?.croma ? { croma: s.escena.croma, fondo: colorFondo } : null;
+      const args = (audio: string | null) => (clip ? argsTramoClip(s, captura, clip, audio, tramo, video, recorte) : argsTramo(s, captura, audio, tramo, video));
       try {
         await ejecutar('ffmpeg', args(s.audio ? join(carpeta, s.audio) : null), { maxBuffer: 8 * 1024 * 1024 });
       } catch (e) {

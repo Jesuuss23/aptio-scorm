@@ -169,13 +169,12 @@ export const NOMBRE_ESCENA_CORTO: Record<EscenaVideoCorto, string> = { clip: 'Cl
 
 /**
  * ADR-027 (fase 4, entrega 3) · La escena de la pantalla en el video corto: su clip hablado del personaje del cliente
- * (salvo con la voz nueva de la historia: el clip dice la narración del curso), si no su primera ilustración no
- * decorativa y, si no, la pantalla del curso. El exportador además exige que el archivo esté (`escenaDe`).
+ * (salvo con la voz nueva de la historia: el clip dice la narración del curso) y, si no, la pantalla del curso tal
+ * como se compone (SUP-455: ya no la ilustración sola). El exportador además exige que el archivo esté (`escenaDe`).
  */
 export function escenaCorto(p: PantallaDoc, vozNueva = false): EscenaVideoCorto {
-  const bloques = p.bloques as { tipo: string; recursoId?: string; narracionIncluida?: boolean; decorativa?: boolean }[];
+  const bloques = p.bloques as { tipo: string; recursoId?: string; narracionIncluida?: boolean }[];
   if (!vozNueva && bloques.some((b) => b.tipo === 'video' && b.narracionIncluida === true && b.recursoId)) return 'clip';
-  if (bloques.some((b) => b.tipo === 'imagen' && b.decorativa !== true && b.recursoId)) return 'ilustracion';
   return 'pantalla';
 }
 
