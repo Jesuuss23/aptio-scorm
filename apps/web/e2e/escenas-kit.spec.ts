@@ -85,3 +85,36 @@ test('CP-304 · se genera una escena con IA, con el costo a la vista, y se usa e
   await ia.getByRole('button', { name: 'Descartar la escena generada 1' }).click();
   await expect(ia.getByRole('img')).toHaveCount(0);
 });
+
+test('CP-334 · ADR-030 · en escritorio la pantalla es un lienzo 16:9 escalado, sin scroll y con el narrador sin tapar la zona; en celular se apila', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await simularApi(page, { conSesion: true, conProyectos: true, rol: 'PRODUCTOR', escenasKit: true });
+  await page.goto('/proyectos/00000000-0000-4000-8000-000000000701/vista-previa');
+  await page.getByRole('button', { name: 'Escritorio' }).click();
+  const r = page.locator('.vista-previa-reproductor');
+  const marco = r.locator('.ap-escena');
+  await expect(marco).toHaveClass(/ap-modo-escenario/);
+  const lienzo = r.locator('.ap-lienzo');
+  // El lienzo mide 1280 × 720 y se ve escalado entero: su caja conserva 16:9.
+  const caja = await lienzo.boundingBox();
+  expect(Math.abs(caja!.width / caja!.height - 16 / 9)).toBeLessThan(0.02);
+  // Ninguna parte de la pantalla se desplaza.
+  const desplazables = await r.locator('[data-pantalla]').first().evaluate((p) => [p, ...p.querySelectorAll('*')].filter((e) => {
+    const s = getComputedStyle(e);
+    return (s.overflowY === 'auto' || s.overflowY === 'scroll') && e.scrollHeight > e.clientHeight + 4;
+  }).length);
+  expect(desplazables).toBe(0);
+  // Con texto normal, la letra de la zona empieza más grande y solo baja si hace falta.
+  const ajuste = Number(await r.locator('[data-pantalla] .ap-escenario-zona').first().evaluate((z) => z.style.getPropertyValue('--ap-ajuste')));
+  expect(ajuste).toBeGreaterThanOrEqual(0.7);
+  expect(ajuste).toBeLessThanOrEqual(1.2);
+  // Si la pantalla lleva narrador, queda a un lado de la zona del contenido, sin taparla.
+  const p01 = r.locator('[data-pantalla]').first();
+  if (await p01.locator('.ap-escenario-personaje').count()) {
+    const [pers, zona] = await Promise.all([p01.locator('.ap-escenario-personaje').boundingBox(), p01.locator('.ap-escenario-zona').boundingBox()]);
+    expect(pers!.x + pers!.width <= zona!.x + 1 || pers!.x >= zona!.x + zona!.width - 1).toBe(true);
+  }
+
+  await page.getByRole('button', { name: 'Celular' }).click();
+  await expect(marco).not.toHaveClass(/ap-modo-escenario/);
+});

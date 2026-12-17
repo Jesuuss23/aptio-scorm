@@ -20,11 +20,14 @@ const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v
 /** Los elementos de la pantalla en su orden (bloques y luego extras), con su entrada y su salida. */
 export function tiemposDe(p: Pick<Pantalla, 'bloques' | 'ajustes' | 'extras'>): TiempoElemento[] {
   const ids = [...p.bloques.map((b) => b.id), ...(p.extras ?? []).map((e) => e.id)];
+  // Piloto LOTO · El narrador está en escena desde el primer instante: no espera a los textos (antes entraba a los 2,4 s
+  // en una pantalla con ocho textos). Los demás siguen escalonados según su lugar.
+  const narrador = new Set([...p.bloques.filter((b) => b.tipo === 'personaje').map((b) => b.id), ...(p.extras ?? []).filter((e) => e.tipo === 'personaje').map((e) => e.id)]);
   return ids.map((id, i) => {
     const a = p.ajustes?.[id];
     const retardo = numero(a?.retardoS);
     const fin = numero(a?.finS);
-    return { id, inicioS: retardo ?? Math.round(i * ESCALONADO_S * 10) / 10, finS: fin, definido: retardo !== null || fin !== null };
+    return { id, inicioS: retardo ?? (narrador.has(id) ? 0 : Math.round(i * ESCALONADO_S * 10) / 10), finS: fin, definido: retardo !== null || fin !== null };
   });
 }
 

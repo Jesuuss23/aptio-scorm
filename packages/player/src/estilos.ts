@@ -158,6 +158,10 @@ button:disabled{cursor:not-allowed}
 /* ADR-028 · Escena del kit: en el celular, la escena arriba (con el narrador) y el contenido debajo; desde 640 px, la
    escena llena la pantalla 16:9 y el contenido va en su zona, con el narrador parado a un lado. */
 .ap-pantalla.ap-con-escenario{padding:0;gap:0}
+/* ADR-030 · Apiladas (celular vertical o kit adaptable), las actividades no llevan la escena: ocupan todo el espacio. */
+.ap-escena:not(.ap-modo-escenario) .ap-pantalla.ap-escena-actividad{aspect-ratio:auto;padding:16px;gap:16px}
+.ap-escena:not(.ap-modo-escenario) .ap-escena-actividad>.ap-escenario{display:none}
+.ap-escena:not(.ap-modo-escenario) .ap-escena-actividad>.ap-escenario-zona{position:static;width:auto;height:auto;padding:0;background:none;overflow:visible}
 .ap-escenario{position:relative;aspect-ratio:16/9;overflow:hidden}
 .ap-escenario-img{display:block;width:100%;height:100%;object-fit:cover}
 .ap-escenario-personaje{position:absolute;bottom:0;height:80%;display:flex;align-items:flex-end;pointer-events:none}
@@ -444,4 +448,24 @@ button:disabled{cursor:not-allowed}
 .ap-estacion-texto small{opacity:.8}
 .ap-temas .ap-estacion{flex-direction:column;align-items:flex-start;min-height:120px}
 @container (min-width:640px){.ap-estaciones{grid-template-columns:repeat(3,1fr)}.ap-estaciones .ap-estacion{flex-direction:column;text-align:center;min-height:140px;justify-content:center}.ap-estaciones .ap-estacion-texto{align-items:center}}
+
+/* ADR-030 · Escenario 16:9: el lienzo de 1280 × 720 se escala entero (el reproductor pone translate y scale) y nada se
+   desplaza; si el contenido no cabe, su letra baja con --ap-ajuste y solo al 70 % la zona puede desplazarse. */
+.ap-lienzo{display:contents}
+.ap-escena.ap-modo-escenario{overflow:hidden;position:relative;display:block}
+.ap-modo-escenario>.ap-lienzo{display:flex;position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;container-type:size;overflow:hidden;background:var(--ap-fondo)}
+.ap-modo-escenario>.ap-lienzo>*{flex:1 1 auto;min-width:0;min-height:0;width:100%;height:100%;max-height:none;overflow:hidden;margin:0}
+.ap-modo-escenario .ap-pantalla.ap-con-escenario{aspect-ratio:auto;padding:0}
+.ap-modo-escenario .ap-con-escenario>.ap-escenario{position:absolute;inset:0;aspect-ratio:auto}
+.ap-modo-escenario .ap-con-escenario>.ap-escenario-zona{position:absolute;z-index:1;left:var(--ap-ez-x);top:var(--ap-ez-y);width:var(--ap-ez-ancho);height:var(--ap-ez-alto);overflow:hidden;padding:28px 32px;border-radius:16px;background:color-mix(in srgb,var(--ap-bg) 92%,transparent);display:flex;flex-direction:column;gap:16px}
+.ap-modo-escenario .ap-escenario-zona>*,.ap-modo-escenario .ap-pantalla:not(.ap-con-escenario)>:is(.ap-contenido,.ap-actividad){zoom:var(--ap-ajuste,1)}
+/* Con presentador, la zona deja al menos el 30 % del lienzo para el personaje de cuerpo entero, sin taparlo. */
+.ap-modo-escenario .ap-con-presentador.ap-escenario-izquierda>.ap-escenario-zona{left:max(var(--ap-ez-x),30%);width:calc(var(--ap-ez-x) + var(--ap-ez-ancho) - max(var(--ap-ez-x),30%))}
+.ap-modo-escenario .ap-con-presentador.ap-escenario-derecha>.ap-escenario-zona{width:min(var(--ap-ez-ancho),calc(70% - var(--ap-ez-x)))}
+.ap-modo-escenario .ap-escenario-personaje{height:90%;justify-content:center}
+.ap-modo-escenario .ap-escenario-personaje.ap-lado-izquierda{left:2%;width:calc(max(var(--ap-ez-x),30%) - 4%)}
+.ap-modo-escenario .ap-escenario-personaje.ap-lado-derecha{right:2%;width:calc(max(100% - var(--ap-ez-x) - var(--ap-ez-ancho),30%) - 4%)}
+.ap-modo-escenario .ap-escenario-personaje .ap-personaje{width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.ap-modo-escenario .ap-escenario-personaje .ap-personaje :is(svg,img){width:100%;height:auto;max-height:100%;object-fit:contain;object-position:bottom}
+.ap-modo-escenario .ap-desborda{overflow:auto}
 `;
