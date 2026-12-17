@@ -111,7 +111,7 @@ export function ProyectoDetalle({ id, rol, alCargar }: { id: string; rol: Rol; a
               <a href={p.href} aria-current={p.estado === 'siguiente' ? 'step' : undefined} title={p.ayuda}
                 onClick={p.href.startsWith('#') ? undefined : (e) => { e.preventDefault(); navegar(p.href); }}>
                 <span className="num" aria-hidden="true">{p.estado === 'hecho' ? '✓' : i + 1}</span>
-                <span>{p.nombre}</span>
+                <span><span className="sr">Paso {i + 1}: </span>{p.nombre}</span>
                 <span className="sr">{p.estado === 'hecho' ? ' (hecho)' : p.estado === 'siguiente' ? ' (siguiente paso)' : ''}</span>
               </a>
             </li>
@@ -119,7 +119,7 @@ export function ProyectoDetalle({ id, rol, alCargar }: { id: string; rol: Rol; a
         </ol>
         {(() => {
           const s = pasos.find((p) => p.estado === 'siguiente');
-          return s ? <p className="sec">Sigue: <b>{s.nombre}</b>. {s.ayuda}</p> : <p className="sec">Proyecto entregado.</p>;
+          return <p className="pasos-siguiente">{s ? <>Sigue: <b>{s.nombre}</b>. {s.ayuda}</> : 'Proyecto entregado.'}</p>;
         })()}
       </nav>
       {error ? <div className="nota error" role="alert">{error}</div> : null}

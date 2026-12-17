@@ -4719,6 +4719,11 @@ ul.fila-chips {
   background: var(--color-cobalto);
   color: #fff;
 }
+.pasos-siguiente {
+  margin: 0;
+  color: var(--color-texto);
+  font-size: var(--texto-sm);
+}
 .pasos-proyecto a:focus-visible {
   outline: 2px solid var(--color-cobalto);
   outline-offset: 2px;
