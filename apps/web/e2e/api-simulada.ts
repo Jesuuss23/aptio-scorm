@@ -2688,7 +2688,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     }
     const editar = ruta.match(new RegExp(`^/cursos/${CURSO_ID}/pantallas/(p\\d+)$`));
     if (editar && req.method() === 'PATCH') {
-      const datos = req.postDataJSON() as { version: number; titulo?: { es: string }; textos?: Record<string, { es: string }>; narracion?: { es: string }; ajustes?: Record<string, unknown>; disposicion?: string; extras?: { id: string }[]; disparadores?: unknown[]; marcadores?: Record<string, unknown[]>; reglasVideo?: Record<string, { impedirAdelantar?: unknown; porcentajeMinimo?: number }> };
+      const datos = req.postDataJSON() as { version: number; titulo?: { es: string }; textos?: Record<string, { es: string }>; narracion?: { es: string }; ajustes?: Record<string, unknown>; disposicion?: string; extras?: { id: string }[]; disparadores?: unknown[]; imagenes?: Record<string, string>; marcadores?: Record<string, unknown[]>; reglasVideo?: Record<string, { impedirAdelantar?: unknown; porcentajeMinimo?: number }> };
       historial.set(revision.version, structuredClone(revision.documento));
       if (datos.version !== revision.version) return responder(409, { codigo: 'VERSION_CAMBIO', mensaje: 'Otra persona guardó cambios en el curso. Recarga para ver la última versión.' });
       const p = pantallasSim().find((x) => x.id === editar[1])!;
@@ -2733,6 +2733,24 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         const usados = new Set(JSON.stringify(revision.documento.modulos).match(/"recursoId":"[^"]+"/g)?.map((x) => x.slice(13, -1)) ?? []);
         revision.documento.recursos = recursos.filter((r) => !(r.origen === 'subido' && antesRecursos.includes(r.id) && !usados.has(r.id)));
         purgarDisparadores(p as unknown as Parameters<typeof purgarDisparadores>[0]);
+      }
+      // SUP-452 · Reemplazar imagen: el bloque apunta a otra imagen (del curso o de la biblioteca del proyecto).
+      if (datos.imagenes !== undefined) {
+        const recursos = revision.documento.recursos as { id: string; tipo: string; origen: string; nombre: string; mime: string }[];
+        const anteriores: string[] = [];
+        for (const [id, recursoId] of Object.entries(datos.imagenes)) {
+          const b = bloques.find((x) => x.id === id) as (BloqueSim & { recursoId?: string }) | undefined;
+          if (!b || b.tipo !== 'imagen') return responder(422, { codigo: 'BLOQUE_NO_EXISTE', mensaje: `La pantalla no tiene la imagen «${id}»` });
+          if (!recursos.some((x) => x.id === recursoId)) {
+            const lib = biblioteca.find((x) => x.id === recursoId);
+            if (!lib) return responder(422, { codigo: 'RECURSO_NO_VALIDO', mensaje: 'La imagen no existe en este proyecto o no es una imagen (PNG, JPEG, WebP o SVG)' });
+            recursos.push({ id: lib.id, tipo: lib.tipo === 'SVG' ? 'svg' : 'imagen', origen: 'subido', nombre: lib.nombre, mime: lib.mime });
+          }
+          if (b.recursoId && b.recursoId !== recursoId) anteriores.push(b.recursoId);
+          b.recursoId = recursoId;
+        }
+        const usados = new Set(JSON.stringify(revision.documento.modulos).match(/"recursoId":"[^"]+"/g)?.map((x) => x.slice(13, -1)) ?? []);
+        revision.documento.recursos = recursos.filter((x) => !(x.origen === 'subido' && anteriores.includes(x.id) && !usados.has(x.id)));
       }
       // HU-0610: los disparadores llegan como lista completa, con las reglas de la API.
       if (datos.disparadores !== undefined) {

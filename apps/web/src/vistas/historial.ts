@@ -20,6 +20,8 @@ export type Foto = {
   ajustes: Record<string, AjusteElemento>;
   extras: ElementoExtra[];
   disparadores: Disparador[];
+  /** SUP-452 · La imagen de cada bloque de imagen (Reemplazar imagen). */
+  imagenes: Record<string, string>;
 };
 
 /** El cuerpo del PATCH de pantalla, sin la versión. */
@@ -31,6 +33,7 @@ export type CambioHacia = {
   ajustes?: Record<string, AjusteElemento | null>;
   extras?: ElementoExtra[];
   disparadores?: Disparador[];
+  imagenes?: Record<string, string>;
 };
 
 const copia = <T>(v: T): T => structuredClone(v);
@@ -41,8 +44,13 @@ const idTitulo = (p: PantallaDoc) => p.bloques.find((b) => b.tipo === 'texto' &&
 export function fotoDe(pantalla: PantallaDoc): Foto {
   const p = pantalla as PantallaEditable;
   const textos: Record<string, Texto> = {};
-  for (const b of p.bloques) if (b.tipo === 'texto' && b.id !== idTitulo(p)) textos[b.id] = copia(b.contenido ?? {});
-  const foto: Foto = { titulo: copia(p.titulo), textos, ajustes: copia(p.ajustes ?? {}), extras: copia(p.extras ?? []), disparadores: copia(p.disparadores ?? []) };
+  const imagenes: Record<string, string> = {};
+  for (const b of p.bloques) {
+    if (b.tipo === 'texto' && b.id !== idTitulo(p)) textos[b.id] = copia(b.contenido ?? {});
+    const recursoId = (b as { recursoId?: string }).recursoId;
+    if (b.tipo === 'imagen' && recursoId) imagenes[b.id] = recursoId;
+  }
+  const foto: Foto = { titulo: copia(p.titulo), textos, ajustes: copia(p.ajustes ?? {}), extras: copia(p.extras ?? []), disparadores: copia(p.disparadores ?? []), imagenes };
   if (p.narracion) foto.narracion = copia(p.narracion.texto);
   if (p.disposicion !== undefined) foto.disposicion = p.disposicion;
   return foto;
@@ -56,6 +64,7 @@ export function conFoto(pantalla: PantallaDoc, foto: Foto): PantallaDoc {
   for (const b of p.bloques) {
     if (b.id === titulo) b.contenido = copia(foto.titulo);
     else if (foto.textos[b.id]) b.contenido = copia(foto.textos[b.id]!);
+    if (b.tipo === 'imagen' && foto.imagenes?.[b.id]) (b as { recursoId?: string }).recursoId = foto.imagenes[b.id];
   }
   if (p.narracion && foto.narracion) p.narracion = { ...p.narracion, texto: copia(foto.narracion) };
   if (foto.disposicion !== undefined && foto.disposicion !== p.disposicion) {
@@ -89,6 +98,9 @@ export function cambioHacia(guardada: PantallaDoc, objetivo: Foto): CambioHacia 
   const otraDisposicion = objetivo.disposicion !== undefined && (antes.disposicion ?? 'idea') !== objetivo.disposicion;
   if (otraDisposicion) cambio.disposicion = objetivo.disposicion!;
   if (!igual(antes.extras, objetivo.extras)) cambio.extras = copia(objetivo.extras);
+  const imagenes: Record<string, string> = {};
+  for (const [id, r] of Object.entries(objetivo.imagenes ?? {})) if (id in antes.imagenes && antes.imagenes[id] !== r) imagenes[id] = r;
+  if (Object.keys(imagenes).length) cambio.imagenes = imagenes;
   // HU-0610 · La API purga los disparadores de los extras quitados; aquí va la lista entera de la foto.
   if (!igual(antes.disparadores, objetivo.disparadores)) cambio.disparadores = copia(objetivo.disparadores);
 

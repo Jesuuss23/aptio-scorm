@@ -131,6 +131,34 @@ describe.skipIf(!hayBase && !process.env.CI)('imágenes propias y biblioteca (HU
     expect(todos.body.every((x: { url?: string }) => x.url === undefined)).toBe(true);
   });
 
+  it('CP-335 · reemplazar imagen: el bloque apunta a la subida, conserva su texto y deshacer vuelve a la generada', async () => {
+    const antes = await curso();
+    const bloque = () => documento().then((d) => (p05De(d) as unknown as { bloques: { id: string; recursoId?: string; alt?: unknown; origen?: { tipo: string } }[] }).bloques.find((b) => b.id === 'p05-imagen')!);
+    const original = await bloque();
+    const r = await como('grafico').patch(ruta(), { version: antes.version, imagenes: { 'p05-imagen': ids.foto } });
+    expect(r.status).toBe(200);
+    let b = await bloque();
+    expect(b.recursoId).toBe(ids.foto);
+    expect(b.alt).toEqual(original.alt);
+    let d = await documento();
+    expect(d.recursos.find((x) => x.id === ids.foto)).toMatchObject({ tipo: 'imagen', origen: 'subido' });
+    // Deshacer: vuelve la imagen anterior (sigue en el curso) y la subida sale de `recursos`.
+    const v = (await curso()).version;
+    expect((await como('grafico').patch(ruta(), { version: v, imagenes: { 'p05-imagen': original.recursoId }, motivo: 'deshacer' })).status).toBe(200);
+    b = await bloque();
+    expect(b.recursoId).toBe(original.recursoId);
+    d = await documento();
+    expect(d.recursos.some((x) => x.id === ids.foto)).toBe(false);
+    // Un texto no es una imagen; un audio no sirve de imagen.
+    const v2 = (await curso()).version;
+    const otro = await como('grafico').patch(ruta(), { version: v2, imagenes: { 'p05-titulo': ids.foto } });
+    expect(otro.status).toBe(422);
+    expect(otro.body).toMatchObject({ codigo: 'BLOQUE_NO_EXISTE' });
+    const audio = await como('grafico').patch(ruta(), { version: v2, imagenes: { 'p05-imagen': ids.audio } });
+    expect(audio.status).toBe(422);
+    expect(audio.body).toMatchObject({ codigo: 'RECURSO_NO_VALIDO' });
+  });
+
   it('el revisor del cliente no agrega imágenes (403)', async () => {
     const c = await curso();
     const r = await como('revisor').patch(ruta(), { version: c.version, extras: [foto] });

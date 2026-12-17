@@ -17722,6 +17722,13 @@ components:
           description: HU-0610 · Lista completa de disparadores de la pantalla (REQ-045). Una lista vacía los quita todos.
           items:
             $ref: '#/components/schemas/Disparador'
+        imagenes:
+          type: object
+          description: SUP-452 · Reemplazar imagen. Clave = id del bloque de imagen de la pantalla; valor = la imagen nueva
+            (una del curso, o una imagen o SVG subido al proyecto). Conserva el lugar, el tamaño, la animación y el texto
+            alternativo. 422 BLOQUE_NO_EXISTE si el bloque no es una imagen de la pantalla; RECURSO_NO_VALIDO si la imagen no sirve.
+          additionalProperties:
+            type: string
         marcadores:
           type: object
           description: HU-0901 · Por id del bloque de video, la lista completa de sus marcadores (capítulos y puntos incluidos).

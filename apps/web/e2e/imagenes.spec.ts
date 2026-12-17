@@ -102,6 +102,38 @@ test.describe('imágenes en el editor (HU-0609)', () => {
     await expect(lienzo(page).locator('[data-bloque="p05-extra-imagen-1"] img')).toBeVisible();
   });
 
+  test('CP-336 · «Reemplazar imagen» pone una subida en lugar de la ilustración, en su lugar, y Deshacer devuelve la anterior', async ({ page }) => {
+    const ediciones: { imagenes?: Record<string, string>; motivo?: string }[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH' && /\/cursos\/[^/]+\/pantallas\/p05$/.test(r.url())) ediciones.push(r.postDataJSON());
+    });
+    await page.goto(URL_P05);
+    const bloque = lienzo(page).locator('[data-bloque="p05-imagen"]');
+    await expect(bloque).toBeVisible();
+    const antes = await bloque.boundingBox();
+    await bloque.click();
+    await propiedades(page).getByRole('button', { name: 'Reemplazar imagen' }).click();
+    // El panel Imágenes se abre en modo reemplazo: sin las piezas del kit (la ilustración es un bloque del contenido).
+    await expect(imagenes(page).getByRole('status')).toContainText('Elige la imagen que va en lugar de');
+    await expect(imagenes(page).getByRole('list', { name: 'Biblioteca del kit' })).toHaveCount(0);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+    await imagenes(page).getByLabel('Archivo de imagen').setInputFiles({ name: 'tablero-real.png', mimeType: 'image/png', buffer: png });
+    await expect(page.getByRole('status').filter({ hasText: 'Imagen reemplazada en su mismo lugar' })).toBeVisible();
+    const nuevo = ediciones.at(-1)!.imagenes!['p05-imagen']!;
+    expect(nuevo).toMatch(/^[0-9a-f-]{36}$/);
+    // Sigue siendo el mismo bloque, en el mismo lugar, y ya no hay modo reemplazo.
+    await expect(lienzo(page).locator('[data-bloque="p05-imagen"]')).toBeVisible();
+    const despues = await lienzo(page).locator('[data-bloque="p05-imagen"]').boundingBox();
+    expect(Math.abs(despues!.x - antes!.x)).toBeLessThan(40);
+    await expect(imagenes(page).getByRole('status')).toHaveCount(0);
+    // Deshacer vuelve a la ilustración generada.
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await expect(page.getByText('✓ Guardado')).toBeVisible();
+    expect(ediciones.at(-1)).toMatchObject({ imagenes: { 'p05-imagen': 'img-p05-tablero' }, motivo: 'deshacer' });
+    const axe = await new AxeBuilder({ page }).include('[aria-label="Imágenes"]').withTags(REGLAS).analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+  });
+
   test('una pieza de la biblioteca del kit se agrega con los colores de la marca; axe sin violaciones', async ({ page }) => {
     const ediciones = contarEdiciones(page);
     await page.goto(URL_P05);

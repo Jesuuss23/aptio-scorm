@@ -202,7 +202,10 @@ export class CursosService {
     const tiempoFijado: string[] = [];
     // HU-0609 · Las imágenes subidas que traen los extras: se buscan antes (solo las del proyecto del curso) para
     // sumarlas a `recursos` del curso en la misma versión.
-    const subidas = await this.imagenesDelProyecto(u, cursoId, dto.extras);
+    const subidas = await this.imagenesDelProyecto(u, cursoId, [
+      ...(Array.isArray(dto.extras) ? dto.extras : []),
+      ...Object.values(dto.imagenes ?? {}).map((recursoId) => ({ tipo: 'imagen', recursoId })),
+    ]);
     const r = await this.guardar(u, cursoId, dto.version, dto.motivo ?? 'edición', (doc) => {
       const p = this.pantalla(doc, pantallaId);
       const bloques = p.bloques as Bloque[];
@@ -267,6 +270,31 @@ export class CursosService {
         purgarDisparadores(p as PantallaDoc & { disparadores?: unknown });
         // HU-0609 · Una imagen subida que ya nadie usa sale de `recursos` (así Deshacer la quita en el mismo cambio).
         soltarImagenes(doc, recursosAntes);
+        cambios++;
+      }
+      // SUP-452 · Reemplazar imagen: el bloque de imagen apunta a otra imagen y conserva su lugar, su tamaño y su
+      // animación. Lo que elige una persona deja de ser propuesta de la IA. La imagen subida que ya nadie usa sale de
+      // `recursos` (Deshacer devuelve la anterior, que sigue en el curso si era generada).
+      if (dto.imagenes !== undefined) {
+        const d = doc as unknown as { recursos?: RecursoImg[] };
+        const recursos = d.recursos ?? (d.recursos = []);
+        const anteriores: string[] = [];
+        for (const [id, recursoId] of Object.entries(dto.imagenes)) {
+          const b = bloques.find((x) => x.id === id) as (Bloque & { recursoId?: string; origen?: Record<string, unknown> }) | undefined;
+          if (!b || b.tipo !== 'imagen') throw new UnprocessableEntityException({ codigo: 'BLOQUE_NO_EXISTE', mensaje: `La pantalla no tiene la imagen «${id}»` });
+          if (typeof recursoId !== 'string' || !recursoId) throw recursoNoValido('Elige la imagen nueva');
+          const enCurso = recursos.find((r) => r.id === recursoId);
+          if (enCurso && !(TIPOS_IMAGEN as readonly string[]).includes(enCurso.tipo)) throw recursoNoValido('Ese recurso no es una imagen');
+          if (!enCurso) {
+            const s = subidas.get(recursoId);
+            if (!s) throw recursoNoValido('La imagen no existe en este proyecto o no es una imagen (PNG, JPEG, WebP o SVG)');
+            recursos.push({ id: recursoId, tipo: s.tipo, origen: 'subido', nombre: s.nombre, mime: s.mime, bytes: s.bytes, ...(s.licencia ? { licencia: s.licencia } : {}) });
+          }
+          if (b.recursoId && b.recursoId !== recursoId) anteriores.push(b.recursoId);
+          b.recursoId = recursoId;
+          if (b.origen) b.origen = { ...b.origen, tipo: 'manual', revisado: true };
+        }
+        soltarImagenes(doc, anteriores);
         cambios++;
       }
       // HU-0610 · Disparadores: la lista completa de la pantalla, como los extras (después de ellos, para poder apuntar a

@@ -139,6 +139,11 @@ export function VistaPrevia({ proyectoId, alCargar, prueba }: { proyectoId: stri
           </label>
         ) : null}
         <button type="button" className="boton" onClick={() => { ultima.current = undefined; setVuelta((v) => v + 1); }}>Reiniciar</button>
+        {estado?.pantallaId ? (
+          // SUP-452 · Del recorrido al editor en un clic, sobre la pantalla que se ve.
+          <a className="boton primario" href={`/proyectos/${proyectoId}/editor?pantalla=${estado.pantallaId}`}
+            onClick={(e) => { e.preventDefault(); navegar(`/proyectos/${proyectoId}/editor?pantalla=${estado.pantallaId}`); }}>✎ Editar esta pantalla</a>
+        ) : null}
       </div>
       <div className="vista-previa">
         <div className={`vista-previa-marco ${dispositivo}`}>
