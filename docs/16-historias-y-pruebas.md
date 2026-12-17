@@ -4370,6 +4370,91 @@ Entonces la barra marca Material y Generar como hechos y Revisar como siguiente 
 
 Pruebas: `apps/web/e2e/pasos-proyecto.spec.ts`, `apps/web/src/vistas/pasos-proyecto.test.ts`.
 
+**CP-341 · Clip recortado: prompt del verde y retrato de 540 × 720**
+
+```gherkin
+Dado un clip de Kling de 1920 × 1072 sobre verde
+Cuando el posproceso corre con recortado
+Entonces el prompt pide el fondo verde liso sin sombras y ffmpeg deja un MP4 de 540 × 720
+```
+
+Pruebas: `packages/schema/test/avatar-hablado.test.ts`.
+
+**CP-342 · Toma sobre verde de una ficha aprobada en el worker**
+
+```gherkin
+Dada una ficha APROBADA con la toma plano_verde en GENERANDO
+Cuando el worker genera la ficha
+Entonces envía solo esa toma a Nano Banana Pro en 16:9 con el prompt del verde, la deja LISTA con su recurso y la ficha sigue APROBADA
+```
+
+Pruebas: `apps/worker/test/ficha-personaje.test.ts`.
+
+**CP-343 · Clip con la toma sobre verde**
+
+```gherkin
+Dado un clip cuya imagen es la toma plano_verde de una ficha
+Cuando Kling lo completa
+Entonces el video y el póster quedan en 540 × 720 y el bloque de video lleva croma #00b140, y el curso valida
+```
+
+Pruebas: `apps/worker/test/avatar-hablado.test.ts`.
+
+**CP-344 · Pedir la toma sobre verde**
+
+```gherkin
+Dada la ficha del personaje aprobada
+Cuando diseño gráfico pide la toma sobre verde
+Entonces responde 202 con la toma plano_verde al final en GENERANDO, la ficha sigue APROBADA y se audita FICHA_TOMA_VERDE_PEDIDA
+Y con la toma en curso responde 409 FICHA_EN_CURSO, con una ficha sin aprobar 409 FICHA_NO_APROBADA, producción 403 y otra organización 404
+```
+
+Pruebas: `apps/api/test/ficha-personaje.e2e.test.ts`.
+
+**CP-345 · El clip «solo el personaje» usa la toma sobre verde**
+
+```gherkin
+Dado el kit en personaje del cliente con fondo recortado
+Cuando la ficha aprobada no tiene la toma sobre verde
+Entonces la lista de clips no está disponible y pedir un clip responde 409 con dónde generarla
+Y con la toma lista, el clip se pide con esa imagen
+```
+
+Pruebas: `apps/api/test/clip-avatar.e2e.test.ts`.
+
+**CP-346 · Recorte del verde en el reproductor**
+
+```gherkin
+Dado un bloque de video con croma
+Cuando se dibuja la pantalla
+Entonces va como presentador (en la escena o junto al texto), no a pantalla completa, sin los controles del video y con un botón para escucharlo
+Y el verde de la clave y sus sombras quedan transparentes, el personaje opaco y el borde pierde el verde que rebota
+```
+
+Pruebas: `packages/player/test/croma.test.ts`.
+
+**CP-347 · Toma sobre verde y fondo del clip en el kit**
+
+```gherkin
+Dado el personaje del cliente con la ficha aprobada
+Cuando pulso Generar la toma sobre verde (US$ 0.15)
+Entonces aparece la imagen sobre verde y el botón pasa a Rehacer
+Y al elegir el personaje del cliente en video, Fondo del clip viene en «Solo el personaje, en la escena del kit» y se guarda con fondo recortado
+Y «Con su fondo, a pantalla completa» muestra la zona del contenido
+```
+
+Pruebas: `apps/web/e2e/modo-personaje.spec.ts`.
+
+**CP-348 · Clip recortado en Chromium**
+
+```gherkin
+Dado el reproductor empaquetado con un clip WebM sobre verde en una pantalla con escena
+Cuando pulso Escuchar narración
+Entonces el personaje queda en la escena del kit, la esquina del lienzo es transparente y el centro opaco, y axe no encuentra fallas
+```
+
+Pruebas: `apps/web/e2e/personaje-recortado.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

@@ -29,14 +29,24 @@ export const costoClipUsd = (segundos: number, modelo: ModeloKling): number => M
 /** El id del bloque de video del clip en su pantalla (uno por pantalla: rehacerlo lo reemplaza). */
 export const bloqueClipId = (pantallaId: string): string => `${pantallaId}-avatar`;
 
+/**
+ * ADR-031 · «Solo el personaje»: el clip sobre verde se recorta a un retrato 3:4 centrado (el personaje va al centro de
+ * la toma) de 540 × 720. El verde se queda: el reproductor lo quita en el navegador.
+ */
+export const FILTRO_RECORTE = 'crop=trunc(ih*3/8)*2:ih,scale=540:720:flags=lanczos,setsar=1';
+/** El póster del clip recortado: la misma porción de la toma, a 540 × 720. */
+export const TAMANO_RETRATO = { ancho: 540, alto: 720 } as const;
+
 /** El prompt de Kling (§4): habla con naturalidad, sin salir del estilo, con el fondo quieto. */
-export function promptKling(): string {
-  return 'The character talks naturally and warmly to the viewer, clear lip movements matching the speech, small friendly hand gestures. Keep the same flat illustrated style, the background stays still.';
+export function promptKling(opciones: { verde?: boolean } = {}): string {
+  return opciones.verde
+    ? 'The character talks naturally and warmly to the viewer, clear lip movements matching the speech, small friendly hand gestures. Keep the same flat illustrated style. The flat green background stays exactly the same, still and uniform, with no shadows.'
+    : 'The character talks naturally and warmly to the viewer, clear lip movements matching the speech, small friendly hand gestures. Keep the same flat illustrated style, the background stays still.';
 }
 
 /** La entrada de fal: la imagen en plano medio, la narración (marca la duración) y el prompt. */
-export function entradaKling(modelo: ModeloKling, urls: { imagen: string; audio: string }) {
-  return { endpoint: ENDPOINT_KLING[modelo], entrada: { image_url: urls.imagen, audio_url: urls.audio, prompt: promptKling() } };
+export function entradaKling(modelo: ModeloKling, urls: { imagen: string; audio: string }, opciones: { verde?: boolean } = {}) {
+  return { endpoint: ENDPOINT_KLING[modelo], entrada: { image_url: urls.imagen, audio_url: urls.audio, prompt: promptKling(opciones) } };
 }
 
 /**
@@ -44,10 +54,10 @@ export function entradaKling(modelo: ModeloKling, urls: { imagen: string; audio:
  * con la narración original normalizada a -16 LUFS en lugar del audio de Kling, `apad` + `-shortest` para conservar la
  * duración del video y `+faststart` para que empiece a verse antes de descargarse entero.
  */
-export function argsPosprocesoClip(video: string, narracion: string, salida: string): string[] {
+export function argsPosprocesoClip(video: string, narracion: string, salida: string, opciones: { recortado?: boolean } = {}): string[] {
   return [
     '-y', '-i', video, '-i', narracion, '-map', '0:v', '-map', '1:a',
-    '-vf', 'scale=1280:720:flags=lanczos,setsar=1', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '450k', '-bufsize', '900k', '-pix_fmt', 'yuv420p',
+    '-vf', opciones.recortado ? FILTRO_RECORTE : 'scale=1280:720:flags=lanczos,setsar=1', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '450k', '-bufsize', '900k', '-pix_fmt', 'yuv420p',
     '-af', 'loudnorm=I=-16:TP=-1:LRA=11,apad', '-shortest', '-ar', '48000', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', salida,
   ];
 }

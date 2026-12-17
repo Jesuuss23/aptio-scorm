@@ -1,8 +1,12 @@
 // HU-2015 (ADR-025) · CP-260 · El clip hablado: Pro o Standard según el nivel, su costo por segundo, la entrada de
 // Kling (imagen en plano medio, narración y prompt) y el posproceso de ffmpeg para el SCORM (720p, narración original
 // normalizada a -16 LUFS, `+faststart`).
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { argsPosprocesoClip, bloqueClipId, costoClipUsd, ENDPOINT_KLING, entradaKling, MAX_SEG_SIN_CONFIRMAR, modeloKlingDe, promptKling } from '../src/avatar-hablado.js';
+import { argsPosprocesoClip, bloqueClipId, FILTRO_RECORTE, TAMANO_RETRATO, costoClipUsd, ENDPOINT_KLING, entradaKling, MAX_SEG_SIN_CONFIRMAR, modeloKlingDe, promptKling } from '../src/avatar-hablado.js';
 
 describe('clip hablado (CP-260)', () => {
   it('el nivel elige el modelo y el costo es por segundo', () => {
@@ -35,4 +39,25 @@ describe('clip hablado (CP-260)', () => {
     expect(a).toContain('-shortest');
     expect(a).toContain('-movflags +faststart s.mp4');
   });
+
+  it('ADR-031 (CP-341): solo el personaje pide fondo verde a Kling y recorta un retrato 3:4 de 540 × 720', () => {
+    expect(promptKling({ verde: true })).toContain('flat green background stays exactly the same');
+    expect(entradaKling('standard', { imagen: 'i', audio: 'a' }, { verde: true }).entrada.prompt).toBe(promptKling({ verde: true }));
+    const a = argsPosprocesoClip('k.mp4', 'n.mp3', 's.mp4', { recortado: true }).join(' ');
+    expect(a).toContain(`-vf ${FILTRO_RECORTE}`);
+    expect(a).not.toContain('scale=1280:720');
+    expect(TAMANO_RETRATO).toEqual({ ancho: 540, alto: 720 });
+  });
+
+  it.runIf(existsSync('/usr/bin/ffmpeg'))('ADR-031 (CP-341): ffmpeg deja el clip de Kling (1920 × 1072) en 540 × 720', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'recorte-'));
+    const video = join(dir, 'k.mp4');
+    const voz = join(dir, 'n.wav');
+    const salida = join(dir, 's.mp4');
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=0x00b140:s=1920x1072:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', video]);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=d=1', voz]);
+    execFileSync('ffmpeg', ['-loglevel', 'error', ...argsPosprocesoClip(video, voz, salida, { recortado: true })]);
+    const tam = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', salida]).toString().trim();
+    expect(tam).toBe('540,720');
+  }, 30_000);
 });

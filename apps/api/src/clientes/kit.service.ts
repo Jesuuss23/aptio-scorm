@@ -206,7 +206,8 @@ export class KitService {
     const actual = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { version: true, modoPersonaje: true, personajeCliente: true } });
     if (!actual) throw new NotFoundException({ codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de elegir el modo del personaje' });
     const pc = actual.personajeCliente as PersonajeKit | null;
-    const modo = { modo: dto.modo, zona: dto.zona };
+    // ADR-031 · Sin `fondo`, se conserva el guardado (o el de por defecto: solo el personaje).
+    const modo = { modo: dto.modo, zona: dto.zona, fondo: dto.fondo ?? modoPersonajeDe(actual.modoPersonaje).fondo };
     const errores = erroresModoPersonaje(modo, Boolean(pc && puedeUsarPersonaje(pc)));
     if (errores.length) throw new ConflictException({ codigo: 'SIN_FICHA_APROBADA', mensaje: errores[0], detalles: errores.map((error) => ({ error })) });
     const { count } = await this.bd.kitMarca.updateMany({ where: { clienteId, version: dto.version }, data: { modoPersonaje: modo, version: { increment: 1 } } });

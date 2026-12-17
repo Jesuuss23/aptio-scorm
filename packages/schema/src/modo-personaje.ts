@@ -13,12 +13,21 @@ export const ZONAS_CONTENIDO = ['izquierda', 'arriba', 'abajo'] as const;
 export type ZonaContenido = (typeof ZONAS_CONTENIDO)[number];
 export const NOMBRE_ZONA: Record<ZonaContenido, string> = { izquierda: 'A la izquierda', arriba: 'Arriba', abajo: 'Abajo' };
 
+/**
+ * ADR-031 · El fondo del clip: «solo el personaje» (por defecto) lo recorta de una toma sobre verde y lo para en la
+ * escena del kit, como el narrador; «con su fondo» lo pone a pantalla completa con el contenido encima (ADR-027).
+ */
+export const FONDOS_CLIP = ['recortado', 'video'] as const;
+export type FondoClip = (typeof FONDOS_CLIP)[number];
+export const NOMBRE_FONDO_CLIP: Record<FondoClip, string> = { recortado: 'Solo el personaje, en la escena del kit', video: 'Con su fondo, a pantalla completa' };
+
 export type ModoPersonajeKit = {
   modo: ModoPersonaje;
   zona: ZonaContenido;
+  fondo: FondoClip;
 };
 
-export const MODO_PERSONAJE_POR_DEFECTO: ModoPersonajeKit = { modo: 'narrador', zona: 'izquierda' };
+export const MODO_PERSONAJE_POR_DEFECTO: ModoPersonajeKit = { modo: 'narrador', zona: 'izquierda', fondo: 'recortado' };
 
 /** El modo guardado, o el de siempre si falta o no tiene la forma esperada (un kit anterior no lo tiene). */
 export function modoPersonajeDe(v: unknown): ModoPersonajeKit {
@@ -26,6 +35,7 @@ export function modoPersonajeDe(v: unknown): ModoPersonajeKit {
   return {
     modo: MODOS_PERSONAJE.includes(x?.modo as ModoPersonaje) ? (x!.modo as ModoPersonaje) : MODO_PERSONAJE_POR_DEFECTO.modo,
     zona: ZONAS_CONTENIDO.includes(x?.zona as ZonaContenido) ? (x!.zona as ZonaContenido) : MODO_PERSONAJE_POR_DEFECTO.zona,
+    fondo: FONDOS_CLIP.includes(x?.fondo as FondoClip) ? (x!.fondo as FondoClip) : MODO_PERSONAJE_POR_DEFECTO.fondo,
   };
 }
 
@@ -42,6 +52,7 @@ export function erroresModoPersonaje(v: unknown, fichaAprobada: boolean): string
   const e: string[] = [];
   if (!MODOS_PERSONAJE.includes(x.modo as ModoPersonaje)) e.push('Elige el modo: narrador animado o personaje del cliente en video');
   if (!ZONAS_CONTENIDO.includes(x.zona as ZonaContenido)) e.push('Elige dónde va el contenido: a la izquierda, arriba o abajo');
+  if (x.fondo !== undefined && !FONDOS_CLIP.includes(x.fondo as FondoClip)) e.push('Elige el fondo del clip: solo el personaje o con su fondo');
   if (x.modo === 'cliente' && !fichaAprobada) e.push('Para usar el personaje del cliente en video, primero aprueba su ficha');
   return e;
 }

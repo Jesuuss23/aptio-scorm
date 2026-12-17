@@ -4,7 +4,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, Is
 import { LIMITES_DIRECCION, MAX_REFERENCIAS_ACTIVAS, MODOS_TONOS_SVG, ORIGENES_REFERENCIA, PROVEEDORES_IMAGEN } from '@aptio/schema/ilustraciones';
 import { ESTILOS_KIT, FAMILIAS_KIT, HEX } from '@aptio/schema/marca';
 import { NIVELES_CALIDAD } from '@aptio/schema/nivel-calidad';
-import { MODOS_PERSONAJE, ZONAS_CONTENIDO } from '@aptio/schema/modo-personaje';
+import { FONDOS_CLIP, MODOS_PERSONAJE, ZONAS_CONTENIDO } from '@aptio/schema/modo-personaje';
 import { LADOS_PERSONAJE_ESCENA, LIMITES_ESCENA, MAX_ESCENAS } from '@aptio/schema/escenas-kit';
 import { PERSONAJES_BASE } from '@aptio/schema/personajes-base';
 import { PROVEEDORES_VOZ_KIT } from '@aptio/schema/voz';
@@ -121,6 +121,8 @@ export class DireccionArteEntradaDto {
 export class ModoPersonajeDto {
   @ApiProperty({ enum: MODOS_PERSONAJE, description: 'narrador: personaje SVG animado; cliente: clip del personaje del cliente a pantalla completa' }) @IsIn(MODOS_PERSONAJE) modo: (typeof MODOS_PERSONAJE)[number];
   @ApiProperty({ enum: ZONAS_CONTENIDO, description: 'Zona del clip donde va el contenido' }) @IsIn(ZONAS_CONTENIDO) zona: (typeof ZONAS_CONTENIDO)[number];
+  @ApiPropertyOptional({ enum: FONDOS_CLIP, description: 'ADR-031 · recortado (por defecto): solo el personaje, recortado de una toma sobre verde y parado en la escena del kit; video: el clip con su fondo a pantalla completa (ADR-027)' })
+  @IsOptional() @IsIn(FONDOS_CLIP) fondo?: (typeof FONDOS_CLIP)[number];
 }
 
 export class ModoPersonajeEntradaDto extends ModoPersonajeDto {

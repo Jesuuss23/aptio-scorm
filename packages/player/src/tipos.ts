@@ -29,6 +29,8 @@ export type BloqueVideo = {
   id: string; tipo: 'video'; recursoId: string; marcadores?: MarcadorVideo[]; reglas?: { impedirAdelantar: boolean; porcentajeMinimo: number };
   /** HU-2015 · Póster (WebP), subtítulos por idioma y si trae la narración de la pantalla (clip hablado). */
   poster?: string; subtitulos?: Partial<Record<Idioma, string>>; narracionIncluida?: boolean;
+  /** ADR-031 · El color del fondo liso del clip («solo el personaje»): el reproductor lo quita. */
+  croma?: string;
 };
 export type Bloque = BloqueTexto | BloqueImagen | BloquePersonaje | BloqueInteraccion | BloqueVideo;
 
@@ -209,6 +211,8 @@ export interface EscenaReproductor {
 export interface ModoPersonajeReproductor {
   modo: 'narrador' | 'cliente';
   zona: 'izquierda' | 'arriba' | 'abajo';
+  /** ADR-031 · recortado: solo el personaje, parado en la escena; video: a pantalla completa con su fondo (ADR-027). */
+  fondo?: 'recortado' | 'video';
 }
 
 /** Resultado de una actividad: puntaje 0–100 o null si no califica (tarjetas, exploración). */

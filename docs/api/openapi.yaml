@@ -4410,6 +4410,47 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/personaje-cliente/ficha/{fichaId}/toma-verde:
+    post:
+      tags:
+      - Clientes y kits
+      summary: Pedir la toma sobre verde del personaje del cliente (ADR-031, CP-344)
+      operationId: post_clientes_clienteId_kit_personaje_cliente_ficha_fichaId_toma_verde
+      description: >-
+        ADR-031. Encola (o rehace) la toma plano_verde de la ficha APROBADA: el plano medio del personaje sobre verde
+        croma liso (#00b140), centrado, que Kling anima en el clip «solo el personaje». Una imagen (US$ 0.15); la
+        ficha sigue aprobada. Sin aprobar, 409 FICHA_NO_APROBADA; ya generándose, 409 FICHA_EN_CURSO; sin personaje,
+        409 SIN_PERSONAJE. Administración, diseño instruccional y diseño gráfico. Auditoría FICHA_TOMA_VERDE_PEDIDA.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fichaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Toma encolada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FichaPersonaje'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/voces-disenadas:
     get:
       tags:
@@ -7047,7 +7088,10 @@ paths:
         HU-2015 (ADR-025). Encola el clip en fal (Kling AI Avatar v2) con la imagen en plano medio de la ficha aprobada y
         la narración de la pantalla. Al terminar, el worker descarta el audio de Kling, deja la narración original
         normalizada en un MP4 de 720p con `+faststart`, hace el póster en WebP y pone el clip en la pantalla como bloque
-        de video con sus subtítulos y `narracionIncluida`. Si Pro falla, sale con Standard y queda registrado. Sin
+        de video con sus subtítulos y `narracionIncluida`. Si Pro falla, sale con Standard y queda registrado. ADR-031:
+        con el kit en «personaje del cliente» y fondo recortado, la imagen es la toma sobre verde; el clip y el póster
+        quedan en un retrato de 540 × 720 y el bloque lleva `croma` (#00b140), que el reproductor quita (sin esa toma,
+        409 SIN_FICHA_APROBADA con dónde generarla). Sin
         ficha aprobada, 409 SIN_FICHA_APROBADA; más de 30 s sin `confirmarCosto`, 409 CONFIRMAR_COSTO; otro clip de la
         misma pantalla en curso, 409 CLIP_EN_CURSO; sin narración lista, 422 SIN_NARRACION. Auditoría CLIP_AVATAR_PEDIDO.
       parameters:
@@ -15286,6 +15330,7 @@ components:
                 - plano_medio
                 - perfil
                 - escenario
+                - plano_verde
               nombre:
                 type: string
                 example: Frente
@@ -19020,7 +19065,11 @@ components:
             $ref: '#/components/schemas/EscenaIa'
     ModoPersonaje:
       type: object
-      description: ADR-027 · Modo del personaje en los cursos del cliente y zona del contenido sobre el clip.
+      description: >-
+        ADR-027 · Modo del personaje en los cursos del cliente y zona del contenido sobre el clip. ADR-031 · fondo:
+        recortado (por defecto) pone solo el personaje, recortado de la toma sobre verde, parado en la escena del kit;
+        video lo pone a pantalla completa con su fondo (la zona solo aplica ahí). Al guardar, si falta, se conserva el
+        guardado.
       required:
       - modo
       - zona
@@ -19036,6 +19085,11 @@ components:
           - izquierda
           - arriba
           - abajo
+        fondo:
+          type: string
+          enum:
+          - recortado
+          - video
     ClipsAvatar:
       type: object
       required:

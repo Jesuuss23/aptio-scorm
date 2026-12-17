@@ -1,8 +1,9 @@
 // HU-2013 (ADR-025) · La ficha del personaje del cliente: 4 imágenes que la IA genera desde las del kit (frente, plano
 // medio, perfil y en su escenario). Se revisan y se aprueban antes de usar al personaje en las pantallas; cambiar el
 // personaje obliga a generar y aprobar otra. Mientras se genera, la vista consulta el estado cada pocos segundos.
+// ADR-031 · Con la ficha aprobada se pide aparte la toma sobre verde: es la que anima el clip «solo el personaje».
 import { useEffect, useState } from 'react';
-import { COSTO_FICHA_USD } from '@aptio/schema/ficha-personaje';
+import { COSTO_FICHA_USD, COSTO_TOMA_USD, TOMA_VERDE } from '@aptio/schema/ficha-personaje';
 import { api, ErrorApi, type FichaPersonaje } from '../api';
 
 const ESTADO: Record<string, { texto: string; clase: string }> = {
@@ -26,7 +27,7 @@ export function FichaPersonajeKit({ clienteId, puedeGenerar, puedeAprobar, alApr
 
   // Mientras se genera, se consulta cada 2 s.
   useEffect(() => {
-    if (ficha?.estado !== 'GENERANDO') return;
+    if (ficha?.estado !== 'GENERANDO' && !ficha?.tomas.some((t) => t.estado === 'GENERANDO')) return;
     const t = setTimeout(() => { void api.fichaPersonaje(clienteId).then((r) => setFicha(r.ficha)).catch(() => undefined); }, 2000);
     return () => clearTimeout(t);
   }, [clienteId, ficha]);
@@ -47,6 +48,8 @@ export function FichaPersonajeKit({ clienteId, puedeGenerar, puedeAprobar, alApr
   if (!cargada) return null;
   const estado = ficha ? ESTADO[ficha.estado] : undefined;
   const generando = ficha?.estado === 'GENERANDO';
+  const verde = ficha?.tomas.find((t) => t.toma === TOMA_VERDE);
+  const verdeEnCurso = verde?.estado === 'GENERANDO';
   return (
     <section className="ficha-personaje" aria-label="Ficha del personaje">
       <div className="kit-cabecera">
@@ -70,10 +73,21 @@ export function FichaPersonajeKit({ clienteId, puedeGenerar, puedeAprobar, alApr
       ) : <p className="sec">Todavía no hay ficha.</p>}
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {ficha?.estado === 'APROBADA' ? <p className="nota validado" role="status">Ficha aprobada{ficha.aprobadaPor ? ` por ${ficha.aprobadaPor}` : ''}: el personaje ya se puede usar.</p> : null}
+      {ficha?.estado === 'APROBADA' && verde?.estado !== 'LISTA' ? (
+        <p className="sec">
+          Para que el clip muestre solo al personaje, parado en la escena del kit, genera la toma sobre verde: la IA lo
+          dibuja en plano medio sobre un fondo verde liso, que el curso quita al reproducirlo.
+        </p>
+      ) : null}
       <div className="acciones-form">
         {puedeGenerar ? (
           <button className="boton" type="button" disabled={ocupado || generando} onClick={() => void accion(() => api.generarFichaPersonaje(clienteId))}>
             {generando ? 'Generando ficha…' : `${ficha ? 'Generar otra ficha' : 'Generar ficha'} (US$ ${COSTO_FICHA_USD.toFixed(2)})`}
+          </button>
+        ) : null}
+        {puedeGenerar && ficha?.estado === 'APROBADA' ? (
+          <button className={`boton${verde?.estado === 'LISTA' ? '' : ' primario'}`} type="button" disabled={ocupado || verdeEnCurso} onClick={() => void accion(() => api.tomaVerdeFichaPersonaje(clienteId, ficha.id))}>
+            {verdeEnCurso ? 'Generando la toma sobre verde…' : `${verde?.estado === 'LISTA' ? 'Rehacer' : 'Generar'} la toma sobre verde (US$ ${COSTO_TOMA_USD.toFixed(2)})`}
           </button>
         ) : null}
         {puedeAprobar && ficha?.estado === 'PROPUESTA' ? (

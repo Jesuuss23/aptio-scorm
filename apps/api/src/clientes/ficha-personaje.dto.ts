@@ -1,9 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ESTADOS_FICHA, ESTADOS_TOMA, TOMAS_FICHA } from '@aptio/schema/ficha-personaje';
+import { ESTADOS_FICHA, ESTADOS_TOMA, TOMA_VERDE, TOMAS_FICHA } from '@aptio/schema/ficha-personaje';
 
 /** HU-2013 · Una de las 4 imágenes de la ficha del personaje del cliente. */
 export class TomaFichaDto {
-  @ApiProperty({ enum: TOMAS_FICHA }) toma: string;
+  @ApiProperty({ enum: [...TOMAS_FICHA, TOMA_VERDE], description: 'plano_verde: la toma sobre verde para el clip «solo el personaje» (ADR-031), se pide aparte' }) toma: string;
   @ApiProperty({ example: 'Frente' }) nombre: string;
   @ApiProperty({ enum: ESTADOS_TOMA }) estado: string;
   @ApiProperty({ type: String, nullable: true, description: 'Por qué falló' }) motivo: string | null;

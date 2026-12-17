@@ -6,7 +6,7 @@ import { COLA_FAL, type DatosFalClipAvatar, opcionesRedis, prefijoColas, TAREA_F
 import type { ClipAvatar } from '@aptio/db';
 import { costoClipsCursoUsd, modoPersonajeDe } from '@aptio/schema/modo-personaje';
 import { COSTO_SEG_KLING, costoClipUsd, MAX_SEG_SIN_CONFIRMAR, type ModeloKling, modeloKlingDe } from '@aptio/schema/avatar-hablado';
-import { puedeUsarPersonaje } from '@aptio/schema/ficha-personaje';
+import { puedeUsarPersonaje, TOMA_VERDE } from '@aptio/schema/ficha-personaje';
 import { nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import type { PersonajeKit } from '@aptio/schema/personaje-kit';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
@@ -44,17 +44,28 @@ export class ClipAvatarService implements OnModuleDestroy {
     return this.baseDatos.cliente;
   }
 
-  /** El personaje con su ficha aprobada y el plano medio de esa ficha; o por qué no se puede. */
-  private async personaje(c: Curso): Promise<{ imagenRecursoId: string | null; motivo: string | null; modelo: ModeloKling; modoPersonaje: 'narrador' | 'cliente' }> {
+  /**
+   * El personaje con su ficha aprobada y la imagen que anima Kling; o por qué no se puede. Con el modo «personaje del
+   * cliente» y el fondo «solo el personaje» (ADR-031), la imagen es la toma sobre verde; si no, el plano medio.
+   */
+  private async personaje(c: Curso): Promise<{ imagenRecursoId: string | null; motivo: string | null; pista: string; modelo: ModeloKling; modoPersonaje: 'narrador' | 'cliente' }> {
+    const pista = 'apruébala en Clientes › Kit de marca';
     const p = await this.bd.proyecto.findUniqueOrThrow({ where: { id: c.proyectoId }, select: { clienteId: true, nivelCalidad: true, cliente: { select: { kit: { select: { nivelCalidad: true, personajeCliente: true, modoPersonaje: true } } } } } });
     const modelo = modeloKlingDe(nivelEfectivo(p.nivelCalidad, p.cliente.kit?.nivelCalidad));
     const pk = p.cliente.kit?.personajeCliente as PersonajeKit | null | undefined;
-    if (!pk) return { imagenRecursoId: null, motivo: 'El kit del cliente no tiene personaje propio', modelo, modoPersonaje: 'narrador' };
-    if (!puedeUsarPersonaje(pk)) return { imagenRecursoId: null, motivo: 'La ficha del personaje del cliente no está aprobada', modelo, modoPersonaje: 'narrador' };
-    const modoPersonaje = modoPersonajeDe(p.cliente.kit?.modoPersonaje).modo;
+    if (!pk) return { imagenRecursoId: null, motivo: 'El kit del cliente no tiene personaje propio', pista, modelo, modoPersonaje: 'narrador' };
+    if (!puedeUsarPersonaje(pk)) return { imagenRecursoId: null, motivo: 'La ficha del personaje del cliente no está aprobada', pista, modelo, modoPersonaje: 'narrador' };
+    const { modo: modoPersonaje, fondo } = modoPersonajeDe(p.cliente.kit?.modoPersonaje);
     const ficha = await this.bd.fichaPersonaje.findFirst({ where: { clienteId: p.clienteId, estado: 'APROBADA' }, orderBy: { aprobadaEn: 'desc' }, include: { tomas: true } });
+    if (modoPersonaje === 'cliente' && fondo === 'recortado') {
+      const verde = ficha?.tomas.find((t) => t.toma === TOMA_VERDE && t.estado === 'LISTA')?.recursoId ?? null;
+      return {
+        imagenRecursoId: verde, motivo: verde ? null : 'Falta la toma sobre verde del personaje', modelo, modoPersonaje,
+        pista: 'genérala en Clientes › Kit de marca › Ficha del personaje, o elige «a pantalla completa» en el modo del personaje',
+      };
+    }
     const plano = ficha?.tomas.find((t) => t.toma === 'plano_medio' && t.estado === 'LISTA')?.recursoId ?? null;
-    return { imagenRecursoId: plano, motivo: plano ? null : 'La ficha aprobada no tiene la imagen en plano medio', modelo, modoPersonaje };
+    return { imagenRecursoId: plano, motivo: plano ? null : 'La ficha aprobada no tiene la imagen en plano medio', pista, modelo, modoPersonaje };
   }
 
   /** ADR-027 · Las pantallas narradas sin clip en curso ni listo en ese idioma. */
@@ -101,8 +112,8 @@ export class ClipAvatarService implements OnModuleDestroy {
   async crear(u: UsuarioSesion, cursoId: string, dto: ClipAvatarEntradaDto): Promise<ClipAvatarDto> {
     const c = await this.cursos.buscar(u, cursoId);
     const idioma = dto.idioma ?? 'es';
-    const { imagenRecursoId, motivo, modelo } = await this.personaje(c);
-    if (!imagenRecursoId) throw new ConflictException({ codigo: 'SIN_FICHA_APROBADA', mensaje: `${motivo}: apruébala en Clientes › Kit de marca` });
+    const { imagenRecursoId, motivo, pista, modelo } = await this.personaje(c);
+    if (!imagenRecursoId) throw new ConflictException({ codigo: 'SIN_FICHA_APROBADA', mensaje: `${motivo}: ${pista}` });
     const pantalla = (await this.pantallas(c, idioma)).find((p) => p.pantallaId === dto.pantallaId);
     if (!pantalla) {
       if (!pantallasDe(c.documento as unknown as CursoDoc).some((p) => p.id === dto.pantallaId)) throw new NotFoundException('Pantalla no encontrada');
@@ -138,8 +149,8 @@ export class ClipAvatarService implements OnModuleDestroy {
   async crearTodas(u: UsuarioSesion, cursoId: string, dto: ClipsTodasEntradaDto): Promise<ClipsTodasDto> {
     const c = await this.cursos.buscar(u, cursoId);
     const idioma = dto.idioma ?? 'es';
-    const { imagenRecursoId, motivo, modelo } = await this.personaje(c);
-    if (!imagenRecursoId) throw new ConflictException({ codigo: 'SIN_FICHA_APROBADA', mensaje: `${motivo}: apruébala en Clientes › Kit de marca` });
+    const { imagenRecursoId, motivo, pista, modelo } = await this.personaje(c);
+    if (!imagenRecursoId) throw new ConflictException({ codigo: 'SIN_FICHA_APROBADA', mensaje: `${motivo}: ${pista}` });
     const pendientes = await this.pendientes(c, idioma);
     if (!pendientes.length) throw new UnprocessableEntityException({ codigo: 'SIN_PENDIENTES', mensaje: 'Todas las pantallas narradas ya tienen su clip o se está haciendo' });
     const costoEstimadoUsd = costoClipsCursoUsd(pendientes.map((p) => p.duracionS), modelo);

@@ -2,6 +2,7 @@
 // presentación). Modo guiado: la disposición acomoda los bloques sola y se adapta al ancho, sin lienzo fijo.
 import { accionBoton, aplicarAjuste, posicionExtra } from './ajustes.ts';
 import { mostrarBoca, mostrarPose, svgEnLinea } from './boca.ts';
+import { presentadorCroma } from './croma.ts';
 import { h } from './dom.ts';
 import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepararEsqueleto } from './gestos.ts';
 import { t, type Textos } from './textos.ts';
@@ -36,7 +37,8 @@ export interface ContextoPantalla {
  * en la zona de la escena; apiladas (celular vertical o kit adaptable), la escena se oculta y la actividad ocupa todo.
  */
 export function admiteEscena(p: Pantalla): boolean {
-  return p.tipo !== 'video' && !p.bloques.some((b) => b.tipo === 'video');
+  // ADR-031 · El clip recortado (con croma) es el presentador: va parado en la escena, no la quita.
+  return p.tipo !== 'video' && !p.bloques.some((b) => b.tipo === 'video' && !b.croma);
 }
 
 /**
@@ -249,7 +251,9 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
         el = h('figure', { class: 'ap-video', 'data-bloque': b.id },
           url ? elementoVideo(b, url, { urlRecurso: ctx.urlRecurso, idioma: ctx.idioma, tx: ctx.tx }) : h('span', { class: 'ap-sin-imagen' }, ctx.tx.videoPendiente));
       }
-      if (completa && b.narracionIncluida && !fondoClip) fondoClip = h('div', { class: 'ap-clip-fondo' }, el);
+      // ADR-031 · El clip sobre verde es el presentador: recortado y parado en la escena, como el narrador.
+      if (b.croma) (escena ? enEscena : medios).push(presentadorCroma(el, b.croma, ctx.tx));
+      else if (completa && b.narracionIncluida && !fondoClip) fondoClip = h('div', { class: 'ap-clip-fondo' }, el);
       else medios.push(el);
     } else if (b.tipo === 'interaccion') {
       actividades.push(h('div', { class: 'ap-actividad', 'data-bloque': b.id, 'data-interaccion': b.interaccion.tipo },
@@ -260,6 +264,8 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   }
   if (!conTitulo) texto.unshift(h('h2', { class: 'ap-titulo-pantalla', id: idTitulo, tabindex: '-1' }, t(p.titulo, ctx.idioma)));
 
+  // ADR-031 · El clip recortado tiene su botón: la escena no puede quedar oculta al lector de pantalla.
+  const conPresentadorClip = enEscena.some((n) => n instanceof HTMLElement && n.classList.contains('ap-personaje-clip'));
   const extras = (p.extras ?? []).filter((e) => !(sinSvg && e.tipo === 'personaje'));
   // ADR-028 · La escena del kit reemplaza a las capas decorativas del fondo.
   const conCapas = TIPOS_CON_CAPAS.has(p.tipo) && !escena;
@@ -276,7 +282,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
     if (fondoClip) return [h('div', { class: 'ap-capa-contenido' }, contenido, actividades)];
     if (escena) {
       return [
-        h('div', { class: 'ap-escenario', 'aria-hidden': 'true' }, h('img', { class: 'ap-escenario-img', src: urlEscena!, alt: '' }), enEscena.length ? h('div', { class: `ap-escenario-personaje ap-lado-${escena.personaje}` }, enEscena) : null),
+        h('div', { class: 'ap-escenario', 'aria-hidden': conPresentadorClip ? null : 'true' }, h('img', { class: 'ap-escenario-img', src: urlEscena!, alt: '' }), enEscena.length ? h('div', { class: `ap-escenario-personaje ap-lado-${escena.personaje}` }, enEscena) : null),
         h('div', { class: 'ap-escenario-zona' }, contenido, actividades),
       ];
     }

@@ -15,6 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-030 | Escenario 16:9 por defecto: cada pantalla se arma en un lienzo fijo de 1280 × 720 que se escala entero a la ventana, sin scroll, con el narrador de cuerpo entero y la escena del kit también en las actividades; en vertical angosto se apila como hasta ahora (modifica la decisión 10 de `CLAUDE.md` y precisa ADR-028) | Aceptada (2026-12-17), en implementación |
+| ADR-031 | Personaje del cliente sin el fondo del video: el clip de Kling se hace desde una toma de la ficha sobre verde croma, se recorta a retrato y el reproductor quita el verde en el navegador; el personaje animado reemplaza al narrador dentro de la escena del kit, y el clip con su fondo queda como opción del kit (modifica ADR-027 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-17), en implementación |
 | ADR-029 | Sopa de letras (INT-10) como práctica formativa en el catálogo cerrado y saludo con el nombre que da el LMS, sin guardarlo ni enviarlo (precisa la decisión 6 de `CLAUDE.md` y SUP-57) | Aceptada (2026-12-16), implementada (SUP-449) |
 | ADR-028 | Escenas del kit para las pantallas: hasta 3 imágenes de escenario con la zona del contenido y el lado del narrador, alternadas por pantalla, en los dos modos del personaje (reemplaza la fase 3 de ADR-027) | Aceptada (2026-12-16), entregas 1 y 2 implementadas (escenas en el kit, reproductor y paquete; generación de las escenas con IA) |
 | ADR-027 | Modo del personaje elegido en el kit (narrador animado en SVG o personaje del cliente en video a pantalla completa, con el contenido encima) y video para redes como historia animada con llamados a la acción (modifica la decisión 7 de `CLAUDE.md` y precisa ADR-024 y ADR-025) | Aceptada (2026-12-16), fases 1 y 2 implementadas (modo en el kit, clips de todas las pantallas, pedidos solos al aprobar la voz, y pantalla completa en el reproductor); la fase 3 la reemplaza ADR-028; fase 4 implementada (plantilla «Historia», llamado a la acción, historia narrada con voz nueva y escenas con el clip o la ilustración, SUP-446 a SUP-448) |
@@ -247,6 +248,25 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-031 · Personaje del cliente sin el fondo del video
+
+- **Contexto:** en el piloto del 2026-12-16 el responsable del producto generó el clip del personaje del cliente y lo vio como un video encima de la pantalla, con su fondo. Pidió, con sus palabras, que el clip reemplace al personaje: «entra solo la animación del personaje, o sea el fondo del video se descarta». ADR-027 había decidido el clip a pantalla completa con su fondo y el contenido encima. Con el escenario 16:9 (ADR-030) la escena del kit ya pone el fondo, así que el clip solo tiene que aportar al personaje.
+- **Decisión:**
+  - La ficha del personaje suma una toma: **plano medio sobre verde**, la misma persona de la cintura arriba, centrada, sobre un verde croma liso (#00B140), sin sombras. Una ficha ya aprobada la puede pedir sola, sin rehacer las demás.
+  - En el modo «personaje del cliente», el kit elige el **fondo del clip**: **solo el personaje** (por defecto) o **con su fondo** (lo de ADR-027).
+  - Con «solo el personaje», Kling anima la toma sobre verde. Kling deja el fondo quieto (verificado en la prueba de `docs/ia-multimedia/07-prueba-avatar-cliente.md`). El worker recorta el clip a un retrato 3:4 centrado y lo guarda en MP4 sobre verde. El bloque de video lleva `croma`.
+  - El reproductor quita el verde en el navegador: pinta cada cuadro en un lienzo con WebGL y, sin WebGL, con canvas 2D. Así funciona igual en Chrome, Edge, Firefox y Safari, con un solo archivo. El video con transparencia (WebM VP9) no se usa, porque Safari no lo muestra.
+  - El personaje recortado ocupa el lugar del narrador: de cuerpo entero a su lado de la escena, sin tapar la zona del contenido. Las pantallas sin clip no muestran a ningún personaje (como en ADR-027).
+- **Alternativas:**
+  - WebM con transparencia: descartada, porque Safari y iPhone no muestran VP9 con alfa.
+  - Quitar el fondo del video con un modelo de recorte de video: descartada por ahora. Suma costo y no se probó.
+  - Recortar la toma actual de la ficha, que trae escenario: descartada, porque el fondo no es liso.
+- **Consecuencias:**
+  - Modifica ADR-027 (el clip a pantalla completa pasa a ser una opción) y la decisión 7 de `CLAUDE.md`.
+  - La ficha cuesta una toma más.
+  - Si Kling cambiara el verde o moviera el fondo, quedaría un borde. El reproductor tolera variaciones del tono, y la primera prueba real debe revisarlo (regla 4: no verificado con un clip sobre verde).
+  - El paquete pesa menos que con el clip a pantalla completa, porque el retrato es más chico.
 
 ## ADR-030 · Escenario 16:9 por defecto
 
