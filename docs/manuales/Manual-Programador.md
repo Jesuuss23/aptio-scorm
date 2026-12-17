@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.63 · 16 de diciembre de 2026**
+**Versión 1.64 · 17 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -729,6 +729,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.64 | 17-12-2026 | SUP-450 (piloto LOTO, bloque A): `CorteTokens` y `esfuerzoMenor` en `@aptio/ai` (reintento con menos esfuerzo), `imagen-paquete.ts` en el worker (`imagenPaqueteSharp`, WebP de hasta 1920 px guardado junto a la original) y `extras` en `validarExportacion` con `bytesEnPaquete` para las escenas del kit, muestra de voz con `sintetizadorDesdeEntorno` (Eleven v4 y ElevenLabs), etapas 9 y 11 con enlace a Idiomas y Entrega, nombres de las etapas de voz en inglés y número de pantallas libre en Nuevo SCORM. |
 | 1.63 | 16-12-2026 | SUP-449 (ADR-029): sopa de letras INT-10 (`datosSopa`, `@aptio/schema/sopa`, `interacciones/sopa.ts`, `tipo: INT-10` en `ActividadCambio`) y saludo con el nombre (`navegacion.saludarConNombre`, `leerNombre`, `nombrePila`, `nombreAlumno`). |
 | 1.62 | 16-12-2026 | SUP-448 (ADR-027 fase 4, entrega 3): escenas del video corto (`escenaCorto`, `escenaDe`, `SegmentoVideo.escena`, `window.escena` en `CAPTURA_JS` y `argsTramoClip`). |
 | 1.61 | 16-12-2026 | SUP-447 (ADR-027 fase 4, entrega 2): historia narrada con voz nueva (IA-24 v4 con `escenas[].narracion`, `GuionCorto.voz`, `costoNarracionHistoria`, `confirmaCostoUsd` y 422 `COSTO_SIN_CONFIRMAR`, `narrarHistoria` en el worker). |

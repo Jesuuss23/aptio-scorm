@@ -19,6 +19,7 @@ import { TAREA_EXPORTAR } from '@aptio/colas';
 import type { Exportacion, PublicacionDinamica } from '@aptio/db';
 import { armarCreditos, codigoReproductor, cursoBilingue, estimarVideo, MB, planVideo, urlServidorDinamico, type ModoIdioma, textosEnIngles, validarExportacion } from '@aptio/exporters';
 import { erroresCurso } from '@aptio/schema';
+import { escenasDe } from '@aptio/schema/escenas-kit';
 import { perfilPropuesto } from '@aptio/schema/proyecto';
 import type { CursoDoc } from '@aptio/schema/revision';
 import { costoNarracionHistoria, erroresGuionCorto } from '@aptio/schema/video-corto';
@@ -40,6 +41,12 @@ export const AVISO_VIDEO = 'El video muestra cada pantalla en movimiento con su 
 /** Peso del reproductor si no se pudo empaquetar para medirlo (hoy pesa menos que esto). */
 const REPRODUCTOR_ESTIMADO = 200_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Piloto LOTO · Lo que pesa una imagen grande ya reducida a WebP de 1920 px (estimado; la real suele pesar menos). */
+export const IMAGEN_REDUCIDA_BYTES = 350 * 1024;
+const RASTER = new Set(['image/png', 'image/jpeg', 'image/webp']);
+/** El peso de un recurso dentro del paquete: una imagen grande cuenta como su copia reducida. */
+export const bytesEnPaquete = (mime: string, bytes: number) => (RASTER.has(mime) && bytes > 400 * 1024 ? IMAGEN_REDUCIDA_BYTES : bytes);
 
 let pesoReproductor: Promise<number> | null = null;
 /** El reproductor se empaqueta una vez por proceso para medir su peso. */
@@ -92,8 +99,8 @@ export class ExportacionesService {
     const doc = c.documento as { recursos?: { id?: unknown; tipo?: unknown; idioma?: unknown }[]; idiomas?: unknown[] } | null;
     const ids = (Array.isArray(doc?.recursos) ? doc.recursos : []).map((r) => r?.id).filter((id): id is string => typeof id === 'string' && UUID.test(id));
     const [filas, proyecto, organizacion] = await Promise.all([
-      ids.length ? this.bd.recurso.findMany({ where: { id: { in: ids }, organizacionId: c.organizacionId }, select: { id: true, nombre: true, bytes: true, tipo: true, proveedor: true, modelo: true, licencia: true } }) : [],
-      this.bd.proyecto.findFirst({ where: { id: c.proyectoId }, select: { clienteId: true, cliente: { select: { kit: { select: { tipografias: true } } } } } }),
+      ids.length ? this.bd.recurso.findMany({ where: { id: { in: ids }, organizacionId: c.organizacionId }, select: { id: true, nombre: true, bytes: true, mime: true, tipo: true, proveedor: true, modelo: true, licencia: true } }) : [],
+      this.bd.proyecto.findFirst({ where: { id: c.proyectoId }, select: { clienteId: true, cliente: { select: { kit: { select: { tipografias: true, escenas: true } } } } } }),
       this.bd.organizacion.findUnique({ where: { id: c.organizacionId }, select: { nombre: true } }),
     ]);
     const ficha = proyecto && formato === 'SCORM12'
@@ -102,14 +109,21 @@ export class ExportacionesService {
     const referencia = Number(process.env.LIMITE_SUBIDA_REFERENCIA_MB);
     const limiteMb = ficha?.limiteSubidaMb ?? (Number.isFinite(referencia) && referencia > 0 ? referencia : LIMITE_REFERENCIA_MB);
     const origenLimite = ficha?.limiteSubidaMb ? 'ficha' : 'referencia';
-    const pesos = filas.map((r) => ({ id: r.id, nombre: r.nombre, bytes: Number(r.bytes) }));
+    // Piloto LOTO · Las imágenes grandes van en WebP de hasta 1920 px (el worker las reduce al exportar), y las escenas
+    // del kit también van en el paquete: las dos cosas cuentan en el peso.
+    const pesos = filas.map((r) => ({ id: r.id, nombre: r.nombre, bytes: bytesEnPaquete(r.mime, Number(r.bytes)) }));
+    const idsEscenas = escenasDe(proyecto?.cliente.kit?.escenas).map((x) => x.recursoId).filter((id) => UUID.test(id) && !ids.includes(id));
+    const escenas = idsEscenas.length
+      ? (await this.bd.recurso.findMany({ where: { id: { in: idsEscenas }, organizacionId: c.organizacionId }, select: { id: true, nombre: true, bytes: true, mime: true } }))
+        .map((r) => ({ id: r.id, nombre: r.nombre, bytes: bytesEnPaquete(r.mime, Number(r.bytes)) }))
+      : [];
     const bilingue = modoIdioma === 'mismo-paquete';
     const desbordes = bilingue ? await this.bd.traduccion.count({ where: { cursoId: c.id, idioma: 'en', estado: 'DESBORDE' } }) : 0;
     // HU-2017 · Los nombres de los otros proyectos del cliente, para buscar restos de esos cursos en este.
     const otrosCursos = proyecto
       ? (await this.bd.proyecto.findMany({ where: { clienteId: proyecto.clienteId, organizacionId: c.organizacionId, id: { not: c.proyectoId } }, select: { nombre: true }, take: 200 })).map((x) => x.nombre)
       : [];
-    const v = validarExportacion(formato, c.documento, pesos, await medirReproductor(), limiteMb, { origenLimite, modoIdioma, desbordes, otrosCursos, kit: (proyecto?.cliente.kit ?? null) as { tipografias?: { titulos?: string; textos?: string } } | null });
+    const v = validarExportacion(formato, c.documento, pesos, await medirReproductor(), limiteMb, { origenLimite, modoIdioma, desbordes, otrosCursos, extras: escenas, kit: (proyecto?.cliente.kit ?? null) as { tipografias?: { titulos?: string; textos?: string } } | null });
     // HU-1406 · Los créditos con las mismas reglas que el worker: recursos de los idiomas del paquete, sin documentos del
     // cliente. En el bilingüe van en español, el idioma con que abre (HU-0804).
     const idioma = bilingue ? 'es' : doc?.idiomas?.[0] === 'en' ? 'en' : 'es';

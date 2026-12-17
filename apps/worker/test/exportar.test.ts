@@ -463,6 +463,34 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
     expect(informe.advertencias).toContain('La narración «p02-es.mp3» va sin convertir a MP3 liviano: No se pudo leer el audio de la narración');
   }, 60_000);
 
+  it('piloto LOTO · una imagen grande va en WebP liviano, se convierte una sola vez y, si falla, va la original', async () => {
+    const llamadas: number[] = [];
+    const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3]);
+    const imagenPaquete = async (original: Uint8Array) => (llamadas.push(original.byteLength), webp);
+    const con = (dep: NonNullable<Parameters<typeof crearExportador>[0]['imagenPaquete']>) => crearExportador({ bd: prisma, redis, leer, subir, imagenPaquete: dep });
+    const correrCon = async (dep: NonNullable<Parameters<typeof crearExportador>[0]['imagenPaquete']>) => {
+      const exp = await exportacion((await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).version);
+      const { recursoId } = await con(dep)({ data: { trabajoId: exp.id, organizacionId: e.ids.orgId, tarea: TAREA_EXPORTAR }, queueName: 'export', updateProgress: async () => undefined });
+      const zip = await JSZip.loadAsync(almacen.get((await prisma.recurso.findUniqueOrThrow({ where: { id: recursoId } })).claveS3)!);
+      return { zip, informe: (await prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } })).informe as { advertencias: string[] } };
+    };
+    const img = await prisma.recurso.findUniqueOrThrow({ where: { id: ids.img } });
+    almacen.delete(`${img.claveS3}.paquete-v1.webp`);
+    const { zip } = await correrCon(imagenPaquete);
+    expect(await zip.file(`recursos/${ids.img}.webp`)!.async('uint8array')).toEqual(webp);
+    expect(zip.file(`recursos/${ids.img}.png`)).toBeNull();
+    await correrCon(imagenPaquete);
+    expect(llamadas).toHaveLength(1);
+    expect(almacen.get(`${img.claveS3}.paquete-v1.webp`)).toEqual(webp);
+
+    // Si la copia no pesa menos (null), o la conversión falla, va la original; el fallo se avisa.
+    almacen.delete(`${img.claveS3}.paquete-v1.webp`);
+    expect(await (await correrCon(async () => null)).zip.file(`recursos/${ids.img}.png`)!.async('uint8array')).toEqual(almacen.get(img.claveS3));
+    const falla = await correrCon(async () => { throw new Error('formato no admitido'); });
+    expect(await falla.zip.file(`recursos/${ids.img}.png`)!.async('uint8array')).toEqual(almacen.get(img.claveS3));
+    expect(falla.informe.advertencias).toContain('La imagen «p20-faja.png» va sin reducir: formato no admitido');
+  }, 60_000);
+
   it('una exportación de otra organización no se procesa', async () => {
     const exp = await exportacion(3);
     await expect(crearExportador({ bd: prisma, redis, leer, subir })({

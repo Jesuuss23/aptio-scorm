@@ -1,6 +1,7 @@
 // Proveedor de texto con la API de Anthropic (Claude). Responde JSON en texto: el esquema se valida con Ajv en
 // ejecutarTarea, porque los modelos actuales no aceptan forzar una herramienta y los esquemas usan $ref al del curso.
 import Anthropic from '@anthropic-ai/sdk';
+import { CorteTokens } from './corte.js';
 import { proveedorGemini } from './gemini.js';
 import { proveedorOpenAI } from './openai.js';
 import type { MensajeProveedor, ProveedorTexto, RespuestaProveedor } from './texto.js';
@@ -37,7 +38,7 @@ export function proveedorAnthropic(o: OpcionesAnthropic = {}): ProveedorTexto {
         })
         .finalMessage();
       if (r.stop_reason === 'refusal') throw new Error(`El modelo declinó la tarea (${r.stop_details?.category ?? 'sin categoría'})`);
-      if (r.stop_reason === 'max_tokens') throw new Error('La respuesta se cortó por el límite de tokens');
+      if (r.stop_reason === 'max_tokens') throw new CorteTokens();
       const texto = r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
       return {
         texto,

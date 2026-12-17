@@ -50,8 +50,28 @@ function titulo(g: Generacion): string {
   return g.avance === 100 ? 'Tu SCORM está listo para revisar.' : 'Se completaron las etapas disponibles.';
 }
 
+/**
+ * Piloto LOTO · Las etapas 9 y 11 no corren en la generación: el inglés se hace en Idiomas y el paquete en Entrega. En
+ * lugar del viejo «Se habilita en un sprint siguiente», dicen dónde se hacen y llevan allí.
+ */
+const FUERA_DE_LA_GENERACION: Partial<Record<EtapaGeneracion['etapa'], { texto: string; boton: string; sub: string }>> = {
+  VERSION_EN: { texto: 'Se hace en Idiomas: traduce, revisa y genera la voz en inglés.', boton: 'Ir a Idiomas', sub: 'idiomas' },
+  PAQUETE: { texto: 'Se hace en Entrega: valida y exporta el paquete para el LMS.', boton: 'Ir a Entrega', sub: 'entrega' },
+};
+/**
+ * Piloto LOTO · La voz en inglés se genera con las mismas filas de voz, boca y subtítulos: mientras la última corrida
+ * fue en inglés, la etapa lo dice en su nombre (antes decía «Voz en español · 10 narraciones en inglés listas»).
+ */
+const NOMBRE_EN_INGLES: Partial<Record<EtapaGeneracion['etapa'], string>> = { VOZ_ES: 'Voz en inglés', BOCA: 'Boca del personaje en inglés', SUBTITULOS: 'Subtítulos en inglés' };
+const vozEnIngles = (g: Pick<Generacion, 'parametros'>) => (g.parametros?.regenerarVoz as { idioma?: string } | undefined)?.idioma === 'en';
+const nombreEtapa = (e: Pick<EtapaGeneracion, 'etapa'>, ingles: boolean) => (ingles ? NOMBRE_EN_INGLES[e.etapa] : undefined) ?? NOMBRE_ETAPA[e.etapa];
+
+const fueraDeLaGeneracion = (e: EtapaGeneracion) => (e.detalle === DETALLE_PROXIMAMENTE ? FUERA_DE_LA_GENERACION[e.etapa] : undefined);
+
 /** El chip ya dice el estado: la línea de detalle solo aparece cuando agrega algo. */
 function detalle(e: EtapaGeneracion): string {
+  const fuera = fueraDeLaGeneracion(e);
+  if (fuera) return fuera.texto;
   if (e.detalle) return sinCodigoLimite(e.detalle);
   return e.estado === 'CANCELADO' ? 'Se detuvo antes de terminar; no se guardó nada de esta etapa' : '';
 }
@@ -152,7 +172,7 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
   const retomable = g && (g.estado === 'ERROR' || g.estado === 'CANCELADO');
   // HU-1304 · CP-100: la etapa se detuvo por el límite de gasto del mes (RN-04-7).
   const porLimite = g?.estado === 'ERROR' ? g.etapas.find((e) => e.estado === 'ERROR' && esLimiteGasto(e.detalle)) : undefined;
-  const pendientes = g?.etapas.filter((e) => e.detalle === DETALLE_PROXIMAMENTE).length ?? 0;
+  const pendientes = g?.etapas.filter((e) => e.detalle === DETALLE_PROXIMAMENTE && !FUERA_DE_LA_GENERACION[e.etapa]).length ?? 0;
   return (
     <section className="tarjeta kit-bloque" aria-label="Generación del SCORM">
       <div className="fila-titulo">
@@ -216,17 +236,22 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
               const enRevision = e.estado === 'EN_REVISION' && g.estado === 'EN_REVISION';
               const propuesta = enRevision ? RESULTADOS[e.etapa] : undefined;
               const enVivo = e.estado === 'EN_CURSO' && RESULTADOS[e.etapa]?.enVivo ? RESULTADOS[e.etapa] : undefined;
+              const fuera = fueraDeLaGeneracion(e);
+              const nombre = nombreEtapa(e, vozEnIngles(g));
               return (
-              <li key={e.etapa} className={`etapa ${e.estado === 'COMPLETADO' ? 'hecha' : e.estado === 'EN_CURSO' ? 'en-curso' : enRevision ? 'en-revision' : ''}`} aria-label={NOMBRE_ETAPA[e.etapa]}>
+              <li key={e.etapa} className={`etapa ${e.estado === 'COMPLETADO' ? 'hecha' : e.estado === 'EN_CURSO' ? 'en-curso' : enRevision ? 'en-revision' : ''}`} aria-label={nombre}>
                 <span className="etapa-numero" aria-hidden="true">{e.estado === 'COMPLETADO' ? '✓' : e.orden}</span>
                 <span className="etapa-texto">
-                  <b>{NOMBRE_ETAPA[e.etapa]}</b>
+                  <b>{nombre}</b>
                   {detalle(e) ? <span className={e.estado === 'ERROR' ? 'sec texto-error' : 'sec'}>{detalle(e)}</span> : null}
                 </span>
                 <span className="etapa-estado">
-                  <span className={`chip ${CHIP[e.estado] ?? ''}`}>{NOMBRE_ESTADO[e.estado]}</span>
+                  <span className={`chip ${fuera ? '' : CHIP[e.estado] ?? ''}`}>{fuera ? 'Aparte' : NOMBRE_ESTADO[e.estado]}</span>
                   {e.costoUsd > 0 ? <span className="sec num">{usd(e.costoUsd)}</span> : null}
                 </span>
+                {fuera ? (
+                  <a className="boton etapa-ver" href={`/proyectos/${proyectoId}/${fuera.sub}`} onClick={(ev) => { ev.preventDefault(); navegar(`/proyectos/${proyectoId}/${fuera.sub}`); }}>{fuera.boton}</a>
+                ) : null}
                 {resultado ? (
                   <button className="boton etapa-ver" type="button" aria-expanded={abierta === e.etapa} onClick={() => setAbierta(abierta === e.etapa ? null : e.etapa)}>
                     {abierta === e.etapa ? resultado.ocultar : resultado.ver}

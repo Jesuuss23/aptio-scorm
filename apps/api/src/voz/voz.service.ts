@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { type AudioVoz, sintetizarGoogle, VozNoDisponible, vozSimulada } from '@aptio/ai';
+import { type AudioVoz, sintetizadorDesdeEntorno, VozNoDisponible, vozSimulada } from '@aptio/ai';
 import { KIT_INICIAL } from '@aptio/schema/marca';
 import { aplicarPronunciacion, type IdiomaVoz, type TerminoPronunciacion } from '@aptio/schema/voz';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
@@ -8,6 +8,10 @@ import type { UsuarioSesion } from '../comun/roles.js';
 import type { MuestraVozDto, MuestraVozResultadoDto } from './voz.dto.js';
 
 type VozKit = { proveedor?: string; voz?: string; velocidad?: number };
+
+/** Los proveedores con los que la muestra suena hoy (Azure llega con la narración completa). */
+const PROVEEDORES_MUESTRA = new Set(['google', 'elevenlabs', 'eleven-v4']);
+const NOMBRE_PROVEEDOR: Record<string, string> = { google: 'Google', elevenlabs: 'ElevenLabs', 'eleven-v4': 'Eleven v4' };
 
 const noDisponible = (mensaje: string) => new HttpException({ codigo: 'VOZ_NO_DISPONIBLE', mensaje }, HttpStatus.SERVICE_UNAVAILABLE);
 
@@ -38,12 +42,13 @@ export class VozService {
     const proveedor = vozKit?.proveedor ?? 'google';
     const voz = dto.voz ?? vozKit?.voz ?? (dto.idioma === 'es' ? KIT_INICIAL.voces.es.voz : undefined);
     if (!voz) throw new UnprocessableEntityException({ codigo: 'VOZ_SIN_DEFINIR', mensaje: 'Elige una voz para este idioma en el kit' });
-    if (proveedor !== 'google') {
-      throw new UnprocessableEntityException({ codigo: 'PROVEEDOR_NO_DISPONIBLE', mensaje: `La muestra con ${proveedor} llega con la voz completa (S4)` });
+    // Piloto LOTO · La muestra suena con el proveedor del kit (Eleven v4 por fal, ElevenLabs o Google), como la narración.
+    if (!PROVEEDORES_MUESTRA.has(proveedor)) {
+      throw new UnprocessableEntityException({ codigo: 'PROVEEDOR_NO_DISPONIBLE', mensaje: `La muestra con ${proveedor} todavía no está disponible: escucha la narración generada` });
     }
 
     const { ssml, dicho, aplicados } = aplicarPronunciacion(dto.texto, diccionario, dto.idioma);
-    const pedido = { ssml, idioma: dto.idioma, voz, velocidad: dto.velocidad ?? vozKit?.velocidad ?? 1 };
+    const pedido = { ssml, idioma: dto.idioma, voz, velocidad: dto.velocidad ?? vozKit?.velocidad ?? 1, proveedor: proveedor as 'google' | 'elevenlabs' | 'eleven-v4' };
     const audio = await this.sintetizar(organizacionId, pedido);
     return {
       audioUrl: `data:${audio.mime};base64,${Buffer.from(audio.audio).toString('base64')}`,
@@ -53,11 +58,10 @@ export class VozService {
 
   private async sintetizar(organizacionId: string, pedido: Parameters<typeof vozSimulada>[0]): Promise<AudioVoz> {
     if ((process.env.PROVEEDORES_MODO ?? 'simulado') === 'simulado') return vozSimulada(pedido);
-    const apiKey = process.env.GOOGLE_TTS_API_KEY;
-    if (!apiKey) throw noDisponible('La voz de Google no está configurada en este entorno');
     const inicio = Date.now();
     try {
-      const audio = await sintetizarGoogle(pedido, { apiKey });
+      // Lee la llave del proveedor en cada pedido (GOOGLE_TTS_API_KEY, ELEVENLABS_API_KEY o FAL_KEY).
+      const audio = await sintetizadorDesdeEntorno(process.env)(pedido);
       // Consumo por organización (decisión 12). El costo se calcula con los precios de M13 (costos y rentabilidad).
       await this.bd.trabajoIA.create({
         data: {
@@ -69,7 +73,7 @@ export class VozService {
     } catch (e) {
       if (!(e instanceof VozNoDisponible)) throw e;
       this.registro.warn(e.message);
-      throw noDisponible('La voz de Google no respondió; intenta de nuevo');
+      throw noDisponible(/configurada/.test(e.message) ? e.message : `La voz de ${NOMBRE_PROVEEDOR[pedido.proveedor ?? 'google'] ?? 'Google'} no respondió; intenta de nuevo`);
     }
   }
 }

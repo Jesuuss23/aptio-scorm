@@ -4,6 +4,7 @@
 // errores. No se usa `responseJsonSchema`: la guía de Gemini dice que ignora las palabras del esquema que no admite y que
 // puede rechazar esquemas grandes o muy anidados, y Ajv valida igual. El consumo se registra con la tarifa de `TARIFAS`.
 import { ApiError, type GenerateContentResponse, GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { CorteTokens } from './corte.js';
 import { type MensajeProveedor, modeloVigente, type ProveedorTexto, type RespuestaProveedor } from './texto.js';
 
 /** Modelo de Gemini por defecto: el modelo insignia de razonamiento de Google (estable). */
@@ -34,7 +35,7 @@ export function textoDeGemini(r: Pick<GenerateContentResponse, 'candidates' | 'p
   if (r.promptFeedback?.blockReason) throw new Error(`Gemini bloqueó el pedido (${r.promptFeedback.blockReason})`);
   const c = r.candidates?.[0];
   if (!c) throw new Error('Gemini no devolvió respuesta');
-  if (c.finishReason === 'MAX_TOKENS') throw new Error('La respuesta se cortó por el límite de tokens');
+  if (c.finishReason === 'MAX_TOKENS') throw new CorteTokens();
   if (c.finishReason && c.finishReason !== 'STOP') throw new Error(`Gemini no completó la respuesta (${c.finishReason})`);
   // Las partes con `thought` son resúmenes del razonamiento, no la salida.
   return (c.content?.parts ?? []).filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('');

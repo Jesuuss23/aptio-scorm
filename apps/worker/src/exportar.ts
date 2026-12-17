@@ -34,6 +34,7 @@ import { type CursoDoc } from '@aptio/schema/revision';
 import { erroresGuionCorto, type Relacion, relacionEnNombre } from '@aptio/schema/video-corto';
 import { AUDIO_PAQUETE, VERSION_AUDIO_PAQUETE } from './extraer/audio-paquete.js';
 import { type DependenciasHistoria, narrarHistoria } from './video-historia.js';
+import { claveImagenPaquete, comoWebp, convierteImagen } from './imagen-paquete.js';
 
 export const MIME_ZIP = 'application/zip';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -61,6 +62,11 @@ export interface DependenciasExportar {
    * `voz: 'historia'` termina en error con el motivo.
    */
   historia?: DependenciasHistoria;
+  /**
+   * Piloto LOTO · La copia liviana de una imagen grande para el paquete (WebP de hasta 1920 px; en el worker,
+   * `imagenPaqueteSharp`), o null para dejar la original. Sin ella, las imágenes van tal cual (pruebas).
+   */
+  imagenPaquete?: (original: Uint8Array) => Promise<Uint8Array | null>;
 }
 
 /** HU-2009 · Dónde queda guardada la narración del paquete, junto al original. */
@@ -88,7 +94,7 @@ const esLmsKit = (x: string): x is LmsKit => (LMS_KIT as readonly string[]).incl
 
 const videoPorDefecto: NonNullable<DependenciasExportar['video']> = (contenido, progreso, corto, mezcla) => construirVideo(contenido, { progreso, ...(corto ? { corto } : {}), ...(mezcla ? { mezcla } : {}) });
 
-export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica(), video = videoPorDefecto, audioPaquete, historia }: DependenciasExportar) {
+export function crearExportador({ bd, redis, leer, subir, reproductor = codigoReproductor, png = pngDesdeSvg, api = urlApiPublica(), video = videoPorDefecto, audioPaquete, historia, imagenPaquete }: DependenciasExportar) {
   return async function exportar(trabajo: TrabajoEnCola): Promise<{ recursoId: string }> {
     const { trabajoId: exportacionId, organizacionId, tarea } = trabajo.data;
     const emitir = (estado: EventoTrabajo['estado'], progreso: number, mensaje?: string) =>
@@ -304,9 +310,27 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       if (conAudioPaquete) {
         for (const f of filas.filter((x) => x.tipo === 'AUDIO')) await prepararAudio(f, !dinamico);
       }
+      // Piloto LOTO · Las imágenes grandes (escenas del kit en 4K, ilustraciones pesadas) van en WebP de hasta 1920 px.
+      // La copia se guarda junto a la original: la siguiente exportación la reutiliza. Si falla, va la original.
+      const imagenLista = new Map<string, { clave: string; nombre: string; datos: Uint8Array | null }>();
+      if (imagenPaquete) {
+        for (const f of filas.filter((x) => convierteImagen(x))) {
+          const clave = claveImagenPaquete(f.claveS3);
+          const guardada = await leer(clave).catch(() => null);
+          if (guardada) { imagenLista.set(f.id, { clave, nombre: comoWebp(f.nombre), datos: dinamico ? null : guardada }); continue; }
+          try {
+            const copia = await imagenPaquete(await leer(f.claveS3));
+            if (!copia) continue;
+            await subir(clave, copia, 'image/webp');
+            imagenLista.set(f.id, { clave, nombre: comoWebp(f.nombre), datos: dinamico ? null : copia });
+          } catch (e) {
+            avisosAudio.push(`La imagen «${f.nombre}» va sin reducir: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        }
+      }
       const recursos = await Promise.all(filas.map(async (f) => {
         try {
-          const audio = audioListo.get(f.id);
+          const audio = audioListo.get(f.id) ?? imagenLista.get(f.id);
           if (audio) return { id: f.id, nombre: audio.nombre, datos: audio.datos ?? new Uint8Array() };
           if (dinamico && !esTextoEnDatos(f)) return { id: f.id, nombre: f.nombre, datos: new Uint8Array() };
           return { id: f.id, nombre: f.nombre, datos: await leer(f.claveS3) };
@@ -335,7 +359,7 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const creditos = armarCreditos(filas.filter((f) => delIdioma.has(f.id)), organizacion?.nombre ?? '', idioma);
       const comun = { curso, recursos, reproductor: await reproductor(), creditos, modoIdioma: bilingue ? 'mismo-paquete' as const : 'unico' as const, ...(kit ? { kit } : {}) };
       const proyecto = exp.curso.proyecto;
-      if (dinamico) return await publicarDinamico(comun, filas.map((f) => ({ ...f, claveS3: audioListo.get(f.id)?.clave ?? f.claveS3 })));
+      if (dinamico) return await publicarDinamico(comun, filas.map((f) => ({ ...f, claveS3: audioListo.get(f.id)?.clave ?? imagenLista.get(f.id)?.clave ?? f.claveS3 })));
       if (exp.formato === 'VIDEO' || exp.formato === 'VIDEO_CORTO') return await guardarVideo(comun);
       const paquete = exp.formato === 'HTML' ? await construirHtml(comun) : await construirScorm12({ ...comun, incluirDiagnostico: exp.incluirDiagnostico });
 

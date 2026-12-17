@@ -4651,3 +4651,7 @@ ul.fila-chips {
 .escena-ia p{margin:0}
 .escena-ia-espera{display:grid;place-items:center;height:100%;font-size:13px}
 @media (max-width:640px){.escenas-ia-opciones{grid-template-columns:1fr}}
+
+/* Piloto LOTO · Número de pantallas libre junto a los atajos. */
+.campo-numero { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
+.campo-numero input { width: 88px; }

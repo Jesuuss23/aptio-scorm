@@ -33,13 +33,18 @@ test('CP-036 · lanza la generación y muestra las 11 etapas avanzando con su co
   await expect(etapa(gen, 'Boca del personaje')).toContainText('30 narraciones con boca sincronizada · simulada por letras', { timeout: 20_000 });
   await expect(etapa(gen, 'Subtítulos')).toContainText('30 narraciones con subtítulos sincronizados · WebVTT en español', { timeout: 20_000 });
   await expect(etapa(gen, 'Ilustraciones')).toContainText('Se habilita en un sprint siguiente');
-  await expect(etapa(gen, 'Paquete de prueba')).toContainText('Se habilita en un sprint siguiente');
+  // Piloto LOTO · La 9 y la 11 no esperan un sprint: dicen dónde se hacen y llevan allí.
+  await expect(etapa(gen, 'Paquete de prueba')).toContainText('Se hace en Entrega');
+  await expect(etapa(gen, 'Paquete de prueba')).not.toContainText('sprint');
+  await expect(etapa(gen, 'Versión en inglés')).toContainText('Se hace en Idiomas');
   // HU-0505: la etapa 10 corre IA-12 sobre el curso.
   await expect(etapa(gen, 'Control de calidad')).toContainText('5 observaciones de la IA · 0 de reglas');
   // 8 de 11 etapas listas (la 5, la 9 y la 11 todavía no tienen ejecutor).
   await expect(gen.getByText('73 %')).toBeVisible();
   await expect(gen.getByText('US$ 1.55')).toBeVisible();
   await expect(gen.getByRole('button', { name: 'Generar de nuevo' })).toBeVisible();
+  await etapa(gen, 'Versión en inglés').getByRole('link', { name: 'Ir a Idiomas' }).click();
+  await expect(page).toHaveURL(/\/idiomas$/);
 });
 
 test('CP-037 · si otra persona ya la lanzó, avisa y muestra la que está en curso', async ({ page }) => {
@@ -235,4 +240,21 @@ test('CP-073 · tras cambiar la pronunciación de «pasos», solo esas 4 quedan 
   await voz.getByRole('button', { name: 'Escuchar narraciones' }).click();
   await expect(lista.filter({ hasText: 'Lista' })).toHaveCount(30);
   await expect(voz.getByRole('status', { name: 'Narraciones por regenerar' })).toHaveCount(0);
+});
+
+test('piloto LOTO · tras generar la voz en inglés, las etapas de voz dicen «en inglés» y no «Voz en español»', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true });
+  const etapaDe = (nombre: string, orden: number, detalle: string | null) => ({ etapa: nombre, orden, estado: 'COMPLETADO', costoUsd: 0, inicio: null, fin: null, detalle });
+  const g = {
+    id: '00000000-0000-4000-8000-0000000009e1', proyectoId: PROYECTO.split('/').pop(), estado: 'COMPLETADO', avance: 100, costoUsd: 1, creadoEn: '2026-12-16T10:00:00.000Z', terminadoEn: null,
+    parametros: { regenerarVoz: { idioma: 'en', forzar: false } },
+    etapas: [etapaDe('VOZ_ES', 6, '10 narraciones en inglés listas · 2 min 28 s de audio'), etapaDe('BOCA', 7, '10 narraciones en inglés con boca sincronizada'), etapaDe('SUBTITULOS', 8, null)],
+  };
+  await page.route((u) => u.pathname.endsWith(`${PROYECTO}/generaciones`), (r) => r.fulfill({ json: [g] }));
+  await page.goto(PROYECTO);
+  const gen = page.getByRole('region', { name: 'Generación del SCORM' });
+  await expect(etapa(gen, 'Voz en inglés')).toContainText('10 narraciones en inglés listas');
+  await expect(etapa(gen, 'Boca del personaje en inglés')).toBeVisible();
+  await expect(etapa(gen, 'Subtítulos en inglés')).toBeVisible();
+  await expect(gen.getByText('Voz en español')).toHaveCount(0);
 });

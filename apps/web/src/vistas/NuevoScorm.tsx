@@ -18,6 +18,7 @@ export function NuevoScorm() {
   const [es, setEs] = useState(true);
   const [en, setEn] = useState(false);
   const [pantallas, setPantallas] = useState<number | null>(null);
+  const [otroNumero, setOtroNumero] = useState('');
   const [publico, setPublico] = useState('');
   const [tono, setTono] = useState('');
   const [actividades, setActividades] = useState(40);
@@ -117,9 +118,15 @@ export function NuevoScorm() {
                   <span id="etq-pantallas">Pantallas</span>
                   <div className="opciones" role="group" aria-labelledby="etq-pantallas">
                     {PANTALLAS.map((n) => (
-                      <button key={n} type="button" className="opcion" aria-pressed={pantallas === n} onClick={() => setPantallas(pantallas === n ? null : n)}>{n}</button>
+                      <button key={n} type="button" className="opcion" aria-pressed={pantallas === n} onClick={() => { setOtroNumero(''); setPantallas(pantallas === n ? null : n); }}>{n}</button>
                     ))}
                   </div>
+                  {/* Piloto LOTO · Cualquier número de 5 a 120 (lo que admite la API); los botones son atajos. */}
+                  <label className="campo-numero">
+                    <span className="sec">Otro número</span>
+                    <input type="number" min={5} max={120} step={1} inputMode="numeric" aria-label="Número de pantallas" value={otroNumero}
+                      onChange={(e) => { const v = e.target.value; setOtroNumero(v); const n = Number(v); setPantallas(Number.isInteger(n) && n >= 5 && n <= 120 ? n : null); }} />
+                  </label>
                   <span className="sec">{pantallas ? `≈ ${Math.round(pantallas * SUPUESTOS_ESTIMACION.minutosPorPantalla)} min para el participante` : 'Si no eliges, la IA lo propone con el material'}</span>
                 </div>
                 <fieldset className="campo sin-borde">

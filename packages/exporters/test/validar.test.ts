@@ -48,6 +48,17 @@ describe('validar SCORM 1.2 (HU-1201)', () => {
     expect(v.pesoEstimadoBytes).toBeLessThan(real * 6);
   }, 30_000);
 
+  it('piloto LOTO · las escenas del kit (extras) suman al peso y aparecen entre los recursos más pesados', () => {
+    const curso = cursoLoto();
+    const sin = validarScorm12(curso, pesosLoto(), 0, 100);
+    const con = validarScorm12(curso, pesosLoto(), 0, 100, { extras: [{ id: 'escena-1', nombre: 'planta.webp', bytes: 60 * MB }, { id: 'escena-2', nombre: 'sin-archivo.png', bytes: null }] });
+    // El manifiesto también nombra el archivo: unos bytes más.
+    expect(con.pesoEstimadoBytes - sin.pesoEstimadoBytes).toBeGreaterThanOrEqual(60 * MB);
+    expect(con.pesoEstimadoBytes - sin.pesoEstimadoBytes).toBeLessThan(60 * MB + 1024);
+    expect(con.recursosPesados[0]).toEqual({ id: 'escena-1', nombre: 'planta.webp', bytes: 60 * MB });
+    expect(con.recursosFaltantes).toEqual(sin.recursosFaltantes);
+  });
+
   it('el material del cliente no cuenta, y lo que no tiene archivo se avisa una vez con sus nombres', () => {
     const curso = cursoLoto();
     const conDoc = validarScorm12(curso, pesosLoto({ 'doc-pets-seg-014': 500 * MB }), 0, 100);

@@ -34,3 +34,4 @@ export {
 export * from './fal/cliente.js';
 export * from './fal/firma.js';
 export * from './fal/tarifas.js';
+export * from './corte.js';

@@ -73,6 +73,8 @@ export interface OpcionesValidacion {
   kit?: { tipografias?: { titulos?: string; textos?: string } } | null;
   /** HU-2017 · Títulos de los otros cursos y proyectos del mismo cliente, para buscar restos en este. */
   otrosCursos?: readonly string[];
+  /** Piloto LOTO · Archivos que van en el paquete sin ser recursos del curso, como las escenas del kit (ADR-028). */
+  extras?: readonly PesoRecurso[];
 }
 
 export const MB = 1024 * 1024;
@@ -170,6 +172,11 @@ export function validarExportacion(
     // Los SVG y los WebVTT también van como texto dentro de datos.js.
     if (esTexto(r, nombre)) bytesEnDatos += p.bytes;
     conArchivo.push({ id: r.id, nombre, bytes: p.bytes });
+  }
+  for (const x of opciones.extras ?? []) {
+    if (x.bytes === null) continue;
+    bytesRecursos += x.bytes;
+    conArchivo.push({ id: x.id, nombre: x.nombre, bytes: x.bytes });
   }
   const datosJs = 40 + Buffer.byteLength(JSON.stringify(curso)) + bytesEnDatos;
   const fijos = Buffer.byteLength(indexHtml(String(c.id ?? ''), idioma, true)) + INICIAR_JS.length + pesoFuentes(opciones.kit)
