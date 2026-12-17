@@ -173,7 +173,7 @@ describe('IA-24 v4 · historia narrada con voz nueva (ADR-027 fase 4, entrega 2)
 
 // ADR-027 fase 4, entrega 3 · La escena de cada pantalla: el clip del personaje primero, después la ilustración.
 describe('escenas del video corto (ADR-027 fase 4, entrega 3)', () => {
-  it('CP-318 · el clip hablado no saca a la pantalla del video y es su escena; sin clip, la ilustración; con la voz nueva, nunca el clip', () => {
+  it('CP-318 · el clip hablado no saca a la pantalla del video y es su escena; sin clip, la pantalla compuesta; con la voz nueva, nunca el clip', () => {
     const pantalla = (id: string) => structuredClone(pantallasDe(doc).find((p) => p.id === id)!);
     const p04 = pantalla('p04');
     const clip = { id: 'b-clip', tipo: 'video', recursoId: 'clip-p04', narracionIncluida: true } as unknown as (typeof p04.bloques)[number];
@@ -185,8 +185,9 @@ describe('escenas del video corto (ADR-027 fase 4, entrega 3)', () => {
     // Un video que se mira (sin la narración) sigue fuera.
     p04.bloques.push({ id: 'b-vid', tipo: 'video', recursoId: 'vid-x' } as unknown as (typeof p04.bloques)[number]);
     expect(motivoNoElegible(p04)).toMatch(/actividad o un video/);
-    expect(escenaCorto(pantalla('p05'))).toBe('ilustracion');
-    expect(escenaCorto(pantalla('p16'))).toBe('ilustracion');
+    // SUP-455 · Sin clip se graba la pantalla compuesta, también con ilustración.
+    expect(escenaCorto(pantalla('p05'))).toBe('pantalla');
+    expect(escenaCorto(pantalla('p16'))).toBe('pantalla');
     expect(escenaCorto(pantalla('p09'))).toBe('pantalla');
     expect(NOMBRE_ESCENA_CORTO.clip).toBe('Clip del personaje');
   });

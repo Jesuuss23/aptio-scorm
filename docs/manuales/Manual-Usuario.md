@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.66 · 17 de diciembre de 2026**
+**Versión 1.67 · 17 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1338,11 +1338,10 @@ Con la voz nueva ves cuánto cuesta por formato y, si exportas varios formatos, 
 
 **Qué se ve en cada pantalla.** Junto a la duración de cada pantalla del guion ves su escena:
 
-- **Clip del personaje:** si la pantalla tiene el clip hablado del personaje del cliente, el video lo muestra a pantalla completa, con el rótulo y los subtítulos encima.
-- **Ilustración en grande:** si no tiene clip, su ilustración llena la pantalla con un acercamiento lento.
-- **Pantalla del curso:** si no tiene ninguna, se graba la pantalla del curso en movimiento, como siempre.
+- **Clip del personaje:** si la pantalla tiene el clip hablado del personaje del cliente, el video lo muestra. Con **solo el personaje**, el personaje aparece sin fondo, parado abajo y al centro sobre el color principal del kit; con **con su fondo**, el clip llena la pantalla.
+- **Pantalla del curso:** si no tiene clip, se graba la pantalla del curso tal como se ve, con su escena, su contenido y el narrador, en movimiento.
 
-Con la voz nueva de la historia no se usa el clip, porque el personaje diría otras palabras: va la ilustración.
+El rótulo va arriba y los subtítulos abajo, con las letras del kit. Con la voz nueva de la historia no se usa el clip, porque el personaje diría otras palabras: va la pantalla del curso.
 
 ## 17. Empresa: rentabilidad, conexiones y operación
 
@@ -2242,6 +2241,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.67 | 17-12-2026 | Video corto: la pantalla del curso compuesta en lugar de la ilustración sola, el personaje recortado sobre el color del kit y el rótulo arriba (16.10). |
 | 1.66 | 17-12-2026 | Personaje del cliente sin fondo: toma sobre verde en la ficha y fondo del clip «solo el personaje» o «con su fondo» (12.3, 12.3.1). |
 | 1.65 | 17-12-2026 | Barra de pasos del proyecto (13.3) y aviso cuando el título pide otra actividad (15.4). |
 | 1.64 | 17-12-2026 | **Reemplazar imagen** en el editor (15.3), **Ir a corregir** en Control de calidad (15.4) y en Entrega (16.1), y **✎ Editar** desde la lista de Revisión y la Vista previa (15.1 y 15.3). |

@@ -102,8 +102,9 @@ describe.skipIf(!hayFfmpeg && !process.env.CI)('video corto para redes (HU-1901)
   }, 180_000);
 
   // ADR-027 (fase 4, entrega 3) · CP-319 · La escena de cada pantalla: p04 con el clip hablado del personaje (verde, a
-  // pantalla completa, con el rótulo encima y la voz de la pantalla) y p05 con su ilustración en grande (roja).
-  it('CP-319 · el clip del personaje y la ilustración se ven a pantalla completa en lugar de la pantalla del curso', async () => {
+  // pantalla completa, con el rótulo encima y la voz de la pantalla). SUP-455 · p05, con su ilustración, se graba como
+  // pantalla compuesta (la ilustración ya no llena el cuadro sola).
+  it('CP-319 · el clip del personaje se ve a pantalla completa; la pantalla con ilustración se graba compuesta', async () => {
     const conEscenas = structuredClone(curso);
     const pantallas = conEscenas.modulos.flatMap((m) => m.capsulas.flatMap((k) => k.pantallas));
     pantallas.find((p) => p.id === 'p04')!.bloques.push({ id: 'b-clip-p04', tipo: 'video', recursoId: 'clip-p04', narracionIncluida: true });
@@ -117,12 +118,14 @@ describe.skipIf(!hayFfmpeg && !process.env.CI)('video corto para redes (HU-1901)
     const guion: GuionCorto = { ...GUION, escenas: [{ pantallaId: 'p05', rotulo: null }, { pantallaId: 'p04', rotulo: 'Apagado no es seguro' }] };
     const { mp4, plan, advertencias } = await construirVideo(contenidoEscenas, { corto: { guion, relacion: '9:16' }, video: { ...TAMANOS['9:16'], fps: 25 } });
     expect(advertencias).toEqual([]);
-    expect(plan.segmentos.map((x) => x.escena?.tipo ?? null)).toEqual([null, 'ilustracion', 'clip', null]);
+    expect(plan.segmentos.map((x) => x.escena?.tipo ?? null)).toEqual([null, null, 'clip', null]);
     const archivo = join(carpeta, 'corto-escenas.mp4');
     await writeFile(archivo, mp4);
     const color = (rgb: number[], c: number[]) => { let n = 0; for (let i = 0; i < rgb.length; i += 3) if (c.every((x, j) => Math.abs(rgb[i + j]! - x) < 60)) n++; return n; };
     const [, ilustracion, conClip] = plan.segmentos;
-    expect(color(await cuadro(archivo, ilustracion!.inicioS + ilustracion!.duracionS / 2), [255, 0, 0])).toBeGreaterThan(200);
+    const rojo = color(await cuadro(archivo, ilustracion!.inicioS + ilustracion!.duracionS / 2), [255, 0, 0]);
+    expect(rojo).toBeGreaterThan(0);
+    expect(rojo).toBeLessThan(200);
     const enClip = await cuadro(archivo, conClip!.inicioS + conClip!.duracionS / 2);
     // El clip llena el cuadro y el rótulo (acento) queda encima: no todo es verde.
     expect(color(enClip, [0, 255, 0])).toBeGreaterThan(150);
@@ -130,5 +133,28 @@ describe.skipIf(!hayFfmpeg && !process.env.CI)('video corto para redes (HU-1901)
     // La voz de la pantalla suena sobre el clip.
     expect(await volumen(archivo, conClip!.inicioS + 1, 1)).toBeGreaterThan(-30);
   }, 180_000);
-});
 
+  // SUP-455 (ADR-031) · CP-349 · El clip sobre verde en el video corto: sin el verde, el personaje parado abajo sobre el
+  // color principal del kit.
+  it('CP-349 · el clip «solo el personaje» se recorta sobre el color del kit', async () => {
+    const conClip = structuredClone(curso);
+    const p04 = conClip.modulos.flatMap((m) => m.capsulas.flatMap((k) => k.pantallas)).find((p) => p.id === 'p04')!;
+    p04.bloques.push({ id: 'b-clip-p04', tipo: 'video', recursoId: 'clip-p04', narracionIncluida: true, croma: '#00b140' } as never);
+    conClip.recursos.push({ id: 'clip-p04', tipo: 'video', nombre: 'clip-p04.mp4' } as CursoReproductor['recursos'][number]);
+    const clip = join(carpeta, 'clip-verde.mp4');
+    await ejecutar('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x00b140:s=540x720:d=2:r=25,drawbox=x=170:y=160:w=200:h=560:color=0xD9C7A7:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clip]);
+    const conArchivos = [...recursos, { id: 'clip-p04', nombre: 'clip-p04.mp4', datos: new Uint8Array(await readFile(clip)) }];
+    const c = armarContenido({ curso: conClip, recursos: conArchivos, reproductor, modoIdioma: 'unico', incluirDiagnostico: false, kit: { paleta: { primario: '#0B3D91', acento: '#F28C28' }, tipografias: {}, personaje: 'Ana' } });
+    const guion: GuionCorto = { ...GUION, escenas: [{ pantallaId: 'p04', rotulo: null }, { pantallaId: 'p05', rotulo: null }] };
+    const { mp4, plan } = await construirVideo(c, { corto: { guion, relacion: '9:16' }, video: { ...TAMANOS['9:16'], fps: 25 } });
+    expect(plan.segmentos[1]!.escena).toMatchObject({ tipo: 'clip', croma: '#00b140' });
+    const archivo = join(carpeta, 'corto-recortado.mp4');
+    await writeFile(archivo, mp4);
+    const color = (rgb: number[], k: number[]) => { let n = 0; for (let i = 0; i < rgb.length; i += 3) if (k.every((x, j) => Math.abs(rgb[i + j]! - x) < 40)) n++; return n; };
+    const s = plan.segmentos[1]!;
+    const enClip = await cuadro(archivo, s.inicioS + s.duracionS / 2);
+    expect(color(enClip, [0, 177, 64])).toBe(0);
+    expect(color(enClip, [11, 61, 145])).toBeGreaterThan(100);
+    expect(color(enClip, [217, 199, 167])).toBeGreaterThan(20);
+  }, 180_000);
+});

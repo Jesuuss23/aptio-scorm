@@ -45,6 +45,14 @@ describe('video corto para redes (HU-1901)', () => {
     expect(CAPTURA_JS).not.toContain('innerHTML');
   });
 
+  it('SUP-455 · la captura carga las tipografías del kit y el rótulo va arriba, lejos de los subtítulos', () => {
+    expect(paginaCaptura('es')).not.toContain('fuentes.css');
+    expect(paginaCaptura('es', 'fuentes/fuentes.css')).toContain('<link rel="stylesheet" href="fuentes/fuentes.css">');
+    const pagina = paginaCaptura('es');
+    expect(pagina).toMatch(/#rotulo\{top:5vmin;/);
+    expect(pagina).toMatch(/#frase\{[^}]*bottom:6vmin/);
+  });
+
   it('HU-1902 · el gancho nombra la plantilla en su pie; el cierre y «libre», solo el título', () => {
     const curso = cursoLoto();
     const plan = planVideoCorto({ curso, idioma: 'es', rutas: rutasDe(curso), subtitulos: {} }, { ...GUION, plantilla: 'pregunta' });
@@ -81,21 +89,22 @@ describe('video corto para redes (HU-1901)', () => {
     expect(con.duracionS).toBeCloseTo(sin.duracionS + 3, 6);
   });
 
-  it('CP-318 · cada pantalla lleva su escena: el clip del personaje si su archivo está, si no la ilustración; con la voz nueva no hay clip', () => {
+  it('CP-318 · cada pantalla lleva su escena: el clip del personaje si su archivo está, si no la pantalla compuesta; con la voz nueva no hay clip', () => {
     const curso = cursoLoto();
     const p04 = curso.modulos.flatMap((m) => m.capsulas.flatMap((k) => k.pantallas)).find((p) => p.id === 'p04')!;
     p04.bloques.push({ id: 'b-clip', tipo: 'video', recursoId: 'clip-p04', narracionIncluida: true });
     const rutas = { ...rutasDe(curso), 'clip-p04': 'recursos/clip-p04.mp4' };
     const guion = { ...GUION, escenas: [{ pantallaId: 'p05', rotulo: null }, { pantallaId: 'p04', rotulo: 'Ojo' }] };
     const escenas = (g: typeof guion & { voz?: 'historia' }, r: Record<string, string> = rutas) => planVideoCorto({ curso, idioma: 'es', rutas: r, subtitulos: {} }, g).segmentos.map((s) => s.escena ?? null);
-    expect(escenas(guion)).toEqual([null, { tipo: 'ilustracion', ruta: 'recursos/img-p05-tablero.x' }, { tipo: 'clip', ruta: 'recursos/clip-p04.mp4' }, null]);
+    // SUP-455 · p05 tiene ilustración, pero se graba la pantalla compuesta.
+    expect(escenas(guion)).toEqual([null, null, { tipo: 'clip', ruta: 'recursos/clip-p04.mp4' }, null]);
     // Sin el archivo del clip, la pantalla del curso; con la voz nueva, tampoco hay clip.
     const { 'clip-p04': _c, ...sinClip } = rutas;
     expect(escenas(guion, sinClip)[2]).toBeNull();
     expect(escenas({ ...guion, voz: 'historia' })[2]).toBeNull();
-    // Una imagen decorativa no es escena; una ilustración vectorial sí.
-    expect(escenaDe({ bloques: [{ tipo: 'imagen', recursoId: 'ico', decorativa: true }] }, { ico: 'recursos/ico.png' })).toBeNull();
-    expect(escenaDe({ bloques: [{ tipo: 'imagen', recursoId: 'svg', decorativa: false }] }, { svg: 'recursos/a.svg' })).toEqual({ tipo: 'ilustracion', ruta: 'recursos/a.svg' });
+    // Ninguna imagen es escena; el clip sobre verde (ADR-031) lleva su croma.
+    expect(escenaDe({ bloques: [{ tipo: 'imagen', recursoId: 'svg', decorativa: false }] }, { svg: 'recursos/a.svg' })).toBeNull();
+    expect(escenaDe({ bloques: [{ tipo: 'video', recursoId: 'v', narracionIncluida: true, croma: '#00b140' }] }, { v: 'recursos/v.mp4' })).toEqual({ tipo: 'clip', ruta: 'recursos/v.mp4', croma: '#00b140' });
 
     // ffmpeg: el clip llena el cuadro (recortado), su último cuadro se queda si dura menos, el rótulo va encima y suena la voz.
     const args = argsTramoClip({ duracionS: 6, fundido: true }, 'cuadros-003', 'recursos/clip.mp4', 'recursos/voz.mp3', 'tramo-003.mp4', { ancho: 1080, alto: 1920, fps: 25 });
@@ -107,6 +116,15 @@ describe('video corto para redes (HU-1901)', () => {
     expect(filtro).toContain('[base][capa]overlay=0:0');
     expect(filtro).toContain('[2:a]');
     expect(args).toContain('150');
+
+    // SUP-455 (ADR-031) · El clip sobre verde: sin el verde, parado abajo al centro sobre el color del kit.
+    const recortado = argsTramoClip({ duracionS: 6, fundido: true }, 'cuadros-003', 'recursos/clip.mp4', null, 'tramo-003.mp4', { ancho: 1080, alto: 1920, fps: 25 }, { croma: '#00b140', fondo: '#0B5D3B' });
+    const f2 = recortado[recortado.indexOf('-filter_complex') + 1]!;
+    expect(f2).toContain('color=c=0x0B5D3B:s=1080x1920');
+    expect(f2).toContain('chromakey=0x00b140');
+    expect(f2).toContain('scale=-2:1632');
+    expect(f2).toContain('overlay=(W-w)/2:H-h');
+    expect(f2).not.toContain('crop=1080:1920');
     // La página de captura trae la capa de la escena, sin contenido del curso.
     expect(paginaCaptura('es')).toContain('id="escena"');
     expect(CAPTURA_JS).toContain('window.escena = function (tipo, ruta, duracionS)');

@@ -4455,6 +4455,18 @@ Entonces el personaje queda en la escena del kit, la esquina del lienzo es trans
 
 Pruebas: `apps/web/e2e/personaje-recortado.spec.ts`.
 
+**CP-349 · Video corto con el clip «solo el personaje»**
+
+```gherkin
+Dado un clip sobre verde con croma en una pantalla del guion del video corto
+Cuando se arma el video en 9:16
+Entonces en esa pantalla no queda verde, el fondo es el color principal del kit y el personaje queda parado abajo
+Y una pantalla con ilustración y sin clip se graba compuesta, no con la ilustración sola
+Y la página de captura enlaza las tipografías del kit y pone el rótulo arriba, lejos de los subtítulos
+```
+
+Pruebas: `apps/worker/test/video-corto.test.ts`, `packages/exporters/test/video-corto.test.ts`, `packages/schema/test/video-corto.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
