@@ -57,11 +57,13 @@ describe('escenas del kit en el reproductor (CP-296)', () => {
     expect(s.querySelector('.ap-medios .ap-personaje')).not.toBeNull();
   });
 
-  it('una pantalla con actividad no lleva escena', () => {
+  it('ADR-030 · una pantalla con actividad también lleva escena, marcada para ocultarla cuando se apila', () => {
     const c0 = cursoLotoBase();
     const conActividad = todas(c0).find((p) => p.bloques.some((b) => b.tipo === 'interaccion'))!;
     const s = abrir({ escenas: [OFICINA] }, conActividad.id).raiz.querySelector<HTMLElement>(`[data-pantalla="${conActividad.id}"]`)!;
-    expect(s.classList.contains('ap-con-escenario')).toBe(false);
+    expect(s.classList.contains('ap-con-escenario')).toBe(true);
+    expect(s.classList.contains('ap-escena-actividad')).toBe(true);
+    expect(s.querySelector('.ap-escenario-zona .ap-actividad')).not.toBeNull();
   });
 
   it('con el personaje del cliente, la pantalla con clip va a pantalla completa con el clip, sin la escena', () => {

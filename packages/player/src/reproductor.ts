@@ -26,6 +26,7 @@ import { h, vaciar } from './dom.ts';
 import { ACTIVIDADES, type ContextoActividad } from './interacciones/index.ts';
 import { pieResultado } from './interacciones/comun.ts';
 import { aplanar, type Motivo, modoDe, motivoBloqueo } from './navegacion.ts';
+import { ajustarAlLienzo, colocarLienzo, escenaPara, usaEscenario } from './lienzo.ts';
 import { conMapa, entradaEstacion, estaciones, estadoEstacion, type Marco, marcoDe, type PatronBase } from './patrones.ts';
 import { dibujarPantalla } from './pantalla.ts';
 import { type Cue, cueEn, leerVtt } from './subtitulos.ts';
@@ -369,7 +370,9 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     ? h('button', { type: 'button', class: 'ap-boton-barra ap-idioma', 'aria-label': tx.cambiarIdioma, 'data-idioma': idioma, onclick: () => { if (!pendiente) cambiarIdioma(otro); } }, otro.toUpperCase())
     : null;
   const temario = h('nav', { class: 'ap-temario', 'aria-label': tx.temario, hidden: true });
-  const escena = h('div', { class: 'ap-escena' });
+  // ADR-030 · Las pantallas van dentro del lienzo (`escena`); el marco (`.ap-escena`) lo escala entero si hay espacio.
+  const escena = h('div', { class: 'ap-lienzo' });
+  const marcoEscena = h('div', { class: 'ap-escena' }, escena);
   const subtitulos = h('p', { class: 'ap-subtitulos', lang: idioma, hidden: true });
   // HU-1103 · Anterior y Siguiente cambian de forma con el patrón; el nombre accesible sigue siendo el mismo.
   const glifo = (x: string) => h('span', { 'aria-hidden': 'true' }, x);
@@ -427,7 +430,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   const nombre = opciones.nombreAlumno?.trim();
   const saludo = nombre && conMarco && !revision ? h('p', { class: 'ap-saludo', role: 'status' }, tx.saludo(nombre)) : null;
   const pie = conPie ? h('footer', { class: marco.avance === 'desplazar' ? 'ap-pie ap-pie-vertical' : 'ap-pie' }, anterior, h('span', { class: 'ap-centro' }, mostrar.has('contador') ? contador : null, motivo), siguiente) : null;
-  const cuerpo = h('div', { class: 'ap-cuerpo' }, temario, escena, ...flotantes);
+  const cuerpo = h('div', { class: 'ap-cuerpo' }, temario, marcoEscena, ...flotantes);
   const raiz = h('div', {
     class: conMarco ? 'ap-r' : 'ap-r ap-sin-marco', lang: idioma, style: variables, 'data-patron': patron, 'data-modo': modo,
     'data-barra': marco.barra, 'data-cabecera': String(marco.cabecera), 'data-marcador': String(marco.marcador || !marco.cabecera),
@@ -511,9 +514,55 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     },
   });
 
-  // ADR-028 · Las escenas del kit se alternan en el orden de las pantallas.
+  // ---------- Escenario 16:9 (ADR-030) ----------
+  // Con marco y sin «adaptable» en el kit, el lienzo de 1280 × 720 se escala entero dentro del marco si el espacio es
+  // horizontal y de al menos 560 px; si no, la pantalla se apila como siempre. Sin ResizeObserver (pruebas), se apila.
+  const conEscenario = conMarco && opciones.kit?.lienzo !== 'adaptable' && typeof ResizeObserver === 'function';
+  let modoEscenario = false;
+  const encajar = () => {
+    const actualEl = escena.querySelector<HTMLElement>(':scope > .ap-pantalla');
+    if (modoEscenario && actualEl) ajustarAlLienzo(actualEl);
+  };
+  const medir = () => {
+    const cs = getComputedStyle(marcoEscena);
+    const [pl, pr, pt, pb] = [cs.paddingLeft, cs.paddingRight, cs.paddingTop, cs.paddingBottom].map((v) => parseFloat(v) || 0) as [number, number, number, number];
+    const ancho = marcoEscena.clientWidth - pl - pr;
+    const alto = marcoEscena.clientHeight - pt - pb;
+    // Con el texto agrandado (panel de accesibilidad) la pantalla se apila: el texto crece y fluye, el lienzo no lo encoge.
+    const textoNormal = !raiz.dataset.texto || raiz.dataset.texto === 'normal';
+    const usar = conEscenario && textoNormal && usaEscenario(ancho, alto);
+    if (usar !== modoEscenario) {
+      modoEscenario = usar;
+      marcoEscena.classList.toggle('ap-modo-escenario', usar);
+      raiz.toggleAttribute('data-escenario', usar);
+      if (!usar) escena.style.removeProperty('transform');
+    }
+    if (usar) {
+      const { escala, x, y } = colocarLienzo(ancho, alto);
+      escena.style.transform = `translate(${pl + x}px, ${pt + y}px) scale(${escala})`;
+    }
+    encajar();
+  };
+  const observador = conEscenario ? new ResizeObserver(() => medir()) : null;
+  observador?.observe(marcoEscena);
+  const vigiaTexto = conEscenario && typeof MutationObserver === 'function' ? new MutationObserver(() => medir()) : null;
+  vigiaTexto?.observe(raiz, { attributes: true, attributeFilter: ['data-texto'] });
+  /** Pone la pantalla en el lienzo y, en el escenario, la encaja cuando ya se dibujó. */
+  const ponerPantalla = (el: HTMLElement) => {
+    vaciar(escena, el);
+    if (modoEscenario) requestAnimationFrame(encajar);
+  };
+  if (conEscenario) {
+    // Las imágenes, las letras y las respuestas de una actividad cambian el alto: se vuelve a encajar.
+    escena.addEventListener('load', () => encajar(), true);
+    escena.addEventListener('click', () => setTimeout(encajar, 60));
+    escena.addEventListener('keyup', () => setTimeout(encajar, 60));
+    void document.fonts?.ready.then(() => encajar());
+  }
+
+  // ADR-028 y ADR-030 · Las escenas del kit según el tipo de pantalla.
   const escenasKit = opciones.kit?.escenas ?? [];
-  const escenaDe = (i: number) => (escenasKit.length ? escenasKit[i % escenasKit.length]! : null);
+  const escenaDe = (i: number) => escenaPara(pantallas[i]!.pantalla, i, escenasKit);
   const pantallaDe = (i: number): HTMLElement => {
     const p = pantallas[i]!.pantalla;
     let el = dibujadas.get(p.id);
@@ -815,7 +864,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     if (saludo?.isConnected) { saludo.remove(); alDejarSaludo(); }
     vistas.add(pantallas[destino]!.pantalla.id);
     const el = pantallaDe(destino);
-    vaciar(escena, el);
+    ponerPantalla(el);
     transicionar(el, pantallas[destino]!.pantalla);
     cargarNarracion();
     empezarReloj();
@@ -837,7 +886,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     enMapa = esMapa && !(revision && inicio > 0);
     if (pantallas[inicio]) {
       if (!enMapa) vistas.add(pantallas[inicio].pantalla.id);
-      vaciar(escena, pantallaDe(inicio));
+      ponerPantalla(pantallaDe(inicio));
     }
     cargarNarracion();
     empezarReloj();
@@ -849,7 +898,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   // ---------- Reanudación (HU-1105) ----------
   const mostrarActual = () => {
     enMapa = false;
-    if (pantallas[actual]) vaciar(escena, pantallaDe(actual));
+    if (pantallas[actual]) ponerPantalla(pantallaDe(actual));
     cargarNarracion();
     empezarReloj();
     refrescar();
@@ -949,6 +998,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     },
     destruir: () => {
       vivo = false;
+      observador?.disconnect();
+      vigiaTexto?.disconnect();
       cancelAnimationFrame(latido);
       cancelAnimationFrame(siguiendo);
       callar();

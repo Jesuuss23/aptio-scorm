@@ -47,3 +47,14 @@ describe('tiempos del reproductor', () => {
     expect(ESTILOS).toContain('.ap-entra{animation:ap-aparecer .4s ease-out both}');
   });
 });
+
+describe('piloto LOTO · el narrador no espera a los textos', () => {
+  it('el personaje entra en el segundo 0 aunque vaya después de ocho textos; los demás siguen escalonados', () => {
+    const textos = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, tipo: 'texto' }));
+    const p = { bloques: [...textos, { id: 'rosa', tipo: 'personaje' }, { id: 'img', tipo: 'imagen' }] } as unknown as Parameters<typeof tiemposDe>[0];
+    const t = Object.fromEntries(tiemposDe(p).map((x) => [x.id, x.inicioS]));
+    expect(t.rosa).toBe(0);
+    expect(t.t7).toBe(2.1);
+    expect(t.img).toBe(2.7);
+  });
+});
