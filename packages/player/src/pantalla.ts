@@ -31,9 +31,12 @@ export interface ContextoPantalla {
   escena?: EscenaReproductor | null | undefined;
 }
 
-/** ADR-028 · Las pantallas con actividad o video no llevan escena: necesitan todo el espacio. */
+/**
+ * ADR-028 · Las pantallas de video no llevan escena. ADR-030 · Las de actividad sí: en el escenario 16:9 la actividad va
+ * en la zona de la escena; apiladas (celular vertical o kit adaptable), la escena se oculta y la actividad ocupa todo.
+ */
 export function admiteEscena(p: Pantalla): boolean {
-  return p.tipo !== 'video' && !p.bloques.some((b) => b.tipo === 'interaccion' || b.tipo === 'video');
+  return p.tipo !== 'video' && !p.bloques.some((b) => b.tipo === 'video');
 }
 
 /**
@@ -262,7 +265,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   const conCapas = TIPOS_CON_CAPAS.has(p.tipo) && !escena;
   const quietas = ctx.capasQuietas === true;
   const seccion = h('section', {
-    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${escena && !fondoClip ? ` ap-con-escenario ap-escenario-${escena.personaje}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
+    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${escena && !fondoClip ? ` ap-con-escenario ap-escenario-${escena.personaje}${enEscena.length ? ' ap-con-presentador' : ''}${actividades.length ? ' ap-escena-actividad' : ''}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
     style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px${escena && !fondoClip ? `;--ap-ez-x:${escena.zona.x}%;--ap-ez-y:${escena.zona.y}%;--ap-ez-ancho:${escena.zona.ancho}%;--ap-ez-alto:${escena.zona.alto}%` : ''}`,
     'data-pantalla': p.id, 'aria-labelledby': idTitulo,
   },

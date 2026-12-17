@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.62 · 17 de diciembre de 2026**
+**Versión 1.63 · 17 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -436,9 +436,11 @@ Una escena es una imagen de fondo a pantalla completa, como una oficina con una 
 
 Cómo se usan en el curso:
 
-- Las escenas se alternan: la pantalla 1 usa la escena 1, la 2 la escena 2, la 3 la escena 3, y vuelve a empezar.
-- Las pantallas con una actividad o un video no llevan escena, para que la actividad tenga todo el espacio.
-- En la computadora la escena ocupa la pantalla y el contenido va dentro de la zona; en el celular la escena va arriba y el contenido debajo.
+- La portada y el cierre usan la escena 1; las pantallas con actividad, la escena de zona más ancha; las demás se alternan entre todas.
+- Solo las pantallas con video no llevan escena.
+- En la computadora cada pantalla es un cuadro 16:9 que se ve entero, sin scroll, como una diapositiva: se agranda o se achica con la ventana. Si el texto no cabe en la zona, la letra baja un poco; si aun así no cabe, la zona se puede desplazar, y conviene recortar el texto.
+- El narrador va de cuerpo entero a un lado, sin tapar el contenido, y aparece desde el inicio de la pantalla.
+- En el celular vertical, o si el alumno agranda el texto en **Accesibilidad**, la escena va arriba y el contenido debajo.
 - Con el **personaje del cliente en video**, las pantallas que tienen su clip lo muestran a pantalla completa en lugar de la escena.
 - **Subir la escena N** cambia la imagen y **Quitar la escena N** la saca del kit (se aplica al guardar).
 
@@ -2224,6 +2226,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.63 | 17-12-2026 | Escenario 16:9: en la computadora cada pantalla se ve entera, sin scroll, con el narrador a un lado; las actividades llevan escena y las escenas se eligen por tipo de pantalla (Escenas de las pantallas). |
 | 1.62 | 17-12-2026 | Correcciones del piloto LOTO: número de pantallas libre de 5 a 120 (13.2), etapas 9 y 11 con **Ir a Idiomas** e **Ir a Entrega**, nombres de las etapas de voz en inglés y reintento en el nivel máximo (14.1), muestra de pronunciación con Eleven v4 (12.5) e imágenes livianas en el paquete (16.1). |
 | 1.61 | 16-12-2026 | Sopa de letras como actividad de práctica (15.3) y saludo con el nombre del participante en el LMS (15.6). |
 | 1.60 | 16-12-2026 | Video corto: cada pantalla con el clip del personaje o la ilustración en grande (16.10). |

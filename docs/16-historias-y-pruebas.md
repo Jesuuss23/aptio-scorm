@@ -4295,6 +4295,17 @@ Entonces la muestra responde (sin FAL_KEY dice qué falta), las etapas 9 y 11 ll
 
 Pruebas: `apps/api/test/glosario.e2e.test.ts`, `apps/web/e2e/generacion.spec.ts`, `apps/web/e2e/proyectos.spec.ts`.
 
+**CP-334 · Escenario 16:9: lienzo escalado sin scroll y apilado en el celular (ADR-030)**
+
+```gherkin
+Dado un curso con escenas en el kit
+Cuando se abre la vista previa en Escritorio
+Entonces la pantalla es un lienzo 16:9 escalado entero, nada se desplaza, la letra de la zona queda entre 0,7 y 1,2 y el narrador no tapa la zona
+Y en Celular, o con el texto agrandado, la pantalla se apila
+```
+
+Pruebas: `packages/player/test/lienzo.test.ts`, `packages/player/test/escenas.test.ts`, `packages/player/test/tiempos.test.ts`, `apps/web/e2e/escenas-kit.spec.ts`, `apps/web/e2e/paneles.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

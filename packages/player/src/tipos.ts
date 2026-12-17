@@ -193,6 +193,8 @@ export interface KitReproductor {
   modoPersonaje?: ModoPersonajeReproductor | null;
   /** ADR-028 · Escenas de fondo que se alternan entre las pantallas de contenido. */
   escenas?: EscenaReproductor[] | null;
+  /** ADR-030 · «escenario» (por defecto): lienzo 16:9 fijo que se escala; «adaptable»: la disposición que se acomoda. */
+  lienzo?: 'escenario' | 'adaptable' | null;
 }
 
 /** ADR-028 · Una escena del kit: la imagen (por su recurso o su URL), la zona del contenido en % y el lado del narrador. */

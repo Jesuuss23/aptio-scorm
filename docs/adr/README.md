@@ -14,6 +14,7 @@
 | ADR-010 | Proveedores de IA solo con licencia comercial y planes de pago | Aceptada |
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
+| ADR-030 | Escenario 16:9 por defecto: cada pantalla se arma en un lienzo fijo de 1280 × 720 que se escala entero a la ventana, sin scroll, con el narrador de cuerpo entero y la escena del kit también en las actividades; en vertical angosto se apila como hasta ahora (modifica la decisión 10 de `CLAUDE.md` y precisa ADR-028) | Aceptada (2026-12-17), en implementación |
 | ADR-029 | Sopa de letras (INT-10) como práctica formativa en el catálogo cerrado y saludo con el nombre que da el LMS, sin guardarlo ni enviarlo (precisa la decisión 6 de `CLAUDE.md` y SUP-57) | Aceptada (2026-12-16), implementada (SUP-449) |
 | ADR-028 | Escenas del kit para las pantallas: hasta 3 imágenes de escenario con la zona del contenido y el lado del narrador, alternadas por pantalla, en los dos modos del personaje (reemplaza la fase 3 de ADR-027) | Aceptada (2026-12-16), entregas 1 y 2 implementadas (escenas en el kit, reproductor y paquete; generación de las escenas con IA) |
 | ADR-027 | Modo del personaje elegido en el kit (narrador animado en SVG o personaje del cliente en video a pantalla completa, con el contenido encima) y video para redes como historia animada con llamados a la acción (modifica la decisión 7 de `CLAUDE.md` y precisa ADR-024 y ADR-025) | Aceptada (2026-12-16), fases 1 y 2 implementadas (modo en el kit, clips de todas las pantallas, pedidos solos al aprobar la voz, y pantalla completa en el reproductor); la fase 3 la reemplaza ADR-028; fase 4 implementada (plantilla «Historia», llamado a la acción, historia narrada con voz nueva y escenas con el clip o la ilustración, SUP-446 a SUP-448) |
@@ -246,6 +247,21 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-030 · Escenario 16:9 por defecto
+
+- **Contexto:** en el piloto del 2026-12-16 (curso LOTO, nivel máximo) el responsable del producto comparó el paquete con el SCORM de ejemplo que trabaja el equipo en nivel alto y reportó diseños rotos: scroll dentro de la pantalla, el narrador cortado y encima del texto, una sola escena repetida y actividades sobre fondo blanco. La causa está en la decisión 10 de `CLAUDE.md` («celular primero, sin lienzo fijo»): el contenido crece con el texto y la pantalla se acomoda como una página. El ejemplo es un escenario 16:9 fijo que se escala entero. El 2026-12-17 eligió «Sí, escenario 16:9 por defecto».
+- **Decisión:**
+  - Cada pantalla se arma en un **lienzo fijo de 1280 × 720** que el reproductor escala entero al espacio disponible, con franjas si la ventana no es 16:9. Las posiciones y los tamaños son relativos al lienzo, así que se ve igual en cualquier pantalla horizontal.
+  - **Sin scroll:** la letra de la zona empieza un 20 % más grande (el lienzo casi siempre se ve reducido en una laptop) y, si el contenido no cabe, el reproductor la reduce hasta un 70 %. Si aun así no cabe, la zona se desplaza como último recurso, y el control de calidad lo debe marcar como texto que sobra.
+  - La escena del kit va también en las pantallas con actividad. La zona del contenido de una actividad ocupa el panel más ancho de la escena.
+  - Las escenas se eligen por tipo de pantalla: la portada y el cierre usan la primera; las actividades, la de zona más ancha; las demás se alternan.
+  - El narrador va **de cuerpo entero**, parado a su lado y sin tapar la zona del contenido: con narrador, la zona deja libre al menos el 30 % del lienzo de ese lado.
+  - **En vertical angosto** (menos de 560 px de ancho, o más alto que ancho) se mantiene la disposición apilada de siempre: un lienzo 16:9 en un celular vertical sería ilegible.
+  - Si el alumno agranda el texto en el panel de accesibilidad, la pantalla se apila como en el celular: el texto crece y fluye en vez de encogerse para caber (WCAG 1.4.4 y 1.4.10).
+  - Es el modo por defecto de todos los kits. El modo «adaptable» queda como opción del kit para quien lo prefiera (`kit.lienzo`).
+- **Alternativas:** dejarlo como opción de cada kit y no por defecto (descartada por el responsable); pulir el modo adaptable sin lienzo fijo (descartada: no llega al acabado del ejemplo); girar el lienzo en el celular vertical (descartada: obliga a rotar el teléfono y el LMS no siempre lo permite).
+- **Consecuencias:** cambia la decisión 10 de `CLAUDE.md`: el celular vertical sigue apilado, pero el diseño de referencia es el lienzo 16:9. El editor libre ya usa posiciones relativas, así que no cambia de modelo. Hay que revisar el acabado en LMS reales y en celulares horizontales (regla 4: no verificado todavía). La generación de escenas debe proponer escenas variadas (pizarra, panel, fondo liso) para que las pantallas no se repitan; eso va en una entrega aparte.
 
 ## ADR-029 · Sopa de letras y saludo con el nombre del LMS
 
