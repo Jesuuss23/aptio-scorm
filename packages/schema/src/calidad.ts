@@ -57,6 +57,26 @@ const palabras = (t: string | undefined) => (t?.trim() ? t.trim().split(/\s+/).l
 const vacio = (t: { es?: string } | undefined) => !t?.es?.trim();
 const recortar = (t: string, n = 40) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const pantallasDe = (doc: CursoDoc): PantallaDoc[] => doc.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
+/** SUP-453 · Nombre de cada actividad del catálogo, como en `docs/05-interacciones.md`. */
+export const NOMBRE_ACTIVIDAD: Record<string, string> = {
+  'INT-01': 'Memoria', 'INT-02': 'Clasificar', 'INT-03': 'Ordenar pasos', 'INT-04': 'Tarjetas', 'INT-05': 'Quiz', 'INT-06': 'Exploración con puntos',
+  'INT-07': 'Verdadero o falso', 'INT-08': 'Decisión con consecuencias', 'INT-09': 'Diálogo con el personaje', 'INT-10': 'Sopa de letras',
+};
+/** Verbos del título que piden una actividad concreta; solo los inequívocos, para no avisar de más. */
+const VERBOS_ACTIVIDAD: { patron: RegExp; verbo: string; tipos: string[] }[] = [
+  { patron: /\bclasif[ií]c/i, verbo: 'clasificar', tipos: ['INT-02'] },
+  { patron: /\bord[eé]n(a|alos|alas|ar)\b/i, verbo: 'ordenar', tipos: ['INT-03'] },
+  { patron: /\bempareja|\bencuentra (los|las) pares\b/i, verbo: 'emparejar', tipos: ['INT-01'] },
+  { patron: /\bsopa de letras\b/i, verbo: 'sopa de letras', tipos: ['INT-10'] },
+  { patron: /\bverdadero o falso\b|\bmito o realidad\b/i, verbo: 'verdadero o falso', tipos: ['INT-07'] },
+];
+/** La actividad que pide el título, si usa uno de esos verbos. */
+export function actividadDelTitulo(titulo: string | undefined): { verbo: string; tipos: string[] } | null {
+  if (!titulo) return null;
+  const v = VERBOS_ACTIVIDAD.find((x) => x.patron.test(titulo));
+  return v ? { verbo: v.verbo, tipos: v.tipos } : null;
+}
+
 /** Ruta JSON Pointer de cada pantalla, por id. */
 function rutasPantallas(doc: CursoDoc): Map<string, string> {
   const rutas = new Map<string, string>();
@@ -103,6 +123,13 @@ export function observacionesDePantalla(p: PantallaDoc, anteriores: (string | un
   }
   for (const b of p.bloques.filter((x) => x.tipo === 'interaccion' && x.interaccion)) {
     if (sinRetroalimentacion(b.interaccion!)) agregar('CALIDAD', 'aviso', 'faltante', 'La actividad no tiene retroalimentación: agrega qué decir al acertar y al fallar.', rutaBloque(b.id));
+  }
+  // SUP-453 (piloto LOTO, E9) · El título pide otra actividad: «Ordena…» sobre una sopa de letras.
+  const pedida = actividadDelTitulo(p.titulo?.es);
+  const real = actividad?.tipo === 'interaccion' ? actividad.interaccion?.tipo : undefined;
+  if (actividad && pedida && real && !pedida.tipos.includes(real)) {
+    const titulo = textos.find((b) => b.rol === 'titulo');
+    agregar('CALIDAD', 'aviso', 'coherencia', `El título pide «${pedida.verbo}» pero la actividad es «${NOMBRE_ACTIVIDAD[real] ?? real}»: cambia el título para que diga qué hay que hacer.`, titulo ? rutaBloque(titulo.id) : rutaBloque(actividad.id));
   }
   return obs;
 }

@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.66 · 17 de diciembre de 2026**
+**Versión 1.67 · 17 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -731,6 +731,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.67 | 17-12-2026 | SUP-453: `actividadDelTitulo` y `NOMBRE_ACTIVIDAD` en `@aptio/schema/calidad` (regla de coherencia título–actividad) y `pasos-proyecto.ts` en la web (`pasosProyecto`). |
 | 1.66 | 17-12-2026 | SUP-452 (piloto LOTO, bloque B): `imagenes` en `PantallaCambioDto` y en el historial del editor (`Foto.imagenes`), modo reemplazo en `PanelImagenes`, `?elemento=` en el editor y `ir-a-corregir.ts` (`destinoObservacion`, `usoDeRecurso`, `urlEditor`). |
 | 1.65 | 17-12-2026 | SUP-451 (ADR-030): `lienzo.ts` en `@aptio/player` (`colocarLienzo`, `usaEscenario`, `escenaPara`, `ajustarAlLienzo` con `--ap-ajuste` de 1,2 a 0,7), `.ap-lienzo` dentro de `.ap-escena` con `ap-modo-escenario` medido por ResizeObserver, apilado con el texto agrandado, `ap-con-presentador` y `KitReproductor.lienzo`. |
 | 1.64 | 17-12-2026 | SUP-450 (piloto LOTO, bloque A): `CorteTokens` y `esfuerzoMenor` en `@aptio/ai` (reintento con menos esfuerzo), `imagen-paquete.ts` en el worker (`imagenPaqueteSharp`, WebP de hasta 1920 px guardado junto a la original) y `extras` en `validarExportacion` con `bytesEnPaquete` para las escenas del kit, muestra de voz con `sintetizadorDesdeEntorno` (Eleven v4 y ElevenLabs), etapas 9 y 11 con enlace a Idiomas y Entrega, nombres de las etapas de voz en inglés y número de pantallas libre en Nuevo SCORM. |

@@ -6,6 +6,7 @@ import { FORMATOS, LMS_DESTINO, NOMBRE_ESTADO, NOMBRE_PERFIL, perfilPropuesto } 
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, CREAN_PROYECTOS, ErrorApi, type Material, type Proyecto, REGENERAN_VOZ, type Rol } from '../api';
 import { navegar } from '../ruta';
+import { pasosProyecto } from './pasos-proyecto';
 import { usd } from '../formato';
 import { GeneracionScorm } from './GeneracionScorm';
 import { MaterialCliente } from './MaterialCliente';
@@ -78,6 +79,7 @@ export function ProyectoDetalle({ id, rol, alCargar }: { id: string; rol: Rol; a
   }
   const d = proyecto.datosTecnicos;
   const perfil = perfilPropuesto({ ...d, lms });
+  const pasos = pasosProyecto({ ...proyecto, materialListo: materiales.some((m) => m.estado === 'listo') });
   return (
     <>
       <Cabecera
@@ -101,6 +103,25 @@ export function ProyectoDetalle({ id, rol, alCargar }: { id: string; rol: Rol; a
           </div>
         }
       />
+      {/* SUP-453 · Qué está hecho y qué sigue, con el enlace al lugar donde se hace. */}
+      <nav className="pasos-proyecto" aria-label="Pasos del proyecto">
+        <ol>
+          {pasos.map((p, i) => (
+            <li key={p.id} data-estado={p.estado}>
+              <a href={p.href} aria-current={p.estado === 'siguiente' ? 'step' : undefined} title={p.ayuda}
+                onClick={p.href.startsWith('#') ? undefined : (e) => { e.preventDefault(); navegar(p.href); }}>
+                <span className="num" aria-hidden="true">{p.estado === 'hecho' ? '✓' : i + 1}</span>
+                <span>{p.nombre}</span>
+                <span className="sr">{p.estado === 'hecho' ? ' (hecho)' : p.estado === 'siguiente' ? ' (siguiente paso)' : ''}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+        {(() => {
+          const s = pasos.find((p) => p.estado === 'siguiente');
+          return s ? <p className="sec">Sigue: <b>{s.nombre}</b>. {s.ayuda}</p> : <p className="sec">Proyecto entregado.</p>;
+        })()}
+      </nav>
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       <div className="columnas">
         <section className="tarjeta kit-bloque" aria-label="Resumen del proyecto">
@@ -150,6 +171,7 @@ export function ProyectoDetalle({ id, rol, alCargar }: { id: string; rol: Rol; a
           {puedeEditar ? <div className="acciones-form"><button className="boton primario" type="submit">Guardar datos técnicos</button></div> : null}
         </form>
       </div>
+      <div id="paso-generar" />
       <NivelCalidadProyecto proyecto={proyecto} puedeEditar={puedeEditar && proyecto.estado !== 'ARCHIVADO'} alGuardar={setProyecto} />
       <GeneracionScorm
         proyectoId={proyecto.id}
@@ -158,6 +180,7 @@ export function ProyectoDetalle({ id, rol, alCargar }: { id: string; rol: Rol; a
         materialListo={materiales.some((m) => m.estado === 'listo') && !materiales.some((m) => m.estado === 'pendiente' || m.estado === 'procesando')}
         alCambiar={recargar}
       />
+      <div id="paso-material" />
       <MaterialCliente proyectoId={proyecto.id} puedeEditar={puedeEditar && proyecto.estado !== 'ARCHIVADO'} alCambiar={setMateriales} />
     </>
   );
