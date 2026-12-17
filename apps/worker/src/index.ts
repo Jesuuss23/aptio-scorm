@@ -56,6 +56,7 @@ import { cerrarOcr, ocrTesseract } from './extraer/ocr.js';
 import { crearGenerador } from './generar.js';
 import { mediosFfmpeg } from './extraer/medios.js';
 import { audioPaqueteFfmpeg } from './extraer/audio-paquete.js';
+import { imagenPaqueteSharp } from './imagen-paquete.js';
 import { alCompletarPieza, alFallarPieza, ETAPA_BIBLIOTECA_AUDIO, generarPiezaAudio } from './biblioteca-audio.js';
 import { alCompletarToma, alFallarToma, ETAPA_FICHA_PERSONAJE, generarFicha } from './ficha-personaje.js';
 import { alCompletarEscenaIa, alFallarEscenaIa, ETAPA_ESCENA_IA, generarEscenaIa } from './escenas-ia.js';
@@ -133,7 +134,7 @@ const traducir = crearTraductor({ bd: prisma, redis, proveedor: proveedorDesdeEn
 const revisarCalidad = crearRevisorCalidad({ bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()) });
 // La exportación SCORM 1.2 (HU-1202) lee los recursos del almacenamiento y guarda el ZIP como recurso PAQUETE.
 // HU-2009 · Las narraciones del paquete en MP3 mono de 64 kbps a -16 LUFS (ffmpeg en dos pasadas).
-const exportar = crearExportador({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), audioPaquete: audioPaqueteFfmpeg,
+const exportar = crearExportador({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), audioPaquete: audioPaqueteFfmpeg, imagenPaquete: imagenPaqueteSharp,
   // ADR-027 (fase 4, entrega 2) · La voz nueva de la historia narrada del video corto.
   historia: { sintetizar: sintetizadorDesdeEntorno(process.env), calcularBocas: calculadorBocasDesdeEntorno(process.env) },
 });

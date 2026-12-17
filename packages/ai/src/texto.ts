@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { esquemaSalida, leerSalidaSimulada, validarSalida } from './simulado.js';
+import { CorteTokens } from './corte.js';
 
 const PROMPTS = fileURLToPath(new URL('../prompts/', import.meta.url));
 /** Intentos totales: el primero y 2 reintentos con el error (CP-041). */
@@ -42,6 +43,9 @@ export interface ProveedorTexto {
 
 /** HU-2001 (ADR-026) · Esfuerzo del modelo que pide el nivel de calidad. */
 export type EsfuerzoTexto = 'high' | 'xhigh' | 'max';
+
+/** El esfuerzo del reintento cuando la respuesta se cortó: «max» y «xhigh» bajan a «high»; «high», al del modelo. */
+export const esfuerzoMenor = (e: EsfuerzoTexto): EsfuerzoTexto | undefined => (e === 'high' ? undefined : 'high');
 
 /** HU-2001 (ADR-026) · Lo que el nivel de calidad cambia en una tarea de texto (`CATALOGO_CALIDAD[n].texto`). */
 export interface CalidadTarea {
@@ -223,8 +227,18 @@ export async function ejecutarTarea<T = unknown>(
   const calidad = opciones.calidad ?? {};
   const intentosMaximos = calidad.intentos ?? INTENTOS_MAXIMOS;
   const maxTokens = Math.max(prompt.maxTokens, calidad.maxTokensMinimo ?? 0);
-  const pedido = (lista: MensajeProveedor[]) =>
-    proveedor.completar({ tarea, modelo: modeloPedido, sistema, mensajes: lista, maxTokens, ...(calidad.esfuerzo ? { esfuerzo: calidad.esfuerzo } : {}) });
+  const pedirCon = (lista: MensajeProveedor[], esfuerzo: EsfuerzoTexto | undefined) =>
+    proveedor.completar({ tarea, modelo: modeloPedido, sistema, mensajes: lista, maxTokens, ...(esfuerzo ? { esfuerzo } : {}) });
+  // Piloto LOTO · Con mucho esfuerzo, el razonamiento puede agotar el límite de salida antes de la respuesta: se
+  // reintenta una vez con un esfuerzo menor en lugar de detener la generación.
+  const pedido = async (lista: MensajeProveedor[]) => {
+    try {
+      return await pedirCon(lista, calidad.esfuerzo ?? undefined);
+    } catch (e) {
+      if (!(e instanceof CorteTokens) || !calidad.esfuerzo) throw e;
+      return pedirCon(lista, esfuerzoMenor(calidad.esfuerzo));
+    }
+  };
   const cobrar = (r: RespuestaProveedor) => {
     modelo = r.modelo;
     consumo = sumar(consumo, r.consumo);

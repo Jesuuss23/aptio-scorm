@@ -147,6 +147,25 @@ describe.skipIf(!hayBase && !process.env.CI)('glosario y pronunciación (HU-0205
     }
   });
 
+  it('piloto LOTO · con Eleven v4 en el kit la muestra suena con Eleven v4 (antes daba 422 «llega con la voz completa»)', async () => {
+    await prisma.kitMarca.update({ where: { clienteId }, data: { voces: { ...KIT_INICIAL.voces, es: { proveedor: 'eleven-v4', voz: 'voz-eleven-kit', velocidad: 1 } } } });
+    const muestra = () => como('productor').post('/voz/muestra', { texto: 'Aplica el LOTO.', idioma: 'es', clienteId });
+    try {
+      const simulada = await muestra();
+      expect(simulada.status).toBe(200);
+      expect(simulada.body).toMatchObject({ voz: 'voz-eleven-kit', dicho: 'Aplica el lo-to.' });
+      // En modo real sin FAL_KEY dice qué falta configurar, en lugar de un error de etapa.
+      vi.stubEnv('PROVEEDORES_MODO', 'real');
+      vi.stubEnv('FAL_KEY', '');
+      const sinClave = await muestra();
+      expect(sinClave.status).toBe(503);
+      expect(sinClave.body.mensaje).toContain('FAL_KEY');
+    } finally {
+      vi.unstubAllEnvs();
+      await prisma.kitMarca.update({ where: { clienteId }, data: { voces: KIT_INICIAL.voces } });
+    }
+  });
+
   it('el revisor del cliente no entra y otra organización no ve al cliente', async () => {
     expect((await como('revisor').get(`/clientes/${clienteId}/glosario`)).status).toBe(403);
     expect((await como('revisor').post('/voz/muestra', { texto: 'Hola', idioma: 'es' })).status).toBe(403);

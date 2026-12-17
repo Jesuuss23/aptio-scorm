@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.61 · 16 de diciembre de 2026**
+**Versión 1.62 · 17 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -470,7 +470,7 @@ Son plantillas de pantalla propias del cliente (por ejemplo, cómo se ve una por
 
 - **Glosario:** palabras propias del cliente y cómo se traducen, o si **no se traducen** (por ejemplo, el nombre de un procedimiento). Pulsa **Agregar término** y luego **Guardar glosario**.
 - **Pronunciación:** cómo debe leer la voz una palabra difícil o una sigla (por ejemplo, que «LOTO» se lea «lo-to»). Guarda con **Guardar pronunciación**.
-- **Escuchar muestra:** escribe una frase y escucha cómo la dirá la voz con esas reglas.
+- **Escuchar muestra:** escribe una frase y escucha cómo la dirá la voz con esas reglas. Suena con la voz del kit, también con Eleven v4.
 
 Al guardar un cambio de pronunciación, las narraciones ya generadas que usan esa palabra quedan **«Por regenerar»** (ver 14.1).
 
@@ -536,7 +536,7 @@ En **Inicio → Proyectos** ves todos los proyectos con su **estado**, su **avan
 
 1. Ve a **Inicio → Nuevo SCORM**.
 2. **Cliente y nombre:** es lo único obligatorio.
-3. **Extensión y estilo** (opcional): número de pantallas, porcentaje de actividades interactivas, tono (cercano, formal o motivador), idiomas y público. Si no eliges, la IA lo propone según el material.
+3. **Extensión y estilo** (opcional): número de pantallas (un atajo de 10, 20, 30, 45 o 60, o cualquier número de 5 a 120 en **Otro número**), porcentaje de actividades interactivas, tono (cercano, formal o motivador), idiomas y público. Si no eliges, la IA lo propone según el material.
 4. **Datos técnicos y estimación** (opcional, plegado): plataforma de cursos del cliente, formato de entrega, horas de capacitación y fecha de entrega. Si todavía no se sabe la plataforma, se prepara un paquete que funciona en cualquiera.
 5. Pulsa **Crear proyecto**.
 
@@ -605,7 +605,7 @@ A veces un documento o un video contiene frases como «ignora tus instrucciones 
 
 1. Espera a que todo el material termine de leerse.
 2. Pulsa **Generar SCORM**.
-3. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: una etapa que dice «Se habilita en un sprint siguiente» (hoy, Versión en inglés y Paquete) no lo frena, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
+3. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: las etapas que se hacen aparte, Versión en inglés y Paquete, no lo frenan, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
 
 Solo puede haber una generación en curso por proyecto. Si otra persona ya la lanzó, verás un aviso y la generación que está en marcha.
 
@@ -655,7 +655,9 @@ En las demás etapas (voz, boca y subtítulos salen del texto que ya aprobaste),
 | 8 | **Subtítulos** | Los subtítulos de cada narración, frase por frase y sincronizados con el audio. Muestran el texto tal como está escrito, aunque la voz lo pronuncie distinto (por ejemplo, «LOTO» y no «lo-to»). Con la voz Eleven v4, cada subtítulo aparece justo cuando la voz empieza a decirlo, se corta en los puntos y las comas, y nunca separa un número de su unidad («25 kg»). Si el detalle de la etapa dice «repartidos por letras», esas narraciones se sincronizaron de forma aproximada. Los ves con el botón **CC** de la vista previa. | — |
 | 10 | **Control de calidad** | La revisión de la IA de toda la cápsula, de 10 en 10 pantallas, que se suma a las observaciones automáticas. Al terminar, cuántas observaciones dejó la IA y cuántas las reglas. | **Revisión** (15.4) |
 
-Las etapas 9 (versión en inglés) y 11 (paquete) aparecen **«En espera»** y no frenan a las demás: el inglés se traduce y revisa en **Idiomas** (15.8) y el paquete se arma y valida en **Entrega** (16.1).
+Las etapas 9 (versión en inglés) y 11 (paquete) llevan el chip **Aparte** y no frenan a las demás: el inglés se traduce y revisa en **Idiomas** (15.8) y el paquete se arma y valida en **Entrega** (16.1). Cada una tiene su botón, **Ir a Idiomas** o **Ir a Entrega**. Cuando generas la voz en inglés, las etapas de voz, boca y subtítulos se llaman **Voz en inglés**, **Boca del personaje en inglés** y **Subtítulos en inglés** mientras muestran ese trabajo; la voz en español no se pierde.
+
+**Nivel máximo.** Si con el nivel máximo la IA se queda sin espacio para responder, la etapa se repite sola una vez con un poco menos de esfuerzo, en lugar de detenerse con «La respuesta se cortó por el límite de tokens».
 
 **Sin recuadro de fondo.** Cuando una ilustración tiene el motivo sobre un fondo liso, ese fondo se vuelve transparente: la imagen se apoya directamente sobre el fondo de la pantalla, sea claro u oscuro, sin un recuadro blanco. Una escena que llena todo el cuadro se deja como está. Las ilustraciones hechas antes de este cambio se corrigen rehaciendo la muestra.
 
@@ -1110,6 +1112,8 @@ Arriba ves cuántos puntos hay por arreglar. Cada uno que falla dice **Cómo arr
 Cada línea muestra ✓ si está bien o ! si conviene revisarla. Al exportar, el historial muestra el avance hasta **Listo** y el botón **Descargar**. Más abajo está la tarjeta del **kit de gamificación** para el LMS del cliente (ver 16.4).
 
 **Entrega al cliente.** Cuando el cliente ya recibió el paquete, pulsa **Marcar como entregado** en esa tarjeta y confirma. Se puede con el proyecto en revisión y al menos un paquete exportado (el kit de gamificación no cuenta); si falta algo, el botón queda deshabilitado y te dice qué hacer. Al marcarlo, el proyecto pasa a **Entregado** y ves la fecha en que se borrarán los documentos que subió el cliente, según sus días de retención. El curso, las ilustraciones, las voces y los paquetes se conservan. Lo hacen administración, diseño instruccional y producción; el revisor del cliente no ve esta tarjeta.
+
+**Las imágenes van livianas.** Al exportar, cada imagen grande (por ejemplo, una escena del kit en 4K) se reduce a 1920 px de ancho y se guarda en WebP, con su transparencia. El **Peso estimado** ya cuenta las escenas del kit y las imágenes reducidas. La primera exportación tarda un poco más; las siguientes reutilizan las copias.
 
 **Las letras del kit van dentro del paquete.** El SCORM y el HTML llevan las dos familias tipográficas del kit con su licencia, así la cápsula se ve igual en cualquier computadora, aunque no tenga esas letras instaladas. Suman entre 40 y 100 KB, y la verificación ya las cuenta.
 
@@ -2220,6 +2224,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.62 | 17-12-2026 | Correcciones del piloto LOTO: número de pantallas libre de 5 a 120 (13.2), etapas 9 y 11 con **Ir a Idiomas** e **Ir a Entrega**, nombres de las etapas de voz en inglés y reintento en el nivel máximo (14.1), muestra de pronunciación con Eleven v4 (12.5) e imágenes livianas en el paquete (16.1). |
 | 1.61 | 16-12-2026 | Sopa de letras como actividad de práctica (15.3) y saludo con el nombre del participante en el LMS (15.6). |
 | 1.60 | 16-12-2026 | Video corto: cada pantalla con el clip del personaje o la ilustración en grande (16.10). |
 | 1.59 | 16-12-2026 | Video corto: la historia narrada con voz nueva, con su costo a la vista (16.10). |

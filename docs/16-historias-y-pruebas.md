@@ -4265,6 +4265,36 @@ Y sin la opción el paquete no pide el nombre
 
 Pruebas: `apps/web/e2e/sopa-saludo.spec.ts`.
 
+**CP-331 · Piloto LOTO: el nivel máximo no se detiene por el límite de tokens**
+
+```gherkin
+Dado una tarea de texto con esfuerzo «max» cuya primera respuesta se corta por el límite de tokens
+Cuando se ejecuta la tarea
+Entonces se repite una vez con esfuerzo «high» y la tarea termina; si también se corta, el error llega igual
+```
+
+Pruebas: `packages/ai/test/corte-tokens.test.ts`.
+
+**CP-332 · Piloto LOTO: imágenes livianas en el paquete y peso con las escenas del kit**
+
+```gherkin
+Dado una escena del kit de 5504 × 3072 en PNG
+Cuando se exporta el SCORM 1.2
+Entonces va en WebP de 1920 px de ancho, se convierte una sola vez, la verificación cuenta las escenas y, si la conversión falla, va la original con un aviso
+```
+
+Pruebas: `apps/worker/test/imagen-paquete.test.ts`, `apps/worker/test/exportar.test.ts`, `packages/exporters/test/validar.test.ts`.
+
+**CP-333 · Piloto LOTO: muestra con Eleven v4, etapas aparte y número de pantallas libre**
+
+```gherkin
+Dado un kit con voz Eleven v4, una generación con la voz en inglés y el formulario de Nuevo SCORM
+Cuando se pide la muestra, se abre el proyecto y se escribe 12 pantallas
+Entonces la muestra responde (sin FAL_KEY dice qué falta), las etapas 9 y 11 llevan a Idiomas y Entrega, las de voz dicen «en inglés» y el proyecto se crea con 12 pantallas
+```
+
+Pruebas: `apps/api/test/glosario.e2e.test.ts`, `apps/web/e2e/generacion.spec.ts`, `apps/web/e2e/proyectos.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

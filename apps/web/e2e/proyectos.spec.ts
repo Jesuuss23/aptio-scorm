@@ -46,6 +46,26 @@ test('CP-030 y CP-031 · solo cliente y nombre; el proyecto se crea y, sin LMS, 
   await expect(page.getByText('Datos técnicos guardados')).toBeVisible();
 });
 
+test('piloto LOTO · el número de pantallas acepta cualquier valor de 5 a 120, no solo los atajos', async ({ page }) => {
+  await simularApi(page, { conSesion: true });
+  await page.goto('/nuevo');
+  await page.getByRole('region', { name: 'Cliente y nombre' }).getByRole('combobox').selectOption(CLIENTE_ID);
+  await page.getByLabel('Nombre del SCORM').fill('Bloqueo y etiquetado (LOTO) · Piloto');
+  const numero = page.getByLabel('Número de pantallas');
+  await numero.fill('12');
+  await expect(page.getByText(/^≈ \d+ min para el participante$/)).toBeVisible();
+  await expect(page.getByRole('term').filter({ hasText: 'Pantallas animadas' }).locator('xpath=following-sibling::dd')).toHaveText('12');
+  // Un atajo reemplaza el número escrito, y un valor fuera de rango no se usa.
+  await page.getByRole('button', { name: '20', exact: true }).click();
+  await expect(numero).toHaveValue('');
+  await numero.fill('3');
+  await expect(page.getByText('Si no eliges, la IA lo propone con el material')).toBeVisible();
+  await numero.fill('12');
+  const pedido = page.waitForRequest((r) => r.url().endsWith('/proyectos') && r.method() === 'POST');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  expect((await pedido).postDataJSON()).toMatchObject({ pantallasObjetivo: 12 });
+});
+
 test('CP-032 · 48 h, 50 % en SCORM y 30 pantallas por SCORM → ≈ 1.200 pantallas y 40 SCORM', async ({ page }) => {
   await simularApi(page, { conSesion: true });
   await page.goto('/nuevo');

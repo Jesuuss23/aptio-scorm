@@ -2,6 +2,7 @@
 // versionado, la salida en JSON (modo `json_object`) y la validación contra el esquema en ejecutarTarea, que reintenta
 // con los errores. El consumo se registra con la tarifa de `TARIFAS`; la lectura de caché se cobra aparte.
 import OpenAI from 'openai';
+import { CorteTokens } from './corte.js';
 import type { MensajeProveedor, ProveedorTexto, RespuestaProveedor } from './texto.js';
 
 /** Modelo de OpenAI por defecto (el que la guía de salidas estructuradas recomienda para proyectos nuevos). */
@@ -23,7 +24,8 @@ export const variableOpenAI = (variable: string) => variable.replace(/^ANTHROPIC
 /** Texto de la respuesta; un rechazo del modelo o una respuesta cortada se informan como error (nunca a medias). */
 export function textoDeRespuesta(r: Pick<OpenAI.Responses.Response, 'status' | 'incomplete_details' | 'output'>): string {
   if (r.status === 'incomplete') {
-    throw new Error(r.incomplete_details?.reason === 'max_output_tokens' ? 'La respuesta se cortó por el límite de tokens' : `La respuesta quedó incompleta (${r.incomplete_details?.reason ?? 'sin motivo'})`);
+    if (r.incomplete_details?.reason === 'max_output_tokens') throw new CorteTokens();
+    throw new Error(`La respuesta quedó incompleta (${r.incomplete_details?.reason ?? 'sin motivo'})`);
   }
   if (r.status && r.status !== 'completed') throw new Error(`OpenAI no completó la respuesta (${r.status})`);
   const partes: string[] = [];
