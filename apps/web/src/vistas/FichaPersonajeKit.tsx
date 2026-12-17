@@ -2,8 +2,11 @@
 // medio, perfil y en su escenario). Se revisan y se aprueban antes de usar al personaje en las pantallas; cambiar el
 // personaje obliga a generar y aprobar otra. Mientras se genera, la vista consulta el estado cada pocos segundos.
 // ADR-031 · Con la ficha aprobada se pide aparte la toma sobre verde: es la que anima el clip «solo el personaje».
+// ADR-032 · Y la animación del personaje: 8 cuadros (base, bocas, parpadeo y gestos) con los que el personaje habla y
+// gesticula dentro del curso, sin video. Se generan una sola vez por personaje.
 import { useEffect, useState } from 'react';
 import { COSTO_FICHA_USD, COSTO_TOMA_USD, TOMA_VERDE } from '@aptio/schema/ficha-personaje';
+import { COSTO_ANIMACION_USD } from '@aptio/schema/personaje-animado';
 import { api, ErrorApi, type FichaPersonaje } from '../api';
 
 const ESTADO: Record<string, { texto: string; clase: string }> = {
@@ -27,10 +30,17 @@ export function FichaPersonajeKit({ clienteId, puedeGenerar, puedeAprobar, alApr
 
   // Mientras se genera, se consulta cada 2 s.
   useEffect(() => {
-    if (ficha?.estado !== 'GENERANDO' && !ficha?.tomas.some((t) => t.estado === 'GENERANDO')) return;
-    const t = setTimeout(() => { void api.fichaPersonaje(clienteId).then((r) => setFicha(r.ficha)).catch(() => undefined); }, 2000);
+    const animando = ficha?.animacion?.estado === 'GENERANDO';
+    if (ficha?.estado !== 'GENERANDO' && !ficha?.tomas.some((t) => t.estado === 'GENERANDO') && !animando) return;
+    const t = setTimeout(() => {
+      void api.fichaPersonaje(clienteId).then((r) => {
+        setFicha(r.ficha);
+        // Al terminar la animación, el kit ya la puede usar: se vuelve a leer.
+        if (animando && r.ficha?.animacion?.estado !== 'GENERANDO') alAprobar();
+      }).catch(() => undefined);
+    }, 2000);
     return () => clearTimeout(t);
-  }, [clienteId, ficha]);
+  }, [clienteId, ficha, alAprobar]);
 
   async function accion(fn: () => Promise<FichaPersonaje>, despues?: () => void) {
     setOcupado(true);
@@ -50,6 +60,10 @@ export function FichaPersonajeKit({ clienteId, puedeGenerar, puedeAprobar, alApr
   const generando = ficha?.estado === 'GENERANDO';
   const verde = ficha?.tomas.find((t) => t.toma === TOMA_VERDE);
   const verdeEnCurso = verde?.estado === 'GENERANDO';
+  const animacion = ficha?.animacion;
+  const animando = animacion?.estado === 'GENERANDO';
+  const cuadrosFallidos = animacion?.cuadros.filter((c) => c.estado === 'ERROR').length ?? 0;
+  const baseLista = animacion?.cuadros.some((c) => c.cuadro === 'neutral' && c.estado === 'LISTA') ?? false;
   return (
     <section className="ficha-personaje" aria-label="Ficha del personaje">
       <div className="kit-cabecera">
@@ -73,9 +87,46 @@ export function FichaPersonajeKit({ clienteId, puedeGenerar, puedeAprobar, alApr
       ) : <p className="sec">Todavía no hay ficha.</p>}
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {ficha?.estado === 'APROBADA' ? <p className="nota validado" role="status">Ficha aprobada{ficha.aprobadaPor ? ` por ${ficha.aprobadaPor}` : ''}: el personaje ya se puede usar.</p> : null}
+      {ficha?.estado === 'APROBADA' ? (
+        <div className="ficha-animacion" role="group" aria-label="Animación del personaje">
+          <div className="kit-cabecera">
+            <h4>Animación del personaje</h4>
+            {animacion && animacion.estado !== 'SIN_GENERAR' ? <span className={`chip ${animacion.estado === 'LISTA' ? 'validado' : animacion.estado === 'ERROR' ? 'error' : 'aviso'}`}>{animacion.estado === 'LISTA' ? 'Lista' : animacion.estado === 'ERROR' ? 'Con errores' : 'Generando'}</span> : null}
+          </div>
+          <p className="sec">
+            La IA dibuja al personaje de cuerpo entero con la boca en varias posiciones, parpadeando y con tres gestos
+            (saluda, señala y piensa). Con esos dibujos el personaje habla y gesticula dentro del curso, como el narrador
+            animado: no es un video y se genera una sola vez, no por cada pantalla.
+          </p>
+          {animacion?.cuadros.length ? (
+            <ul className="ficha-tomas ficha-cuadros">
+              {animacion.cuadros.map((c) => (
+                <li key={c.cuadro}>
+                  {c.url ? <img src={c.url} alt={`${c.nombre} del personaje`} /> : <span className="ficha-hueco">{c.estado === 'ERROR' ? 'No se pudo generar' : 'Generando…'}</span>}
+                  <span>{c.nombre}</span>
+                  {c.estado === 'ERROR' && c.motivo ? <span className="sec">{c.motivo}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {animacion?.estado === 'LISTA' ? <p className="nota validado" role="status">Animación lista: elige «Personaje del cliente animado» en «Cómo aparece el personaje en el curso».</p> : null}
+          {puedeGenerar ? (
+            <div className="acciones-form">
+              <button className={`boton${animacion?.estado === 'LISTA' ? '' : ' primario'}`} type="button" disabled={ocupado || animando} onClick={() => void accion(() => api.animacionFichaPersonaje(clienteId, ficha.id), alAprobar)}>
+                {animando ? 'Generando la animación…' : `${animacion && animacion.estado !== 'SIN_GENERAR' ? 'Rehacer' : 'Generar'} la animación del personaje (US$ ${COSTO_ANIMACION_USD.toFixed(2)})`}
+              </button>
+              {!animando && cuadrosFallidos > 0 && baseLista ? (
+                <button className="boton" type="button" disabled={ocupado} onClick={() => void accion(() => api.animacionFichaPersonaje(clienteId, ficha.id, true), alAprobar)}>
+                  Rehacer solo los que fallaron (US$ {(cuadrosFallidos * COSTO_TOMA_USD).toFixed(2)})
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {ficha?.estado === 'APROBADA' && verde?.estado !== 'LISTA' ? (
         <p className="sec">
-          Para que el clip muestre solo al personaje, parado en la escena del kit, genera la toma sobre verde: la IA lo
+          Solo si vas a usar al personaje en video. Para que el clip muestre solo al personaje, parado en la escena del kit, genera la toma sobre verde: la IA lo
           dibuja en plano medio sobre un fondo verde liso, que el curso quita al reproducirlo.
         </p>
       ) : null}
@@ -86,7 +137,7 @@ export function FichaPersonajeKit({ clienteId, puedeGenerar, puedeAprobar, alApr
           </button>
         ) : null}
         {puedeGenerar && ficha?.estado === 'APROBADA' ? (
-          <button className={`boton${verde?.estado === 'LISTA' ? '' : ' primario'}`} type="button" disabled={ocupado || verdeEnCurso} onClick={() => void accion(() => api.tomaVerdeFichaPersonaje(clienteId, ficha.id))}>
+          <button className="boton" type="button" disabled={ocupado || verdeEnCurso} onClick={() => void accion(() => api.tomaVerdeFichaPersonaje(clienteId, ficha.id))}>
             {verdeEnCurso ? 'Generando la toma sobre verde…' : `${verde?.estado === 'LISTA' ? 'Rehacer' : 'Generar'} la toma sobre verde (US$ ${COSTO_TOMA_USD.toFixed(2)})`}
           </button>
         ) : null}

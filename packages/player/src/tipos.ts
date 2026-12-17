@@ -193,6 +193,8 @@ export interface KitReproductor {
   personaje?: string | null;
   /** ADR-027 · Modo del personaje: con «cliente», sin SVG y el clip a pantalla completa con el contenido en `zona`. */
   modoPersonaje?: ModoPersonajeReproductor | null;
+  /** ADR-032 · Los cuadros del personaje del cliente animado; con el modo «animado», reemplaza al narrador dibujado. */
+  personajeAnimado?: PersonajeAnimadoReproductor | null;
   /** ADR-028 · Escenas de fondo que se alternan entre las pantallas de contenido. */
   escenas?: EscenaReproductor[] | null;
   /** ADR-030 · «escenario» (por defecto): lienzo 16:9 fijo que se escala; «adaptable»: la disposición que se acomoda. */
@@ -208,8 +210,14 @@ export interface EscenaReproductor {
   personaje: 'izquierda' | 'derecha';
 }
 
+/** ADR-032 · Un cuadro del personaje animado: por su recurso del paquete o por su URL (vista previa). */
+export interface CuadroReproductor { recursoId?: string; url?: string }
+/** ADR-032 · Los cuadros del personaje: base, bocas, parpadeo y gestos (los nombres de `CUADROS_ANIMACION`). */
+export interface PersonajeAnimadoReproductor { cuadros: Record<string, CuadroReproductor> }
+
 export interface ModoPersonajeReproductor {
-  modo: 'narrador' | 'cliente';
+  /** animado (ADR-032): el personaje del cliente por cuadros, dentro del curso; cliente: su clip de video. */
+  modo: 'narrador' | 'animado' | 'cliente';
   zona: 'izquierda' | 'arriba' | 'abajo';
   /** ADR-031 · recortado: solo el personaje, parado en la escena; video: a pantalla completa con su fondo (ADR-027). */
   fondo?: 'recortado' | 'video';

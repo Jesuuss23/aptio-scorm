@@ -5,6 +5,7 @@
 import { COLA_FAL, type DatosFalFichaPersonaje, opcionesRedis, prefijoColas, TAREA_FAL_FICHA_PERSONAJE } from '@aptio/colas';
 import { type FichaPersonaje, type FichaPersonajeToma, Prisma } from '@aptio/db';
 import { COSTO_FICHA_USD, COSTO_TOMA_USD, NOMBRE_TOMA, ordenToma, promptToma, TOMA_VERDE, type TomaFicha, TOMAS_FICHA } from '@aptio/schema/ficha-personaje';
+import { COSTO_ANIMACION_USD, CUADROS_ANIMACION, cuadroDeToma, esTomaAnimacion, estadoAnimacion, NOMBRE_CUADRO, promptCuadro, tomaDeCuadro } from '@aptio/schema/personaje-animado';
 import type { PersonajeKit } from '@aptio/schema/personaje-kit';
 import { ConflictException, Injectable, NotFoundException, OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
@@ -27,7 +28,7 @@ export class FichaPersonajeService implements OnModuleDestroy {
   encolar: (datos: DatosFalFichaPersonaje) => Promise<void> = async (datos) => {
     this.cola ??= new Queue<DatosFalFichaPersonaje>(COLA_FAL, { connection: opcionesRedis(), prefix: prefijoColas() });
     // La toma sobre verde (ADR-031) va con su propio id de tarea: la de la ficha puede seguir guardada como completada.
-    await this.cola.add(TAREA_FAL_FICHA_PERSONAJE, datos, { jobId: datos.tomaId ? `ficha-verde-${datos.tomaId}-${Date.now()}` : `ficha-personaje-${datos.fichaId}`, attempts: 3, backoff: { type: 'exponential', delay: 10_000 }, removeOnComplete: { age: 24 * 3600 } });
+    await this.cola.add(TAREA_FAL_FICHA_PERSONAJE, datos, { jobId: datos.tomaId ? `ficha-toma-${datos.tomaId}-${Date.now()}` : `ficha-personaje-${datos.fichaId}`, attempts: 3, backoff: { type: 'exponential', delay: 10_000 }, removeOnComplete: { age: 24 * 3600 } });
   };
   private cola: Queue<DatosFalFichaPersonaje> | undefined;
 
@@ -125,13 +126,57 @@ export class FichaPersonajeService implements OnModuleDestroy {
     return this.aDto(await this.bd.fichaPersonaje.findUniqueOrThrow({ where: { id: fichaId }, include: { tomas: true } }));
   }
 
+  /**
+   * ADR-032 · Genera (o rehace) la animación del personaje sobre la ficha APROBADA: 8 cuadros de cuerpo entero sobre
+   * verde (base, tres bocas, parpadeo y tres gestos) que el worker recorta. Con ellos el personaje se anima dentro del
+   * curso, sin video. `soloFallidos`: rehace solo los que quedaron en error (si el base está listo).
+   */
+  async animacion(u: UsuarioSesion, clienteId: string, fichaId: string, soloFallidos = false): Promise<FichaPersonajeDto> {
+    const organizacionId = await this.cliente(u, clienteId);
+    const ficha = await this.bd.fichaPersonaje.findFirst({ where: { id: fichaId, clienteId }, include: { tomas: true } });
+    if (!ficha) throw new NotFoundException('Ficha no encontrada');
+    if (ficha.estado !== 'APROBADA') throw new ConflictException({ codigo: 'FICHA_NO_APROBADA', mensaje: 'Aprueba la ficha antes de generar la animación del personaje' });
+    const actuales = ficha.tomas.filter((t) => esTomaAnimacion(t.toma));
+    if (actuales.some((t) => t.estado === 'GENERANDO')) throw new ConflictException({ codigo: 'FICHA_EN_CURSO', mensaje: 'La animación del personaje ya se está generando' });
+    const kit = await this.bd.kitMarca.findUnique({ where: { clienteId }, select: { personajeCliente: true } });
+    const personaje = kit?.personajeCliente as PersonajeKit | null | undefined;
+    if (!personaje) throw new ConflictException({ codigo: 'SIN_PERSONAJE', mensaje: 'El kit ya no tiene el personaje del cliente' });
+    const baseLista = actuales.some((t) => t.toma === tomaDeCuadro('neutral') && t.estado === 'LISTA' && t.recursoId);
+    const cuadros = soloFallidos && baseLista ? CUADROS_ANIMACION.filter((c) => actuales.find((t) => t.toma === tomaDeCuadro(c))?.estado !== 'LISTA') : [...CUADROS_ANIMACION];
+    if (!cuadros.length) return this.aDto(ficha);
+    await this.bd.$transaction(cuadros.map((c) => {
+      const datos = { estado: 'GENERANDO', prompt: promptCuadro(c, personaje), motivo: null, peticionId: null, requestId: null, recursoId: null, costoUsd: 0 };
+      return this.bd.fichaPersonajeToma.upsert({ where: { fichaId_toma: { fichaId, toma: tomaDeCuadro(c) } }, create: { fichaId, toma: tomaDeCuadro(c), ...datos }, update: datos });
+    }));
+    const primera = await this.bd.fichaPersonajeToma.findUniqueOrThrow({ where: { fichaId_toma: { fichaId, toma: tomaDeCuadro(cuadros[0]!) } } });
+    try {
+      await this.encolar({ fichaId, tomaId: primera.id });
+    } catch (e) {
+      await this.bd.fichaPersonajeToma.updateMany({ where: { fichaId, toma: { in: cuadros.map(tomaDeCuadro) } }, data: { estado: 'ERROR', motivo: 'No se pudo encolar la generación' } });
+      throw e;
+    }
+    await this.bd.auditoria.create({ data: { organizacionId, usuarioId: u.id, accion: 'FICHA_ANIMACION_PEDIDA', entidad: 'FichaPersonaje', entidadId: fichaId, datos: { clienteId, cuadros, costoEstimadoUsd: Math.round(cuadros.length * COSTO_TOMA_USD * 100) / 100 } } });
+    return this.aDto(await this.bd.fichaPersonaje.findUniqueOrThrow({ where: { id: fichaId }, include: { tomas: true } }));
+  }
+
   private async aDto(f: FichaConTomas): Promise<FichaPersonajeDto> {
     const ids = f.tomas.map((t) => t.recursoId).filter((x): x is string => Boolean(x));
     const recursos = ids.length ? await this.bd.recurso.findMany({ where: { id: { in: ids }, clienteId: f.clienteId }, select: { id: true, claveS3: true, nombre: true } }) : [];
     const aprobadaPor = f.aprobadaPorId ? (await this.bd.usuario.findUnique({ where: { id: f.aprobadaPorId }, select: { nombre: true } }))?.nombre ?? null : null;
     return {
       id: f.id, estado: f.estado, costoEstimadoUsd: COSTO_FICHA_USD, aprobadaPor, aprobadaEn: f.aprobadaEn?.toISOString() ?? null, creadoEn: f.creadoEn.toISOString(),
-      tomas: await Promise.all([...f.tomas].sort((a, b) => ordenToma(a.toma) - ordenToma(b.toma)).map(async (t) => {
+      // ADR-032 · Los cuadros de la animación van aparte: no son parte de la ficha que se aprueba.
+      animacion: {
+        estado: estadoAnimacion(f.tomas), costoEstimadoUsd: COSTO_ANIMACION_USD,
+        cuadros: await Promise.all(f.tomas.filter((t) => esTomaAnimacion(t.toma)).sort((a, b) => CUADROS_ANIMACION.indexOf(cuadroDeToma(a.toma)!) - CUADROS_ANIMACION.indexOf(cuadroDeToma(b.toma)!)).map(async (t) => {
+          const r = recursos.find((x) => x.id === t.recursoId);
+          return {
+            cuadro: cuadroDeToma(t.toma)!, nombre: NOMBRE_CUADRO[cuadroDeToma(t.toma)!], estado: t.estado, motivo: t.motivo, recursoId: t.recursoId,
+            url: r ? await this.almacenes.almacen.urlDescarga(r.claveS3, r.nombre) : null, costoUsd: Number(t.costoUsd),
+          };
+        })),
+      },
+      tomas: await Promise.all(f.tomas.filter((t) => !esTomaAnimacion(t.toma)).sort((a, b) => ordenToma(a.toma) - ordenToma(b.toma)).map(async (t) => {
         const r = recursos.find((x) => x.id === t.recursoId);
         return {
           toma: t.toma, nombre: NOMBRE_TOMA[t.toma as TomaFicha] ?? t.toma, estado: t.estado, motivo: t.motivo, recursoId: t.recursoId,

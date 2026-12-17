@@ -2998,10 +2998,16 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       return responder(200, actual);
     }
     // HU-1808 · Dirección de arte del kit: guardada o propuesta desde el estilo.
+    // ADR-032 · Los cuadros listos de la animación del personaje, desde su ficha aprobada.
+    const animadoDe = (k: Record<string, unknown>) => {
+      const f = fichasPersonaje.get(k.clienteId as string) as { estado?: string; animacion?: { cuadros: { cuadro: string; estado: string; recursoId: string | null; url: string | null }[] } } | undefined;
+      const cuadros = f?.estado === 'APROBADA' ? (f.animacion?.cuadros ?? []).filter((c) => c.estado === 'LISTA' && c.recursoId).map((c) => ({ cuadro: c.cuadro, recursoId: c.recursoId!, url: c.url! })) : [];
+      return cuadros.length ? { lista: ['neutral', 'boca_media', 'boca_abierta'].every((c) => cuadros.some((x) => x.cuadro === c)), cuadros } : null;
+    };
     const conDireccion = (k: Record<string, unknown>) => ({
-      ...k, direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar', referenciasEstilo: k.referenciasEstilo ?? [], escenas: k.escenas ?? [],
+      ...k, personajeAnimado: animadoDe(k), direccionArte: k.direccionArte ?? null, direccionSugerida: direccionDesdeKit(k as { estilo: string }), nivelCalidad: k.nivelCalidad ?? 'estandar', referenciasEstilo: k.referenciasEstilo ?? [], escenas: k.escenas ?? [],
       // ADR-027 · Con la ficha del personaje del cliente sin aprobar, vale como narrador.
-      modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, (k.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true),
+      modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, (k.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true, animadoDe(k)?.lista === true),
     });
     // ADR-027 · Modo del personaje del kit.
     const modoKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/modo-personaje$/);
@@ -3010,8 +3016,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (!actual) return responder(404, { codigo: 'SIN_KIT', mensaje: 'Crea el kit antes de elegir el modo del personaje' });
       if (rol === 'PRODUCTOR' || rol === 'REVISOR_CLIENTE') return responder(403, { mensaje: 'Tu rol no puede cambiar el kit' });
       const { modo, zona, fondo, version } = req.postDataJSON() as { modo: string; zona: string; fondo?: string; version: number };
-      const errores = erroresModoPersonaje({ modo, zona, fondo }, (actual.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true);
-      if (errores.length) return responder(409, { codigo: 'SIN_FICHA_APROBADA', mensaje: errores[0] });
+      const aprobada = (actual.personajeCliente as { fichaAprobada?: boolean } | null | undefined)?.fichaAprobada === true;
+      const errores = erroresModoPersonaje({ modo, zona, fondo }, aprobada, animadoDe(actual)?.lista === true);
+      if (errores.length) return responder(409, { codigo: aprobada && modo === 'animado' ? 'SIN_ANIMACION' : 'SIN_FICHA_APROBADA', mensaje: errores[0] });
       if (version !== actual.version) return responder(409, { codigo: 'KIT_DESACTUALIZADO', mensaje: 'Otra persona guardó el kit mientras lo editabas. Recarga para ver sus cambios.' });
       Object.assign(actual, { modoPersonaje: { modo, zona, fondo: fondo ?? (actual.modoPersonaje as { fondo?: string } | undefined)?.fondo ?? 'recortado' }, version: (actual.version as number) + 1 });
       return responder(200, conDireccion(actual));
@@ -3135,14 +3142,19 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       }
     }
     // HU-2013 · La ficha del personaje: al generar queda GENERANDO; la siguiente consulta la trae PROPUESTA con sus imágenes.
-    const fichaKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje-cliente\/ficha(?:\/([0-9a-f-]+)\/(aprobar|toma-verde))?$/);
+    const fichaKit = ruta.match(/^\/clientes\/([0-9a-f-]+)\/kit\/personaje-cliente\/ficha(?:\/([0-9a-f-]+)\/(aprobar|toma-verde|animacion))?$/);
     if (fichaKit) {
       const actual = kits.get(fichaKit[1]!);
       const ficha = fichasPersonaje.get(fichaKit[1]!) ?? null;
       const svg = (c: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect width="40" height="30" fill="${c}"/></svg>`)}`;
       const lista = (f: Record<string, unknown>) => ({ ...f, estado: 'PROPUESTA', tomas: (f.tomas as Record<string, unknown>[]).map((t, i) => ({ ...t, estado: 'LISTA', recursoId: `00000000-0000-4000-8000-00000000f${i}0`, url: svg(['#7A4E9C', '#2F5DA8', '#3C8D5A', '#C2702A'][i]!), costoUsd: 0.15 })) });
+      const cuadrosDe = (f: Record<string, unknown>) => ((f.animacion as { cuadros?: Record<string, unknown>[] } | undefined)?.cuadros ?? []);
       if (req.method() === 'GET' && !fichaKit[2]) {
         if (ficha?.estado === 'GENERANDO') fichasPersonaje.set(fichaKit[1]!, lista(ficha));
+        // ADR-032 · Los cuadros de la animación quedan listos en la siguiente lectura.
+        else if (ficha && cuadrosDe(ficha).some((c) => c.estado === 'GENERANDO')) {
+          fichasPersonaje.set(fichaKit[1]!, { ...ficha, animacion: { estado: 'LISTA', costoEstimadoUsd: 1.2, cuadros: cuadrosDe(ficha).map((c, i) => ({ ...c, estado: 'LISTA', recursoId: `00000000-0000-4000-8000-0000000a${i}00`, url: svg(['#E08A2C', '#D97F22', '#C97318', '#B9680F', '#A95D06', '#F2A341', '#F5B25E', '#F8C17B'][i]!), costoUsd: 0.15 })) } });
+        }
         // ADR-031 · La toma sobre verde queda lista en la siguiente lectura.
         else if (ficha && (ficha.tomas as Record<string, unknown>[]).some((t) => t.estado === 'GENERANDO')) {
           fichasPersonaje.set(fichaKit[1]!, { ...ficha, tomas: (ficha.tomas as Record<string, unknown>[]).map((t) => (t.estado === 'GENERANDO' ? { ...t, estado: 'LISTA', recursoId: '00000000-0000-4000-8000-00000000f0f0', url: svg('#00B140'), costoUsd: 0.15 } : t)) });
@@ -3159,6 +3171,14 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         };
         fichasPersonaje.set(fichaKit[1]!, nueva);
         return responder(202, nueva);
+      }
+      if (req.method() === 'POST' && fichaKit[3] === 'animacion') {
+        if (rol !== 'ADMINISTRADOR' && rol !== 'DISENADOR_INSTRUCCIONAL' && rol !== 'DISENADOR_GRAFICO') return responder(403, { mensaje: 'Tu rol no puede generar la animación' });
+        if (!ficha || ficha.estado !== 'APROBADA') return responder(409, { codigo: 'FICHA_NO_APROBADA', mensaje: 'Aprueba la ficha antes de generar la animación del personaje' });
+        const nombres: Record<string, string> = { neutral: 'Base, boca cerrada', boca_media: 'Boca entreabierta', boca_abierta: 'Boca abierta', boca_o: 'Boca redonda', parpadeo: 'Ojos cerrados', saluda: 'Saluda', senala: 'Señala el contenido', piensa: 'Piensa' };
+        const conAnimacion = { ...ficha, animacion: { estado: 'GENERANDO', costoEstimadoUsd: 1.2, cuadros: Object.entries(nombres).map(([cuadro, nombre]) => ({ cuadro, nombre, estado: 'GENERANDO', motivo: null, recursoId: null, url: null, costoUsd: 0 })) } };
+        fichasPersonaje.set(fichaKit[1]!, conAnimacion);
+        return responder(202, conAnimacion);
       }
       if (req.method() === 'POST' && fichaKit[3] === 'toma-verde') {
         if (rol !== 'ADMINISTRADOR' && rol !== 'DISENADOR_INSTRUCCIONAL' && rol !== 'DISENADOR_GRAFICO') return responder(403, { mensaje: 'Tu rol no puede pedir la toma' });

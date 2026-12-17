@@ -4,9 +4,10 @@
 // dibuja en ninguna pantalla. El costo del clip es por segundo de narración, así que se estima por minuto.
 import { COSTO_SEG_KLING, type ModeloKling } from './avatar-hablado.js';
 
-export const MODOS_PERSONAJE = ['narrador', 'cliente'] as const;
+// ADR-032 · «animado»: el personaje del cliente dibujado y animado dentro del curso (sus cuadros), sin video ni clips.
+export const MODOS_PERSONAJE = ['narrador', 'animado', 'cliente'] as const;
 export type ModoPersonaje = (typeof MODOS_PERSONAJE)[number];
-export const NOMBRE_MODO_PERSONAJE: Record<ModoPersonaje, string> = { narrador: 'Narrador animado', cliente: 'Personaje del cliente en video' };
+export const NOMBRE_MODO_PERSONAJE: Record<ModoPersonaje, string> = { narrador: 'Narrador animado', animado: 'Personaje del cliente animado', cliente: 'Personaje del cliente en video' };
 
 /** Dónde va el contenido (título, texto y preguntas) sobre el clip. */
 export const ZONAS_CONTENIDO = ['izquierda', 'arriba', 'abajo'] as const;
@@ -39,21 +40,28 @@ export function modoPersonajeDe(v: unknown): ModoPersonajeKit {
   };
 }
 
-/** El modo con el que se arma el curso: con el personaje del cliente sin ficha aprobada (o quitado), el narrador. */
-export function modoPersonajeEfectivo(guardado: unknown, fichaAprobada: boolean): ModoPersonajeKit {
+/**
+ * El modo con el que se arma el curso: con el personaje del cliente sin ficha aprobada (o quitado), el narrador; y el
+ * animado (ADR-032) pide además sus cuadros listos.
+ */
+export function modoPersonajeEfectivo(guardado: unknown, fichaAprobada: boolean, animacionLista = false): ModoPersonajeKit {
   const m = modoPersonajeDe(guardado);
-  return m.modo === 'cliente' && !fichaAprobada ? { ...m, modo: 'narrador' } : m;
+  if (m.modo === 'cliente' && !fichaAprobada) return { ...m, modo: 'narrador' };
+  if (m.modo === 'animado' && !(fichaAprobada && animacionLista)) return { ...m, modo: 'narrador' };
+  return m;
 }
 
 /** Lo que impide guardar el modo; [] si sirve. `fichaAprobada`: el personaje del cliente se puede usar (HU-2013). */
-export function erroresModoPersonaje(v: unknown, fichaAprobada: boolean): string[] {
+export function erroresModoPersonaje(v: unknown, fichaAprobada: boolean, animacionLista = false): string[] {
   const x = v as Partial<ModoPersonajeKit> | null;
   if (!x || typeof x !== 'object') return ['El modo del personaje no tiene la forma esperada'];
   const e: string[] = [];
-  if (!MODOS_PERSONAJE.includes(x.modo as ModoPersonaje)) e.push('Elige el modo: narrador animado o personaje del cliente en video');
+  if (!MODOS_PERSONAJE.includes(x.modo as ModoPersonaje)) e.push('Elige el modo: narrador animado, personaje del cliente animado o personaje del cliente en video');
   if (!ZONAS_CONTENIDO.includes(x.zona as ZonaContenido)) e.push('Elige dónde va el contenido: a la izquierda, arriba o abajo');
   if (x.fondo !== undefined && !FONDOS_CLIP.includes(x.fondo as FondoClip)) e.push('Elige el fondo del clip: solo el personaje o con su fondo');
   if (x.modo === 'cliente' && !fichaAprobada) e.push('Para usar el personaje del cliente en video, primero aprueba su ficha');
+  if (x.modo === 'animado' && !fichaAprobada) e.push('Para usar el personaje del cliente animado, primero aprueba su ficha');
+  else if (x.modo === 'animado' && !animacionLista) e.push('Para usar el personaje del cliente animado, primero genera su animación');
   return e;
 }
 

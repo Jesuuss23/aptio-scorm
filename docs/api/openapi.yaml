@@ -4451,6 +4451,56 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /clientes/{clienteId}/kit/personaje-cliente/ficha/{fichaId}/animacion:
+    post:
+      tags:
+      - Clientes y kits
+      summary: Generar la animación del personaje del cliente (ADR-032, CP-355)
+      operationId: post_clientes_clienteId_kit_personaje_cliente_ficha_fichaId_animacion
+      description: >-
+        ADR-032. Encola (o rehace) los 8 cuadros del personaje animado sobre la ficha APROBADA: el cuadro base de
+        cuerpo entero sobre verde croma, tres bocas, un parpadeo y tres gestos (saluda, señala y piensa). El worker
+        genera primero el base y, desde su original, los demás; a cada uno le quita el verde y lo guarda como WebP con
+        transparencia de 810 × 1080. Con el base y dos bocas listos el kit puede usar el modo «animado»: el personaje
+        habla y gesticula dentro del curso, sin video. US$ 1.20 una sola vez; la ficha sigue aprobada. Con
+        soloFallidos=true rehace solo los cuadros que no quedaron listos (si el base está listo). Sin aprobar, 409
+        FICHA_NO_APROBADA; ya generándose, 409 FICHA_EN_CURSO; sin personaje, 409 SIN_PERSONAJE. Administración,
+        diseño instruccional y diseño gráfico. Auditoría FICHA_ANIMACION_PEDIDA.
+      parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fichaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: soloFallidos
+        in: query
+        required: false
+        schema:
+          type: boolean
+      responses:
+        '202':
+          description: Cuadros encolados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FichaPersonaje'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '422':
+          $ref: '#/components/responses/NoValido'
   /clientes/{clienteId}/kit/voces-disenadas:
     get:
       tags:
@@ -15294,6 +15344,7 @@ components:
       - id
       - estado
       - tomas
+      - animacion
       - costoEstimadoUsd
       - aprobadaPor
       - aprobadaEn
@@ -15310,6 +15361,73 @@ components:
           - APROBADA
           - ERROR
           - REEMPLAZADA
+        animacion:
+          type: object
+          description: >-
+            ADR-032 · Los cuadros del personaje animado dentro del curso (sin video). No son parte de las tomas que se
+            aprueban. LISTA: están el cuadro base y dos bocas, lo mínimo para animarlo.
+          required:
+          - estado
+          - cuadros
+          - costoEstimadoUsd
+          properties:
+            estado:
+              type: string
+              enum:
+              - SIN_GENERAR
+              - GENERANDO
+              - LISTA
+              - ERROR
+            costoEstimadoUsd:
+              type: number
+              example: 1.2
+            cuadros:
+              type: array
+              items:
+                type: object
+                required:
+                - cuadro
+                - nombre
+                - estado
+                - motivo
+                - recursoId
+                - url
+                - costoUsd
+                properties:
+                  cuadro:
+                    type: string
+                    enum:
+                    - neutral
+                    - boca_media
+                    - boca_abierta
+                    - boca_o
+                    - parpadeo
+                    - saluda
+                    - senala
+                    - piensa
+                  nombre:
+                    type: string
+                    example: Boca abierta
+                  estado:
+                    type: string
+                    enum:
+                    - GENERANDO
+                    - LISTA
+                    - ERROR
+                  motivo:
+                    type: string
+                    nullable: true
+                  recursoId:
+                    type: string
+                    format: uuid
+                    nullable: true
+                  url:
+                    type: string
+                    nullable: true
+                    description: URL firmada del cuadro sin fondo (WebP con transparencia)
+                  costoUsd:
+                    type: number
+                    example: 0.15
         tomas:
           type: array
           items:
@@ -15558,6 +15676,35 @@ components:
           allOf:
           - $ref: '#/components/schemas/ModoPersonaje'
           description: ADR-027 · Con la ficha del personaje del cliente sin aprobar, vale como narrador
+        personajeAnimado:
+          type: object
+          nullable: true
+          description: >-
+            ADR-032 · Los cuadros listos del personaje del cliente animado (de la ficha aprobada), con su URL firmada;
+            null si no hay ninguno.
+          required:
+          - lista
+          - cuadros
+          properties:
+            lista:
+              type: boolean
+              description: Están el cuadro base y dos bocas; se puede elegir el modo animado
+            cuadros:
+              type: array
+              items:
+                type: object
+                required:
+                - cuadro
+                - recursoId
+                properties:
+                  cuadro:
+                    type: string
+                    example: boca_abierta
+                  recursoId:
+                    type: string
+                    format: uuid
+                  url:
+                    type: string
         escenas:
           type: array
           description: ADR-028 · Escenas de las pantallas (hasta 3), con la URL firmada de cada imagen.
@@ -19069,7 +19216,9 @@ components:
         ADR-027 · Modo del personaje en los cursos del cliente y zona del contenido sobre el clip. ADR-031 · fondo:
         recortado (por defecto) pone solo el personaje, recortado de la toma sobre verde, parado en la escena del kit;
         video lo pone a pantalla completa con su fondo (la zona solo aplica ahí). Al guardar, si falta, se conserva el
-        guardado.
+        guardado. ADR-032 · modo animado: el personaje del cliente animado por cuadros dentro del curso, sin video ni
+        clips; pide la ficha aprobada y la animación generada (si no, 409 SIN_ANIMACION) y, mientras falte, vale como
+        narrador.
       required:
       - modo
       - zona
@@ -19078,6 +19227,7 @@ components:
           type: string
           enum:
           - narrador
+          - animado
           - cliente
         zona:
           type: string
@@ -19107,8 +19257,9 @@ components:
           type: string
           enum:
           - narrador
+          - animado
           - cliente
-          description: ADR-027 · Modo del personaje del kit
+          description: ADR-027 · Modo del personaje del kit (animado, ADR-032, no usa clips por pantalla)
         pendientes:
           type: array
           description: ADR-027 · Pantallas narradas sin clip en curso ni listo en el idioma

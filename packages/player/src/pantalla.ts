@@ -3,12 +3,14 @@
 import { accionBoton, aplicarAjuste, posicionExtra } from './ajustes.ts';
 import { mostrarBoca, mostrarPose, svgEnLinea } from './boca.ts';
 import { presentadorCroma } from './croma.ts';
+import { zonaUtil } from './lienzo.ts';
 import { h } from './dom.ts';
 import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepararEsqueleto } from './gestos.ts';
 import { t, type Textos } from './textos.ts';
 import { esPieza, piezaSvg } from './biblioteca.ts';
 import { elementoVideo } from './video.ts';
-import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, EscenaReproductor, Idioma, ModoPersonajeReproductor, Pantalla, RolColor } from './tipos.ts';
+import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, EscenaReproductor, Idioma, ModoPersonajeReproductor, Pantalla, PersonajeAnimadoReproductor, RolColor } from './tipos.ts';
+import { figuraAnimada, gestoDePantalla } from './personaje-animado.ts';
 
 export interface ContextoPantalla {
   idioma: Idioma;
@@ -28,6 +30,8 @@ export interface ContextoPantalla {
   capasQuietas?: boolean;
   /** ADR-027 · Modo del personaje del kit: con «cliente», el SVG no se dibuja y el clip va a pantalla completa. */
   modoPersonaje?: ModoPersonajeReproductor | undefined;
+  /** ADR-032 · Los cuadros del personaje del cliente animado (solo si el modo es «animado» y están listos). */
+  personajeAnimado?: PersonajeAnimadoReproductor | undefined;
   /** ADR-028 · La escena del kit que le toca a esta pantalla (se alternan); sin ella, la disposición de siempre. */
   escena?: EscenaReproductor | null | undefined;
 }
@@ -182,11 +186,15 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   let conTitulo = false;
   // SUP-438 · Con el clip hablado del personaje del cliente (HU-2015), el clip es el personaje: el SVG del kit no se
   // dibuja al lado (se verían dos personajes) y el clip ocupa el lugar principal de la pantalla.
-  const conClip = p.bloques.some((b) => b.tipo === 'video' && b.narracionIncluida === true);
+  // ADR-032 · Con el personaje del cliente animado no hay SVG ni clip hablado: va su figura por cuadros.
+  const animado = ctx.personajeAnimado ?? null;
+  const conClip = !animado && p.bloques.some((b) => b.tipo === 'video' && b.narracionIncluida === true);
+  let poseAnimado: string | undefined;
+  let bloqueAnimado: string | undefined;
   // ADR-027 · En el modo «personaje del cliente» el SVG no aparece en ninguna pantalla, y la que tiene clip lo pone a
   // pantalla completa con el contenido encima, en la zona libre que eligió el kit.
   const modoCliente = ctx.modoPersonaje?.modo === 'cliente';
-  const sinSvg = conClip || modoCliente;
+  const sinSvg = conClip || modoCliente || Boolean(animado);
   const completa = conClip && modoCliente;
   let fondoClip: HTMLElement | null = null;
   // ADR-028 · Con escena: la imagen a pantalla completa, el contenido en su zona y el narrador parado dentro.
@@ -195,6 +203,8 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   const enEscena: Node[] = [];
 
   for (const b of p.bloques) {
+    if (animado && b.tipo === 'personaje') { poseAnimado = b.pose; bloqueAnimado = b.id; }
+    if (animado && b.tipo === 'video' && b.narracionIncluida === true) continue;
     if (sinSvg && b.tipo === 'personaje') continue;
     // HU-0602 · Retoques del editor sobre el elemento (tamaño, color del kit, alineación y animación).
     const aj = <E extends HTMLElement>(el: E): E => aplicarAjuste(el, p.ajustes?.[b.id], b.tipo) as E;
@@ -262,6 +272,14 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
         ctx.actividad(b, p)));
     }
   }
+  // ADR-032 · El personaje animado acompaña a toda pantalla narrada (o con el narrador puesto), salvo las de video.
+  if (animado && (bloqueAnimado || p.narracion) && !p.bloques.some((b) => b.tipo === 'video' && b.narracionIncluida !== true)) {
+    const lado = escena ? escena.personaje : 'derecha';
+    const gesto = gestoDePantalla(p.tipo, actividades.length > 0, poseAnimado);
+    // El cuadro «señala» apunta a la derecha de la imagen: solo sirve con el personaje a la izquierda del contenido.
+    const figura = figuraAnimada(animado, (c) => c.url ?? (c.recursoId ? ctx.urlRecurso(c.recursoId) : undefined), { gesto: gesto === 'senala' && lado === 'derecha' ? 'neutral' : gesto, lado, ...(bloqueAnimado ? { bloque: bloqueAnimado } : {}) });
+    (escena ? enEscena : medios).push(figura);
+  }
   if (!conTitulo) texto.unshift(h('h2', { class: 'ap-titulo-pantalla', id: idTitulo, tabindex: '-1' }, t(p.titulo, ctx.idioma)));
 
   // ADR-031 · El clip recortado tiene su botón: la escena no puede quedar oculta al lector de pantalla.
@@ -270,9 +288,11 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   // ADR-028 · La escena del kit reemplaza a las capas decorativas del fondo.
   const conCapas = TIPOS_CON_CAPAS.has(p.tipo) && !escena;
   const quietas = ctx.capasQuietas === true;
+  // SUP-456 · La zona del contenido crece hasta un mínimo útil: la de la imagen puede ser muy chica.
+  const zona = escena && !fondoClip ? zonaUtil(escena.zona, { presentador: enEscena.length ? escena.personaje : null, actividad: actividades.length > 0 }) : null;
   const seccion = h('section', {
     class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${escena && !fondoClip ? ` ap-con-escenario ap-escenario-${escena.personaje}${enEscena.length ? ' ap-con-presentador' : ''}${actividades.length ? ' ap-escena-actividad' : ''}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
-    style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px${escena && !fondoClip ? `;--ap-ez-x:${escena.zona.x}%;--ap-ez-y:${escena.zona.y}%;--ap-ez-ancho:${escena.zona.ancho}%;--ap-ez-alto:${escena.zona.alto}%` : ''}`,
+    style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px${zona ? `;--ap-ez-x:${zona.x}%;--ap-ez-y:${zona.y}%;--ap-ez-ancho:${zona.ancho}%;--ap-ez-alto:${zona.alto}%` : ''}`,
     'data-pantalla': p.id, 'aria-labelledby': idTitulo,
   },
   ctx.revision ? h('span', { class: 'ap-id ap-id-pantalla' }, p.id) : null,

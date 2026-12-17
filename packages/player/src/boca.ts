@@ -2,6 +2,8 @@
 // cuadro se muestra la que toca según el tiempo del audio (`requestAnimationFrame` sobre `audio.currentTime`). En pausa
 // o al terminar, reposo (X). Si al personaje le falta una boca se usa la más cercana (RN-07-3: G→B, H→C).
 
+import { bocaAnimada, esAnimado, parpadeoAnimado } from './personaje-animado.ts';
+
 export type MarcasBoca = readonly (readonly [number, string])[];
 
 /** Bocas de reemplazo cuando el personaje no trae la pedida; al final, el reposo. */
@@ -32,6 +34,11 @@ export function bocaDisponible(svg: Element, boca: string): string | null {
 
 /** Muestra una sola capa `boca_*` y deja la elegida en `data-boca` del SVG. Sin capas de boca no hace nada. */
 export function mostrarBoca(svg: Element, boca: string): string | null {
+  // ADR-032 · El personaje del cliente animado no tiene capas: cambia de cuadro.
+  if (esAnimado(svg)) {
+    bocaAnimada(svg, boca);
+    return boca;
+  }
   const elegida = bocaDisponible(svg, boca);
   if (!elegida || svg.getAttribute('data-boca') === elegida) return elegida;
   for (const el of svg.querySelectorAll<SVGElement>('[id^="boca_"]')) el.style.display = el.id === `boca_${elegida}` ? 'inline' : 'none';
@@ -90,6 +97,7 @@ export function parpadear(buscar: () => Element | null, azar: () => number = Mat
   let t: ReturnType<typeof setTimeout>;
   const ojos = (cerrados: boolean) => {
     const svg = buscar();
+    if (esAnimado(svg)) return void parpadeoAnimado(svg, cerrados);
     const abiertos = svg && capa(svg, 'ojos_abiertos');
     const cerradosEl = svg && capa(svg, 'ojos_cerrados');
     if (!abiertos || !cerradosEl) return;

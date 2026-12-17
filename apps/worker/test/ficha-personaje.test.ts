@@ -9,7 +9,9 @@ import { promptToma, TOMA_VERDE, TOMAS_FICHA } from '@aptio/schema/ficha-persona
 import type { PersonajeKit } from '@aptio/schema/personaje-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DependenciasFal } from '../src/fal.js';
-import { alCompletarToma, alFallarToma, ETAPA_FICHA_PERSONAJE, generarFicha, LICENCIA_FICHA } from '../src/ficha-personaje.js';
+import { CUADROS_ANIMACION, promptCuadro, tomaDeCuadro } from '@aptio/schema/personaje-animado';
+import sharp from 'sharp';
+import { alCompletarToma, alFallarToma, crearAlCompletarToma, ETAPA_FICHA_PERSONAJE, generarFicha, LICENCIA_CUADRO, LICENCIA_FICHA, recortarCuadro } from '../src/ficha-personaje.js';
 
 const baseLista = await prisma.$queryRaw`SELECT 1`.then(() => true, () => false);
 const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqP9fDwAEIgGXUjCqfwAAAABJRU5ErkJggg==', 'base64'));
@@ -98,5 +100,72 @@ describe.skipIf(!baseLista && !process.env.CI)('ficha del personaje del cliente 
     const verde = await prisma.fichaPersonajeToma.findFirstOrThrow({ where: { fichaId: f.id, toma: TOMA_VERDE } });
     expect(verde.estado).toBe('LISTA');
     expect(verde.recursoId).toBeTruthy();
+  });
+
+  // ADR-032 · Los cuadros de la animación, sobre la ficha aprobada.
+  const fichaConAnimacion = async () => {
+    const f = await ficha();
+    await prisma.fichaPersonajeToma.updateMany({ where: { fichaId: f.id }, data: { estado: 'LISTA', peticionId: randomUUID() } });
+    await prisma.fichaPersonajeToma.updateMany({ where: { fichaId: f.id, toma: 'frente' }, data: { recursoId: ids.frente } });
+    await prisma.fichaPersonaje.update({ where: { id: f.id }, data: { estado: 'APROBADA' } });
+    await prisma.fichaPersonajeToma.createMany({ data: CUADROS_ANIMACION.map((c) => ({ fichaId: f.id, toma: tomaDeCuadro(c), prompt: promptCuadro(c, personaje()) })) });
+    return f;
+  };
+  const depsAnimacion = (cliente: ClienteFal) => {
+    const alCompletar: NonNullable<DependenciasFal['alCompletar']> = {};
+    const d = { ...deps(cliente), alCompletar };
+    alCompletar[ETAPA_FICHA_PERSONAJE] = crearAlCompletarToma({ leer: async (clave) => subidos.get(clave) ?? PNG, subir: async (clave, cuerpo) => void subidos.set(clave, cuerpo) }, () => d);
+    return d;
+  };
+
+  it('ADR-032 (CP-354) · la animación: primero el cuadro base, después los demás desde su original; cada uno queda recortado en WebP', async () => {
+    const f = await fichaConAnimacion();
+    const cliente = clienteFalSimulado();
+    expect(await generarFicha(prisma, depsAnimacion(cliente), f.id)).toBe('APROBADA');
+    expect(cliente.enviados).toHaveLength(8);
+    // El base va con la toma de frente de la ficha y la imagen principal; es de cuerpo entero y sobre verde.
+    const base = cliente.enviados[0]!.input as { prompt: string; image_urls: string[]; aspect_ratio: string };
+    expect(base.aspect_ratio).toBe('3:4');
+    expect(base.image_urls).toHaveLength(2);
+    expect(base.prompt).toContain('from head to feet');
+    const tomas = await prisma.fichaPersonajeToma.findMany({ where: { fichaId: f.id, toma: { startsWith: 'anim_' } } });
+    expect(tomas).toHaveLength(8);
+    expect(tomas.every((t) => t.estado === 'LISTA' && t.recursoId)).toBe(true);
+    const rBase = await prisma.recurso.findUniqueOrThrow({ where: { id: tomas.find((t) => t.toma === 'anim_neutral')!.recursoId! } });
+    expect(rBase).toMatchObject({ tipo: 'IMAGEN', origen: 'GENERADO', clienteId, mime: 'image/webp', proveedor: 'fal', modelo: 'fal-ai/nano-banana-pro/edit', licencia: LICENCIA_CUADRO });
+    expect(rBase.claveS3.endsWith('-recortado.webp')).toBe(true);
+    const original = (rBase.metadatos as { original: string }).original;
+    expect(subidos.has(original)).toBe(true);
+    const meta = await sharp(Buffer.from(subidos.get(rBase.claveS3)!)).metadata();
+    expect(meta).toMatchObject({ format: 'webp', width: 810, height: 1080, hasAlpha: true });
+    // Los demás editan el original sobre verde del base (una sola imagen), no las referencias.
+    for (const e of cliente.enviados.slice(1)) expect((e.input as { image_urls: string[] }).image_urls).toEqual([`https://almacen.prueba/${original}?firma=1`]);
+    expect(cliente.enviados.slice(1).map((e) => (e.input as { prompt: string }).prompt).filter((x) => x.includes('Keep everything exactly the same'))).toHaveLength(4);
+    // No se envían dos veces, y la ficha sigue aprobada.
+    expect(await generarFicha(prisma, depsAnimacion(cliente), f.id)).toBe('APROBADA');
+    expect(cliente.enviados).toHaveLength(8);
+  });
+
+  it('ADR-032 (CP-354) · si el cuadro base falla, los demás no se piden y quedan en error', async () => {
+    const f = await fichaConAnimacion();
+    const cliente = clienteFalSimulado({ fallar: { 'fal-ai/nano-banana-pro/edit': [Object.assign(new Error('content policy violation'), { status: 422 })] } });
+    expect(await generarFicha(prisma, depsAnimacion(cliente), f.id)).toBe('APROBADA');
+    const tomas = await prisma.fichaPersonajeToma.findMany({ where: { fichaId: f.id, toma: { startsWith: 'anim_' } } });
+    expect(tomas.every((t) => t.estado === 'ERROR')).toBe(true);
+    expect(tomas.find((t) => t.toma === 'anim_neutral')!.motivo).toContain('content policy violation');
+    expect(tomas.find((t) => t.toma === 'anim_saluda')!.motivo).toBe('No se pudo generar el cuadro base del personaje');
+    expect(cliente.enviados.length).toBeLessThanOrEqual(1);
+  });
+
+  it('ADR-032 (CP-354) · el recorte deja transparente el verde y opaco al personaje', async () => {
+    // Un cuadro verde con un rectángulo naranja al centro.
+    const verde = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#00b140' } })
+      .composite([{ input: await sharp({ create: { width: 100, height: 200, channels: 3, background: '#f2a341' } }).png().toBuffer(), left: 100, top: 100 }]).png().toBuffer();
+    const { data, info } = await sharp(Buffer.from(await recortarCuadro(new Uint8Array(verde)))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([810, 1080]);
+    const alfa = (x: number, y: number) => data[(y * info.width + x) * 4 + 3];
+    expect(alfa(10, 10)).toBe(0);
+    expect(alfa(800, 1070)).toBe(0);
+    expect(alfa(405, 540)).toBe(255);
   });
 });

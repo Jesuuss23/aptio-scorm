@@ -20,7 +20,8 @@ import {
   armarContenido, armarCreditos, codigoReproductor, construirEnvoltorio, type ContenidoPaquete, construirHtml, construirKitGamificacion, construirScorm12, type EntradaScorm12, fuentesDelKit, LMS_KIT, type LmsKit,
   MIME_VIDEO, urlApiPublica, urlServidorDinamico,
 } from '@aptio/exporters';
-import { modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
+import { modoPersonajeDe, modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
+import { animacionLista, cuadrosDeTomas } from '@aptio/schema/personaje-animado';
 import { escenasDe } from '@aptio/schema/escenas-kit';
 import { idsDescargables } from '@aptio/schema/descargables';
 import type { CursoReproductor, KitReproductor } from '@aptio/player';
@@ -285,7 +286,15 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const escenasKit = escenasDe(exp.curso.proyecto.cliente.kit?.escenas);
       // Los documentos descargables para el alumno sí van.
       const descargables = idsDescargables(curso);
-      const ids = [...curso.recursos.filter((r) => (r.tipo !== 'documento' || descargables.has(r.id)) && UUID.test(r.id)).map((r) => r.id), ...escenasKit.map((e) => e.recursoId).filter((id) => UUID.test(id))];
+      // ADR-032 · Y los cuadros del personaje del cliente animado, si el kit lo usa y su ficha aprobada los tiene.
+      const kitCliente = exp.curso.proyecto.cliente.kit;
+      const fichaAprobada = (kitCliente?.personajeCliente as { fichaAprobada?: boolean } | null)?.fichaAprobada === true;
+      const cuadrosKit = fichaAprobada && modoPersonajeDe(kitCliente?.modoPersonaje).modo === 'animado'
+        ? cuadrosDeTomas(await bd.fichaPersonajeToma.findMany({ where: { ficha: { clienteId: exp.curso.proyecto.clienteId, estado: 'APROBADA' }, toma: { startsWith: 'anim_' } }, select: { toma: true, estado: true, recursoId: true } }))
+        : {};
+      const conAnimacion = animacionLista(cuadrosKit);
+      const idsCuadros = conAnimacion ? Object.values(cuadrosKit) : [];
+      const ids = [...curso.recursos.filter((r) => (r.tipo !== 'documento' || descargables.has(r.id)) && UUID.test(r.id)).map((r) => r.id), ...escenasKit.map((e) => e.recursoId).filter((id) => UUID.test(id)), ...idsCuadros];
       const filas = await bd.recurso.findMany({ where: { id: { in: ids }, organizacionId }, select: { id: true, nombre: true, claveS3: true, tipo: true, mime: true, proveedor: true, modelo: true, licencia: true } });
       // HU-1815 · El SCORM dinámico solo lee los SVG y los WebVTT, que van como texto en los datos; el resto lo sirve el
       // servidor desde el almacenamiento.
@@ -345,7 +354,8 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
         ? {
           paleta: k.paleta as KitReproductor['paleta'] & object, tipografias: k.tipografias as KitReproductor['tipografias'] & object, personaje: (k.personaje as { nombre?: string } | null)?.nombre ?? null,
           // ADR-027 · El paquete usa el modo del kit: con el personaje del cliente, sus clips a pantalla completa.
-          modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, (k.personajeCliente as { fichaAprobada?: boolean } | null)?.fichaAprobada === true),
+          modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, fichaAprobada, conAnimacion),
+          ...(conAnimacion ? { personajeAnimado: { cuadros: Object.fromEntries(Object.entries(cuadrosKit).map(([c, recursoId]) => [c, { recursoId }])) } } : {}),
           ...(escenasKit.length ? { escenas: escenasKit.map((e) => ({ recursoId: e.recursoId, zona: e.zona, personaje: e.personaje })) } : {}),
         }
         : undefined;
@@ -355,6 +365,7 @@ export function crearExportador({ bd, redis, leer, subir, reproductor = codigoRe
       const idiomas: string[] = bilingue ? ['es', 'en'] : [idioma];
       const delIdioma = new Set(curso.recursos.filter((r) => { const i = (r as { idioma?: string }).idioma; return !i || idiomas.includes(i); }).map((r) => r.id));
       for (const e of escenasKit) delIdioma.add(e.recursoId);
+      for (const id of idsCuadros) delIdioma.add(id);
       const organizacion = await bd.organizacion.findUnique({ where: { id: organizacionId }, select: { nombre: true } });
       const creditos = armarCreditos(filas.filter((f) => delIdioma.has(f.id)), organizacion?.nombre ?? '', idioma);
       const comun = { curso, recursos, reproductor: await reproductor(), creditos, modoIdioma: bilingue ? 'mismo-paquete' as const : 'unico' as const, ...(kit ? { kit } : {}) };

@@ -119,10 +119,21 @@ export class DireccionArteEntradaDto {
 /** HU-2001 (ADR-026) · Nivel de calidad que heredan los cursos del cliente. */
 /** ADR-027 · Modo del personaje en el curso y dónde va el contenido sobre el clip. */
 export class ModoPersonajeDto {
-  @ApiProperty({ enum: MODOS_PERSONAJE, description: 'narrador: personaje SVG animado; cliente: clip del personaje del cliente a pantalla completa' }) @IsIn(MODOS_PERSONAJE) modo: (typeof MODOS_PERSONAJE)[number];
+  @ApiProperty({ enum: MODOS_PERSONAJE, description: 'narrador: personaje SVG animado; animado (ADR-032): el personaje del cliente animado por cuadros dentro del curso, sin video; cliente: clip de video del personaje del cliente' }) @IsIn(MODOS_PERSONAJE) modo: (typeof MODOS_PERSONAJE)[number];
   @ApiProperty({ enum: ZONAS_CONTENIDO, description: 'Zona del clip donde va el contenido' }) @IsIn(ZONAS_CONTENIDO) zona: (typeof ZONAS_CONTENIDO)[number];
   @ApiPropertyOptional({ enum: FONDOS_CLIP, description: 'ADR-031 · recortado (por defecto): solo el personaje, recortado de una toma sobre verde y parado en la escena del kit; video: el clip con su fondo a pantalla completa (ADR-027)' })
   @IsOptional() @IsIn(FONDOS_CLIP) fondo?: (typeof FONDOS_CLIP)[number];
+}
+
+/** ADR-032 · Un cuadro listo del personaje del cliente animado. */
+export class CuadroPersonajeAnimadoDto {
+  @ApiProperty({ example: 'boca_abierta' }) cuadro: string;
+  @ApiProperty({ format: 'uuid' }) recursoId: string;
+  @ApiPropertyOptional({ description: 'URL firmada del cuadro (WebP con transparencia)' }) url?: string;
+}
+export class PersonajeAnimadoDto {
+  @ApiProperty({ description: 'Están los cuadros mínimos (base y dos bocas): se puede elegir el modo «animado»' }) lista: boolean;
+  @ApiProperty({ type: [CuadroPersonajeAnimadoDto] }) cuadros: CuadroPersonajeAnimadoDto[];
 }
 
 export class ModoPersonajeEntradaDto extends ModoPersonajeDto {
@@ -227,6 +238,7 @@ export class KitDto {
   @ApiProperty({ type: [ReferenciaEstiloDto], description: 'HU-2004 (ADR-025) · Referencias de estilo para Nano Banana Pro' }) referenciasEstilo: ReferenciaEstiloDto[];
   @ApiProperty({ type: PersonajeClienteDto, nullable: true, description: 'HU-2012 (ADR-025) · Personaje propio del cliente (su avatar); null si no tiene' }) personajeCliente: PersonajeClienteDto | null;
   @ApiProperty({ type: ModoPersonajeDto, description: 'ADR-027 · Modo del personaje; con la ficha del personaje del cliente sin aprobar, vale como narrador' }) modoPersonaje: ModoPersonajeDto;
+  @ApiPropertyOptional({ type: PersonajeAnimadoDto, nullable: true, description: 'ADR-032 · Los cuadros listos del personaje del cliente animado; null si la ficha aprobada no los tiene' }) personajeAnimado?: PersonajeAnimadoDto | null;
   @ApiProperty({ type: [EscenaKitDto], description: 'ADR-028 · Escenas de fondo de las pantallas, hasta 3, que se alternan' }) escenas: EscenaKitDto[];
   @ApiProperty() version: number;
   @ApiProperty() actualizadoEn: string;
