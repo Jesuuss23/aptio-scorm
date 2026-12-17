@@ -4306,6 +4306,49 @@ Y en Celular, o con el texto agrandado, la pantalla se apila
 
 Pruebas: `packages/player/test/lienzo.test.ts`, `packages/player/test/escenas.test.ts`, `packages/player/test/tiempos.test.ts`, `apps/web/e2e/escenas-kit.spec.ts`, `apps/web/e2e/paneles.spec.ts`.
 
+**CP-335 · Reemplazar imagen en la API**
+
+```gherkin
+Dado p05 con su ilustración generada y una imagen subida al proyecto
+Cuando se cambia la pantalla con imagenes {p05-imagen: la subida} y luego se deshace
+Entonces el bloque apunta a la subida y conserva su texto alternativo, y al deshacer vuelve a la generada y la subida sale de los recursos
+Y un texto en lugar de una imagen da 422 BLOQUE_NO_EXISTE, y un audio, 422 RECURSO_NO_VALIDO
+```
+
+Pruebas: `apps/api/test/imagenes.e2e.test.ts`.
+
+**CP-336 · «Reemplazar imagen» en el editor**
+
+```gherkin
+Dado el editor en p05 con la ilustración elegida
+Cuando pulso Reemplazar imagen y subo un PNG
+Entonces la imagen nueva queda en el mismo bloque y lugar, el modo reemplazo se cierra, y Deshacer devuelve la anterior
+```
+
+Pruebas: `apps/web/e2e/imagenes.spec.ts`, `apps/web/src/vistas/historial.test.ts`.
+
+**CP-337 · «Ir a corregir» desde Control de calidad**
+
+```gherkin
+Dada una observación de p05 con la ruta de su ilustración
+Cuando pulso Ir a corregir
+Entonces se abre el editor en p05 con la ilustración elegida
+Y una observación del inglés lleva a Idiomas, y una de alineación, a Alineación
+Y en Entrega, «Ir a corregir en p05» del archivo que falta abre el editor en p05 con esa imagen elegida
+```
+
+Pruebas: `apps/web/e2e/ir-a-corregir.spec.ts`, `apps/web/src/vistas/ir-a-corregir.test.ts`.
+
+**CP-338 · Editar en un clic desde Revisión y Vista previa**
+
+```gherkin
+Dada la lista de Revisión y la Vista previa
+Cuando pulso ✎ en una pantalla de la lista, o ✎ Editar esta pantalla en la Vista previa
+Entonces se abre el editor en esa pantalla
+```
+
+Pruebas: `apps/web/e2e/ir-a-corregir.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

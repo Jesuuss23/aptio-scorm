@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.63 · 17 de diciembre de 2026**
+**Versión 1.64 · 17 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -755,6 +755,7 @@ Cuando la generación ya armó las pantallas, el proyecto muestra el botón **Vi
 - **Participante:** recorres la cápsula desde el inicio, con las mismas reglas que tendrá el alumno. Si una pantalla tiene una actividad obligatoria, el botón **Siguiente** se apaga y dice «Completa la actividad para continuar». Tampoco puedes saltarla desde el **Temario**.
 - **Revisión:** puedes ir directo a cualquier pantalla con «Ir a la pantalla» y ver su código (p. ej. p10), para revisar sin hacer todo el recorrido.
 - **Reiniciar:** vuelve a empezar como si fueras un participante nuevo.
+- **✎ Editar esta pantalla:** abre el editor en la pantalla que estás viendo.
 - **Seguimiento simulado:** a la derecha ves lo que la plataforma del cliente recibiría: avance, nota del reto final, puntos y estado (Incompleto, Completado, Aprobado o No aprobado). Es solo una simulación y no se guarda.
 
 Todas las actividades se juegan de verdad: memoria, clasificar, ordenar pasos, tarjetas, preguntas con tiempo y vidas, exploración de una imagen, verdadero o falso y decisiones con consecuencias. Todo se hace con botones, así que funciona con el dedo, el ratón o el teclado.
@@ -831,7 +832,7 @@ Puedes guardar varias veces seguidas sin preocuparte: solo se hace una regenerac
 
 **Cómo se usa.**
 
-En Revisión, el botón **✎ Editar pantalla** abre el editor en la pantalla que estás mirando. Arriba ves **← Revisión** para volver, el número, el título y el estado de la pantalla. Al centro está la pantalla tal como la verá el participante, y abajo, la tira con todas las pantallas para saltar a otra.
+En Revisión, el botón **✎ Editar pantalla** abre el editor en la pantalla que estás mirando, y el **✎** junto a cada pantalla de la lista la abre sin elegirla antes. Arriba ves **← Revisión** para volver, el número, el título y el estado de la pantalla. Al centro está la pantalla tal como la verá el participante, y abajo, la tira con todas las pantallas para saltar a otra.
 
 Para corregir un texto (el título, el subtítulo, un párrafo, un dato o un punto de una lista):
 1. Haz **doble clic** sobre él. Con teclado, llega con **Tab** y pulsa **Enter** o **F2**.
@@ -874,7 +875,7 @@ Cada cambio se guarda solo y se puede deshacer. La vista previa y el paquete mue
 
 **Agregar elementos.** El panel de la izquierda tiene tres pestañas: **Diseños**, **Agregar** y **Capas**. En **Agregar** eliges qué poner en la pantalla: título, texto, dato, botón, imagen, insignia, forma o personaje. El elemento aparece ya elegido y el editor pasa a **Libre**, así que lo arrastras de inmediato adonde quieras. Su texto se escribe con doble clic, como cualquier otro. En **Propiedades**, el botón tiene «Al hacer clic»: **Siguiente pantalla** o **Nada**; la imagen se elige entre las del curso y lleva su texto alternativo para quien no la ve. En la vista previa y en el paquete, el botón «Siguiente» lleva a la pantalla que sigue.
 
-**Imágenes propias y biblioteca del kit.** La pestaña **Imágenes** del panel izquierdo tiene tres partes. La **biblioteca del kit** trae 6 ilustraciones (candado, señal de alerta, tablero eléctrico, planta industrial, trofeo y casco) que se ven con los colores de la marca del cliente; un clic la agrega a la pantalla. **Subir imagen propia** acepta PNG, JPEG o WebP de hasta 20 MB y SVG de hasta 2 MB. Debajo, **Imágenes del proyecto** muestra las que ya subiste, para usarlas otra vez. También puedes **arrastrar una imagen desde el escritorio y soltarla sobre la pantalla**: mientras sube verás «Subiendo…», y queda centrada en el punto donde la soltaste, elegida y en modo **Libre**; si el archivo no es una imagen aceptada, la herramienta te dice por qué. Soltar siempre agrega una imagen nueva; para cambiar una imagen por otra, elígela y usa **Imagen** en Propiedades. El texto alternativo de una imagen subida empieza con el nombre del archivo y Propiedades te pide **revisarlo** hasta que lo cambies; si la imagen es solo de adorno, marca **Decorativa** y el lector de pantalla la omite. **↶ Deshacer** quita la imagen de la pantalla, pero sigue en las imágenes del proyecto.
+**Imágenes propias y biblioteca del kit.** La pestaña **Imágenes** del panel izquierdo tiene tres partes. La **biblioteca del kit** trae 6 ilustraciones (candado, señal de alerta, tablero eléctrico, planta industrial, trofeo y casco) que se ven con los colores de la marca del cliente; un clic la agrega a la pantalla. **Subir imagen propia** acepta PNG, JPEG o WebP de hasta 20 MB y SVG de hasta 2 MB. Debajo, **Imágenes del proyecto** muestra las que ya subiste, para usarlas otra vez. También puedes **arrastrar una imagen desde el escritorio y soltarla sobre la pantalla**: mientras sube verás «Subiendo…», y queda centrada en el punto donde la soltaste, elegida y en modo **Libre**; si el archivo no es una imagen aceptada, la herramienta te dice por qué. Soltar siempre agrega una imagen nueva. Para cambiar una imagen por otra, incluida una ilustración que hizo la IA, elígela y pulsa **Reemplazar imagen** en Propiedades: la pestaña Imágenes te pide la nueva; elige una de **Imágenes del proyecto** o pulsa **Subir imagen nueva**. Queda en el mismo lugar y del mismo tamaño; revisa su texto alternativo. **Cancelar** sale sin cambiar nada y **↶ Deshacer** devuelve la anterior. El texto alternativo de una imagen subida empieza con el nombre del archivo y Propiedades te pide **revisarlo** hasta que lo cambies; si la imagen es solo de adorno, marca **Decorativa** y el lector de pantalla la omite. **↶ Deshacer** quita la imagen de la pantalla, pero sigue en las imágenes del proyecto.
 
 **Capas, ocultar y eliminar.** En **Capas** ves todos los elementos de la pantalla, los del contenido y los que agregaste («· agregado»). Clic en un nombre lo elige; el ojo lo oculta o lo muestra. En el editor lo oculto se ve tenue y con borde punteado para que puedas elegirlo otra vez; en la vista previa y en el paquete no aparece. También puedes usar **Ocultar** y **Mostrar** en la barra o en Propiedades. **Eliminar** (o la tecla Supr) solo está para lo que agregaste: lo que puso la IA no se borra, se oculta.
 
@@ -918,6 +919,8 @@ En **Revisión**, la tarjeta **Control de calidad** junta dos tipos de observaci
 Cada observación muestra su gravedad (**Bloquea la entrega**, **Aviso** o **Información**) y su categoría (por ejemplo, **Accesibilidad** o **Exactitud**).
 
 **✦ Revisar con IA.** Pide a la IA que revise toda la cápsula. Una barra muestra el avance por lotes («Lote 1 de 3 revisado») y, al terminar, el aviso **Revisión terminada** con cuántas dejó la IA y cuántas las reglas. Cada revisión nueva reemplaza las observaciones de la IA que seguían abiertas. La generación también la hace sola en su etapa 10. Si ya hay una revisión en curso en el proyecto, espera a que termine.
+
+**Ir a corregir.** Cada observación lleva al lugar donde se arregla: al editor, con la pantalla abierta y el elemento ya elegido; a **Idiomas**, si es del inglés; o a **Alineación**, si una actividad no tiene objetivo.
 
 **Descartar.** Si una observación de la IA no aplica, pulsa **Descartar**: desaparece y no vuelve a aparecer en la próxima revisión (si la IA la dice con otras palabras, sí puede volver). El filtro **Revisar** de la lista se actualiza.
 
@@ -1114,6 +1117,8 @@ Arriba ves cuántos puntos hay por arreglar. Cada uno que falla dice **Cómo arr
 Cada línea muestra ✓ si está bien o ! si conviene revisarla. Al exportar, el historial muestra el avance hasta **Listo** y el botón **Descargar**. Más abajo está la tarjeta del **kit de gamificación** para el LMS del cliente (ver 16.4).
 
 **Entrega al cliente.** Cuando el cliente ya recibió el paquete, pulsa **Marcar como entregado** en esa tarjeta y confirma. Se puede con el proyecto en revisión y al menos un paquete exportado (el kit de gamificación no cuenta); si falta algo, el botón queda deshabilitado y te dice qué hacer. Al marcarlo, el proyecto pasa a **Entregado** y ves la fecha en que se borrarán los documentos que subió el cliente, según sus días de retención. El curso, las ilustraciones, las voces y los paquetes se conservan. Lo hacen administración, diseño instruccional y producción; el revisor del cliente no ve esta tarjeta.
+
+**Si falta un archivo.** La comprobación de archivos dice cuál falta y trae **Ir a corregir en pNN**: abre el editor en la primera pantalla que lo usa, con esa imagen elegida, para reemplazarla.
 
 **Las imágenes van livianas.** Al exportar, cada imagen grande (por ejemplo, una escena del kit en 4K) se reduce a 1920 px de ancho y se guarda en WebP, con su transparencia. El **Peso estimado** ya cuenta las escenas del kit y las imágenes reducidas. La primera exportación tarda un poco más; las siguientes reutilizan las copias.
 
@@ -2226,6 +2231,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.64 | 17-12-2026 | **Reemplazar imagen** en el editor (15.3), **Ir a corregir** en Control de calidad (15.4) y en Entrega (16.1), y **✎ Editar** desde la lista de Revisión y la Vista previa (15.1 y 15.3). |
 | 1.63 | 17-12-2026 | Escenario 16:9: en la computadora cada pantalla se ve entera, sin scroll, con el narrador a un lado; las actividades llevan escena y las escenas se eligen por tipo de pantalla (Escenas de las pantallas). |
 | 1.62 | 17-12-2026 | Correcciones del piloto LOTO: número de pantallas libre de 5 a 120 (13.2), etapas 9 y 11 con **Ir a Idiomas** e **Ir a Entrega**, nombres de las etapas de voz en inglés y reintento en el nivel máximo (14.1), muestra de pronunciación con Eleven v4 (12.5) e imágenes livianas en el paquete (16.1). |
 | 1.61 | 16-12-2026 | Sopa de letras como actividad de práctica (15.3) y saludo con el nombre del participante en el LMS (15.6). |
