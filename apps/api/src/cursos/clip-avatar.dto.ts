@@ -52,7 +52,7 @@ export class ClipsAvatarDto {
   @ApiProperty({ example: 0.115 }) costoSegUsd: number;
   @ApiProperty({ type: [PantallaClipDto], description: 'Pantallas con la narración lista en el idioma pedido' }) pantallas: PantallaClipDto[];
   @ApiProperty({ type: [ClipAvatarDto] }) clips: ClipAvatarDto[];
-  @ApiProperty({ enum: ['narrador', 'cliente'], description: 'ADR-027 · Modo del personaje del kit' }) modoPersonaje: string;
+  @ApiProperty({ enum: ['narrador', 'animado', 'cliente'], description: 'ADR-027 · Modo del personaje del kit (animado, ADR-032: sin clips por pantalla)' }) modoPersonaje: string;
   @ApiProperty({ type: [String], description: 'ADR-027 · Pantallas narradas sin clip en curso ni listo en el idioma' }) pendientes: string[];
   @ApiProperty({ example: 20.23, description: 'ADR-027 · Lo que costarían los clips de las pantallas pendientes' }) costoPendientesUsd: number;
 }

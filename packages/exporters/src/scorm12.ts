@@ -141,6 +141,22 @@ export function armarContenido(entrada: EntradaScorm12, extra: Record<string, un
     });
     kit = { ...kit, escenas };
   }
+  // ADR-032 · Los cuadros del personaje animado también van en `recursos/`; el que falte no se anima.
+  if (kit?.personajeAnimado) {
+    const cuadros: Record<string, { recursoId: string }> = {};
+    for (const [nombre, c] of Object.entries(kit.personajeAnimado.cuadros)) {
+      const archivo = c.recursoId ? archivos.get(c.recursoId) : undefined;
+      if (!c.recursoId || !archivo) {
+        if (c.recursoId) faltantes.push(c.recursoId);
+        continue;
+      }
+      const ruta = `recursos/${seguro(c.recursoId)}${extension(archivo.nombre)}`;
+      rutas[c.recursoId] = ruta;
+      contenido.set(ruta, archivo.datos);
+      cuadros[nombre] = { recursoId: c.recursoId };
+    }
+    kit = { ...kit, personajeAnimado: { cuadros } };
+  }
   const datos = { curso, idioma, ...(kit ? { kit } : {}), rutas, svgs, subtitulos, ...(entrada.incluirDiagnostico === false ? { diagnostico: false } : {}), ...(entrada.creditos ? { creditos: entrada.creditos } : {}), ...extra };
   // Las tipografías del kit van dentro del paquete: sin ellas, el LMS mostraría las del sistema.
   const fuentes = fuentesDelKit(entrada.kit);

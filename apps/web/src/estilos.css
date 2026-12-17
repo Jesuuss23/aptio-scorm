@@ -4434,6 +4434,22 @@ ul.fila-chips {
   place-items: center;
   color: var(--color-texto-sec);
 }
+/* ADR-032 · Los cuadros de la animación del personaje: sin fondo, sobre un damero para ver la transparencia. */
+.ficha-animacion {
+  margin: 16px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-borde);
+}
+.ficha-cuadros {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+.ficha-cuadros img,
+.ficha-cuadros .ficha-hueco {
+  aspect-ratio: 3 / 4;
+}
+.ficha-cuadros img {
+  background: repeating-conic-gradient(var(--color-suave) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+}
 .escenario-personaje {
   max-width: 240px;
   border-radius: 8px;

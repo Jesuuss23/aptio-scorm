@@ -29,6 +29,7 @@ import { aplanar, type Motivo, modoDe, motivoBloqueo } from './navegacion.ts';
 import { ajustarAlLienzo, colocarLienzo, escenaPara, usaEscenario } from './lienzo.ts';
 import { conMapa, entradaEstacion, estaciones, estadoEstacion, type Marco, marcoDe, type PatronBase } from './patrones.ts';
 import { dibujarPantalla } from './pantalla.ts';
+import { animadoListo } from './personaje-animado.ts';
 import { type Cue, cueEn, leerVtt } from './subtitulos.ts';
 import { type EstadoSeguimiento, seguimiento } from './seguimiento.ts';
 import { ESTILOS } from './estilos.ts';
@@ -179,6 +180,9 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   const revision = opciones.revision === true;
   const paleta = { ...PALETA_BASE, ...opciones.kit?.paleta };
   const urlRecurso = opciones.urlRecurso ?? (() => undefined);
+  // ADR-032 · El personaje del cliente animado: con el modo del kit y sus cuadros mínimos; si no, el narrador dibujado.
+  const urlCuadro = (c: { recursoId?: string; url?: string }) => c.url ?? (c.recursoId ? urlRecurso(c.recursoId) : undefined);
+  const conAnimado = opciones.kit?.modoPersonaje?.modo === 'animado' && animadoListo(opciones.kit.personajeAnimado, urlCuadro);
   const pantallas = aplanar(curso);
   const modo: ModoNavegacion = revision ? 'libre' : modoDe(curso);
   const mostrar = new Set(curso.navegacion?.mostrar?.length ? [...curso.navegacion.mostrar, 'botones'] : MOSTRAR_BASE);
@@ -251,7 +255,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   // HU-2015 · Con un clip hablado que trae la narración, la pantalla no la reproduce aparte (sonaría dos veces).
   const audioDe = (i: number): AudioNarracion | undefined => {
     const p = pantallas[i]?.pantalla;
-    if (p?.bloques.some((b) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida)) return undefined;
+    // ADR-032 · Con el personaje animado, el clip hablado no se muestra: la narración suena como en cualquier pantalla.
+    if (!conAnimado && p?.bloques.some((b) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida)) return undefined;
     return p?.narracion?.porIdioma?.[idioma];
   };
   const urlAudio = (i: number) => {
@@ -260,7 +265,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   };
   const pideNarracion = !revision && curso.navegacion?.siguienteSeHabilita === 'narracion';
   const audio = h('audio', { preload: 'auto' }) as HTMLAudioElement;
-  const personaje = () => escena.querySelector('.ap-personaje svg:not(.ap-silueta)');
+  // ADR-032 · El personaje del cliente animado (por cuadros) recibe las mismas bocas que el SVG del narrador.
+  const personaje = () => escena.querySelector('.ap-personaje-animado, .ap-personaje svg:not(.ap-silueta)');
   const botonNarracion = h('button', { type: 'button', class: 'ap-boton', 'aria-pressed': 'false', onclick: () => (audio.paused ? void audio.play().catch(() => undefined) : audio.pause()) }, tx.escuchar);
   const barraNarracion = h('div', { class: 'ap-narracion', hidden: true }, botonNarracion);
   let detenerBoca: (() => void) | null = null;
@@ -476,6 +482,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   }
   vaciar(sombra, h('style', {}, ESTILOS), raiz);
   const dejarDeParpadear = parpadear(personaje);
+  /** SUP-456 · Lo más que tarda en entrar una actividad, aunque su animación la ate a una palabra de la narración. */
+  const ENTRADA_ACTIVIDAD_MAX_S = 1.2;
 
   // ---------- Actividades ----------
   const crearActividad = (b: BloqueInteraccion, p: Pantalla): HTMLElement => {
@@ -567,7 +575,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     const p = pantallas[i]!.pantalla;
     let el = dibujadas.get(p.id);
     if (!el) {
-      el = dibujarPantalla(p, { idioma, tx, paleta, urlRecurso, revision, actividad: crearActividad, video: crearVideo, cargarSvg, alSiguiente: opciones.sinAcciones ? undefined : () => irA(actual + 1, true), capasQuietas: opciones.sinTiempos === true, modoPersonaje: opciones.kit?.modoPersonaje ?? undefined, escena: escenaDe(i) });
+      el = dibujarPantalla(p, { idioma, tx, paleta, urlRecurso, revision, actividad: crearActividad, video: crearVideo, cargarSvg, alSiguiente: opciones.sinAcciones ? undefined : () => irA(actual + 1, true), capasQuietas: opciones.sinTiempos === true, modoPersonaje: opciones.kit?.modoPersonaje ?? undefined, personajeAnimado: conAnimado ? opciones.kit!.personajeAnimado! : undefined, escena: escenaDe(i) });
       if (!opciones.sinTiempos) escalonar(el, p);
       dibujadas.set(p.id, el);
     }
@@ -583,8 +591,22 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   let latido = 0;
   const elementoDe = (id: string) => escena.querySelector<HTMLElement>(`[data-bloque="${CSS.escape(id)}"]`);
   /** RN-06-9 · Lo que no tiene tiempo entra escalonado: el retraso va en la animación, sin mover el resto. */
+  /**
+   * SUP-456 · La actividad no espera a la narración: está desde que se abre la pantalla (como mucho entra con un instante
+   * de retraso) y no sale. Antes aparecía en el segundo de la voz que le puso la animación, y con la narración en pausa
+   * o sin sonar no aparecía nunca, aunque el pie pedía completarla.
+   */
+  const esActividad = (p: Pantalla, id: string) => p.bloques.some((b) => b.id === id && b.tipo === 'interaccion');
   function escalonar(el: HTMLElement, p: Pantalla) {
     for (const x of tiemposDe(p)) {
+      if (esActividad(p, x.id)) {
+        const nodo = el.querySelector<HTMLElement>(`[data-bloque="${CSS.escape(x.id)}"]`);
+        if (nodo && x.inicioS) {
+          if (![...nodo.classList].some((c) => c.startsWith('ap-anim-'))) nodo.classList.add('ap-entra');
+          nodo.style.animationDelay = `${Math.min(x.inicioS, ENTRADA_ACTIVIDAD_MAX_S)}s`;
+        }
+        continue;
+      }
       if (x.definido || !x.inicioS) continue;
       const nodo = el.querySelector<HTMLElement>(`[data-bloque="${CSS.escape(x.id)}"]`);
       if (!nodo) continue;
@@ -598,7 +620,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   const aplicarTiempo = (s: number, todos: boolean) => {
     const p = pantallas[actual]?.pantalla;
     if (!p) return;
-    for (const x of tiemposDe(p)) if (todos || x.definido) elementoDe(x.id)?.classList.toggle('ap-fuera', !activoEn(x, s));
+    // SUP-456 · Con el reloj (no con la aguja del editor), la actividad nunca queda fuera.
+    for (const x of tiemposDe(p)) if (todos || (x.definido && !esActividad(p, x.id))) elementoDe(x.id)?.classList.toggle('ap-fuera', !activoEn(x, s));
     // HU-1819 · El elemento se resalta un instante cuando la voz lo nombra.
     for (const r of resaltesDe(p)) elementoDe(r.id)?.classList.toggle('ap-resaltado', resaltadoEn(r, s));
     // HU-1824 · El personaje cambia de gesto según su línea; con la aguja quieta del editor, sin animar.

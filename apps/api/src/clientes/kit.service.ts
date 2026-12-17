@@ -9,13 +9,14 @@ import { type DisenoPersonaje, disenoDe, erroresDiseno, svgPersonajeDiseno, TARE
 import { personajeBase, svgPersonajeBase } from '@aptio/schema/personajes-base';
 import { VOCES_APTIO, type VozKit } from '@aptio/schema/voz';
 import { erroresModoPersonaje, modoPersonajeDe, modoPersonajeEfectivo } from '@aptio/schema/modo-personaje';
+import { animacionLista, type CuadrosPersonaje, cuadrosDeTomas } from '@aptio/schema/personaje-animado';
 import { puedeUsarPersonaje } from '@aptio/schema/ficha-personaje';
 import { type EscenaKit, erroresEscenas, escenasDe } from '@aptio/schema/escenas-kit';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
-import type { DireccionArteEntradaDto, EscenasKitEntradaDto, KitDto, KitEntradaDto, ModoPersonajeEntradaDto, NivelCalidadEntradaDto, PersonajeClienteEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
+import type { DireccionArteEntradaDto, EscenasKitEntradaDto, KitDto, KitEntradaDto, ModoPersonajeEntradaDto, NivelCalidadEntradaDto, PersonajeAnimadoDto, PersonajeClienteEntradaDto, PersonajeDto, PersonajeEntradaDto, ReferenciasEstiloEntradaDto } from './kit.dto.js';
 
 /** Kit de marca del cliente (HU-0202). Cambiar la paleta no regenera contenido: el reproductor la aplica al mostrar (RN-02-1). */
 @Injectable()
@@ -208,8 +209,10 @@ export class KitService {
     const pc = actual.personajeCliente as PersonajeKit | null;
     // ADR-031 · Sin `fondo`, se conserva el guardado (o el de por defecto: solo el personaje).
     const modo = { modo: dto.modo, zona: dto.zona, fondo: dto.fondo ?? modoPersonajeDe(actual.modoPersonaje).fondo };
-    const errores = erroresModoPersonaje(modo, Boolean(pc && puedeUsarPersonaje(pc)));
-    if (errores.length) throw new ConflictException({ codigo: 'SIN_FICHA_APROBADA', mensaje: errores[0], detalles: errores.map((error) => ({ error })) });
+    const aprobada = Boolean(pc && puedeUsarPersonaje(pc));
+    const lista = aprobada && modo.modo === 'animado' ? animacionLista(await this.cuadrosAnimados(clienteId)) : false;
+    const errores = erroresModoPersonaje(modo, aprobada, lista);
+    if (errores.length) throw new ConflictException({ codigo: aprobada && modo.modo === 'animado' ? 'SIN_ANIMACION' : 'SIN_FICHA_APROBADA', mensaje: errores[0], detalles: errores.map((error) => ({ error })) });
     const { count } = await this.bd.kitMarca.updateMany({ where: { clienteId, version: dto.version }, data: { modoPersonaje: modo, version: { increment: 1 } } });
     if (count === 0) throw this.conflicto(actual.version);
     const kit = await this.bd.kitMarca.findUniqueOrThrow({ where: { clienteId } });
@@ -427,6 +430,25 @@ export class KitService {
     }));
   }
 
+  /** ADR-032 · Los cuadros listos (su recurso) del personaje animado: tomas `anim_*` de la ficha aprobada del cliente. */
+  private async cuadrosAnimados(clienteId: string): Promise<CuadrosPersonaje> {
+    return cuadrosDeTomas(await this.bd.fichaPersonajeToma.findMany({ where: { ficha: { clienteId, estado: 'APROBADA' }, toma: { startsWith: 'anim_' } }, select: { toma: true, estado: true, recursoId: true } }));
+  }
+
+  private async personajeAnimadoDto(clienteId: string, cuadros: CuadrosPersonaje): Promise<PersonajeAnimadoDto | null> {
+    const ids = Object.values(cuadros);
+    if (!ids.length) return null;
+    const recursos = await this.bd.recurso.findMany({ where: { id: { in: ids }, clienteId }, select: { id: true, claveS3: true, nombre: true } });
+    const porId = new Map(recursos.map((r) => [r.id, r]));
+    return {
+      lista: animacionLista(cuadros),
+      cuadros: await Promise.all(Object.entries(cuadros).map(async ([cuadro, recursoId]) => {
+        const rec = porId.get(recursoId);
+        return { cuadro, recursoId, ...(rec ? { url: await this.almacenes.almacen.urlDescarga(rec.claveS3, rec.nombre) } : {}) };
+      })),
+    };
+  }
+
   private async aDto(k: KitMarca): Promise<KitDto> {
     const paleta = k.paleta as unknown as Paleta;
     const { textoFondo, cumpleAA, advertencias } = revisarPaleta(paleta);
@@ -435,6 +457,8 @@ export class KitService {
       const logo = await this.bd.recurso.findUnique({ where: { id: k.logoRecursoId }, select: { claveS3: true, nombre: true } });
       if (logo) logoUrl = await this.almacenes.almacen.urlDescarga(logo.claveS3, logo.nombre);
     }
+    const aprobada = puedeUsarPersonaje(k.personajeCliente as PersonajeKit | null);
+    const cuadros = aprobada ? await this.cuadrosAnimados(k.clienteId) : {};
     return {
       id: k.id,
       clienteId: k.clienteId,
@@ -450,7 +474,8 @@ export class KitService {
       nivelCalidad: k.nivelCalidad,
       referenciasEstilo: await this.referenciasDto(k.referenciasEstilo),
       personajeCliente: await this.personajeClienteDto(k.personajeCliente),
-      modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, puedeUsarPersonaje(k.personajeCliente as PersonajeKit | null)),
+      modoPersonaje: modoPersonajeEfectivo(k.modoPersonaje, aprobada, animacionLista(cuadros)),
+      personajeAnimado: await this.personajeAnimadoDto(k.clienteId, cuadros),
       escenas: await this.escenasDto(k.escenas),
       version: k.version,
       actualizadoEn: k.actualizadoEn.toISOString(),

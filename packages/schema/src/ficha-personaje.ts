@@ -18,8 +18,12 @@ export const NOMBRE_TOMA: Record<TomaFicha, string> = {
   frente: 'De frente, cuerpo entero', plano_medio: 'Plano medio, a punto de hablar', perfil: 'De perfil', escenario: 'En su escenario',
   plano_verde: 'Plano medio sobre verde, para recortar',
 };
-/** El orden de cada toma en la ficha (la verde, al final). */
-export const ordenToma = (t: string): number => (t === TOMA_VERDE ? TOMAS_FICHA.length : TOMAS_FICHA.indexOf(t as (typeof TOMAS_FICHA)[number]));
+/** El orden de cada toma en la ficha (la verde, al final; los cuadros de la animación, ADR-032, después). */
+export const ordenToma = (t: string): number => {
+  if (t === TOMA_VERDE) return TOMAS_FICHA.length;
+  const i = TOMAS_FICHA.indexOf(t as (typeof TOMAS_FICHA)[number]);
+  return i < 0 ? TOMAS_FICHA.length + 1 : i;
+};
 
 export const ESTADOS_TOMA = ['GENERANDO', 'LISTA', 'ERROR'] as const;
 export type EstadoToma = (typeof ESTADOS_TOMA)[number];

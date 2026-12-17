@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.67 · 17 de diciembre de 2026**
+**Versión 1.68 · 17 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -412,7 +412,11 @@ Ten en cuenta:
 
 Si cambias el personaje y lo guardas, la ficha anterior deja de valer y hay que generar y aprobar otra.
 
-**Toma sobre verde.** Con la ficha aprobada aparece **Generar la toma sobre verde (US$ 0.15)**. La IA dibuja al personaje en plano medio sobre un fondo verde liso; es la imagen que se anima en el clip «solo el personaje», y el curso quita el verde al reproducirlo. Revisa que sea la misma persona y que no lleve nada verde encima (se borraría con el fondo). Si no te convence, pulsa **Rehacer la toma sobre verde**. La ficha sigue aprobada.
+**Animación del personaje.** Con la ficha aprobada aparece **Generar la animación del personaje (US$ 1.20)**. La IA dibuja al personaje de cuerpo entero 8 veces: con la boca cerrada, con la boca en tres posiciones, con los ojos cerrados y con tres gestos (saluda, señala y piensa). Con esos dibujos el personaje habla y gesticula dentro del curso, igual que el narrador animado. No es un video: se genera una sola vez por personaje y no cuesta nada más por curso ni por pantalla.
+
+Revisa los 8 dibujos: debe ser siempre el mismo personaje, entero (sin orejas, cola ni pies cortados), en el mismo lugar y del mismo tamaño. Si alguno no se pudo generar, pulsa **Rehacer solo los que fallaron**; si no te convencen, **Rehacer la animación del personaje**. Con el dibujo base y dos bocas la animación ya queda **Lista**. Evita que el personaje lleve verde brillante: se borraría con el fondo.
+
+**Toma sobre verde.** Solo hace falta si vas a usar al personaje en video. Con la ficha aprobada aparece **Generar la toma sobre verde (US$ 0.15)**. La IA dibuja al personaje en plano medio sobre un fondo verde liso; es la imagen que se anima en el clip «solo el personaje», y el curso quita el verde al reproducirlo. Revisa que sea la misma persona y que no lleve nada verde encima (se borraría con el fondo). Si no te convence, pulsa **Rehacer la toma sobre verde**. La ficha sigue aprobada.
 
 Con la ficha aprobada, la etapa **Ilustraciones** pone al personaje en las escenas donde una persona hace la acción o explica; los íconos y los fondos siguen sin personas. Para eso el kit debe dibujar con **Nano Banana Pro** o **GPT Image**: con Recraft la etapa avisa y dibuja sin él. Al revisar la muestra, comprueba que se lo reconozca; si no, rehaz esa imagen con una indicación.
 
@@ -421,6 +425,7 @@ Los logos del cliente nunca los dibuja la IA: van encima, como capa.
 **Cómo aparece el personaje en el curso.** Debajo del personaje del cliente eliges cómo aparece el personaje en los cursos de este cliente:
 
 - **Narrador animado:** el personaje dibujado del kit habla con su boca y sus gestos. Es la opción más económica y la que viene elegida.
+- **Personaje del cliente animado:** el personaje del cliente, dibujado, aparece parado en la escena en cada pantalla narrada. Mueve la boca con la narración, parpadea y hace un gesto según la pantalla: saluda en la portada y el cierre, y señala cuando hay una actividad. No usa video, así que el paquete pesa poco y no hay costo por pantalla. Es la opción recomendada cuando el cliente tiene personaje propio. Solo se puede elegir con la ficha aprobada y la **animación del personaje** generada.
 - **Personaje del cliente en video:** cada pantalla narrada lleva un clip del personaje del cliente hablando. El narrador dibujado no aparece en ninguna pantalla. Debajo ves cuánto cuesta por minuto de narración y por idioma; depende del nivel de calidad. Solo se puede elegir con la ficha del personaje aprobada.
 
 Con el video, elige el **Fondo del clip**:
@@ -437,7 +442,7 @@ Una escena es una imagen de fondo a pantalla completa, como una oficina con una 
 1. En el kit, abre **Escenas de las pantallas**. Puedes tener hasta 3.
 2. Pulsa **Subir escena** y elige la imagen. Usa una imagen horizontal (16:9); si tiene otra forma, se recorta.
 3. Escribe el **nombre** de la escena y la **licencia** (quién tiene los derechos de la imagen).
-4. Elige la **zona del contenido**: **Pizarra al centro**, **Panel a la derecha** o **Panel a la izquierda**. Para ajustarla, cambia **Desde la izquierda**, **Desde arriba**, **Ancho** y **Alto** (en porcentaje); la zona pasa a decir **A medida**. La zona debe medir al menos 25 % de ancho y de alto. La miniatura muestra la zona y el lugar del narrador.
+4. Elige la **zona del contenido**: **Pizarra al centro**, **Panel a la derecha** o **Panel a la izquierda**. Para ajustarla, cambia **Desde la izquierda**, **Desde arriba**, **Ancho** y **Alto** (en porcentaje); la zona pasa a decir **A medida**. La zona debe medir al menos 25 % de ancho y de alto. La miniatura muestra la zona y el lugar del narrador. En el curso, una zona chica se agranda sola desde su centro hasta un tamaño cómodo para leer (y un poco más cuando la pantalla tiene una actividad), sin tapar al narrador.
 5. Elige el **lado del narrador**: a la izquierda o a la derecha. Al elegir una zona predefinida, el narrador pasa al lado libre.
 6. Pulsa **Guardar escenas**. La vista previa del kit y los paquetes que exportes desde ese momento las usan.
 
@@ -761,7 +766,7 @@ El clip queda en su pantalla con una imagen fija de portada y los subtítulos de
 Cuando la generación ya armó las pantallas, el proyecto muestra el botón **Vista previa**. Ahí recorres la cápsula tal como la verá cada participante en la plataforma del cliente. Lo que ves es exactamente lo que irá en el paquete.
 
 - **Celular, Tableta o Escritorio:** cambia el marco para ver cómo se acomoda la cápsula en cada pantalla.
-- **Participante:** recorres la cápsula desde el inicio, con las mismas reglas que tendrá el alumno. Si una pantalla tiene una actividad obligatoria, el botón **Siguiente** se apaga y dice «Completa la actividad para continuar». Tampoco puedes saltarla desde el **Temario**.
+- **Participante:** recorres la cápsula desde el inicio, con las mismas reglas que tendrá el alumno. Si una pantalla tiene una actividad obligatoria, el botón **Siguiente** se apaga y dice «Completa la actividad para continuar». Tampoco puedes saltarla desde el **Temario**. La actividad está a la vista desde que se abre la pantalla: no espera a que termine la narración.
 - **Revisión:** puedes ir directo a cualquier pantalla con «Ir a la pantalla» y ver su código (p. ej. p10), para revisar sin hacer todo el recorrido.
 - **Reiniciar:** vuelve a empezar como si fueras un participante nuevo.
 - **✎ Editar esta pantalla:** abre el editor en la pantalla que estás viendo.
@@ -2241,6 +2246,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.68 | 17-12-2026 | Personaje del cliente animado dentro del curso, sin video: animación del personaje en la ficha y nuevo modo en el kit (12.3). La actividad ya no espera a la narración (15.1) y la escena da más espacio al contenido (12.3.1). |
 | 1.67 | 17-12-2026 | Video corto: la pantalla del curso compuesta en lugar de la ilustración sola, el personaje recortado sobre el color del kit y el rótulo arriba (16.10). |
 | 1.66 | 17-12-2026 | Personaje del cliente sin fondo: toma sobre verde en la ficha y fondo del clip «solo el personaje» o «con su fondo» (12.3, 12.3.1). |
 | 1.65 | 17-12-2026 | Barra de pasos del proyecto (13.3) y aviso cuando el título pide otra actividad (15.4). |

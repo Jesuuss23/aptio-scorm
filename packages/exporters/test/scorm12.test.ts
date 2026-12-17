@@ -159,3 +159,26 @@ describe('recursos descargables en el paquete (CP-307)', () => {
     expect(await z.file('datos.js')!.async('string')).toContain('"guia-loto":"recursos/guia-loto.pdf"');
   });
 });
+
+// ADR-032 · CP-353 · Los cuadros del personaje del cliente animado van dentro del paquete, una sola vez.
+describe('personaje animado en el paquete (CP-353)', () => {
+  it('copia cada cuadro a recursos/, lo declara en el manifiesto y deja fuera la URL firmada y el cuadro que falta', async () => {
+    const cuadros = ['neutral', 'boca_media', 'boca_abierta'].map((c) => ({ id: `cuadro-${c}`, nombre: `personaje-${c}.webp`, datos: new Uint8Array([7, 7, 7]) }));
+    const p = await construirScorm12({
+      curso: cursoLoto(), recursos: [...recursosLoto(), ...cuadros], reproductor,
+      kit: {
+        modoPersonaje: { modo: 'animado', zona: 'izquierda' },
+        personajeAnimado: { cuadros: { neutral: { recursoId: 'cuadro-neutral', url: 'https://almacen.example/firmada' }, boca_media: { recursoId: 'cuadro-boca_media' }, boca_abierta: { recursoId: 'cuadro-boca_abierta' }, saluda: { recursoId: 'cuadro-perdido' } } },
+      },
+    });
+    const z = await JSZip.loadAsync(p.zip);
+    for (const c of ['neutral', 'boca_media', 'boca_abierta']) expect(p.archivos).toContain(`recursos/cuadro-${c}.webp`);
+    expect(await z.file('imsmanifest.xml')!.async('string')).toContain('href="recursos/cuadro-neutral.webp"');
+    const datos = await z.file('datos.js')!.async('string');
+    expect(datos).toContain('"modoPersonaje":{"modo":"animado","zona":"izquierda"}');
+    expect(datos).toContain('"personajeAnimado":{"cuadros":{"neutral":{"recursoId":"cuadro-neutral"},"boca_media":{"recursoId":"cuadro-boca_media"},"boca_abierta":{"recursoId":"cuadro-boca_abierta"}}}');
+    expect(datos).toContain('"cuadro-neutral":"recursos/cuadro-neutral.webp"');
+    expect(datos).not.toContain('almacen.example');
+    expect(p.faltantes).toContain('cuadro-perdido');
+  });
+});

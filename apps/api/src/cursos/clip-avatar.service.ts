@@ -48,7 +48,7 @@ export class ClipAvatarService implements OnModuleDestroy {
    * El personaje con su ficha aprobada y la imagen que anima Kling; o por qué no se puede. Con el modo «personaje del
    * cliente» y el fondo «solo el personaje» (ADR-031), la imagen es la toma sobre verde; si no, el plano medio.
    */
-  private async personaje(c: Curso): Promise<{ imagenRecursoId: string | null; motivo: string | null; pista: string; modelo: ModeloKling; modoPersonaje: 'narrador' | 'cliente' }> {
+  private async personaje(c: Curso): Promise<{ imagenRecursoId: string | null; motivo: string | null; pista: string; modelo: ModeloKling; modoPersonaje: 'narrador' | 'animado' | 'cliente' }> {
     const pista = 'apruébala en Clientes › Kit de marca';
     const p = await this.bd.proyecto.findUniqueOrThrow({ where: { id: c.proyectoId }, select: { clienteId: true, nivelCalidad: true, cliente: { select: { kit: { select: { nivelCalidad: true, personajeCliente: true, modoPersonaje: true } } } } } });
     const modelo = modeloKlingDe(nivelEfectivo(p.nivelCalidad, p.cliente.kit?.nivelCalidad));

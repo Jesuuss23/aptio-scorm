@@ -33,6 +33,24 @@ export function escenaPara(p: Pick<Pantalla, 'tipo' | 'bloques'>, indice: number
   return escenas[indice % escenas.length]!;
 }
 
+/** SUP-456 · Lo mínimo que ocupa el contenido en la escena, en % del lienzo: una zona chica en la imagen deja letra ilegible. */
+export const ZONA_MINIMA = { contenido: { ancho: 60, alto: 74 }, actividad: { ancho: 66, alto: 84 } } as const;
+
+/**
+ * SUP-456 · La zona donde va el contenido de verdad: la de la escena, crecida desde su centro hasta el mínimo útil (más
+ * para una actividad), sin salirse del lienzo ni pisar el 30 % del presentador.
+ */
+export function zonaUtil(zona: EscenaReproductor['zona'], opciones: { presentador?: 'izquierda' | 'derecha' | null; actividad?: boolean } = {}): EscenaReproductor['zona'] {
+  const min = opciones.actividad ? ZONA_MINIMA.actividad : ZONA_MINIMA.contenido;
+  const izq = opciones.presentador === 'izquierda' ? 31 : 3;
+  const der = opciones.presentador === 'derecha' ? 69 : 97;
+  const ancho = Math.min(Math.max(zona.ancho, min.ancho), der - izq);
+  const alto = Math.min(Math.max(zona.alto, min.alto), 92);
+  const entre = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
+  const r = (v: number) => Math.round(v * 100) / 100;
+  return { x: r(entre(zona.x + zona.ancho / 2 - ancho / 2, izq, der - ancho)), y: r(entre(zona.y + zona.alto / 2 - alto / 2, 4, 96 - alto)), ancho: r(ancho), alto: r(alto) };
+}
+
 /** Lo que se mide y se reduce: la zona de la escena o, sin escena, la pantalla. */
 export const zonaAjustable = (pantalla: HTMLElement): HTMLElement => pantalla.querySelector<HTMLElement>(':scope > .ap-escenario-zona') ?? pantalla;
 

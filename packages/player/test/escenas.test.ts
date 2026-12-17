@@ -34,7 +34,8 @@ describe('escenas del kit en el reproductor (CP-296)', () => {
     expect(s.classList.contains('ap-escenario-izquierda')).toBe(true);
     expect(s.querySelector('.ap-escenario-img')!.getAttribute('src')).toBe('https://cdn/oficina.webp');
     expect(s.querySelector('.ap-escenario')!.getAttribute('aria-hidden')).toBe('true');
-    expect(s.getAttribute('style')).toContain('--ap-ez-x:30%;--ap-ez-y:12%;--ap-ez-ancho:62%;--ap-ez-alto:66%');
+    // SUP-456 · La zona crece hasta el mínimo útil (74 % de alto) y deja libre el lugar del narrador (31 %).
+    expect(s.getAttribute('style')).toContain('--ap-ez-x:31%;--ap-ez-y:8%;--ap-ez-ancho:62%;--ap-ez-alto:74%');
     expect(s.querySelector('.ap-escenario-zona .ap-titulo-pantalla')).not.toBeNull();
     expect(s.querySelector('.ap-escenario-personaje.ap-lado-izquierda .ap-personaje')).not.toBeNull();
     expect(s.querySelector('.ap-medios .ap-personaje')).toBeNull();

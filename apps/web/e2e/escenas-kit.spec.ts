@@ -47,9 +47,11 @@ test('CP-299 · la vista previa pone la escena de fondo y el contenido en su zon
   await expect(p01).toHaveClass(/ap-con-escenario/);
   await expect(p01.locator('.ap-escenario-img')).toHaveAttribute('src', /^data:image\/svg\+xml/);
   await expect(p01.locator('.ap-escenario-zona .ap-titulo-pantalla')).toBeVisible();
-  // Escritorio: la zona del contenido está a la derecha de la escena (empieza en el 44 % del ancho).
+  // Escritorio: la zona del contenido está a la derecha de la escena. SUP-456 · El panel de 52 % de ancho crece hasta
+  // el mínimo útil (60 %) sin salirse por la derecha, así que empieza en el 37 % del ancho y no en el 44 %.
   const [escena, zona] = await Promise.all([p01.locator('.ap-escenario').boundingBox(), p01.locator('.ap-escenario-zona').boundingBox()]);
-  expect((zona!.x - escena!.x) / escena!.width).toBeGreaterThan(0.4);
+  expect((zona!.x - escena!.x) / escena!.width).toBeGreaterThan(0.35);
+  expect(zona!.width / escena!.width).toBeGreaterThanOrEqual(0.59);
   const axe = await new AxeBuilder({ page }).include('.vista-previa-reproductor').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 });

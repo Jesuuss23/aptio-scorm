@@ -150,15 +150,60 @@ describe.skipIf(!hayBase && !process.env.CI)('ficha del personaje del cliente (H
     expect(await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'FICHA_TOMA_VERDE_PEDIDA' } })).toBe(2);
     await prisma.fichaPersonajeToma.updateMany({ where: { fichaId: g.body.id, toma: 'plano_verde' }, data: { estado: 'LISTA' } });
 
+    // ADR-032 (CP-355) · La animación del personaje: 8 cuadros sobre la ficha aprobada, aparte de sus tomas; con el
+    // base y dos bocas listos el kit puede usar el modo «animado» y entrega sus cuadros al reproductor.
+    const animacion = `${ficha}/${g.body.id}/animacion`;
+    const modoRuta = `/clientes/${clienteId}/kit/modo-personaje`;
+    expect((await como('instruccional').get(ficha)).body.ficha.animacion).toEqual({ estado: 'SIN_GENERAR', costoEstimadoUsd: 1.2, cuadros: [] });
+    expect((await como('instruccional').put(modoRuta, { modo: 'animado', zona: 'izquierda', version: conFicha.body.version })).body).toMatchObject({ codigo: 'SIN_ANIMACION', mensaje: 'Para usar el personaje del cliente animado, primero genera su animación' });
+    expect((await como('productor').post(animacion)).status).toBe(403);
+    expect((await como('ajeno').post(animacion)).status).toBe(404);
+    const an = await como('grafico').post(animacion);
+    expect(an.status).toBe(202);
+    expect(an.body.estado).toBe('APROBADA');
+    // Las tomas de la ficha no cambian: los cuadros van aparte.
+    expect(an.body.tomas.map((t: { toma: string }) => t.toma)).toEqual(['frente', 'plano_medio', 'perfil', 'escenario', 'plano_verde']);
+    expect(an.body.animacion.estado).toBe('GENERANDO');
+    expect(an.body.animacion.cuadros.map((c: { cuadro: string }) => c.cuadro)).toEqual(['neutral', 'boca_media', 'boca_abierta', 'boca_o', 'parpadeo', 'saluda', 'senala', 'piensa']);
+    expect(an.body.animacion.cuadros[0]).toMatchObject({ nombre: 'Base, boca cerrada', estado: 'GENERANDO', url: null });
+    expect(encoladas.at(-1)).toBe(g.body.id);
+    expect((await prisma.fichaPersonajeToma.findFirstOrThrow({ where: { fichaId: g.body.id, toma: 'anim_neutral' } })).prompt).toContain('from head to feet');
+    expect((await como('grafico').post(animacion)).body).toMatchObject({ codigo: 'FICHA_EN_CURSO' });
+    // Quedan listos el base y las bocas; un gesto falla: la animación ya sirve y se puede rehacer solo lo que falló.
+    for (const t of await prisma.fichaPersonajeToma.findMany({ where: { fichaId: g.body.id, toma: { startsWith: 'anim_' } } })) {
+      await prisma.fichaPersonajeToma.update({ where: { id: t.id }, data: t.toma === 'anim_piensa' ? { estado: 'ERROR', motivo: 'content policy' } : { estado: 'LISTA', recursoId: await imagen(), costoUsd: 0.15 } });
+    }
+    const lista = (await como('productor').get(ficha)).body.ficha.animacion;
+    expect(lista.estado).toBe('LISTA');
+    expect(lista.cuadros.filter((c: { url: string | null }) => typeof c.url === 'string')).toHaveLength(7);
+    const conAnimacion = await como('instruccional').get(`/clientes/${clienteId}/kit`);
+    expect(conAnimacion.body.personajeAnimado.lista).toBe(true);
+    expect(conAnimacion.body.personajeAnimado.cuadros.map((c: { cuadro: string }) => c.cuadro).sort()).toEqual(['boca_abierta', 'boca_media', 'boca_o', 'neutral', 'parpadeo', 'saluda', 'senala']);
+    expect(conAnimacion.body.personajeAnimado.cuadros.every((c: { url?: string; recursoId: string }) => typeof c.url === 'string' && c.recursoId)).toBe(true);
+    const modoAnimado = await como('instruccional').put(modoRuta, { modo: 'animado', zona: 'izquierda', version: conFicha.body.version });
+    expect(modoAnimado.status).toBe(200);
+    expect(modoAnimado.body.modoPersonaje).toMatchObject({ modo: 'animado' });
+    const soloFallidos = await como('grafico').post(`${animacion}?soloFallidos=true`);
+    expect(soloFallidos.status).toBe(202);
+    expect(soloFallidos.body.animacion.cuadros.filter((c: { estado: string }) => c.estado === 'GENERANDO').map((c: { cuadro: string }) => c.cuadro)).toEqual(['piensa']);
+    expect(await prisma.fichaPersonajeToma.count({ where: { fichaId: g.body.id, toma: { startsWith: 'anim_' } } })).toBe(8);
+    expect(await prisma.auditoria.count({ where: { organizacionId: orgId, accion: 'FICHA_ANIMACION_PEDIDA' } })).toBe(2);
+    await prisma.fichaPersonajeToma.updateMany({ where: { fichaId: g.body.id, toma: 'anim_piensa' }, data: { estado: 'ERROR' } });
+
     // Una ficha nueva convive con la aprobada hasta que se aprueba; al aprobarla, la anterior queda reemplazada.
     const otra = await como('instruccional').post(ficha);
     await completar(otra.body.id);
     expect((await como('grafico').post(`${ficha}/${otra.body.id}/toma-verde`)).body).toMatchObject({ codigo: 'FICHA_NO_APROBADA' });
+    expect((await como('grafico').post(`${ficha}/${otra.body.id}/animacion`)).body).toMatchObject({ codigo: 'FICHA_NO_APROBADA' });
     await como('instruccional').post(`${ficha}/${otra.body.id}/aprobar`);
     expect((await prisma.fichaPersonaje.findUniqueOrThrow({ where: { id: g.body.id } })).estado).toBe('REEMPLAZADA');
+    // ADR-032 · La ficha nueva no tiene animación: hasta generarla, el curso se arma con el narrador.
+    const sinAnimacion = await como('instruccional').get(`/clientes/${clienteId}/kit`);
+    expect(sinAnimacion.body.personajeAnimado).toBeNull();
+    expect(sinAnimacion.body.modoPersonaje.modo).toBe('narrador');
 
     // Cambiar el personaje deja la ficha reemplazada y el personaje sin aprobar.
-    const cambio = await como('instruccional').put(ruta, { personaje: { ...personaje, nombre: 'Otra presentadora' }, version: conFicha.body.version + 1 });
+    const cambio = await como('instruccional').put(ruta, { personaje: { ...personaje, nombre: 'Otra presentadora' }, version: conFicha.body.version + 2 });
     expect(cambio.status).toBe(200);
     expect(cambio.body.personajeCliente.fichaAprobada).toBe(false);
     expect((await como('instruccional').get(ficha)).body).toEqual({ ficha: null });

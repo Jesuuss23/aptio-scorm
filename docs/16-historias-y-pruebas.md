@@ -4467,6 +4467,102 @@ Y la página de captura enlaza las tipografías del kit y pone el rótulo arriba
 
 Pruebas: `apps/worker/test/video-corto.test.ts`, `packages/exporters/test/video-corto.test.ts`, `packages/schema/test/video-corto.test.ts`.
 
+**CP-350 · La actividad se ve y se puede hacer en la escena**
+
+```gherkin
+Dado una pantalla con escena cuya zona marcada es chica (42 % × 50 %), con texto, una imagen y una actividad de tarjetas atada al segundo 25 de la narración
+Cuando abro la pantalla sin reproducir la narración
+Entonces la actividad está a la vista desde el inicio, completa dentro de la zona, y puedo voltear una tarjeta
+Y la zona del contenido ocupa al menos el 60 % del ancho y el 80 % del alto del lienzo, sin desplazamiento
+Y la imagen va al lado del texto y no mide más de 140 px de alto
+```
+
+Pruebas: `packages/player/test/actividad-presente.test.ts`, `packages/player/test/personaje-animado.test.ts`, `apps/web/e2e/personaje-animado.spec.ts`.
+
+**CP-351 · Cuadros y modo del personaje animado**
+
+```gherkin
+Dado el personaje del cliente con su descripción
+Cuando se arman los pedidos de sus 8 cuadros
+Entonces el base se pide de cuerpo entero sobre verde, con las referencias del personaje y «nada cortado»
+Y los demás se piden editando el base, cambiando solo la boca, los ojos o la pose
+Y cada boca del reconocedor (A–H, X) tiene su cuadro
+Y el modo «animado» del kit pide la ficha aprobada y la animación lista; si falta, vale el narrador
+```
+
+Pruebas: `packages/schema/test/personaje-animado.test.ts`.
+
+**CP-352 · Personaje animado en el reproductor**
+
+```gherkin
+Dado un kit en modo animado con sus cuadros
+Cuando se dibuja una pantalla narrada con escena
+Entonces el personaje va parado en la escena con un solo cuadro a la vista y el narrador dibujado no aparece
+Y con la narración la boca cambia de cuadro según las marcas, y en silencio vuelve al gesto de la pantalla
+Y parpadea solo con el cuadro base
+Y un clip de video del personaje no se muestra
+Y sin los cuadros mínimos sigue el narrador dibujado
+```
+
+Pruebas: `packages/player/test/personaje-animado.test.ts`.
+
+**CP-353 · Cuadros del personaje en el paquete**
+
+```gherkin
+Dado un kit en modo animado
+Cuando se arma el SCORM 1.2
+Entonces cada cuadro va en recursos/ y en el manifiesto, los datos llevan personajeAnimado sin URL firmadas, y el cuadro que falta queda entre los faltantes
+```
+
+Pruebas: `packages/exporters/test/scorm12.test.ts`.
+
+**CP-354 · Generación y recorte de los cuadros**
+
+```gherkin
+Dado una ficha aprobada con los 8 cuadros pendientes
+Cuando el worker los genera
+Entonces envía primero el base y, con su original sobre verde, los otros 7
+Y cada cuadro queda como WebP de 810 × 1080 con transparencia, con su procedencia y el original guardado
+Y si el base falla, los demás quedan en error sin pedirse
+```
+
+Pruebas: `apps/worker/test/ficha-personaje.test.ts`.
+
+**CP-355 · API de la animación del personaje**
+
+```gherkin
+Dado una ficha aprobada
+Cuando un diseñador gráfico pide la animación
+Entonces se crean los 8 cuadros en GENERANDO, aparte de las tomas de la ficha, y queda en auditoría
+Y con el base y dos bocas listos el kit devuelve personajeAnimado y acepta el modo animado; antes responde 409 SIN_ANIMACION
+Y soloFallidos rehace solo los cuadros que no quedaron listos
+Y una ficha sin aprobar responde 409 FICHA_NO_APROBADA
+```
+
+Pruebas: `apps/api/test/ficha-personaje.e2e.test.ts`.
+
+**CP-356 · Generar la animación y elegir el modo en el kit**
+
+```gherkin
+Dado el kit con el personaje del cliente y su ficha aprobada
+Cuando pulso Generar la animación del personaje (US$ 1.20)
+Entonces veo los 8 cuadros y el aviso de animación lista
+Y puedo elegir «Personaje del cliente animado» y guardarlo, sin fondo del clip ni zona que elegir
+```
+
+Pruebas: `apps/web/e2e/personaje-animado.spec.ts`.
+
+**CP-357 · Personaje animado en Chromium**
+
+```gherkin
+Dado el reproductor empaquetado con un kit en modo animado y una escena
+Cuando abro una pantalla con actividad
+Entonces el personaje ocupa más del 60 % del alto, queda entero dentro del lienzo y el panel del contenido no lo tapa
+Y no hay video ni narrador dibujado, y axe no encuentra fallas
+```
+
+Pruebas: `apps/web/e2e/personaje-animado.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

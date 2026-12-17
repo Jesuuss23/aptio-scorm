@@ -125,7 +125,7 @@ export function KitMarca({ clienteId, rol, conIngles, alGuardar }: { clienteId: 
   const resumen: Partial<Record<SeccionKit, string>> = {
     identidad: `${datos.estilo} · ${datos.tipografias.titulos}`,
     narrador: kit?.personaje?.nombre || (kit?.personaje ? 'Elegido' : 'Sin narrador'),
-    cliente: kit?.personajeCliente ? `${kit.personajeCliente.nombre} · ${kit.modoPersonaje?.modo === 'cliente' ? 'en video' : 'narrador animado'}` : 'Sin personaje propio',
+    cliente: kit?.personajeCliente ? `${kit.personajeCliente.nombre} · ${kit.modoPersonaje?.modo === 'cliente' ? 'en video' : kit.modoPersonaje?.modo === 'animado' ? 'animado en el curso' : 'narrador animado'}` : 'Sin personaje propio',
     voces: NOMBRE_PROVEEDOR_VOZ[datos.voces.es?.proveedor ?? 'google'],
     calidad: kit?.nivelCalidad ? CATALOGO_CALIDAD[kit.nivelCalidad]?.nombre : undefined,
     escenas: kit?.escenas?.length ? `${kit.escenas.length} ${kit.escenas.length === 1 ? 'escena' : 'escenas'}` : 'Sin escenas',

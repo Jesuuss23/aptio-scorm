@@ -15,6 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-030 | Escenario 16:9 por defecto: cada pantalla se arma en un lienzo fijo de 1280 × 720 que se escala entero a la ventana, sin scroll, con el narrador de cuerpo entero y la escena del kit también en las actividades; en vertical angosto se apila como hasta ahora (modifica la decisión 10 de `CLAUDE.md` y precisa ADR-028) | Aceptada (2026-12-17), en implementación |
+| ADR-032 | Personaje del cliente animado dentro del curso, sin video: la IA dibuja una sola vez 8 cuadros del personaje (base, bocas, parpadeo y gestos) sobre verde, el worker les quita el fondo y el reproductor los alterna con las marcas de boca de la narración, como al narrador dibujado; es el modo recomendado con personaje propio y el clip de Kling queda como opción (modifica ADR-031, ADR-027 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-17), en implementación |
 | ADR-031 | Personaje del cliente sin el fondo del video: el clip de Kling se hace desde una toma de la ficha sobre verde croma, se recorta a retrato y el reproductor quita el verde en el navegador; el personaje animado reemplaza al narrador dentro de la escena del kit, y el clip con su fondo queda como opción del kit (modifica ADR-027 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-17), en implementación |
 | ADR-029 | Sopa de letras (INT-10) como práctica formativa en el catálogo cerrado y saludo con el nombre que da el LMS, sin guardarlo ni enviarlo (precisa la decisión 6 de `CLAUDE.md` y SUP-57) | Aceptada (2026-12-16), implementada (SUP-449) |
 | ADR-028 | Escenas del kit para las pantallas: hasta 3 imágenes de escenario con la zona del contenido y el lado del narrador, alternadas por pantalla, en los dos modos del personaje (reemplaza la fase 3 de ADR-027) | Aceptada (2026-12-16), entregas 1 y 2 implementadas (escenas en el kit, reproductor y paquete; generación de las escenas con IA) |
@@ -248,6 +249,30 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-032 · Personaje del cliente animado dentro del curso, sin video
+
+- **Contexto:** en la segunda prueba del piloto (2026-12-17, curso «Minería 2») el responsable del producto vio al personaje del cliente como un clip de video recortado (ADR-031), con su botón de reproducir y con la cola cortada por el recorte a retrato. Su pedido, con sus palabras: «no debería tomarse de video, debería ser parte del SCORM como el personaje base de Ana tal cual»; «se crea al personaje, se genera el material SCORM, el personaje animado es parte de ese material, con gestos y todo, como si fuera con Ana, pero este es más detallado». Además, depender de un video por pantalla sube el costo (unos US$ 3 por minuto de narración) y el peso del paquete, que es lo contrario de la meta del producto (ADR-008).
+- **Decisión:**
+  - El personaje del cliente se anima **dentro del curso, por cuadros**. Con la ficha aprobada, la IA de imagen (Nano Banana Pro) dibuja **una sola vez 8 cuadros** del personaje de cuerpo entero sobre verde croma: el base con la boca cerrada, tres bocas (entreabierta, abierta y redonda), un parpadeo y tres gestos (saluda, señala y piensa).
+  - El cuadro base sale de las referencias del personaje (la toma de frente de la ficha y la imagen principal). **Los demás se piden editando el base**, con la instrucción de cambiar solo la boca, los ojos o la pose, para que el cuerpo quede en el mismo lugar.
+  - El worker quita el verde de cada cuadro y lo guarda como **WebP con transparencia** de 810 × 1080, sin recortar los bordes, para que todos calcen. No se recorta a retrato: el cuadro pide «nada cortado (orejas, cola, pelo, manos, pies)».
+  - Los cuadros se guardan como tomas `anim_*` de la ficha aprobada, aparte de las 4 que se aprueban. Cuestan US$ 1.20 por personaje y **nada por curso ni por pantalla**.
+  - El kit suma el modo **«Personaje del cliente animado»**. Pide la ficha aprobada y la animación lista (base y dos bocas); mientras falte, los cursos usan el narrador dibujado.
+  - El reproductor apila los cuadros y muestra uno. Con la narración, la boca sigue **las mismas marcas A–H, X** que el narrador dibujado (decisión 7), así que sirve para cualquier voz y para audio grabado. En silencio queda el gesto de la pantalla (saluda en portada y cierre, señala cuando hay actividad, o la pose que eligió el equipo), parpadea y respira; con «reducir movimiento» queda quieto.
+  - Va parado en la escena del kit como el narrador, en toda pantalla narrada, sin que el contenido lo tape. En el paquete van solo los 8 cuadros: no hay video del personaje.
+  - En este modo, un clip de Kling que la pantalla ya tuviera no se muestra y la narración suena normal.
+- **Alternativas:**
+  - Seguir con el clip de Kling recortado (ADR-031): descartada como opción por defecto por el pedido del responsable, el costo por minuto y el peso. Queda disponible en el kit.
+  - Vectorizar al personaje a un SVG articulado como Ana: descartada por ahora; se pierde el detalle del personaje del cliente, que es lo que se quiere conservar.
+  - Generar una hoja con todos los cuadros en una sola imagen: descartada, porque los cuadros salen con tamaños distintos y hay que recortarlos a mano.
+- **Consecuencias:**
+  - Modifica ADR-031 y ADR-027 (el video pasa a ser la alternativa) y la decisión 7 de `CLAUDE.md`.
+  - **No verificado con el proveedor real (regla 4):** que Nano Banana Pro mantenga el cuerpo en el mismo lugar entre el base y cada cuadro editado. Si un cuadro sale movido, se verá un salto al hablar; la primera generación real debe revisarlo y, si hace falta, se agrega un paso que alinee los cuadros. Tampoco está probado el umbral del recorte con un verde real del modelo.
+  - Un personaje con verde croma en su ropa perdería esa parte al recortar, igual que con la toma sobre verde.
+  - El cuadro «señala» apunta a un solo lado: con el personaje a la derecha del contenido no se usa (queda el base).
+  - La línea de gestos por palabra del narrador articulado (HU-1824) no aplica a este personaje: sus gestos son por pantalla.
+  - El video corto y el video narrado graban la pantalla del curso, así que muestran al personaje con el gesto de la pantalla; la boca en el video no está verificada.
 
 ## ADR-031 · Personaje del cliente sin el fondo del video
 

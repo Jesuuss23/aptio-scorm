@@ -3,9 +3,12 @@
 // a pantalla completa, con su fondo, y el contenido encima en la zona que se elige. Pide la ficha aprobada y muestra el
 // costo por minuto de narración según el nivel de calidad. ADR-031 · Por defecto el clip va «solo el personaje»:
 // recortado de la toma sobre verde y parado en la escena del kit; «con su fondo» es la pantalla completa de ADR-027.
+// ADR-032 · «Personaje del cliente animado» es la opción recomendada con personaje propio: sus dibujos hablan y
+// gesticulan dentro del curso, sin video y sin costo por pantalla. Pide la animación generada en la ficha.
 import { useState } from 'react';
 import { modeloKlingDe, NOMBRE_KLING } from '@aptio/schema/avatar-hablado';
 import { costoClipsPorMinutoUsd, type FondoClip, type ModoPersonaje, MODO_PERSONAJE_POR_DEFECTO, NOMBRE_FONDO_CLIP, NOMBRE_MODO_PERSONAJE, NOMBRE_ZONA, ZONAS_CONTENIDO, type ZonaContenido } from '@aptio/schema/modo-personaje';
+import { COSTO_ANIMACION_USD } from '@aptio/schema/personaje-animado';
 import { api, ErrorApi, type Kit } from '../api';
 
 const usd = (n: number) => `US$ ${n.toFixed(2)}`;
@@ -26,6 +29,7 @@ export function ModoPersonajeKit({ clienteId, kit, puedeEditar, alGuardar, alCon
   const z = zona ?? guardado.zona;
   const f = fondo ?? guardado.fondo ?? MODO_PERSONAJE_POR_DEFECTO.fondo;
   const fichaAprobada = kit.personajeCliente?.fichaAprobada === true;
+  const animacionLista = fichaAprobada && kit.personajeAnimado?.lista === true;
   const modelo = modeloKlingDe(kit.nivelCalidad ?? 'estandar');
   const porMinuto = costoClipsPorMinutoUsd(modelo);
   const cambiado = m !== guardado.modo || z !== guardado.zona || f !== (guardado.fondo ?? MODO_PERSONAJE_POR_DEFECTO.fondo);
@@ -40,11 +44,13 @@ export function ModoPersonajeKit({ clienteId, kit, puedeEditar, alGuardar, alCon
       setModo(null);
       setZona(null);
       setFondo(null);
-      setAviso(m === 'cliente'
+      setAviso(m === 'animado'
+        ? 'Guardado: los cursos del cliente usan su personaje animado. Aparece en las pantallas narradas, habla con la narración y no necesita clips.'
+        : m === 'cliente'
         ? `Guardado: los cursos del cliente usan su personaje en video${f === 'recortado' ? ', solo el personaje en la escena del kit (necesita la toma sobre verde de la ficha)' : ''}. Pide los clips en Personaje y voz, con «Hacer los clips de todas las pantallas».`
         : 'Guardado: los cursos del cliente usan el narrador animado.');
     } catch (e) {
-      if (e instanceof ErrorApi && e.estado === 409 && e.codigo !== 'SIN_FICHA_APROBADA') alConflicto();
+      if (e instanceof ErrorApi && e.estado === 409 && e.codigo !== 'SIN_FICHA_APROBADA' && e.codigo !== 'SIN_ANIMACION') alConflicto();
       else setError(e instanceof ErrorApi ? e.message : 'No se pudo guardar el modo del personaje');
     }
     setGuardando(false);
@@ -60,6 +66,15 @@ export function ModoPersonajeKit({ clienteId, kit, puedeEditar, alGuardar, alCon
           <span>
             <b>{NOMBRE_MODO_PERSONAJE.narrador}</b>
             <small>El personaje dibujado del kit habla con su boca y sus gestos. Es la opción más económica.</small>
+          </span>
+        </label>
+        <label className={`opcion-tarjeta${m === 'animado' ? ' activa' : ''}`}>
+          <input type="radio" name="modo-personaje" checked={m === 'animado'} disabled={!animacionLista} onChange={() => { setModo('animado'); setAviso(''); }} />
+          <span>
+            <b>{NOMBRE_MODO_PERSONAJE.animado}</b>
+            <small>El personaje del cliente, dibujado, habla y gesticula dentro del curso como el narrador. No es un video: no pesa ni cuesta por pantalla.</small>
+            <small>Recomendado cuando el cliente tiene personaje propio. Unos {usd(COSTO_ANIMACION_USD)} una sola vez, al generar su animación.</small>
+            {!animacionLista ? <small>Primero genera la animación del personaje, en su ficha aprobada.</small> : null}
           </span>
         </label>
         <label className={`opcion-tarjeta${m === 'cliente' ? ' activa' : ''}`}>

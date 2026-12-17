@@ -58,7 +58,7 @@ import { mediosFfmpeg } from './extraer/medios.js';
 import { audioPaqueteFfmpeg } from './extraer/audio-paquete.js';
 import { imagenPaqueteSharp } from './imagen-paquete.js';
 import { alCompletarPieza, alFallarPieza, ETAPA_BIBLIOTECA_AUDIO, generarPiezaAudio } from './biblioteca-audio.js';
-import { alCompletarToma, alFallarToma, ETAPA_FICHA_PERSONAJE, generarFicha } from './ficha-personaje.js';
+import { crearAlCompletarToma, alFallarToma, ETAPA_FICHA_PERSONAJE, generarFicha } from './ficha-personaje.js';
 import { alCompletarEscenaIa, alFallarEscenaIa, ETAPA_ESCENA_IA, generarEscenaIa } from './escenas-ia.js';
 import { crearAlCompletarClip, crearAlFallarClip, ETAPA_AVATAR_HABLADO, generarClip } from './avatar-hablado.js';
 import { alCompletarPruebaVoz, alFallarPruebaVoz, alFallarVoz, crearAlCompletarVoz, ETAPA_VOZ_DISENADA, ETAPA_VOZ_DISENADA_PRUEBA, generarVoz } from './voz-disenada.js';
@@ -285,7 +285,7 @@ const depsFal: DependenciasFal = {
   // HU-2013 · Las tomas de la ficha del personaje del cliente.
   // HU-2015 · Los clips hablados del personaje (si Pro falla, Standard).
   // HU-2016 · La voz diseñada y su prueba en Eleven v4.
-  alCompletar: { [ETAPA_BIBLIOTECA_AUDIO]: alCompletarPieza, [ETAPA_FICHA_PERSONAJE]: alCompletarToma, [ETAPA_ESCENA_IA]: alCompletarEscenaIa, [ETAPA_AVATAR_HABLADO]: crearAlCompletarClip(almacen),
+  alCompletar: { [ETAPA_BIBLIOTECA_AUDIO]: alCompletarPieza, [ETAPA_FICHA_PERSONAJE]: crearAlCompletarToma(almacen, () => ({ ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) })), [ETAPA_ESCENA_IA]: alCompletarEscenaIa, [ETAPA_AVATAR_HABLADO]: crearAlCompletarClip(almacen),
     [ETAPA_VOZ_DISENADA]: crearAlCompletarVoz(() => depsFal), [ETAPA_VOZ_DISENADA_PRUEBA]: alCompletarPruebaVoz },
   alFallar: { [ETAPA_BIBLIOTECA_AUDIO]: alFallarPieza, [ETAPA_FICHA_PERSONAJE]: alFallarToma, [ETAPA_ESCENA_IA]: alFallarEscenaIa, [ETAPA_AVATAR_HABLADO]: crearAlFallarClip(() => ({ ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) })),
     [ETAPA_VOZ_DISENADA]: alFallarVoz, [ETAPA_VOZ_DISENADA_PRUEBA]: alFallarPruebaVoz },

@@ -90,6 +90,7 @@
     "./ficha-personaje": "./src/ficha-personaje.ts",
     "./avatar-hablado": "./src/avatar-hablado.ts",
     "./modo-personaje": "./src/modo-personaje.ts",
+    "./personaje-animado": "./src/personaje-animado.ts",
     "./escenas-kit": "./src/escenas-kit.ts",
     "./escenas-ia": "./src/escenas-ia.ts",
     "./descargables": "./src/descargables.ts",

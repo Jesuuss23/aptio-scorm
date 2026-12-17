@@ -134,6 +134,17 @@ button:disabled{cursor:not-allowed}
 .ap-medios{display:flex;gap:12px;justify-content:center;align-items:flex-end}
 .ap-personaje{margin:0;width:min(34cqi,160px);flex:0 0 auto}
 .ap-personaje svg,.ap-personaje img{display:block;width:100%;height:auto}
+.ap-personaje.ap-personaje-animado{width:min(42cqi,280px)}
+.ap-pa-marco{position:relative;width:100%;aspect-ratio:3/4}
+.ap-pantalla .ap-personaje.ap-personaje-animado .ap-pa-marco img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;object-position:bottom;opacity:0;user-select:none;-webkit-user-drag:none}
+.ap-pantalla .ap-personaje.ap-personaje-animado .ap-pa-marco img.ap-pa-visible{opacity:1}
+.ap-personaje-animado .ap-pa-marco{transform-origin:50% 100%;animation:ap-pa-respira 4.2s ease-in-out infinite}
+.ap-personaje-animado[data-habla] .ap-pa-marco{animation-duration:2.6s}
+@keyframes ap-pa-respira{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-.6%) scale(1.012,1.018)}}
+.ap-sin-movimiento .ap-personaje-animado .ap-pa-marco,.ap-capas-quietas .ap-personaje-animado .ap-pa-marco{animation:none}
+@media (prefers-reduced-motion:reduce){.ap-personaje-animado .ap-pa-marco{animation:none}}
+.ap-escenario-personaje .ap-personaje-animado .ap-pa-marco{height:100%;width:auto}
+.ap-modo-escenario .ap-escenario-personaje .ap-personaje-animado .ap-pa-marco{flex:0 0 auto;width:115%;height:auto;max-height:100%}
 .ap-personaje .ap-silueta{fill:color-mix(in srgb,var(--ap-primario) 30%,transparent)}
 .ap-narracion{display:flex;justify-content:center;padding:4px 12px 0}
 .ap-narracion[hidden]{display:none}
@@ -480,4 +491,15 @@ button:disabled{cursor:not-allowed}
 .ap-modo-escenario .ap-escenario-personaje .ap-personaje{width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center}
 .ap-modo-escenario .ap-escenario-personaje .ap-personaje :is(svg,img){width:100%;height:auto;max-height:100%;object-fit:contain;object-position:bottom}
 .ap-modo-escenario .ap-desborda{overflow:auto}
+/* SUP-456 · En la zona, la ilustración va al lado del texto y nunca empuja la actividad fuera: con actividad es chica. */
+.ap-modo-escenario .ap-escenario-zona>.ap-contenido{flex:0 0 auto}
+.ap-modo-escenario .ap-con-medios .ap-escenario-zona>.ap-contenido{flex-direction:row;align-items:flex-start;gap:24px}
+.ap-modo-escenario .ap-con-medios .ap-escenario-zona .ap-texto{flex:1 1 55%}
+.ap-modo-escenario .ap-con-medios .ap-escenario-zona .ap-medios{flex:0 1 42%;min-width:0;align-items:flex-start}
+.ap-modo-escenario .ap-escenario-zona .ap-imagen img{max-height:340px;object-fit:contain}
+.ap-modo-escenario .ap-escena-actividad .ap-escenario-zona .ap-medios{flex-basis:26%}
+.ap-modo-escenario .ap-escena-actividad .ap-escenario-zona .ap-imagen img{max-height:130px}
+.ap-modo-escenario .ap-escenario-zona>.ap-actividad{flex:0 0 auto}
+.ap-modo-escenario .ap-escenario-zona .ap-escena-img{width:fit-content;max-width:100%;margin:0 auto}
+.ap-modo-escenario .ap-escenario-zona .ap-escena-img img{width:auto;max-width:100%;max-height:360px}
 `;

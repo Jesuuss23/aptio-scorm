@@ -158,6 +158,8 @@ export interface Kit extends KitEntrada {
   personajeCliente?: PersonajeClienteKit | null;
   /** ADR-027 · Modo del personaje; con la ficha del personaje del cliente sin aprobar, vale como narrador. */
   modoPersonaje?: ModoPersonajeKit;
+  /** ADR-032 · Los cuadros listos del personaje del cliente animado (null si la ficha aprobada no los tiene). */
+  personajeAnimado?: { lista: boolean; cuadros: { cuadro: string; recursoId: string; url?: string }[] } | null;
   /** ADR-028 · Escenas de fondo de las pantallas, con la URL de su imagen. */
   escenas?: EscenaKitConUrl[];
   actualizadoEn: string;
@@ -207,6 +209,8 @@ export interface FichaPersonaje {
   id: string;
   estado: 'GENERANDO' | 'PROPUESTA' | 'APROBADA' | 'ERROR' | 'REEMPLAZADA';
   tomas: { toma: string; nombre: string; estado: 'GENERANDO' | 'LISTA' | 'ERROR'; motivo: string | null; recursoId: string | null; url: string | null; costoUsd: number }[];
+  /** ADR-032 · Los cuadros del personaje animado dentro del curso (base, bocas, parpadeo y gestos). */
+  animacion?: { estado: 'SIN_GENERAR' | 'GENERANDO' | 'LISTA' | 'ERROR'; costoEstimadoUsd: number; cuadros: { cuadro: string; nombre: string; estado: 'GENERANDO' | 'LISTA' | 'ERROR'; motivo: string | null; recursoId: string | null; url: string | null; costoUsd: number }[] };
   costoEstimadoUsd: number;
   aprobadaPor: string | null;
   aprobadaEn: string | null;
@@ -1570,6 +1574,8 @@ export const api = {
   generarFichaPersonaje: (clienteId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha`, { method: 'POST' }),
   aprobarFichaPersonaje: (clienteId: string, fichaId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha/${fichaId}/aprobar`, { method: 'POST' }),
   /** ADR-031 · La toma sobre verde de la ficha aprobada, para el clip «solo el personaje». */
+  // ADR-032 · Los 8 cuadros del personaje animado; `soloFallidos` rehace los que no quedaron listos.
+  animacionFichaPersonaje: (clienteId: string, fichaId: string, soloFallidos = false) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha/${fichaId}/animacion${soloFallidos ? '?soloFallidos=true' : ''}`, { method: 'POST' }),
   tomaVerdeFichaPersonaje: (clienteId: string, fichaId: string) => pedir<FichaPersonaje>(`/clientes/${clienteId}/kit/personaje-cliente/ficha/${fichaId}/toma-verde`, { method: 'POST' }),
   /** HU-2016 (ADR-025) · Voces diseñadas del kit. */
   vocesDisenadas: (clienteId: string) => pedir<VozDisenada[]>(`/clientes/${clienteId}/kit/voces-disenadas`),
