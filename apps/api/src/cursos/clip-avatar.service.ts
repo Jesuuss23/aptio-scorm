@@ -5,7 +5,7 @@
 import { COLA_FAL, type DatosFalClipAvatar, opcionesRedis, prefijoColas, TAREA_FAL_CLIP_AVATAR } from '@aptio/colas';
 import type { ClipAvatar } from '@aptio/db';
 import { costoClipsCursoUsd, modoPersonajeDe } from '@aptio/schema/modo-personaje';
-import { COSTO_SEG_KLING, costoClipUsd, MAX_SEG_SIN_CONFIRMAR, type ModeloKling, modeloKlingDe } from '@aptio/schema/avatar-hablado';
+import { clipDesactualizado, COSTO_SEG_KLING, costoClipUsd, MAX_SEG_SIN_CONFIRMAR, type ModeloKling, modeloKlingDe, type MotivoClipViejo } from '@aptio/schema/avatar-hablado';
 import { puedeUsarPersonaje, TOMA_VERDE } from '@aptio/schema/ficha-personaje';
 import { nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import type { PersonajeKit } from '@aptio/schema/personaje-kit';
@@ -68,10 +68,33 @@ export class ClipAvatarService implements OnModuleDestroy {
     return { imagenRecursoId: plano, motivo: plano ? null : 'La ficha aprobada no tiene la imagen en plano medio', pista, modelo, modoPersonaje };
   }
 
-  /** ADR-027 · Las pantallas narradas sin clip en curso ni listo en ese idioma. */
+  /**
+   * ADR-027 · Las pantallas narradas sin clip en curso ni listo en ese idioma. ADR-033 · Un clip listo hecho con otra
+   * voz (la narración se generó de nuevo) no cuenta: la pantalla vuelve a estar pendiente.
+   */
   private async pendientes(c: Curso, idioma: string) {
-    const conClip = new Set((await this.bd.clipAvatar.findMany({ where: { cursoId: c.id, idioma, estado: { in: ['GENERANDO', 'LISTO'] } }, select: { pantallaId: true } })).map((x) => x.pantallaId));
-    return (await this.pantallas(c, idioma)).filter((p) => !conClip.has(p.pantallaId));
+    const clips = await this.bd.clipAvatar.findMany({ where: { cursoId: c.id, idioma, estado: { in: ['GENERANDO', 'LISTO'] } }, select: { pantallaId: true, estado: true, audioRecursoId: true } });
+    return (await this.pantallas(c, idioma)).filter((p) => !clips.some((x) => x.pantallaId === p.pantallaId && (x.estado === 'GENERANDO' || x.audioRecursoId === p.audioRecursoId)));
+  }
+
+  /**
+   * ADR-033 · Los clips vigentes (el último listo de cada pantalla e idioma, sin otro haciéndose) que ya no corresponden
+   * a la narración de su pantalla, con el motivo.
+   */
+  private async desactualizados(c: Curso, clips: ClipAvatar[]): Promise<Map<string, MotivoClipViejo>> {
+    const salida = new Map<string, MotivoClipViejo>();
+    const narraciones = await this.bd.narracion.findMany({ where: { cursoId: c.id }, select: { pantallaId: true, idioma: true, estado: true, audioRecursoId: true } });
+    const existen = new Set(pantallasDe(c.documento as unknown as CursoDoc).map((p) => p.id));
+    const vistos = new Set<string>();
+    for (const x of [...clips].sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime())) {
+      const clave = `${x.pantallaId}|${x.idioma}`;
+      if (x.estado === 'ERROR' || vistos.has(clave)) continue;
+      vistos.add(clave);
+      if (x.estado !== 'LISTO' || !existen.has(x.pantallaId)) continue;
+      const motivo = clipDesactualizado(x, narraciones.find((n) => n.pantallaId === x.pantallaId && n.idioma === x.idioma));
+      if (motivo) salida.set(x.id, motivo);
+    }
+    return salida;
   }
 
   /** Pantallas con la narración lista en el idioma: su duración es la del clip. */
@@ -86,14 +109,14 @@ export class ClipAvatarService implements OnModuleDestroy {
     });
   }
 
-  private async aDto(x: ClipAvatar): Promise<ClipAvatarDto> {
+  private async aDto(x: ClipAvatar, desactualizado: MotivoClipViejo | null = null): Promise<ClipAvatarDto> {
     const ids = [x.videoRecursoId, x.posterRecursoId].filter((v): v is string => Boolean(v));
     const recursos = ids.length ? await this.bd.recurso.findMany({ where: { id: { in: ids }, organizacionId: x.organizacionId }, select: { id: true, claveS3: true, nombre: true } }) : [];
     const url = async (id: string | null) => { const r = recursos.find((y) => y.id === id); return r ? await this.almacenes.almacen.urlDescarga(r.claveS3, r.nombre) : null; };
     return {
       id: x.id, pantallaId: x.pantallaId, idioma: x.idioma, estado: x.estado, modelo: x.modelo, respaldo: x.respaldo, motivoRespaldo: x.motivoRespaldo, duracionS: x.duracionS,
       costoEstimadoUsd: Number(x.costoEstimadoUsd), costoUsd: Number(x.costoUsd), motivo: x.motivo, url: await url(x.videoRecursoId), posterUrl: await url(x.posterRecursoId),
-      bytes: x.bytes, creadoEn: x.creadoEn.toISOString(),
+      bytes: x.bytes, creadoEn: x.creadoEn.toISOString(), desactualizado,
     };
   }
 
@@ -103,8 +126,10 @@ export class ClipAvatarService implements OnModuleDestroy {
     const pantallas = (await this.pantallas(c, idioma)).map(({ pantallaId, titulo, duracionS }) => ({ pantallaId, titulo, duracionS, costoEstimadoUsd: costoClipUsd(duracionS, modelo) }));
     const clips = await this.bd.clipAvatar.findMany({ where: { cursoId: c.id }, orderBy: { creadoEn: 'desc' } });
     const pendientes = await this.pendientes(c, idioma);
+    const viejos = await this.desactualizados(c, clips);
     return {
-      disponible: Boolean(imagenRecursoId), motivo, modelo, costoSegUsd: COSTO_SEG_KLING[modelo], pantallas, clips: await Promise.all(clips.map((x) => this.aDto(x))),
+      disponible: Boolean(imagenRecursoId), motivo, modelo, costoSegUsd: COSTO_SEG_KLING[modelo], pantallas, clips: await Promise.all(clips.map((x) => this.aDto(x, viejos.get(x.id) ?? null))),
+      desactualizados: clips.filter((x) => viejos.has(x.id)).map((x) => ({ clipId: x.id, pantallaId: x.pantallaId, idioma: x.idioma, motivo: viejos.get(x.id)! })).sort((a, b) => a.pantallaId.localeCompare(b.pantallaId)),
       modoPersonaje, pendientes: pendientes.map((p) => p.pantallaId), costoPendientesUsd: costoClipsCursoUsd(pendientes.map((p) => p.duracionS), modelo),
     };
   }

@@ -26,6 +26,23 @@ export const modeloKlingDe = (nivel: NivelCalidad): ModeloKling => (nivel === 'e
 
 export const costoClipUsd = (segundos: number, modelo: ModeloKling): number => Math.round(Math.max(0, segundos) * COSTO_SEG_KLING[modelo] * 100) / 100;
 
+/**
+ * ADR-033 · Por qué un clip ya no corresponde a su pantalla: `texto` si la narración cambió y su voz todavía no se
+ * generó de nuevo (o ya no existe), `voz` si la voz se generó de nuevo después del clip. Un clip se hace con un audio:
+ * si la pantalla ya no suena con ese audio, la boca del personaje no coincide con lo que se oye.
+ */
+export const MOTIVOS_CLIP_VIEJO = ['texto', 'voz'] as const;
+export type MotivoClipViejo = (typeof MOTIVOS_CLIP_VIEJO)[number];
+export function clipDesactualizado(clip: { audioRecursoId: string }, narracion: { estado: string; audioRecursoId: string | null } | null | undefined): MotivoClipViejo | null {
+  if (!narracion || narracion.estado !== 'ACTUALIZADA' || !narracion.audioRecursoId) return 'texto';
+  return narracion.audioRecursoId === clip.audioRecursoId ? null : 'voz';
+}
+/** Lo que hay que hacer, para el aviso. */
+export const avisoClipViejo = (pantallaId: string, motivo: MotivoClipViejo): string =>
+  motivo === 'texto'
+    ? `Cambió el texto que dice el personaje en ${pantallaId}: genera su voz de nuevo y después vuelve a generar el personaje de esa pantalla.`
+    : `La voz de ${pantallaId} se generó de nuevo: vuelve a generar el personaje de esa pantalla.`;
+
 /** El id del bloque de video del clip en su pantalla (uno por pantalla: rehacerlo lo reemplaza). */
 export const bloqueClipId = (pantallaId: string): string => `${pantallaId}-avatar`;
 

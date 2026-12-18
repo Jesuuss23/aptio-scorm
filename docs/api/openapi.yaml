@@ -19069,6 +19069,14 @@ components:
         creadoEn:
           type: string
           format: date-time
+        desactualizado:
+          type: string
+          nullable: true
+          enum:
+          - texto
+          - voz
+          - null
+          description: ADR-033 · El clip vigente ya no corresponde a la narración de su pantalla; texto = cambió y falta su voz, voz = la voz se generó de nuevo
     ZonaEscena:
       type: object
       description: ADR-028 · Zona del contenido sobre la escena, en % de la imagen.
@@ -19315,6 +19323,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ClipAvatar'
+        desactualizados:
+          type: array
+          description: ADR-033 · Pantallas cuyo personaje hay que volver a generar
+          items:
+            type: object
+            required:
+            - clipId
+            - pantallaId
+            - idioma
+            - motivo
+            properties:
+              clipId:
+                type: string
+                format: uuid
+              pantallaId:
+                type: string
+              idioma:
+                type: string
+                enum:
+                - es
+                - en
+              motivo:
+                type: string
+                enum:
+                - texto
+                - voz
     AudioCliente:
       type: object
       required:

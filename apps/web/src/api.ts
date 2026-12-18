@@ -194,11 +194,15 @@ export interface ClipAvatar {
   id: string; pantallaId: string; idioma: string; estado: 'GENERANDO' | 'LISTO' | 'ERROR'; modelo: string; respaldo: boolean;
   motivoRespaldo: string | null; duracionS: number; costoEstimadoUsd: number; costoUsd: number; motivo: string | null;
   url: string | null; posterUrl: string | null; bytes: number | null; creadoEn: string;
+  /** ADR-033 · El clip ya no corresponde a la narración de su pantalla. */
+  desactualizado?: 'texto' | 'voz' | null;
 }
 export interface ClipsAvatar {
   disponible: boolean; motivo: string | null; modelo: string; costoSegUsd: number;
   pantallas: { pantallaId: string; titulo: string; duracionS: number; costoEstimadoUsd: number }[];
   clips: ClipAvatar[];
+  /** ADR-033 · Pantallas cuyo personaje hay que volver a generar. */
+  desactualizados?: { clipId: string; pantallaId: string; idioma: string; motivo: 'texto' | 'voz' }[];
   /** ADR-027 · Modo del personaje del kit, pantallas narradas sin clip y lo que costarían. */
   modoPersonaje: ModoPersonaje;
   pendientes: string[];

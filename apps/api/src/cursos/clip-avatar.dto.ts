@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { ESTADOS_CLIP, MODELOS_KLING } from '@aptio/schema/avatar-hablado';
+import { ESTADOS_CLIP, MODELOS_KLING, MOTIVOS_CLIP_VIEJO } from '@aptio/schema/avatar-hablado';
 
 export class ClipAvatarEntradaDto {
   @ApiProperty({ example: 'p01' }) @IsString() @MaxLength(80) pantallaId: string;
@@ -36,6 +36,14 @@ export class ClipAvatarDto {
   @ApiProperty({ type: String, nullable: true, description: 'URL firmada del póster (WebP)' }) posterUrl: string | null;
   @ApiProperty({ type: Number, nullable: true }) bytes: number | null;
   @ApiProperty({ format: 'date-time' }) creadoEn: string;
+  @ApiProperty({ enum: MOTIVOS_CLIP_VIEJO, nullable: true, description: 'ADR-033 · El clip vigente ya no corresponde a la narración de su pantalla; texto = cambió y falta su voz, voz = la voz se generó de nuevo' }) desactualizado: string | null;
+}
+
+export class ClipViejoDto {
+  @ApiProperty({ format: 'uuid' }) clipId: string;
+  @ApiProperty({ example: 'p03' }) pantallaId: string;
+  @ApiProperty({ enum: ['es', 'en'] }) idioma: string;
+  @ApiProperty({ enum: MOTIVOS_CLIP_VIEJO }) motivo: string;
 }
 
 export class PantallaClipDto {
@@ -52,6 +60,7 @@ export class ClipsAvatarDto {
   @ApiProperty({ example: 0.115 }) costoSegUsd: number;
   @ApiProperty({ type: [PantallaClipDto], description: 'Pantallas con la narración lista en el idioma pedido' }) pantallas: PantallaClipDto[];
   @ApiProperty({ type: [ClipAvatarDto] }) clips: ClipAvatarDto[];
+  @ApiProperty({ type: [ClipViejoDto], description: 'ADR-033 · Pantallas cuyo personaje hay que volver a generar' }) desactualizados: ClipViejoDto[];
   @ApiProperty({ enum: ['narrador', 'animado', 'cliente'], description: 'ADR-027 · Modo del personaje del kit (animado, ADR-032: sin clips por pantalla)' }) modoPersonaje: string;
   @ApiProperty({ type: [String], description: 'ADR-027 · Pantallas narradas sin clip en curso ni listo en el idioma' }) pendientes: string[];
   @ApiProperty({ example: 20.23, description: 'ADR-027 · Lo que costarían los clips de las pantallas pendientes' }) costoPendientesUsd: number;

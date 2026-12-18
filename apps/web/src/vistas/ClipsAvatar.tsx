@@ -3,7 +3,7 @@
 // confirmarlo. Al terminar, el clip entra a la pantalla con su póster y subtítulos. Mientras se hace, la vista consulta
 // el estado cada pocos segundos. Sin la ficha del personaje aprobada no se puede.
 import { useEffect, useState } from 'react';
-import { MAX_SEG_SIN_CONFIRMAR, NOMBRE_KLING, type ModeloKling } from '@aptio/schema/avatar-hablado';
+import { avisoClipViejo, MAX_SEG_SIN_CONFIRMAR, NOMBRE_KLING, type ModeloKling } from '@aptio/schema/avatar-hablado';
 import { api, type ClipAvatar, type ClipsAvatar as Clips, ErrorApi } from '../api';
 
 const ESTADO: Record<string, { texto: string; tono: string }> = { GENERANDO: { texto: 'Haciéndose', tono: 'aviso' }, LISTO: { texto: 'Listo', tono: 'validado' }, ERROR: { texto: 'Error', tono: 'error' } };
@@ -73,6 +73,14 @@ export function ClipsAvatar({ cursoId, puedeGenerar }: { cursoId: string; puedeG
         El personaje del cliente dice la narración de una pantalla, como la bienvenida o el cierre. Conviene que dure de 10
         a 30 s: cada segundo se cobra. El clip entra a la pantalla como el personaje: habla con la narración y se pausa con ella.
       </p>
+      {datos.desactualizados?.length ? (
+        <div className="nota aviso" role="alert" aria-labelledby="clips-viejos-titulo">
+          <p id="clips-viejos-titulo"><strong>Hay que volver a generar el personaje de {datos.desactualizados.length === 1 ? 'una pantalla' : `${datos.desactualizados.length} pantallas`}.</strong></p>
+          <ul>
+            {datos.desactualizados.map((d) => <li key={d.clipId}>{avisoClipViejo(d.pantallaId, d.motivo)}</li>)}
+          </ul>
+        </div>
+      ) : null}
       {!datos.disponible ? (
         <p className="nota aviso" role="note">{datos.motivo}. Hasta entonces no se pueden hacer clips.</p>
       ) : puedeGenerar ? (
@@ -137,12 +145,13 @@ export function ClipsAvatar({ cursoId, puedeGenerar }: { cursoId: string; puedeG
             <li key={c.id}>
               <div className="voz-cabeza">
                 <span><span className="num">{c.pantallaId}</span> · {c.duracionS.toFixed(1)} s · {NOMBRE_KLING[c.modelo as ModeloKling]}</span>
-                <span className={`chip ${ESTADO[c.estado]?.tono ?? ''}`}>{ESTADO[c.estado]?.texto ?? c.estado}</span>
+                <span className={`chip ${c.desactualizado ? 'aviso' : ESTADO[c.estado]?.tono ?? ''}`}>{c.desactualizado ? 'Desactualizado' : ESTADO[c.estado]?.texto ?? c.estado}</span>
               </div>
               {c.respaldo ? <p className="sec">Salió con Standard porque Pro falló{c.motivoRespaldo ? `: ${c.motivoRespaldo}` : ''}.</p> : null}
               {c.estado === 'ERROR' && c.motivo ? <p className="sec">{c.motivo}</p> : null}
+              {c.desactualizado ? <p className="sec">{avisoClipViejo(c.pantallaId, c.desactualizado)}</p> : null}
               {c.url ? <video controls preload="none" src={c.url} poster={c.posterUrl ?? undefined} aria-label={`Clip hablado de ${c.pantallaId}`} /> : null}
-              {c.estado === 'LISTO' ? <p className="sec">Costó {usd(c.costoUsd)}{c.bytes ? ` · ${Math.round(c.bytes / 1024)} KB` : ''}. Ya está en la pantalla {c.pantallaId}.</p> : null}
+              {c.estado === 'LISTO' && !c.desactualizado ? <p className="sec">Costó {usd(c.costoUsd)}{c.bytes ? ` · ${Math.round(c.bytes / 1024)} KB` : ''}. Ya está en la pantalla {c.pantallaId}.</p> : null}
             </li>
           ))}
         </ul>
