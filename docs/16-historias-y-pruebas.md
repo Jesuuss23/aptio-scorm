@@ -4632,6 +4632,27 @@ Y cada una existe en el .env.example de la API o del worker
 
 Pruebas: `infra/test/vps.test.ts`.
 
+**CP-364 · Cabeceras de seguridad de la API**
+
+```gherkin
+Dado la API en marcha
+Cuando pido cualquier ruta, también una que no existe
+Entonces la respuesta lleva una política de contenido que no carga nada ni se deja enmarcar, X-Frame-Options, nosniff y Referrer-Policy
+Y con NODE_ENV=production lleva además HSTS y no publica la documentación generada
+Y el sitio público conserva la política de contenido propia de cada página
+```
+
+Pruebas: `apps/api/test/app.e2e.test.ts` y `apps/api/test/sitio-publico.casos.ts`.
+
+**CP-365 · Índices de las claves foráneas**
+
+```gherkin
+Dado la base con todas las migraciones aplicadas
+Entonces Curso, Generacion, Exportacion y MaterialFuente tienen índice por organización, proyecto o curso
+```
+
+Pruebas: `packages/db/src/indices.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

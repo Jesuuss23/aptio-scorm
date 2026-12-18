@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.37 · 18 de diciembre de 2026**
+**Versión 1.38 · 18 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -324,6 +324,7 @@ El piloto interno corre en un VPS de Contabo, no en AWS. Lo que cambia frente al
 - **Modo real sin llave de fal.** Con `PROVEEDORES_MODO=real` y sin `FAL_KEY` (ni en el entorno ni en la bóveda), las tareas que van por fal fallan con «falta FAL_KEY» en lugar de entregar archivos simulados. Con el modo simulado, o sin definirlo, siguen simulando.
 - **Ritmo de la voz.** La voz Eleven v4 se sintetiza a su ritmo natural y el worker aplica la velocidad del kit con ffmpeg (`atempo`): ffmpeg debe estar instalado en el servidor del worker, como para los videos y el audio del paquete.
 - **Sitio público sin página.** `GET /s/…` responde 404 con la cabecera `X-Sitio-Estado: sin-publicar` cuando todavía no hay una versión publicada (falta `sitio/actual.json`), y 503 con `X-Sitio-Estado: sin-almacen` cuando la API no pudo leer el bucket (llave sin permiso, bucket que no existe, red). La causa queda en el registro de la API (`SitioPublico`), una vez por minuto: revisa `AWS_ENDPOINT`, `S3_BUCKET_NAME` y los permisos de la llave.
+- **Cabeceras de seguridad.** La API responde siempre con una política de contenido cerrada (`default-src 'none'`, sin marcos), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: no-referrer`. Con `NODE_ENV=production` agrega `Strict-Transport-Security` de 180 días: el dominio debe atender por HTTPS. Las páginas del sitio público conservan su propia política. La migración `20261218120000_indices_cierre` agrega 6 índices; se aplica sola con `pnpm db:deploy` y en tablas grandes puede tardar unos segundos.
 - **Almacén en Backblaze B2.** El material del cliente nunca va al disco del VPS ni a LocalStack, que es un emulador de desarrollo y ya no está en el compose del VPS. Usa dos buckets privados de B2 (material y respaldos), una llave de aplicación limitada a ellos, `ALMACEN_CIFRADO=sse`, el endpoint S3 del bucket en `AWS_ENDPOINT` y su región en `AWS_REGION` (A.5). CORS del bucket de material: `PUT` y `GET` solo desde el dominio de la web.
 - **Correo.** Mailpit solo arranca con `--profile correo-local`, para probar sin enviar. El piloto usa un SMTP real en `SMTP_URL`, con SPF, DKIM y DMARC publicados en el DNS del dominio remitente; sin ellos, los correos caen en spam.
 - **PM2.** `ecosystem.config.cjs` del repositorio pone `TRUST_PROXY=1` en la API (Nginx es el único proxy, así los límites por IP ven la IP real) y `WORKER_CONCURRENCIA=2` en el worker, porque el VPS comparte CPU con la base, Redis y la web. Súbelo a 3 solo si `pm2 monit` muestra memoria libre durante una generación.
@@ -1161,6 +1162,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.38 | 18-12-2026 | Ajustes de producción (SUP-460): cabeceras de seguridad de la API con HSTS en producción, migración `20261218120000_indices_cierre` y auditoría de dependencias en el CI (anexo A.0). |
 | 1.37 | 18-12-2026 | Cierre de integraciones (SUP-458, SUP-459): variables de la API y del worker en `.env.vps.example`, modo real sin `FAL_KEY` falla en lugar de simular, ritmo de Eleven v4 con ffmpeg en el worker y el sitio público con `X-Sitio-Estado` (404 sin publicar, 503 si el almacén no se deja leer) (anexo A.0). |
 | 1.36 | 16-12-2026 | Escenas del kit (ADR-028): columna `KitMarca.escenas` (migración `20261216120000_escenas_kit`), tabla `EscenaIa` (migración `20261216150000_escenas_ia`) y tarea `fal-escena-ia`; sin variables nuevas. |
 | 1.35 | 15-12-2026 | Gemini 4 Carbon por defecto (SUP-433); quitar material (SUP-434); id de trabajo nuevo en cada reencolado de la generación (SUP-435). |

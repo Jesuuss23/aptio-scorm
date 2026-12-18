@@ -303,6 +303,9 @@ model MaterialFuente {
   actualizadoEn DateTime     @default(now()) @updatedAt
 
   proyecto Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  // Cierre §6 · Claves foráneas que se consultan por organización o proyecto y no tenían índice.
+  @@index([proyectoId])
 }
 
 model Curso {
@@ -326,6 +329,9 @@ model Curso {
   comentarios   Comentario[]
   clipsAvatar   ClipAvatar[]
   organizacion  Organizacion   @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+
+  // Cierre §6 · Claves foráneas que se consultan por organización o proyecto y no tenían índice.
+  @@index([organizacionId])
 }
 
 model CursoVersion {
@@ -369,6 +375,10 @@ model Generacion {
   etapas       GeneracionEtapa[]
   trabajos     TrabajoIA[]
   organizacion Organizacion      @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+
+  // Cierre §6 · Claves foráneas que se consultan por organización o proyecto y no tenían índice.
+  @@index([proyectoId])
+  @@index([organizacionId])
 }
 
 enum EtapaGeneracion {
@@ -806,6 +816,10 @@ model Exportacion {
   curso        Curso        @relation(fields: [cursoId], references: [id], onDelete: Cascade)
   creadoPor    Usuario      @relation(fields: [creadoPorId], references: [id])
   organizacion Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+
+  // Cierre §6 · Claves foráneas que se consultan por organización o proyecto y no tenían índice.
+  @@index([cursoId])
+  @@index([organizacionId])
 }
 
 /// HU-1815 (ADR-021) · SCORM dinámico: lo que sirve el envoltorio subido al LMS. Una por curso y modo de idioma; el

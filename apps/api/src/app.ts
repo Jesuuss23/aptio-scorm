@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AppModule } from './app.module.js';
 import { BaseDatosService } from './base-datos/base-datos.service.js';
@@ -62,6 +63,18 @@ export function configurarApp(app: INestApplication): INestApplication {
   });
   // M5 · Sin la cabecera X-Powered-By (no anuncia Express).
   (app as NestExpressApplication).disable?.('x-powered-by');
+  // Cierre §6 · Cabeceras de seguridad (helmet). La API solo responde JSON: su política de contenido no carga nada y no
+  // se deja enmarcar. El sitio público (`/s/…`) pone después su propia política por página. HSTS solo en producción, que
+  // es donde hay HTTPS delante. La documentación generada (fuera de producción) necesita sus scripts: queda sin política.
+  const cabeceras = (csp: boolean) => helmet({
+    contentSecurityPolicy: csp ? { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"] } } : false,
+    strictTransportSecurity: process.env.NODE_ENV === 'production' ? { maxAge: 15_552_000, includeSubDomains: false } : false,
+    // Los archivos se sirven desde el almacén con URL firmada, no desde la API: no hace falta abrir ni cerrar esto.
+    crossOriginResourcePolicy: false,
+  });
+  const conPolitica = cabeceras(true);
+  const sinPolitica = cabeceras(false);
+  app.use((req: IncomingMessage, res: ServerResponse, next: Siguiente) => ((req.url ?? '').startsWith(`/${PREFIJO}/docs`) ? sinPolitica : conPolitica)(req, res, next));
   app.use(cookieParser());
   const saltos = saltosProxy();
   if (saltos > 0) (app as NestExpressApplication).set('trust proxy', saltos);

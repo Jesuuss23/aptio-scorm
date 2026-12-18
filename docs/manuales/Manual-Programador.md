@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.71 · 18 de diciembre de 2026**
+**Versión 1.72 · 18 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -735,6 +735,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.72 | 18-12-2026 | Ajustes de producción (SUP-460): helmet en `configurarApp` (política de contenido cerrada salvo en `/api/v1/docs`, HSTS solo en producción), migración `20261218120000_indices_cierre`, `pnpm audit --prod --audit-level=high` en el CI, sharp 0.35.5 y `overrides` de `ws`, `effect` y `deepmerge-ts` (CP-364, CP-365). Si la auditoría del CI falla, sube la dependencia o agrega un `override` en el `package.json` de la raíz; no bajes el nivel. |
 | 1.71 | 18-12-2026 | Cierre de integraciones (SUP-458, SUP-459): `entradaElevenV4` sin `speed`, `conRitmo`, `escalarTiempos` y `RITMO_VOZ` en `@aptio/ai`, `apps/worker/src/extraer/audio-ritmo.ts` (`atempo`); `clienteFalDesdeEntorno` devuelve `clienteFalSinLlave()` en modo real sin `FAL_KEY` (`FalSinLlave`); `modelo` en cada imagen de `IlustracionesCurso`; opción `eleven-v4` en la conexión VOZ y `usadoMes` en `ConexionIADto`; `AlmacenNoLegible`, `sinAlmacen()` y la cabecera `X-Sitio-Estado` en el sitio público; `.env.vps.example` con las variables de la API y del worker (CP-358 a CP-363). |
 | 1.70 | 17-12-2026 | ADR-032 (SUP-457): personaje del cliente animado por cuadros (`personaje-animado` en schema y player, `POST …/animacion`, modo `animado`, `KitReproductor.personajeAnimado`). SUP-456: `zonaUtil`, la actividad fuera del reloj y la imagen acotada en la escena. |
 | 1.69 | 17-12-2026 | SUP-455: video corto sin la escena de ilustración, `argsTramoClip` con `recorte` (chromakey sobre el color del kit), `paginaCaptura` con las tipografías del kit y el rótulo arriba. |
