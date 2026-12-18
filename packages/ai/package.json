@@ -17,6 +17,13 @@
   },
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "aptio-compilado": "./dist/index.js",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "devDependencies": {
     "@types/node": "^24.19.2",
     "typescript": "~5.9.3",

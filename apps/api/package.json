@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "node --watch --enable-source-maps --import @swc-node/register/esm-register src/main.ts",
     "start": "node --enable-source-maps --import @swc-node/register/esm-register src/main.ts",
+    "build": "node ../../scripts/compilar.mjs",
+    "start:prod": "node --enable-source-maps --conditions=aptio-compilado --no-experimental-strip-types --import ../../scripts/arranque-compilado.mjs dist/main.js",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },

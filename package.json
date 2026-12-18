@@ -24,9 +24,12 @@
     "sitio:lighthouse": "pnpm --filter @aptio/sitio run lighthouse",
     "sitio:inicial": "pnpm --filter @aptio/db run sitio:inicial",
     "plataforma:inicial": "pnpm --filter @aptio/db run plataforma:inicial",
-    "usuarios:prueba": "pnpm --filter @aptio/db run usuarios:prueba"
+    "usuarios:prueba": "pnpm --filter @aptio/db run usuarios:prueba",
+    "compilar": "node scripts/compilar.mjs",
+    "compilado:comprobar": "node scripts/comprobar-compilado.mjs"
   },
   "devDependencies": {
+    "@swc/core": "^1.16.22",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "oxlint": "^1.93.0",

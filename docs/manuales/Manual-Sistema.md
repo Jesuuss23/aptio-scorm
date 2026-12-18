@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.38 · 18 de diciembre de 2026**
+**Versión 1.39 · 18 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -424,9 +424,10 @@ SEED_CLAVE='<clave-de-16+-caracteres>' pnpm db:seed   # solo la primera vez, sob
 USUARIOS_PRUEBA_CLAVE='<clave-de-16+-caracteres>' NODE_ENV=production pnpm usuarios:prueba
 ```
 
-### A.7 Compilar la web
+### A.7 Compilar la API, el worker y la web
 
 ```bash
+pnpm compilar                        # deja el JavaScript de la API, del worker y de sus paquetes en cada dist/
 pnpm --filter web build              # deja apps/web/dist
 sudo mkdir -p /var/www/aptio && sudo rsync -a --delete apps/web/dist/ /var/www/aptio/
 ```
@@ -438,8 +439,8 @@ sudo mkdir -p /var/www/aptio && sudo rsync -a --delete apps/web/dist/ /var/www/a
 ```js
 module.exports = {
   apps: [
-    { name: 'aptio-api', cwd: 'apps/api', script: 'pnpm', args: 'start', env: { NODE_ENV: 'production' }, max_memory_restart: '900M' },
-    { name: 'aptio-worker', cwd: 'apps/worker', script: 'pnpm', args: 'start', env: { NODE_ENV: 'production' }, max_memory_restart: '1800M' },
+    { name: 'aptio-api', cwd: 'apps/api', script: 'pnpm', args: 'start:prod', env: { NODE_ENV: 'production' }, max_memory_restart: '900M' },
+    { name: 'aptio-worker', cwd: 'apps/worker', script: 'pnpm', args: 'start:prod', env: { NODE_ENV: 'production' }, max_memory_restart: '1800M' },
   ],
 };
 ```
@@ -452,6 +453,8 @@ pm2 install pm2-logrotate
 ```
 
 La API lee `apps/api/.env` y el worker `apps/worker/.env` al arrancar. Tras cambiar una variable: `pm2 restart aptio-api aptio-worker`.
+
+`start:prod` corre el JavaScript de `dist/` con Node, sin transpilar al arrancar (SUP-462); se comprobó con Node 22.23, y una versión 22 antigua puede rechazar la opción `--no-experimental-strip-types`. Antes de arrancar compara el código fuente con el compilado: si hubo un `git pull` sin `pnpm compilar`, el proceso no arranca y `pm2 logs` muestra «El código cambió desde la última compilación… Corre "pnpm compilar"». Si PM2 ya estaba corriendo con `start`, toma el cambio con `pm2 delete aptio-api aptio-worker && pm2 start ecosystem.config.cjs && pm2 save`.
 
 ### A.9 Nginx
 
@@ -509,6 +512,7 @@ PostgreSQL (5432), Redis (6379) y la API (3000) quedan solo en `localhost`.
 ```bash
 cd ~/aptio-scorm && git pull
 pnpm install --frozen-lockfile && pnpm db:generate
+pnpm compilar                        # obligatorio: sin esto la API y el worker no arrancan con el código nuevo
 set -a; . packages/db/.env; set +a; pnpm db:deploy
 pnpm --filter web build && sudo rsync -a --delete apps/web/dist/ /var/www/aptio/
 pm2 restart aptio-api aptio-worker
@@ -1162,6 +1166,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.39 | 18-12-2026 | Arranque compilado (SUP-462): `pnpm compilar` en la instalación (A.7) y en cada actualización (A.11), PM2 con `start:prod` (A.8) y las imágenes de la API y del worker arrancan `dist/`. |
 | 1.38 | 18-12-2026 | Ajustes de producción (SUP-460): cabeceras de seguridad de la API con HSTS en producción, migración `20261218120000_indices_cierre` y auditoría de dependencias en el CI (anexo A.0). |
 | 1.37 | 18-12-2026 | Cierre de integraciones (SUP-458, SUP-459): variables de la API y del worker en `.env.vps.example`, modo real sin `FAL_KEY` falla en lugar de simular, ritmo de Eleven v4 con ffmpeg en el worker y el sitio público con `X-Sitio-Estado` (404 sin publicar, 503 si el almacén no se deja leer) (anexo A.0). |
 | 1.36 | 16-12-2026 | Escenas del kit (ADR-028): columna `KitMarca.escenas` (migración `20261216120000_escenas_kit`), tabla `EscenaIa` (migración `20261216150000_escenas_ia`) y tarea `fal-escena-ia`; sin variables nuevas. |

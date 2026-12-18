@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
+    "build": "node ../../scripts/compilar.mjs",
+    "start:prod": "node --enable-source-maps --conditions=aptio-compilado --no-experimental-strip-types --import ../../scripts/arranque-compilado.mjs dist/index.js",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },

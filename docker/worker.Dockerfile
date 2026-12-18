@@ -33,7 +33,8 @@ FROM deps AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --offline --prod=false --filter "worker..." --filter aptio-scorm \
-  && pnpm db:generate
+  && pnpm db:generate \
+  && pnpm compilar && node scripts/comprobar-compilado.mjs worker rutas
 
 # Rhubarb Lip Sync 1.13.0 (binario oficial para Linux, verificado por su SHA-256).
 FROM base AS rhubarb
@@ -63,4 +64,5 @@ ENV RHUBARB_PATH=/opt/rhubarb/rhubarb PG_BIN_DIR=/usr/lib/postgresql/16/bin
 USER aptio
 WORKDIR /app/apps/worker
 ENTRYPOINT ["/usr/local/bin/aptio-entrada"]
-CMD ["node", "--import", "tsx", "src/index.ts"]
+# SUP-462 · Arranca el JavaScript compilado en la etapa build; el reproductor se sigue empaquetando con esbuild al exportar.
+CMD ["node", "--enable-source-maps", "--conditions=aptio-compilado", "--no-experimental-strip-types", "--import", "../../scripts/arranque-compilado.mjs", "dist/index.js"]
