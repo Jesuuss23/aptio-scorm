@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { ConfigProveedor, Prisma } from '@aptio/db';
 import {
-  MODELO_ELEVENLABS, MODELO_GEMINI_POR_DEFECTO, MODELO_OPENAI_POR_DEFECTO, MODELO_POR_DEFECTO, probarAnthropic, probarGemini, probarOpenAI, sintetizarElevenLabs, sintetizarGoogle,
+  MODELO_ELEVEN_V4, MODELO_ELEVENLABS, MODELO_GEMINI_POR_DEFECTO, MODELO_OPENAI_POR_DEFECTO, MODELO_POR_DEFECTO, probarAnthropic, probarGemini, probarOpenAI, sintetizarElevenLabs, sintetizarGoogle,
   modeloVigente, variableGemini, variableOpenAI,
 } from '@aptio/ai';
 import {
@@ -10,7 +10,7 @@ import {
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
-import type { ConexionEntradaDto, ConexionesIADto, ConexionIADto, PruebaProveedorDto } from './conexiones.dto.js';
+import type { ConexionEntradaDto, ConexionesIADto, ConexionIADto, PruebaProveedorDto, UsoProveedorDto } from './conexiones.dto.js';
 
 const modo = () => ((process.env.PROVEEDORES_MODO ?? 'simulado') === 'simulado' ? 'simulado' : 'real');
 /** Variable de modelo del entorno por tarea de texto, como en los prompts. */
@@ -19,6 +19,11 @@ const VARIABLE_MODELO: Partial<Record<TareaConexion, string>> = {
 };
 const VOZ_PRUEBA = { es: 'es-US-Neural2-A', en: 'en-US-Neural2-F' } as const;
 const redondear = (usd: number) => Math.round(usd * 10_000) / 10_000;
+/** Lo usado en el mes por proveedor y modelo, de mayor a menor gasto (y, a igual gasto, por trabajos). */
+const usoDe = (grupos: { proveedor: string; modelo: string; _sum: { costoUsd: unknown }; _count: { _all: number } }[]): UsoProveedorDto[] =>
+  grupos
+    .map((g) => ({ proveedor: g.proveedor, modelo: g.modelo, trabajos: g._count._all, costoUsd: redondear(Number(g._sum.costoUsd ?? 0)) }))
+    .sort((a, b) => b.costoUsd - a.costoUsd || b.trabajos - a.trabajos);
 
 /**
  * HU-1304 · Conexiones IA por organización (M13). Las claves viven solo en variables de entorno: aquí se informa si
@@ -50,10 +55,11 @@ export class ConexionesService {
     if (proveedor === 'openai') return (variable && process.env[variableOpenAI(variable)]) || MODELO_OPENAI_POR_DEFECTO;
     if (proveedor === 'gemini') return modeloVigente((variable && process.env[variableGemini(variable)]) || MODELO_GEMINI_POR_DEFECTO);
     if (proveedor === 'elevenlabs') return MODELO_ELEVENLABS;
+    if (proveedor === 'eleven-v4') return MODELO_ELEVEN_V4;
     return variable ? process.env[variable] || MODELO_POR_DEFECTO : d.modeloPorDefecto;
   }
 
-  private aDto(d: DefinicionConexion, fila: ConfigProveedor | undefined, gasto: number): ConexionIADto {
+  private aDto(d: DefinicionConexion, fila: ConfigProveedor | undefined, gasto: number, usadoMes: UsoProveedorDto[] = []): ConexionIADto {
     const proveedor = fila?.proveedor ?? d.proveedorPorDefecto;
     // SUP-433 · Un modelo retirado por el proveedor se muestra ya cambiado por su reemplazo.
     const modelo = fila?.modelo ? modeloVigente(fila.modelo) : this.modeloPorDefecto(d, proveedor);
@@ -64,7 +70,7 @@ export class ConexionesService {
       opciones: d.opciones.map((o) => ({ proveedor: o.proveedor, nombre: o.nombre, ...(o.proximamente ? { proximamente: true } : {}), ...(o.modelos ? { modelos: o.modelos } : {}) })),
       modelos: modelosDe(d, proveedor), fijo: d.fijo, voces, claveConfigurada: this.claveConfigurada(d, proveedor), costoEstimadoScormUsd: d.costoEstimadoScorm,
       gastoMesUsd: redondear(gasto), limiteGastoMensualUsd: limite, limiteAlcanzado: limite !== null && gasto >= limite,
-      configurada: Boolean(fila), actualizadoEn: fila?.actualizadoEn.toISOString() ?? null,
+      configurada: Boolean(fila), actualizadoEn: fila?.actualizadoEn.toISOString() ?? null, usadoMes,
     };
   }
 
@@ -73,10 +79,11 @@ export class ConexionesService {
     const desde = inicioMesLima(ahora);
     const [filas, gastos] = await Promise.all([
       this.bd.configProveedor.findMany({ where: { organizacionId } }),
-      this.bd.trabajoIA.groupBy({ by: ['tipo'], where: { organizacionId, creadoEn: { gte: desde } }, _sum: { costoUsd: true } }),
+      // Cierre 4.4 · Por proveedor y modelo: la tabla dice con qué se trabajó de verdad, no solo lo que está elegido.
+      this.bd.trabajoIA.groupBy({ by: ['tipo', 'proveedor', 'modelo'], where: { organizacionId, creadoEn: { gte: desde } }, _sum: { costoUsd: true }, _count: { _all: true } }),
     ]);
-    const gastoDe = (t: TareaConexion) => Number(gastos.find((g) => g.tipo === t)?._sum.costoUsd ?? 0);
-    const conexiones = CONEXIONES.map((d) => this.aDto(d, filas.find((f) => f.tarea === d.tarea), gastoDe(d.tarea)));
+    const gastoDe = (t: TareaConexion) => gastos.filter((g) => g.tipo === t).reduce((n, g) => n + Number(g._sum.costoUsd ?? 0), 0);
+    const conexiones = CONEXIONES.map((d) => this.aDto(d, filas.find((f) => f.tarea === d.tarea), gastoDe(d.tarea), usoDe(gastos.filter((g) => g.tipo === d.tarea))));
     const limites = conexiones.flatMap((c) => (c.limiteGastoMensualUsd === null ? [] : [c.limiteGastoMensualUsd]));
     const lima = new Date(desde.getTime());
     return {
@@ -127,8 +134,8 @@ export class ConexionesService {
         },
       },
     });
-    const gasto = await this.bd.trabajoIA.aggregate({ where: { organizacionId, tipo: tarea, creadoEn: { gte: inicioMesLima(new Date()) } }, _sum: { costoUsd: true } });
-    return this.aDto(d, fila, Number(gasto._sum.costoUsd ?? 0));
+    const usos = await this.bd.trabajoIA.groupBy({ by: ['proveedor', 'modelo'], where: { organizacionId, tipo: tarea, creadoEn: { gte: inicioMesLima(new Date()) } }, _sum: { costoUsd: true }, _count: { _all: true } });
+    return this.aDto(d, fila, usos.reduce((n, g) => n + Number(g._sum.costoUsd ?? 0), 0), usoDe(usos));
   }
 
   /** Llamada mínima al proveedor activo; no se registra en TrabajoIA ni cuesta en modo simulado. */
@@ -157,6 +164,8 @@ export class ConexionesService {
         await probarGemini({ apiKey: clave! });
         return fin(true, 'Gemini aceptó la llave');
       }
+      // Eleven v4 va por la cola de fal y cobra por caracteres: no hay llamada mínima sin costo; la voz se oye en el kit.
+      if (c.proveedor === 'eleven-v4') return fin(true, 'La llave de fal está configurada; escucha la voz en Kit de marca › Voces');
       if (tarea === 'VOZ') {
         const pedido = { ssml: 'Hola', idioma: 'es' as const, voz: c.voces?.es ?? VOZ_PRUEBA.es, modelo: c.modelo };
         const audio = c.proveedor === 'elevenlabs'

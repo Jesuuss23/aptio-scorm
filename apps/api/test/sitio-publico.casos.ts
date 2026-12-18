@@ -72,6 +72,29 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('sitio público pre-ren
     expect(r.text).not.toContain('<script');
     expect(r.headers['content-security-policy']).toContain("default-src 'none'");
     expect((await request(servidor).get('/api/v1/s/')).status).toBe(404);
+    // CP-362 · La respuesta dice que es por no haber publicado, no por no poder leer el almacén.
+    expect(r.headers['x-sitio-estado']).toBe('sin-publicar');
+  });
+
+  it('CP-362 · si el almacén no se deja leer responde 503 «sin-almacen», no la 404 de «sin publicar»', async () => {
+    const leer = almacen.leer.bind(almacen);
+    try {
+      for (const nombre of ['AccessDenied', 'NoSuchBucket']) {
+        almacen.leer = () => Promise.reject(Object.assign(new Error('The request signature we calculated does not match'), { name: nombre, $metadata: { httpStatusCode: nombre === 'NoSuchBucket' ? 404 : 403 } }));
+        publico.olvidar();
+        const r = await request(servidor).get('/s/');
+        expect([nombre, r.status]).toEqual([nombre, 503]);
+        expect(r.headers['x-sitio-estado']).toBe('sin-almacen');
+        expect(r.headers['cache-control']).toBe('private, no-store');
+        expect(r.text).toContain('no está disponible en este momento');
+        // La causa va al registro del servidor: el visitante no la ve.
+        expect(r.text).not.toContain(nombre);
+        expect(r.text).not.toContain('signature');
+      }
+    } finally {
+      almacen.leer = leer;
+      publico.olvidar();
+    }
   });
 
   it('CP-120: con el puntero sirve el HTML de la versión con ETag; el mismo ETag da 304', async () => {

@@ -4,7 +4,7 @@ import { cabecerasSitio, noModificado, resolverPedido } from '@aptio/sitio';
 import type { Request, Response } from 'express';
 import { Publico, type UsuarioSesion } from '../comun/roles.js';
 import { AjustesService } from './ajustes.service.js';
-import { type Respuesta, SitioPublicoService } from './sitio-publico.service.js';
+import { AlmacenNoLegible, CABECERA_ESTADO_SITIO, type Respuesta, SitioPublicoService } from './sitio-publico.service.js';
 
 /** Dónde se sirve el sitio, fuera del prefijo de la API. */
 export const BASE_SITIO = 's';
@@ -34,7 +34,15 @@ export class SitioPublicoController {
       this.enviar(req, res, this.sitio.mantenimiento(ajustes));
       return;
     }
-    const r = await this.sitio.servir(pedido);
+    // Cierre 2.4 · Si el almacén no se deja leer no es un 404 (el sitio puede estar publicado): 503 y la causa al registro.
+    let r: Awaited<ReturnType<SitioPublicoService['servir']>>;
+    try {
+      r = await this.sitio.servir(pedido);
+    } catch (e) {
+      if (!(e instanceof AlmacenNoLegible)) throw e;
+      this.enviar(req, res, this.sitio.sinAlmacen(ajustes, e));
+      return;
+    }
     // HU-1512 · CP-124 · Redirección permanente; la CDN la guarda como una página.
     if (r.estado === 301) {
       res.set({ 'Cache-Control': enMantenimiento ? 'private, no-store' : 'public, max-age=0, s-maxage=60', 'X-Content-Type-Options': 'nosniff' });
@@ -53,6 +61,7 @@ export class SitioPublicoController {
     // HU-1606 · La CSP de la página se abre solo a los orígenes de las etiquetas publicadas en su versión.
     const cab = cabecerasSitio(r.tipo, r.cuerpo, { archivo: r.archivo, privada, cookies: r.cookies ?? null });
     res.set(cab);
+    if (r.motivo) res.set(CABECERA_ESTADO_SITIO, r.motivo);
     if (r.estado === 200 && noModificado(req.get('if-none-match'), cab.ETag!)) {
       res.status(304).end();
       return;

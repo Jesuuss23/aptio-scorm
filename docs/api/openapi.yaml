@@ -20327,6 +20327,7 @@ components:
       - limiteAlcanzado
       - configurada
       - actualizadoEn
+      - usadoMes
       properties:
         tarea:
           type: string
@@ -20404,6 +20405,21 @@ components:
           type: string
           format: date-time
           nullable: true
+        usadoMes:
+          type: array
+          description: Proveedores y modelos con que se trabajó en el mes de Lima; puede no coincidir con el elegido (la voz del kit manda sobre la de la conexión)
+          items:
+            type: object
+            required: [proveedor, modelo, trabajos, costoUsd]
+            properties:
+              proveedor:
+                type: string
+              modelo:
+                type: string
+              trabajos:
+                type: integer
+              costoUsd:
+                type: number
     ConexionesIA:
       type: object
       required:

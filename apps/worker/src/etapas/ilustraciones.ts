@@ -406,7 +406,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       }
       return {
         recursoId: variantes[0]!.recursoId, mime: variantes[0]!.mime, costo, variantes: variantes.map(({ recursoId, mime }) => ({ recursoId, mime })), original: variantes[0]!.original,
-        requestId: imagen.fal?.requestId, proveedor: imagen.proveedor, proporciones: variantes[0]!.proporciones, ...(motivoRespaldo !== undefined ? { respaldo: true } : {}),
+        requestId: imagen.fal?.requestId, proveedor: imagen.proveedor, modelo: imagen.modelo, proporciones: variantes[0]!.proporciones, ...(motivoRespaldo !== undefined ? { respaldo: true } : {}),
       };
     };
 
@@ -452,11 +452,11 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         const formato = fal ? 'png' : x.mime === 'image/svg+xml' ? 'svg' : 'png';
         const relacionAspecto: RelacionAspecto = fal ? (x.uso === 'icono' ? '1:1' : '16:9') : (x.relacionAspecto ?? (x.uso === 'icono' ? '1:1' : '4:3'));
         const d = await dibujar(x, { prompt, formato, relacionAspecto, alt: x.alt, variantes: r.variantes ?? 1, ...(editarClave ? { editarClave } : {}), ...(conPersonaje ? { conPersonaje } : {}) });
-        const { variantes: _v, original: _o, requestId: _r, referencias: _f, respaldo: _p, proporciones: _q, conPersonaje: _c, ...resto } = x;
+        const { variantes: _v, original: _o, requestId: _r, modelo: _m, referencias: _f, respaldo: _p, proporciones: _q, conPersonaje: _c, ...resto } = x;
         listas.set(r.pedidoId, {
           ...resto, recursoId: d.recursoId, mime: d.mime, prompt, sujeto, relacionAspecto, reutilizada: false, rehechos: (x.rehechos ?? 0) + 1, indicaciones,
           costoUsd: Math.round((x.costoUsd + d.costo) * 10_000) / 10_000, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
-          ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: refsDe(conPersonaje).map((y) => y.recursoId) } : {}), ...(conPersonaje ? { conPersonaje: true } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
+          ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: refsDe(conPersonaje).map((y) => y.recursoId) } : {}), ...(conPersonaje ? { conPersonaje: true } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.modelo ? { modelo: d.modelo } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
         });
         quedan = { rehacer: (quedan?.rehacer ?? []).filter((y) => y.pedidoId !== r.pedidoId) };
         await avisar();
@@ -518,7 +518,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       listas.set(p.pedidoId, {
         pedidoId: p.pedidoId, pantallaId: p.pantallaId, uso: p.uso, descripcion: p.descripcion, recursoId: d.recursoId, mime: d.mime, prompt, sujeto, relacionAspecto,
         alt, decorativa, reutilizada: false, costoUsd: d.costo, ...(d.variantes.length > 1 ? { variantes: d.variantes } : {}),
-        ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: refsDe(conPersonaje).map((y) => y.recursoId) } : {}), ...(conPersonaje ? { conPersonaje: true } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
+        ...(d.original ? { original: d.original } : {}), ...(fal ? { referencias: refsDe(conPersonaje).map((y) => y.recursoId) } : {}), ...(conPersonaje ? { conPersonaje: true } : {}), ...(d.requestId ? { requestId: d.requestId } : {}), ...(d.modelo ? { modelo: d.modelo } : {}), ...(d.respaldo ? { respaldo: d.proveedor } : {}), ...(d.proporciones ? { proporciones: d.proporciones } : {}),
       });
       await avisar();
     });

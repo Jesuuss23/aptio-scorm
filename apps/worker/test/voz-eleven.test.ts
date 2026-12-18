@@ -70,7 +70,7 @@ describe.skipIf(!baseLista && !process.env.CI)('voz Eleven v4 (HU-2007)', () => 
     expect(pedidos.length).toBeGreaterThan(0);
     expect(pedidos.every((p) => p.proveedor === 'eleven-v4' && p.voz === VOCES_APTIO.principal.id && p.velocidad === 0.9)).toBe(true);
     expect(cliente.entradas[0]).toMatchObject({
-      voice: VOCES_APTIO.principal.id, stability: 0.5, similarity_boost: 0.75, speed: 0.9, language_code: 'es', timestamps: true,
+      voice: VOCES_APTIO.principal.id, stability: 0.5, similarity_boost: 0.75, language_code: 'es', timestamps: true,
       apply_text_normalization: 'auto', output_format: 'mp3_44100_128', enable_safety_checker: true,
     });
     const curso = await prisma.curso.findUniqueOrThrow({ where: { proyectoId } });

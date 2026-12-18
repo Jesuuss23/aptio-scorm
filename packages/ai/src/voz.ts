@@ -196,10 +196,13 @@ export type Sintetizador = (pedido: PedidoVoz) => Promise<AudioVoz>;
 /** HU-2007 · Endpoint de Eleven v4 en fal. */
 export const MODELO_ELEVEN_V4 = 'elevenlabs/tts/eleven-v4';
 
-/** La entrada que se envía siempre a Eleven v4 (`04-videos-audio-voz.md`, apartado 2): los valores probados. */
-export function entradaElevenV4(texto: string, voz: string, idioma: 'es' | 'en', velocidad = 1): Record<string, unknown> {
+/**
+ * La entrada que se envía siempre a Eleven v4 (`04-videos-audio-voz.md`, apartado 2): los valores probados. SUP-458 · Sin
+ * `speed`: el esquema del endpoint no tiene velocidad de lectura; el ritmo de los cursos se aplica después (`conRitmo`).
+ */
+export function entradaElevenV4(texto: string, voz: string, idioma: 'es' | 'en'): Record<string, unknown> {
   return {
-    text: texto, voice: voz, stability: 0.5, similarity_boost: 0.75, speed: velocidad, language_code: idioma, timestamps: true,
+    text: texto, voice: voz, stability: 0.5, similarity_boost: 0.75, language_code: idioma, timestamps: true,
     apply_text_normalization: 'auto', output_format: 'mp3_44100_128', enable_safety_checker: true,
   };
 }
@@ -215,7 +218,7 @@ export async function sintetizarElevenV4(
   o: { cliente: ClienteFal; intervaloMs?: number; esperaMaxMs?: number; descargar?: (url: string) => Promise<Uint8Array> },
 ): Promise<AudioVoz> {
   const texto = textoHablado(pedido.ssml);
-  const entrada = entradaElevenV4(texto, pedido.voz, pedido.idioma, pedido.velocidad ?? 1);
+  const entrada = entradaElevenV4(texto, pedido.voz, pedido.idioma);
   const limite = Date.now() + (o.esperaMaxMs ?? 3 * 60_000);
   let requestId: string;
   let salida: unknown;
@@ -250,6 +253,34 @@ export async function sintetizarElevenV4(
   return {
     audio, mime: archivo.mime || 'audio/mpeg', proveedor: 'eleven-v4', modelo: MODELO_ELEVEN_V4, caracteres: texto.length, simulada: o.cliente.nombre === 'simulado',
     fal: { requestId, endpoint: MODELO_ELEVEN_V4, entrada }, ...(Array.isArray(tiempos) ? { tiempos } : {}),
+  };
+}
+
+/** Los límites del cambio de ritmo: fuera de ellos la voz deja de sonar natural. */
+export const RITMO_VOZ = { minimo: 0.7, maximo: 1.3 } as const;
+const tiemposDeBloque = ['character_start_times_seconds', 'character_end_times_seconds'] as const;
+
+/** Los tiempos por carácter de Eleven v4 tras cambiar el ritmo: a 0,9 todo ocurre un 11 % más tarde. */
+export function escalarTiempos(tiempos: unknown[], velocidad: number): unknown[] {
+  return tiempos.map((b) => {
+    if (!b || typeof b !== 'object') return b;
+    const copia = { ...(b as Record<string, unknown>) };
+    for (const k of tiemposDeBloque) if (Array.isArray(copia[k])) copia[k] = (copia[k] as unknown[]).map((t) => (typeof t === 'number' ? Math.round((t / velocidad) * 1000) / 1000 : t));
+    return copia;
+  });
+}
+
+/**
+ * SUP-458 · El ritmo de la narración de Eleven v4, que no tiene velocidad de lectura: el audio ya sintetizado se
+ * alarga o acorta sin cambiar el tono (`cambiarRitmo`, ffmpeg en el worker) y sus tiempos por carácter se escalan igual,
+ * para que los subtítulos sigan calzando. Los demás proveedores reciben la velocidad en su propia petición.
+ */
+export function conRitmo(sintetizar: Sintetizador, cambiarRitmo: (audio: Uint8Array, velocidad: number) => Promise<Uint8Array>): Sintetizador {
+  return async (pedido) => {
+    const r = await sintetizar(pedido);
+    const velocidad = Math.min(RITMO_VOZ.maximo, Math.max(RITMO_VOZ.minimo, pedido.velocidad ?? 1));
+    if (r.proveedor !== 'eleven-v4' || r.simulada || Math.abs(velocidad - 1) < 0.005) return r;
+    return { ...r, audio: await cambiarRitmo(r.audio, velocidad), mime: 'audio/mpeg', ...(r.tiempos ? { tiempos: escalarTiempos(r.tiempos, velocidad) } : {}) };
   };
 }
 

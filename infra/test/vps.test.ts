@@ -50,6 +50,22 @@ describe('ADR-022 · compose del piloto en el VPS', () => {
     expect(leer('.gitignore')).toMatch(/^\.env\.vps$/m);
   });
 
+  it('CP-363 · la plantilla lista lo que la API y el worker necesitan en el VPS, con los secretos vacíos', () => {
+    const plantilla = leer('.env.vps.example');
+    const valor = (v: string) => new RegExp(`^${v}=(.*)$`, 'm').exec(plantilla)?.[1];
+    const secretos = ['SESSION_SECRET', 'BOVEDA_CLAVE_MAESTRA', 'FAL_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GOOGLE_TTS_API_KEY', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'SMTP_URL'];
+    const otras = ['PROVEEDORES_MODO', 'TRUST_PROXY', 'WEB_URL', 'FAL_WEBHOOK_URL', 'AWS_ENDPOINT', 'AWS_REGION', 'S3_BUCKET_NAME', 'S3_BUCKET_RESPALDOS', 'ALMACEN_CIFRADO', 'CORREO_REMITENTE', 'CHROMIUM_PATH'];
+    for (const v of secretos) expect([v, valor(v)]).toEqual([v, '']);
+    for (const v of otras) expect([v, valor(v) !== undefined]).toEqual([v, true]);
+    expect(valor('PROVEEDORES_MODO')).toBe('real');
+    expect(valor('ALMACEN_CIFRADO')).toBe('sse');
+    // Cada variable de la plantilla existe en el ejemplo de la API o en el del worker (o es del compose).
+    const ejemplos = leer('apps/api/.env.example') + leer('apps/worker/.env.example');
+    const delCompose = ['POSTGRES_USER', 'POSTGRES_PASSWORD', 'POSTGRES_DB', 'REDIS_PASSWORD'];
+    const deLasApps = [...plantilla.matchAll(/^([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]!).filter((v) => !delCompose.includes(v));
+    expect(deLasApps.filter((v) => !new RegExp(`^(# )?${v}=`, 'm').test(ejemplos))).toEqual([]);
+  });
+
   it('PM2 confía en un proxy (Nginx) y limita el worker a 2 trabajos', () => {
     const pm2 = leer('ecosystem.config.cjs');
     expect(pm2).toMatch(/name: 'aptio-api'[\s\S]*?TRUST_PROXY: '1'/);

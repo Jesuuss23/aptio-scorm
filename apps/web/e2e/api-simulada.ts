@@ -472,6 +472,9 @@ function ilustracionesSim(fase: 'muestra' | 'lote', notas: string[], direccion: 
     alt: descripcion, decorativa: false, reutilizada: false, costoUsd: 0.08,
     // HU-2005 · Con un proveedor rico, el ícono del candado salió del respaldo (fal no respondió).
     ...(pantallaId === 'p11' && esProveedorRico(direccion.proveedor) ? { respaldo: respaldoDe(direccion.proveedor)! } : {}),
+    // Cierre 4.3 · Con un proveedor rico cada imagen dice su modelo y sus referencias; la del operario salió solo con texto.
+    ...(esProveedorRico(direccion.proveedor) && pantallaId !== 'p11'
+      ? (pantallaId === 'p16' ? { modelo: 'fal-ai/nano-banana-pro', referencias: [] } : { modelo: 'fal-ai/nano-banana-pro/edit', referencias: ['ref-1', 'ref-2'] }) : {}),
     // HU-2006 · Con Recraft guardado en el kit, el ícono del trofeo se aleja del reparto de color de la muestra.
     ...(pantallaId === 'p30' && direccion.proveedor === 'recraft' && direccion.tonos ? { revisarColor: ['Reparto de color distinto a la muestra (distancia 0.30 > 0.15); el mayor cambio es acento 20.0 % → 50.0 %'] } : {}),
   }));
@@ -1004,6 +1007,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     claveConfigurada: !['IMAGEN', 'TRANSCRIPCION'].includes(d.tarea), costoEstimadoScormUsd: d.costoEstimadoScorm, gastoMesUsd: GASTO_SIM[d.tarea] ?? 0,
     limiteGastoMensualUsd: d.tarea === 'TEXTO' && generacion === 'limite' ? 40 : null as number | null, limiteAlcanzado: false, configurada: d.tarea === 'TEXTO' && generacion === 'limite',
     actualizadoEn: null as string | null,
+    // Cierre 4.4 · La voz del kit (Eleven v4) manda sobre la de la conexión: lo usado no coincide con lo elegido.
+    usadoMes: d.tarea === 'VOZ' ? [{ proveedor: 'eleven-v4', modelo: 'elevenlabs/tts/eleven-v4', trabajos: 31, costoUsd: 6.2 }] : [],
   }));
   const recalcularConexiones = () => {
     for (const c of conexionesSim) c.limiteAlcanzado = c.limiteGastoMensualUsd !== null && c.gastoMesUsd >= c.limiteGastoMensualUsd;

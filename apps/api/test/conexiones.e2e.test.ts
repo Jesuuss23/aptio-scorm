@@ -155,6 +155,39 @@ describe.skipIf(!hayBase && !process.env.CI)('conexiones IA (HU-1304)', () => {
       process.env.PROVEEDORES_MODO = 'simulado';
     }
   });
+  it('CP-361 · Voz ofrece Eleven v4 (fal.ai) y la tabla dice con qué proveedor se trabajó en el mes', async () => {
+    const usada = await prisma.trabajoIA.create({ data: { organizacionId: orgs[0]!, tarea: 'VOZ', tipo: 'VOZ', proveedor: 'eleven-v4', modelo: 'elevenlabs/tts/eleven-v4', costoUsd: 2.4, estado: 'COMPLETADO' } });
+    const falAntes = process.env.FAL_KEY;
+    try {
+      delete process.env.FAL_KEY;
+      const voz = (await como('admin').get().expect(200)).body.conexiones.find((c: { tarea: string }) => c.tarea === 'VOZ');
+      expect(voz.opciones).toContainEqual({ proveedor: 'eleven-v4', nombre: 'Eleven v4 (fal.ai)' });
+      // Lo usado, de mayor a menor gasto: el kit narró con Eleven v4 aunque la conexión diga Google.
+      expect(voz).toMatchObject({ proveedor: 'google', gastoMesUsd: 3.65 });
+      expect(voz.usadoMes).toEqual([
+        { proveedor: 'eleven-v4', modelo: 'elevenlabs/tts/eleven-v4', trabajos: 1, costoUsd: 2.4 },
+        { proveedor: 'google', modelo: 'es-US-Neural2-A', trabajos: 1, costoUsd: 1.25 },
+      ]);
+      // Elegirla: la clave es la de fal y el modelo, su endpoint.
+      const r = await como('admin').put('voz', { proveedor: 'eleven-v4', voces: { es: 'voz-es-123' } }).expect(200);
+      expect(r.body).toMatchObject({ proveedor: 'eleven-v4', modelo: 'elevenlabs/tts/eleven-v4', claveConfigurada: false });
+      expect(r.body.usadoMes).toHaveLength(2);
+      process.env.PROVEEDORES_MODO = 'real';
+      expect((await como('admin').probar('voz').expect(200)).body).toMatchObject({ ok: false, mensaje: 'Falta la clave: define FAL_KEY en el entorno del servidor' });
+      process.env.FAL_KEY = 'clave-fal-de-prueba';
+      const lista = (await como('admin').get().expect(200)).body;
+      expect(JSON.stringify(lista)).not.toContain('clave-fal-de-prueba');
+      expect(lista.conexiones.find((c: { tarea: string }) => c.tarea === 'VOZ')).toMatchObject({ proveedor: 'eleven-v4', claveConfigurada: true });
+      // Sin llamada de prueba (cobra por caracteres): solo confirma la llave.
+      expect((await como('admin').probar('voz').expect(200)).body).toMatchObject({ ok: true, modo: 'real', proveedor: 'eleven-v4' });
+    } finally {
+      process.env.PROVEEDORES_MODO = 'simulado';
+      if (falAntes === undefined) delete process.env.FAL_KEY; else process.env.FAL_KEY = falAntes;
+      await prisma.trabajoIA.delete({ where: { id: usada.id } });
+      await como('admin').put('voz', { proveedor: 'google' }).expect(200);
+    }
+  });
+
   it('ADR-014 · una tarea de texto puede usar ChatGPT con sus propios modelos', async () => {
     const r = await como('admin').get().expect(200);
     const traduccion = r.body.conexiones.find((c: { tarea: string }) => c.tarea === 'TRADUCCION');

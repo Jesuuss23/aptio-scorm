@@ -1250,6 +1250,8 @@ export interface ConexionIA {
   modelos: string[]; fijo: boolean; voces: { es?: string; en?: string } | null; claveConfigurada: boolean;
   costoEstimadoScormUsd: number; gastoMesUsd: number; limiteGastoMensualUsd: number | null; limiteAlcanzado: boolean;
   configurada: boolean; actualizadoEn: string | null;
+  /** Cierre 4.4 · Con qué se trabajó en el mes (puede no ser lo elegido: la voz del kit manda). */
+  usadoMes?: { proveedor: string; modelo: string; trabajos: number; costoUsd: number }[];
 }
 export interface ConexionesIA { mes: string; modo: 'simulado' | 'real'; gastoMesUsd: number; limiteTotalUsd: number | null; conexiones: ConexionIA[] }
 export interface ConexionEntrada { proveedor?: string; modelo?: string; voces?: { es?: string; en?: string }; limiteGastoMensualUsd?: number | null }

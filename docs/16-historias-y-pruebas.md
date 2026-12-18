@@ -3165,7 +3165,7 @@ Pruebas de lógica: `apps/worker/test/vectorial/paleta-svg.test.ts` y `proporcio
 ```gherkin
 Dado un texto de LOTO y la voz principal del kit con velocidad 0,9
 Cuando se sintetiza con Eleven v4
-Entonces el pedido a elevenlabs/tts/eleven-v4 lleva stability 0,5, similarity_boost 0,75, speed 0,9, el idioma, timestamps y mp3_44100_128
+Entonces el pedido a elevenlabs/tts/eleven-v4 lleva stability 0,5, similarity_boost 0,75, el idioma, timestamps y mp3_44100_128, sin speed (CP-358)
 Y vuelve el audio, los tiempos por palabra y el request_id, con un costo de US$ 0,08 por cada 1.000 caracteres
 Y una voz inexistente es «voz retirada», un error temporal es «voz no disponible» y un rechazo de contenido no es ninguno de los dos
 Y la cadena del kit es principal, respaldo y último recurso, sin repetidas ni vacías (Roxas, Mark y Aria por defecto)
@@ -4562,6 +4562,75 @@ Y no hay video ni narrador dibujado, y axe no encuentra fallas
 ```
 
 Pruebas: `apps/web/e2e/personaje-animado.spec.ts`.
+
+**CP-358 · Ritmo de la voz Eleven v4**
+
+```gherkin
+Dado una narración con la voz del kit en Eleven v4 a velocidad 0,9
+Cuando se sintetiza
+Entonces el pedido a fal no lleva speed
+Y el audio que se guarda dura un 11 % más que el sintetizado, en MP3 de 44,1 kHz, y sus tiempos por carácter se atrasan en la misma proporción
+Y a velocidad 1, con otro proveedor o en modo simulado el audio queda como llegó
+```
+
+Pruebas: `packages/ai/test/eleven-v4.test.ts`, `apps/worker/test/audio-ritmo.test.ts` (ffmpeg real) y `apps/worker/test/voz-eleven.test.ts`.
+
+**CP-359 · fal sin llave en modo real**
+
+```gherkin
+Dado PROVEEDORES_MODO=real y ninguna FAL_KEY
+Cuando una tarea llama a fal
+Entonces falla con «falta FAL_KEY» y no se trata como un error temporal
+Y con el modo simulado, o con la llave, todo sigue como antes
+```
+
+Pruebas: `packages/ai/test/fal/cliente.test.ts`.
+
+**CP-360 · Con qué se dibujó cada ilustración**
+
+```gherkin
+Dado un kit sin referencias de estilo activas
+Cuando se dibuja la muestra con Nano Banana Pro
+Entonces cada imagen guarda el modelo de solo texto y ninguna referencia
+Y en la vista cada imagen dice su modelo y cuántas referencias del kit recibió, con el aviso «Solo con texto, sin referencias» donde corresponde
+```
+
+Pruebas: `apps/worker/test/nano-banana.test.ts` y `apps/web/e2e/respaldo-imagen.spec.ts`.
+
+**CP-361 · Eleven v4 en Conexiones IA y lo usado en el mes**
+
+```gherkin
+Dado una organización que narró este mes con Eleven v4 y con Google
+Cuando administración abre Conexiones IA
+Entonces Voz ofrece «Eleven v4 (fal.ai)» y dice si existe FAL_KEY, sin mostrarla
+Y la fila lista lo usado en el mes por proveedor y modelo, de mayor a menor gasto, y avisa si es distinto del elegido
+Y «Probar» con Eleven v4 confirma la llave sin gastar
+```
+
+Pruebas: `apps/api/test/conexiones.e2e.test.ts` y `apps/web/e2e/conexiones.spec.ts`.
+
+**CP-362 · El sitio distingue «sin publicar» de «almacén ilegible»**
+
+```gherkin
+Dado el sitio público sin ninguna versión publicada
+Cuando un visitante abre /s/
+Entonces recibe la página 404 con la cabecera X-Sitio-Estado: sin-publicar
+Dado que el almacén rechaza la lectura o el bucket no existe
+Cuando un visitante abre /s/
+Entonces recibe 503 con X-Sitio-Estado: sin-almacen, sin caché y sin la causa en la página
+```
+
+Pruebas: `apps/api/test/sitio-publico.casos.ts`.
+
+**CP-363 · Plantilla de variables del VPS**
+
+```gherkin
+Dado .env.vps.example
+Entonces lista las variables que la API y el worker necesitan en el piloto, con los secretos vacíos
+Y cada una existe en el .env.example de la API o del worker
+```
+
+Pruebas: `infra/test/vps.test.ts`.
 
 ## Trazabilidad requisito → historia
 

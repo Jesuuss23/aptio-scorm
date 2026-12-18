@@ -131,7 +131,7 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 con Nano Banana Pro (HU-
     }
     expect(cliente.entradas.every((x) => x.aspect_ratio && x.resolution === '2K' && x.output_format === 'png')).toBe(true);
     const x = d.imagenes.find((i) => i.relacionAspecto === '16:9')!;
-    expect(x).toMatchObject({ mime: 'image/webp', referencias: [refs[0], refs[1], refs[3]], costoUsd: 0.3 });
+    expect(x).toMatchObject({ mime: 'image/webp', referencias: [refs[0], refs[1], refs[3]], costoUsd: 0.3, modelo: 'fal-ai/nano-banana-pro/edit' });
     expect(x.variantes).toHaveLength(2);
     expect(x.requestId).toMatch(/^req-nb-/);
     const r = await prisma.recurso.findUniqueOrThrow({ where: { id: x.recursoId } });
@@ -193,6 +193,8 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 con Nano Banana Pro (HU-
     expect(cliente.entradas.every((x) => !('image_urls' in x))).toBe(true);
     const r = await prisma.recurso.findUniqueOrThrow({ where: { id: d.imagenes[0]!.recursoId } });
     expect(r).toMatchObject({ proveedor: 'nano-banana', modelo: 'fal-ai/nano-banana-pro' });
+    // CP-360 · La etapa lo dice por imagen: el modelo de solo texto y ninguna referencia (la vista lo avisa en cada una).
+    expect(d.imagenes.every((x) => x.modelo === 'fal-ai/nano-banana-pro' && x.referencias?.length === 0)).toBe(true);
 
     // GPT Image elegido a mano sí necesita referencias.
     const kit = await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId: e.ids.clienteId } });

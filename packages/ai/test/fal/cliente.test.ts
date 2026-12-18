@@ -3,7 +3,7 @@
 import { ApiError } from '@fal-ai/client';
 import { describe, expect, it } from 'vitest';
 import {
-  archivosDeSalidaFal, CABECERAS_FAL, clasificarErrorFal, clienteFalDesdeEntorno, clienteFalSimulado, ESPERAS_REINTENTO_FAL_MS, extensionDeMime, leerWebhookFal,
+  archivosDeSalidaFal, CABECERAS_FAL, clasificarErrorFal, clienteFalDesdeEntorno, clienteFalSimulado, FalSinLlave, ESPERAS_REINTENTO_FAL_MS, extensionDeMime, leerWebhookFal,
   politicaErrorFal, salidaSimuladaFal, VIDA_ARCHIVOS_FAL_SEG,
 } from '../../src/fal/cliente.js';
 import { costoFal, TARIFAS_FAL_REFERENCIA, unidadesFal } from '../../src/fal/tarifas.js';
@@ -65,6 +65,18 @@ describe('CP-217 · cliente simulado y del entorno', () => {
     expect(clienteFalDesdeEntorno({ FAL_KEY: 'clave-de-prueba' }).nombre).toBe('fal');
     expect(CABECERAS_FAL).toEqual({ 'X-Fal-Store-IO': '0' });
     expect(VIDA_ARCHIVOS_FAL_SEG).toBe(86_400);
+  });
+
+  it('CP-359 · en modo real sin FAL_KEY no simula: cada llamada falla y dice qué falta', async () => {
+    expect(clienteFalDesdeEntorno({ PROVEEDORES_MODO: 'simulado' }).nombre).toBe('simulado');
+    const c = clienteFalDesdeEntorno({ PROVEEDORES_MODO: 'real' });
+    expect(c.nombre).toBe('fal');
+    await expect(c.enviar('fal-ai/nano-banana-pro', { prompt: 'x' })).rejects.toThrow('falta FAL_KEY');
+    await expect(c.estado('fal-ai/nano-banana-pro', 'r1')).rejects.toBeInstanceOf(FalSinLlave);
+    await expect(c.resultado('fal-ai/nano-banana-pro', 'r1')).rejects.toBeInstanceOf(FalSinLlave);
+    // No es un error temporal: no se reintenta a los 30 s ni a los 2 min.
+    expect(clasificarErrorFal(new FalSinLlave())).toBe('otro');
+    expect(clienteFalDesdeEntorno({ PROVEEDORES_MODO: 'real', FAL_KEY: 'clave-de-prueba' }).nombre).toBe('fal');
   });
 
   it('el simulado guarda los envíos, completa al instante y devuelve la salida con la forma de fal', async () => {

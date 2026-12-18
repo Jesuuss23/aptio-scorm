@@ -123,8 +123,11 @@ test.describe('imágenes en el editor (HU-0609)', () => {
     expect(nuevo).toMatch(/^[0-9a-f-]{36}$/);
     // Sigue siendo el mismo bloque, en el mismo lugar, y ya no hay modo reemplazo.
     await expect(lienzo(page).locator('[data-bloque="p05-imagen"]')).toBeVisible();
-    const despues = await lienzo(page).locator('[data-bloque="p05-imagen"]').boundingBox();
-    expect(Math.abs(despues!.x - antes!.x)).toBeLessThan(40);
+    // El lienzo se vuelve a dibujar al guardar: se espera a que el bloque tenga caja otra vez antes de medirlo.
+    await expect.poll(async () => {
+      const despues = await lienzo(page).locator('[data-bloque="p05-imagen"]').boundingBox();
+      return despues ? Math.abs(despues.x - antes!.x) : Number.POSITIVE_INFINITY;
+    }).toBeLessThan(40);
     await expect(imagenes(page).getByRole('status')).toHaveCount(0);
     // Deshacer vuelve a la ilustración generada.
     await page.getByRole('button', { name: 'Deshacer' }).click();
