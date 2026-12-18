@@ -28,7 +28,7 @@ export const TITULO_CONTROL: Record<IdControl, string> = {
   nota: 'Nota reportada al LMS',
   interacciones: 'Respuestas de la evaluación reportadas',
   'suspend-data': 'Avance guardado en suspend_data',
-  'sin-sonido-automatico': 'Nada suena solo',
+  'sin-sonido-automatico': 'Sonido al llegar a una pantalla',
   'peso-medios': 'Medios dentro de la meta de peso',
   'restos-otros-cursos': 'Sin restos de otros cursos del cliente',
   tipografias: 'Tipografías del kit',
@@ -49,7 +49,8 @@ export interface ContextoControl {
   pesos: readonly PesoRecurso[];
   /** Caracteres de suspend_data en el peor caso (null en HTML). */
   suspendDataCaracteres: number | null;
-  kit?: { tipografias?: { titulos?: string; textos?: string } } | null;
+  /** `modoPersonaje`: con el personaje animado por cuadros (ADR-032) los clips hablados no se muestran. */
+  kit?: { tipografias?: { titulos?: string; textos?: string }; modoPersonaje?: { modo?: string } | null } | null;
   /** Títulos de los otros cursos y proyectos del mismo cliente. */
   otrosCursos?: readonly string[];
 }
@@ -102,10 +103,16 @@ export function listaControl(curso: unknown, ctx: ContextoControl): ItemControl[
   else if (ctx.suspendDataCaracteres <= LIMITE_SUSPEND) items.push(item('suspend-data', 'ok', `El avance completo ocupa ${ctx.suspendDataCaracteres} de ${LIMITE_SUSPEND} caracteres.`));
   else items.push(item('suspend-data', 'falla', `El avance completo ocuparía ${ctx.suspendDataCaracteres} caracteres y SCORM 1.2 admite ${LIMITE_SUSPEND}.`, 'Limita los intentos de las actividades en Seguimiento o divide el curso en cápsulas más cortas.'));
 
-  // ---------- Nada suena solo (el reproductor nunca inicia audio ni video sin que el alumno lo pida) ----------
+  // ---------- Sonido al llegar a una pantalla ----------
+  // El reproductor no inicia audio ni video sin que el alumno lo pida, con una excepción (ADR-033): en una pantalla con
+  // personaje hablado, la narración arranca cuando el alumno llega a ella, y se pausa con «Pausar narración».
   const videos = pantallas.flatMap((x) => (x.pantalla.bloques ?? []).filter((b) => b.tipo === 'video'));
-  const narradas = pantallas.filter((x) => (x.pantalla as { narracion?: Narracion }).narracion?.porIdioma?.[ctx.idioma]?.recursoAudioId).length;
-  items.push(item('sin-sonido-automatico', 'ok', `La narración (${narradas} ${narradas === 1 ? 'pantalla' : 'pantallas'}) y los videos (${videos.length}) empiezan cuando el alumno los inicia.`));
+  const conVoz = (x: (typeof pantallas)[number]) => Boolean((x.pantalla as { narracion?: Narracion }).narracion?.porIdioma?.[ctx.idioma]?.recursoAudioId);
+  const narradas = pantallas.filter(conVoz).length;
+  const habladas = ctx.kit?.modoPersonaje?.modo === 'animado' ? 0 : pantallas.filter((x) => conVoz(x) && (x.pantalla.bloques ?? []).some((b) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida === true)).length;
+  items.push(item('sin-sonido-automatico', 'ok', habladas
+    ? `En ${habladas} ${habladas === 1 ? 'pantalla' : 'pantallas'} con personaje hablado la narración arranca sola cuando el alumno llega, y se pausa con «Pausar narración». El resto de la narración (${narradas - habladas}) y los videos empiezan cuando el alumno los inicia.`
+    : `La narración (${narradas} ${narradas === 1 ? 'pantalla' : 'pantallas'}) y los videos (${videos.length}) empiezan cuando el alumno los inicia.`));
 
   // ---------- Peso de los medios ----------
   const pesos = new Map(ctx.pesos.map((p) => [p.id, p]));

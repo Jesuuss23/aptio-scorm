@@ -166,6 +166,8 @@ button:disabled{cursor:not-allowed}
 .ap-clip-control:focus-visible{outline:3px solid var(--ap-acento);outline-offset:2px}
 .ap-clip-subtitulos{position:absolute;left:0;right:0;bottom:calc(3% + 52px);margin:0;padding:0 4px;text-align:center;white-space:pre-line;pointer-events:none}
 .ap-clip-subtitulos:not(:empty){background:rgba(14,21,18,.82);color:#fff;font-size:14px;line-height:1.35;border-radius:8px;padding:4px 8px}
+/* ADR-033 · El clip que sigue a la narración no tiene botón ni subtítulos propios: manda «Escuchar narración». */
+.ap-clip-esclavo .ap-clip-control,.ap-clip-esclavo .ap-clip-subtitulos{display:none}
 .ap-capa-contenido{display:flex;flex-direction:column;gap:12px;padding:16px}
 @container (min-width:640px){
   .ap-pantalla-completa{min-height:min(72vh,600px)}

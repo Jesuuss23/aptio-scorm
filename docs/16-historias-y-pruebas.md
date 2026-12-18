@@ -4703,6 +4703,30 @@ Y desde el compilado se leen los casos simulados y los prompts, el curso LOTO va
 
 Pruebas: paso «Compilado de producción» del CI y la comprobación dentro de las imágenes de la API y del worker (`scripts/comprobar-compilado.mjs`).
 
+**CP-370 · El clip hablado sigue a la narración (ADR-033)**
+
+```gherkin
+Dada una pantalla con un clip hablado y su narración en el idioma
+Cuando se muestra
+Entonces el clip va mudo, sin controles ni subtítulos propios, y la pantalla ofrece «Escuchar narración»
+Y al sonar la narración el clip arranca en el mismo segundo, y al pausarla se pausa
+Y sin audio de narración en el idioma el clip conserva sus controles y su sonido
+```
+
+Pruebas: `packages/player/test/clip-avatar.test.ts`.
+
+**CP-371 · El personaje hablado arranca al llegar a la pantalla (ADR-033)**
+
+```gherkin
+Dado el curso con el personaje del cliente en video, recortado en la escena
+Cuando el alumno pulsa Siguiente y llega a una pantalla con personaje hablado
+Entonces la narración arranca sola, el personaje se mueve recortado y no tiene botón propio
+Y «Pausar narración» detiene la narración y al personaje
+Y axe no encuentra fallas
+```
+
+Pruebas: `apps/web/e2e/personaje-recortado.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
