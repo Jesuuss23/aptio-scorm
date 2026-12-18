@@ -65,6 +65,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Auditoría de dependencias (las que van a producción, gravedad alta o crítica)
+        run: pnpm audit --prod --audit-level=high
       - name: Lint
         run: pnpm lint
       - name: Cliente de Prisma

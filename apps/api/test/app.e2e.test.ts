@@ -46,6 +46,22 @@ describe('CP-001 · salud', () => {
     expect(res.body.paths).toHaveProperty('/api/v1/salud');
   });
 
+  it('CP-364 · responde con las cabeceras de seguridad: sin contenido que cargar, sin marcos y sin adivinar el tipo', async () => {
+    const servidor = (await appConBase(true)).getHttpServer();
+    const salud = await request(servidor).get('/api/v1/salud');
+    expect(salud.headers['content-security-policy']).toBe("default-src 'none';frame-ancestors 'none';base-uri 'none';form-action 'none'");
+    expect(salud.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(salud.headers['x-content-type-options']).toBe('nosniff');
+    expect(salud.headers['referrer-policy']).toBe('no-referrer');
+    // Fuera de producción no hay HTTPS delante: sin HSTS. La documentación generada queda sin política para poder abrirse.
+    expect(salud.headers['strict-transport-security']).toBeUndefined();
+    const docs = await request(servidor).get('/api/v1/docs-json');
+    expect(docs.headers['content-security-policy']).toBeUndefined();
+    expect(docs.headers['x-content-type-options']).toBe('nosniff');
+    // También los errores llevan las cabeceras.
+    expect((await request(servidor).get('/api/v1/no-existe')).headers['x-frame-options']).toBe('SAMEORIGIN');
+  });
+
   it('M5 · en producción no publica la documentación generada ni la cabecera X-Powered-By', async () => {
     const antes = { NODE_ENV: process.env.NODE_ENV, SESSION_SECRET: process.env.SESSION_SECRET, TOTP_CLAVE_CIFRADO: process.env.TOTP_CLAVE_CIFRADO };
     Object.assign(process.env, { NODE_ENV: 'production', SESSION_SECRET: 'prueba-'.repeat(8), TOTP_CLAVE_CIFRADO: 'prueba-totp-'.repeat(4) });
@@ -56,6 +72,8 @@ describe('CP-001 · salud', () => {
       const salud = await request(servidor).get('/api/v1/salud');
       expect(salud.status).toBe(200);
       expect(salud.headers['x-powered-by']).toBeUndefined();
+      // CP-364 · En producción, además, HSTS (hay HTTPS delante).
+      expect(salud.headers['strict-transport-security']).toBe('max-age=15552000');
     } finally {
       for (const [k, v] of Object.entries(antes)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
     }

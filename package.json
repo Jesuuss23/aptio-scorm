@@ -40,7 +40,10 @@
       "tesseract.js"
     ],
     "overrides": {
-      "wasm-feature-detect": "1.8.0"
+      "wasm-feature-detect": "1.8.0",
+      "ws@>=8.0.0 <8.23.0": "^8.23.0",
+      "effect@<=3.22.0": "^3.22.1",
+      "deepmerge-ts@<8.0.0": "^8.0.0"
     }
   },
   "engines": {
