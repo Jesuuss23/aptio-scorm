@@ -15,6 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-030 | Escenario 16:9 por defecto: cada pantalla se arma en un lienzo fijo de 1280 × 720 que se escala entero a la ventana, sin scroll, con el narrador de cuerpo entero y la escena del kit también en las actividades; en vertical angosto se apila como hasta ahora (modifica la decisión 10 de `CLAUDE.md` y precisa ADR-028) | Aceptada (2026-12-17), en implementación |
+| ADR-033 | Personaje hablado integrado al curso: el clip de Kling del personaje del cliente es el personaje de la pantalla, sigue a la narración (arranca, se pausa y se mueve con ella, sin botón propio), se genera después de «Voz en español», se avisa cuando queda desactualizado y puede decir información adicional a la de la pantalla (modifica ADR-032 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-18), entrega 1 de 4 |
 | ADR-032 | Personaje del cliente animado dentro del curso, sin video: la IA dibuja una sola vez 8 cuadros del personaje (base, bocas, parpadeo y gestos) sobre verde, el worker les quita el fondo y el reproductor los alterna con las marcas de boca de la narración, como al narrador dibujado; es el modo recomendado con personaje propio y el clip de Kling queda como opción (modifica ADR-031, ADR-027 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-17), en implementación |
 | ADR-031 | Personaje del cliente sin el fondo del video: el clip de Kling se hace desde una toma de la ficha sobre verde croma, se recorta a retrato y el reproductor quita el verde en el navegador; el personaje animado reemplaza al narrador dentro de la escena del kit, y el clip con su fondo queda como opción del kit (modifica ADR-027 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-17), en implementación |
 | ADR-029 | Sopa de letras (INT-10) como práctica formativa en el catálogo cerrado y saludo con el nombre que da el LMS, sin guardarlo ni enviarlo (precisa la decisión 6 de `CLAUDE.md` y SUP-57) | Aceptada (2026-12-16), implementada (SUP-449) |
@@ -249,6 +250,26 @@
   - Cada trabajo queda en `TrabajoIA` con `proveedor: openai`, el modelo, el consumo (la lectura de caché aparte) y el costo, como con Claude.
 - **Alternativas:** usar ChatGPT solo como respaldo cuando Claude falla (descartada por ahora: el pedido es poder elegirlo); llamar a Claude a través de una capa compatible con OpenAI (descartado: cada proveedor informa distinto el consumo, la caché y los rechazos, y se usa el SDK oficial de cada uno).
 - **Consecuencias:** las salidas de ChatGPT pasan por los mismos esquemas, así que la calidad se mide con los mismos casos (`packages/ai/casos/loto/`); hace falta probar con una llave real antes de usarlo en un cliente (SUP-369). ADR-010 aplica: plan de pago de OpenAI con uso comercial.
+
+## ADR-033 · Personaje hablado integrado al curso
+
+- **Contexto:** en la tercera prueba (2026-12-18, proyecto «ProyectScorm») el responsable del producto comparó el personaje del cliente animado por cuadros (ADR-032) con un clip hablado hecho en «Clips hablados del personaje» y prefirió la animación del clip. Su pedido, con sus palabras: «no nos convence como va el personaje»; «la idea es que fusionemos esa función del personaje en el SCORM actual»; «el personaje se crea después del paso Voz en español, porque va a ser lo que tome para el movimiento de la boca»; «si se hace un cambio en el texto, sale una alerta que debemos generar el personaje para la pantalla N»; y «que nuestro personaje pueda decir información adicional, o sea lo que no se muestra en pantalla […] esa opción sería antes del paso Voz en español». Eligió que vaya **solo el personaje, parado en la escena del kit** (el recorte de ADR-031), no a pantalla completa.
+- **Decisión:**
+  1. **El clip es el personaje de la pantalla y sigue a la narración.** La narración de la pantalla manda: el clip va mudo y sin controles, arranca, se pausa y se alinea con ella, y sus subtítulos son los de la narración (botón CC). No tiene botón propio. Al llegar a una pantalla con personaje hablado, la narración arranca sola; si el navegador no lo permite, queda «Escuchar narración». Sin audio de narración en el idioma, el clip queda como antes, con su botón y su sonido.
+  2. **Se genera dentro de la generación, después de «Voz en español».** Ya ocurría al aprobar esa etapa con el modo «Personaje del cliente en video» (HU-2015); falta mostrarlo como un paso con su avance y su costo.
+  3. **Aviso de desactualizado.** Si cambia el texto o la voz de una pantalla, su clip queda marcado y se pide volver a generarlo; el control de calidad lo señala.
+  4. **Información adicional.** Antes de «Voz en español», cada pantalla puede tener lo que el personaje dice además de lo que se lee.
+  - El personaje animado por cuadros (ADR-032) queda como la opción sin costo por curso; el narrador dibujado sigue siendo el modo por defecto del kit.
+- **Alternativas:**
+  - Mejorar la animación por cuadros (más bocas y gestos): descartada por el pedido; no alcanza el movimiento del clip.
+  - Dejar el clip con su propio sonido y su botón, arrancándolo solo: descartada, porque los navegadores no dejan arrancar un video con sonido sin un gesto y quedarían dos controles (el del clip y el de la narración) y dos subtítulos.
+- **Consecuencias:**
+  - Costo por curso: el clip se cobra por segundo de narración (unos US$ 2 por pantalla en la prueba: US$ 21.98 por 11 pantallas) y cada cambio de texto vuelve a cobrar esa pantalla. Va contra la meta de costo de ADR-008, así que el costo se muestra antes de generar y el modo es una elección del kit.
+  - El paquete lleva el clip y además el audio de la narración de esas pantallas.
+  - El clip se hace con la voz de un idioma: en el otro idioma la boca no coincide con lo que se oye. Queda pendiente decidir si se hace un clip por idioma.
+  - **Sin verificar con servicios reales:** que el clip de Kling y la narración queden alineados cuadro a cuadro (el worker ya reemplaza el audio del clip por la narración original, así que duran lo mismo) y el arranque automático dentro de cada LMS.
+  - Modifica ADR-032 (el video deja de ser solo la alternativa) y la decisión 7 de `CLAUDE.md`.
+  - Entrega 1 (SUP-463): el punto 1, en el reproductor. Los puntos 2 a 4 van en entregas siguientes.
 
 ## ADR-032 · Personaje del cliente animado dentro del curso, sin video
 

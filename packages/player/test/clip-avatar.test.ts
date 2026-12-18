@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 // HU-2015 (ADR-025) · CP-261 · El clip hablado del personaje en el reproductor: el video muestra su póster y los
-// subtítulos del idioma (pista de captions activa), no se reproduce solo, y como trae la narración de la pantalla, la
-// pantalla no la reproduce aparte (no hay botón «Escuchar»).
+// subtítulos del idioma. ADR-033 · CP-370: con la narración de la pantalla, el clip es el personaje y la sigue mudo.
 import { afterEach, describe, expect, it } from 'vitest';
 import { montar } from '../src/reproductor.ts';
 import type { BloqueVideo, CursoReproductor, ModoPersonajeReproductor } from '../src/tipos.ts';
@@ -35,19 +34,60 @@ function abrir(narracionIncluida: boolean, modoPersonaje?: ModoPersonajeReproduc
 afterEach(() => { document.body.replaceChildren(); });
 
 describe('clip hablado en el reproductor (CP-261)', () => {
-  it('el video lleva su póster y los subtítulos del idioma, y no se reproduce solo', () => {
-    const video = abrir(true).querySelector('video')!;
+  // ADR-033 · CP-370 · El clip es el personaje de la pantalla: sigue a la narración, mudo y sin controles propios.
+  it('con la narración de la pantalla, el clip va mudo, sin controles ni subtítulos propios, y manda «Escuchar narración»', () => {
+    const raiz = abrir(true);
+    const video = raiz.querySelector('video')!;
     expect(video.getAttribute('src')).toBe('https://cdn/clip.mp4');
     expect(video.getAttribute('poster')).toBe('https://cdn/clip.webp');
     expect(video.hasAttribute('autoplay')).toBe(false);
-    const pista = video.querySelector('track')!;
-    expect([pista.getAttribute('kind'), pista.getAttribute('srclang'), pista.getAttribute('src'), pista.hasAttribute('default')]).toEqual(['captions', 'es', 'https://cdn/p18.vtt', true]);
-    expect(pista.getAttribute('label')).toBe('Subtítulos');
+    expect([video.muted, video.controls, video.getAttribute('aria-hidden')]).toEqual([true, false, 'true']);
+    expect(video.querySelector('track')).toBeNull();
+    expect(video.closest('.ap-clip-esclavo')).not.toBeNull();
+    expect(raiz.querySelector<HTMLElement>('.ap-narracion')!.hidden).toBe(false);
   });
 
-  it('con la narración incluida, la pantalla no ofrece «Escuchar»; sin ella, sí', () => {
-    expect(abrir(true).querySelector<HTMLElement>('.ap-narracion')!.hidden).toBe(true);
+  it('el clip arranca, se pausa y se alinea con la narración', () => {
+    const contenedor = document.createElement('div');
+    document.body.replaceChildren(contenedor);
+    const sonidos: HTMLAudioElement[] = [];
+    const crear = document.createElement.bind(document);
+    document.createElement = ((nombre: string, o?: ElementCreationOptions) => {
+      const el = crear(nombre, o);
+      if (nombre === 'audio') sonidos.push(el as HTMLAudioElement);
+      return el;
+    }) as typeof document.createElement;
+    try {
+      const r = montar(contenedor, curso(true), { idioma: 'es', revision: true, urlRecurso: (id) => URLS[id] });
+      r.ir('p18');
+    } finally {
+      document.createElement = crear;
+    }
+    const video = contenedor.shadowRoot!.querySelector('video')!;
+    const audio = sonidos.find((a) => a.getAttribute('src') === 'https://cdn/p18.mp3')!;
+    const llamadas: string[] = [];
+    video.play = () => { llamadas.push('play'); return Promise.resolve(); };
+    video.pause = () => { llamadas.push('pause'); };
+    Object.defineProperty(audio, 'currentTime', { value: 2, writable: true });
+    audio.dispatchEvent(new Event('play'));
+    expect(llamadas).toEqual(['play']);
+    expect(video.currentTime).toBe(2);
+    audio.dispatchEvent(new Event('pause'));
+    expect(llamadas).toEqual(['play', 'pause']);
+  });
+
+  it('sin audio de narración en el idioma, el clip queda con sus controles y su sonido; sin clip, la narración suena normal', () => {
+    const contenedor = document.createElement('div');
+    document.body.replaceChildren(contenedor);
+    const c = curso(true);
+    delete c.modulos.flatMap((m) => m.capsulas.flatMap((x) => x.pantallas)).find((x) => x.id === 'p18')!.narracion;
+    montar(contenedor, c, { idioma: 'es', revision: true, urlRecurso: (id) => URLS[id] }).ir('p18');
+    const video = contenedor.shadowRoot!.querySelector('video')!;
+    expect([video.muted, video.controls]).toEqual([false, true]);
+    expect(video.querySelector('track')!.getAttribute('src')).toBe('https://cdn/p18.vtt');
+    expect(contenedor.shadowRoot!.querySelector<HTMLElement>('.ap-narracion')!.hidden).toBe(true);
     expect(abrir(false).querySelector<HTMLElement>('.ap-narracion')!.hidden).toBe(false);
+    expect(abrir(false).querySelector('.ap-clip-esclavo')).toBeNull();
   });
 
   // SUP-438 · Con el clip del personaje del cliente, el clip es el personaje: el SVG del kit no aparece al lado.

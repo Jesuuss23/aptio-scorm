@@ -252,19 +252,47 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     };
     paso();
   };
-  // HU-2015 · Con un clip hablado que trae la narración, la pantalla no la reproduce aparte (sonaría dos veces).
-  const audioDe = (i: number): AudioNarracion | undefined => {
-    const p = pantallas[i]?.pantalla;
-    // ADR-032 · Con el personaje animado, el clip hablado no se muestra: la narración suena como en cualquier pantalla.
-    if (!conAnimado && p?.bloques.some((b) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida)) return undefined;
-    return p?.narracion?.porIdioma?.[idioma];
-  };
+  // ADR-033 · La narración de la pantalla manda también cuando hay un clip hablado: el clip es el personaje y la sigue
+  // en silencio (ver `tomarClip`). Antes (HU-2015) el clip sonaba por su cuenta, con su propio botón.
+  const audioDe = (i: number): AudioNarracion | undefined => pantallas[i]?.pantalla?.narracion?.porIdioma?.[idioma];
+  /** El bloque del clip hablado de la pantalla. Con el personaje animado (ADR-032) el clip no se muestra. */
+  const bloqueClip = (i: number) => (conAnimado ? undefined : pantallas[i]?.pantalla?.bloques.find((b) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida === true));
   const urlAudio = (i: number) => {
     const id = audioDe(i)?.recursoAudioId;
     return id ? urlRecurso(id) : undefined;
   };
   const pideNarracion = !revision && curso.navegacion?.siguienteSeHabilita === 'narracion';
   const audio = h('audio', { preload: 'auto' }) as HTMLAudioElement;
+  // ADR-033 · El clip hablado de la pantalla, tomado por la narración: va mudo y sin controles, arranca, se pausa y se
+  // mueve con ella, así que el personaje habla con «Escuchar narración» como el narrador dibujado. Sin audio de narración
+  // en el idioma (un clip suelto), el clip queda como estaba, con su botón y su sonido.
+  let clip: HTMLVideoElement | null = null;
+  const DESFASE_CLIP_S = 0.3;
+  const tomarClip = (conVoz: boolean) => {
+    clip = null;
+    const b = conVoz ? bloqueClip(actual) : undefined;
+    if (!b) return;
+    const videos = escena.querySelectorAll<HTMLVideoElement>(`[data-bloque="${b.id}"] video`);
+    const v = videos[videos.length - 1];
+    if (!v) return;
+    v.muted = true;
+    v.controls = false;
+    v.loop = false;
+    v.tabIndex = -1;
+    v.setAttribute('aria-hidden', 'true');
+    // Los subtítulos son los de la narración (botón CC): la pista del clip diría lo mismo dos veces.
+    for (const pista of v.querySelectorAll('track')) pista.remove();
+    (v.closest('.ap-personaje-clip') ?? v.closest('.ap-video'))?.classList.add('ap-clip-esclavo');
+    clip = v;
+  };
+  const alinearClip = () => {
+    if (clip && Math.abs(clip.currentTime - audio.currentTime) > DESFASE_CLIP_S) clip.currentTime = audio.currentTime;
+  };
+  audio.addEventListener('play', () => { alinearClip(); void clip?.play()?.catch(() => undefined); });
+  audio.addEventListener('pause', () => clip?.pause());
+  audio.addEventListener('ended', () => clip?.pause());
+  audio.addEventListener('seeked', alinearClip);
+  audio.addEventListener('timeupdate', alinearClip);
   // ADR-032 · El personaje del cliente animado (por cuadros) recibe las mismas bocas que el SVG del narrador.
   const personaje = () => escena.querySelector('.ap-personaje-animado, .ap-personaje svg:not(.ap-silueta)');
   const botonNarracion = h('button', { type: 'button', class: 'ap-boton', 'aria-pressed': 'false', onclick: () => (audio.paused ? void audio.play().catch(() => undefined) : audio.pause()) }, tx.escuchar);
@@ -306,6 +334,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       if (audio.getAttribute('src') !== url) audio.src = url;
       audio.currentTime = 0;
     } else audio.removeAttribute('src');
+    tomarClip(Boolean(url));
     // En el editor la narración suena con ▶ Reproducir de la línea de tiempo.
     barraNarracion.hidden = !url || opciones.sinTiempos === true;
     cues = [];
@@ -890,6 +919,9 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     ponerPantalla(el);
     transicionar(el, pantallas[destino]!.pantalla);
     cargarNarracion();
+    // ADR-033 · Con el personaje hablado, la narración arranca sola al llegar a la pantalla (el alumno acaba de pulsar
+    // para llegar, así que el navegador lo permite); si no puede, queda «Escuchar narración». En revisión y en el editor no.
+    if (clip && !revision && !opciones.sinTiempos) void audio.play()?.catch(() => undefined);
     empezarReloj();
     refrescar();
     if (enfocar) escena.querySelector<HTMLElement>('.ap-titulo-pantalla')?.focus();

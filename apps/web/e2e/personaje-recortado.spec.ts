@@ -61,3 +61,48 @@ test('CP-348 · el clip sobre verde se ve recortado: esquina transparente y pers
   expect(alfas).toEqual({ ancho: 540, alto: 720, esquina: 0, centro: 255 });
   expect((await new AxeBuilder({ page }).include('#curso').withTags(REGLAS).analyze()).violations).toEqual([]);
 });
+
+// ADR-033 · CP-371 · El personaje hablado sigue a la narración: al llegar a la pantalla la narración arranca sola, el
+// clip se mueve con ella (mudo, recortado, sin botón propio) y «Pausar narración» detiene a los dos.
+const NARRACION = readFileSync(new URL('./fixtures/narracion-3s.wav', import.meta.url));
+
+test('CP-371 · el personaje hablado arranca con la narración al llegar a la pantalla y se pausa con ella', async ({ page }) => {
+  const script = fileURLToPath(new URL('../../../packages/player/scripts/construir.mjs', import.meta.url));
+  execFileSync(process.execPath, [script]);
+  const paquete = readFileSync(fileURLToPath(new URL('../../../packages/player/dist/aptio-reproductor.js', import.meta.url)), 'utf8');
+  await page.route(`${ORIGEN}/**`, async (ruta) => {
+    const url = ruta.request().url();
+    if (url.endsWith('/clip.webm')) return ruta.fulfill({ status: 200, contentType: 'video/webm', body: CLIP, headers: { 'Access-Control-Allow-Origin': '*' } });
+    if (url.endsWith('/narracion.wav')) return ruta.fulfill({ status: 200, contentType: 'audio/wav', body: NARRACION, headers: { 'Access-Control-Allow-Origin': '*' } });
+    if (url.endsWith('/aptio-reproductor.js')) return ruta.fulfill({ status: 200, contentType: 'text/javascript', body: paquete });
+    return ruta.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><html lang="es"><head><title>Clip</title><script src="${ORIGEN}/aptio-reproductor.js"></script></head><body><main><div id="curso" style="height:640px"></div></main></body></html>` });
+  });
+  await page.goto(`${ORIGEN}/index.html`);
+  const curso = cursoLoto() as { modulos: { capsulas: { pantallas: { id: string; bloques: Record<string, unknown>[] }[] }[] }[] };
+  const p02 = curso.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas)).find((p) => p.id === 'p02')!;
+  p02.bloques.unshift({ id: 'p02-avatar', tipo: 'video', recursoId: 'clip', narracionIncluida: true, croma: '#00b140', marcadores: [], reglas: { impedirAdelantar: false, porcentajeMinimo: 0 } });
+  await page.evaluate(({ curso, origen }) => {
+    (window as unknown as { AptioReproductor: { montar: (e: HTMLElement, c: unknown, o: unknown) => unknown } }).AptioReproductor.montar(document.getElementById('curso')!, curso, {
+      inicio: 'p01', urlRecurso: (id: string) => (id === 'clip' ? `${origen}/clip.webm` : id === 'aud-p02-es' ? `${origen}/narracion.wav` : undefined),
+      kit: { paleta: { primario: '#0B5D3B', secundario: '#F2B705', acento: '#D9480F', texto: '#1B1B1B', fondo: '#FFFFFF' }, modoPersonaje: { modo: 'cliente', zona: 'izquierda', fondo: 'recortado' } },
+    });
+  }, { curso, origen: ORIGEN });
+
+  await page.getByRole('button', { name: /Siguiente/ }).click();
+  const pantalla = page.locator('[data-pantalla="p02"]');
+  await expect(pantalla).toBeVisible();
+  const presentador = pantalla.locator('.ap-personaje-clip');
+  await expect(presentador).toHaveClass(/ap-clip-esclavo/);
+  // Sin botón propio: manda el de la narración, que ya está sonando.
+  await expect(presentador.getByRole('button')).toHaveCount(0);
+  const pausar = page.getByRole('button', { name: 'Pausar narración' });
+  await expect(pausar).toBeVisible();
+  const video = presentador.locator('video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ mudo: v.muted, controles: v.controls, anda: !v.paused && v.currentTime > 0 }))).toEqual({ mudo: true, controles: false, anda: true });
+  await expect(presentador).toHaveAttribute('data-recortado', '');
+
+  await pausar.click();
+  await expect(page.getByRole('button', { name: 'Escuchar narración' })).toBeVisible();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  expect((await new AxeBuilder({ page }).include('#curso').withTags(REGLAS).analyze()).violations).toEqual([]);
+});

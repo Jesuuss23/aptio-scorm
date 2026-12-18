@@ -71,7 +71,7 @@ export function ClipsAvatar({ cursoId, puedeGenerar }: { cursoId: string; puedeG
       <h2 id="clips-avatar-titulo">Clips hablados del personaje</h2>
       <p className="sec">
         El personaje del cliente dice la narración de una pantalla, como la bienvenida o el cierre. Conviene que dure de 10
-        a 30 s: cada segundo se cobra. El clip entra a la pantalla con sus subtítulos y no se reproduce solo.
+        a 30 s: cada segundo se cobra. El clip entra a la pantalla como el personaje: habla con la narración y se pausa con ella.
       </p>
       {!datos.disponible ? (
         <p className="nota aviso" role="note">{datos.motivo}. Hasta entonces no se pueden hacer clips.</p>
