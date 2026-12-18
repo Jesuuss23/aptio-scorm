@@ -9,6 +9,14 @@ import {
   LARGO_MAX_ACTA, LARGO_MAX_COMENTARIO, LARGO_MAX_INDICACION, MAX_EDICIONES, MAX_INDICACIONES_POR_CAMPO,
 } from '@aptio/schema/generacion';
 
+/** SUP-461 · Qué etapas a pedido corren dentro de la generación (por defecto ninguna: se hacen en Idiomas y en Entrega). */
+export class AutomaticoGeneracionDto {
+  @ApiPropertyOptional({ description: 'Etapa 9: traducir al inglés lo pendiente con la IA (solo si el proyecto tiene inglés). La voz en inglés se sigue pidiendo en Idiomas' })
+  @IsOptional() @IsBoolean() ingles?: boolean;
+  @ApiPropertyOptional({ description: 'Etapa 11: armar el SCORM 1.2 de prueba, que queda en Entrega' })
+  @IsOptional() @IsBoolean() paquete?: boolean;
+}
+
 /** Todo es opcional: lo que no se envía se toma del proyecto (HU-0401). */
 export class GeneracionEntradaDto {
   @ApiPropertyOptional({ minimum: 5, maximum: 120, description: 'Sin valor, la IA propone la extensión con el material' })
@@ -17,6 +25,7 @@ export class GeneracionEntradaDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) publico?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) tono?: string;
   @ApiPropertyOptional({ minimum: 0, maximum: 100 }) @IsOptional() @IsInt() @Min(0) @Max(100) porcentajeActividades?: number;
+  @ApiPropertyOptional({ type: AutomaticoGeneracionDto }) @IsOptional() @ValidateNested() @Type(() => AutomaticoGeneracionDto) automatico?: AutomaticoGeneracionDto;
 }
 
 export class EtapaDto {

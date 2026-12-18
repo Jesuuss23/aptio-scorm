@@ -798,6 +798,10 @@ ul.fila-chips {
   background: var(--color-error-suave);
   color: var(--color-error);
 }
+.generacion-a-pedido { border: 1px solid var(--color-borde); border-radius: 8px; padding: 12px 16px; margin: 0 0 16px; display: flex; flex-direction: column; gap: 6px; }
+.generacion-a-pedido legend { font-size: var(--texto-sm); font-weight: 600; padding: 0 6px; }
+.generacion-a-pedido label { display: flex; align-items: center; gap: 8px; font-size: var(--texto-sm); }
+.generacion-a-pedido p { margin: 4px 0 0; }
 .generacion-resumen {
   display: flex;
   flex-wrap: wrap;

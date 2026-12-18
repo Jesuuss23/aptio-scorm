@@ -46,6 +46,7 @@ import { TAREA_PAUSAS } from '@aptio/schema/pausas';
 import { TAREA_ANIMACION, TIPO_ANIMACION } from '@aptio/schema/animacion';
 import { TAREA_GESTOS, TIPO_GESTOS } from '@aptio/schema/gestos';
 import { TAREA_VIDEO_CORTO, TIPO_VIDEO_CORTO } from '@aptio/schema/video-corto';
+import { crearEtapaIngles, crearEtapaPaquete } from './etapas/cierre.js';
 import { EJECUTORES } from './etapas/index.js';
 import { crearEtapaIlustraciones } from './etapas/ilustraciones.js';
 import { crearEtapaVoz } from './etapas/voz.js';
@@ -114,7 +115,9 @@ const subtitulos = crearEtapaSubtitulos({
   transcribir: async (clave, idioma) => transcribirScribe(await almacen.urlDescarga(clave), idioma, { cliente: clienteFalDesdeEntorno(process.env) }),
 });
 const generar = crearGenerador({
-  bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()), ejecutores: { ...EJECUTORES, ILUSTRACIONES: ilustraciones, VOZ_ES: vozEs, BOCA: boca, SUBTITULOS: subtitulos, CONTROL_CALIDAD: controlCalidad },
+  bd: prisma, redis, proveedor: proveedorDesdeEntorno(process.env, () => proveedorSimulado()), ejecutores: { ...EJECUTORES, ILUSTRACIONES: ilustraciones, VOZ_ES: vozEs, BOCA: boca, SUBTITULOS: subtitulos, CONTROL_CALIDAD: controlCalidad,
+    // SUP-461 · A pedido: el traductor de Idiomas y el exportador de Entrega (definidos más abajo; se llaman al correr).
+    VERSION_EN: crearEtapaIngles({ traducir: (t) => traducir(t) }), PAQUETE: crearEtapaPaquete({ exportar: (t) => exportar(t) }) },
 });
 // La regeneración en cascada (HU-0503) corre las etapas 6, 7 y 8 de una sola pantalla, fuera de la generación.
 const cascada = crearCascada({ bd: prisma, voz: vozEs, boca, subtitulos });

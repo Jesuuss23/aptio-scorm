@@ -1634,7 +1634,8 @@ export const api = {
   quitarMaterial: (proyectoId: string, materialId: string) => pedir<void>(`/proyectos/${proyectoId}/materiales/${materialId}`, { method: 'DELETE' }),
   generaciones: (proyectoId: string) => pedir<Generacion[]>(`/proyectos/${proyectoId}/generaciones`),
   generacion: (id: string) => pedir<Generacion>(`/generaciones/${id}`),
-  generar: (proyectoId: string) => pedir<Generacion>(`/proyectos/${proyectoId}/generaciones`, json({})),
+  generar: (proyectoId: string, automatico?: { ingles?: boolean; paquete?: boolean }) =>
+    pedir<Generacion>(`/proyectos/${proyectoId}/generaciones`, json(automatico && (automatico.ingles || automatico.paquete) ? { automatico } : {})),
   etapaGeneracion: <T = unknown>(id: string, etapa: Etapa) => pedir<ResultadoEtapa<T>>(`/generaciones/${id}/etapas/${etapa}`),
   /** ADR-017 · Aprueba la etapa en revisión y la generación sigue con la siguiente. */
   aprobarEtapa: (id: string, etapa: Etapa, ediciones: EdicionEtapa[] = []) =>

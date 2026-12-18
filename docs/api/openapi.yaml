@@ -16553,6 +16553,17 @@ components:
           minimum: 0
           maximum: 100
           default: 40
+        automatico:
+          type: object
+          description: SUP-461 · Etapas a pedido que corren dentro de la generación; sin esto, el inglés se hace en Idiomas y el paquete en Entrega
+          additionalProperties: false
+          properties:
+            ingles:
+              type: boolean
+              description: Etapa 9; traduce al inglés lo pendiente con la IA, solo si el proyecto tiene inglés. La voz en inglés se pide en Idiomas
+            paquete:
+              type: boolean
+              description: Etapa 11; arma el SCORM 1.2 de prueba (perfil genérico, un idioma), que queda en Entrega
     EstadoTrabajo:
       type: string
       description: EN_REVISION (ADR-017) es una etapa terminada que espera la revisión de una persona, con la generación detenida.

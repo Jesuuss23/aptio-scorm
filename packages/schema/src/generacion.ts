@@ -38,6 +38,20 @@ export const ESPERA_CASCADA_MS = 1000;
 export const CASCADA_ES = ['voz-es', 'boca', 'subtitulos-es'] as const;
 /** Detalle de una etapa cuyo ejecutor aún no existe (se habilita en sprints siguientes). */
 export const DETALLE_PROXIMAMENTE = 'Se habilita en un sprint siguiente';
+/**
+ * SUP-461 · Las etapas 9 y 11 corren dentro de la generación solo si quien la lanza lo pide (`parametros.automatico`):
+ * por defecto el inglés se sigue haciendo en Idiomas y el paquete en Entrega, donde se revisan.
+ */
+export const ETAPAS_A_PEDIDO: Partial<Record<Etapa, 'ingles' | 'paquete'>> = { VERSION_EN: 'ingles', PAQUETE: 'paquete' };
+export interface AutomaticoGeneracion { ingles?: boolean; paquete?: boolean }
+/** ¿La etapa corre en esta generación? Las que no son a pedido, siempre. */
+export function etapaPedida(etapa: Etapa, parametros: unknown): boolean {
+  const clave = ETAPAS_A_PEDIDO[etapa];
+  if (!clave) return true;
+  const automatico = (parametros as { automatico?: AutomaticoGeneracion } | null | undefined)?.automatico;
+  return automatico?.[clave] === true;
+}
+
 /** Detalle de una etapa que se continúa y guarda lo que ya había avanzado (la etapa 4 reutiliza sus pantallas). */
 export const DETALLE_RETOMA = 'Se retoma con lo que ya estaba listo';
 

@@ -2169,19 +2169,30 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       }
       if (generacion === 'revision') {
         // ADR-017: la etapa queda para revisar y la generación se detiene hasta que alguien decide.
-        Object.assign(e, { estado: 'EN_REVISION', ...simuladas[e.etapa], ...(e.etapa === 'ILUSTRACIONES' && e.muestraAprobada ? { detalle: '6 ilustraciones listas', costoUsd: 0.48 } : {}) });
+        Object.assign(e, { estado: 'EN_REVISION', ...simuladaDe(g, e.etapa), ...(e.etapa === 'ILUSTRACIONES' && e.muestraAprobada ? { detalle: '6 ilustraciones listas', costoUsd: 0.48 } : {}) });
         // Fase 2: después de rehacer, el informe de la IA revisora con la salida grabada de IA-21.
         const ultima = e.revisiones?.at(-1);
         if (ultima?.decision === 'REHACER' && !ultima.verificacion) ultima.verificacion = verificacionSimulada(ultima.indicaciones!);
         g.estado = 'EN_REVISION';
         return;
       }
-      Object.assign(e, { estado: 'COMPLETADO', ...simuladas[e.etapa] });
+      Object.assign(e, { estado: 'COMPLETADO', ...simuladaDe(g, e.etapa) });
       seguir(g, e);
     };
+    /** SUP-461 · Las etapas 9 y 11 solo tienen resultado si se pidieron al lanzar la generación. */
+    const A_PEDIDO: Partial<Record<Etapa, { clave: 'ingles' | 'paquete'; detalle: string }>> = {
+      VERSION_EN: { clave: 'ingles', detalle: '184 textos traducidos al inglés por la IA; revísalos en Idiomas, donde también se genera la voz en inglés' },
+      PAQUETE: { clave: 'paquete', detalle: 'Paquete de prueba listo: bloqueo-y-etiquetado-scorm12-v4.zip (3.8 MB). Descárgalo en Entrega' },
+    };
+    function simuladaDe(g: GeneracionSim, etapa: string): { detalle: string; costoUsd: number } | undefined {
+      const pedida = A_PEDIDO[etapa as Etapa];
+      const automatico = (g.parametros as { automatico?: Record<string, boolean> }).automatico;
+      if (pedida) return automatico?.[pedida.clave] ? { detalle: pedida.detalle, costoUsd: etapa === 'VERSION_EN' ? 0.42 : 0 } : undefined;
+      return simuladas[etapa];
+    }
     const seguir = (g: GeneracionSim, e: EtapaSim) => {
       // Las etapas sin ejecutor quedan en espera; la generación sigue con la siguiente que sí lo tiene (SUP-24).
-      const siguiente = g.etapas.find((x) => x.estado === 'EN_COLA' && x.orden > e.orden && simuladas[x.etapa]);
+      const siguiente = g.etapas.find((x) => x.estado === 'EN_COLA' && x.orden > e.orden && simuladaDe(g, x.etapa));
       for (const x of g.etapas.filter((y) => y.estado === 'EN_COLA' && y.orden > e.orden && (!siguiente || y.orden < siguiente.orden))) x.detalle = DETALLE_PROXIMAMENTE;
       if (siguiente) {
         siguiente.estado = 'EN_CURSO';
@@ -2200,7 +2211,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const crear = () => {
         const g: GeneracionSim = {
           id: `00000000-0000-4000-8000-${String(950 + generaciones.length).padStart(12, '0')}`, proyectoId, estado: 'EN_COLA', avance: 0, costoUsd: 0,
-          parametros: {}, etapas: ETAPAS.map((etapa, i) => ({ etapa, orden: i + 1, estado: 'EN_COLA', detalle: null, inicio: null, fin: null, costoUsd: 0, rondas: 0 })),
+          parametros: ((req.postDataJSON() ?? {}) as { automatico?: Record<string, boolean> }).automatico ? { automatico: (req.postDataJSON() as { automatico: Record<string, boolean> }).automatico } : {}, etapas: ETAPAS.map((etapa, i) => ({ etapa, orden: i + 1, estado: 'EN_COLA', detalle: null, inicio: null, fin: null, costoUsd: 0, rondas: 0 })),
           creadoEn: new Date().toISOString(), terminadoEn: null,
         };
         generaciones.push(g);

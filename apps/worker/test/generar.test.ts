@@ -124,6 +124,8 @@ describe.skipIf(!baseLista && !process.env.CI)('orquestador de la generación', 
 
   it('SUP-373 · con todo habilitado menos Ilustraciones el avance llega a 100 % y el proyecto no pasa a revisión', async () => {
     const g = await nuevaGeneracion();
+    // SUP-461 · Las etapas 9 y 11 corren solo si se pidieron al lanzar la generación.
+    await prisma.generacion.update({ where: { id: g.id }, data: { parametros: { pantallas: 30, automatico: { ingles: true, paquete: true } } } });
     const progresos: number[] = [];
     const hecha: EjecutorEtapa = async () => ({ texto: 'hecho' });
     const ejecutores = Object.fromEntries(ETAPAS.filter((e) => e !== 'ILUSTRACIONES').map((e) => [e, hecha]));

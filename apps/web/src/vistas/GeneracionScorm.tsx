@@ -92,6 +92,9 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // SUP-461 · Las etapas 9 y 11 dentro de la generación, solo si se marcan al lanzarla.
+  const [conIngles, setConIngles] = useState(false);
+  const [conPaquete, setConPaquete] = useState(false);
   /** HU-1705 · 402 CUOTA_AGOTADA al lanzar la primera generación: la cuota con la oferta de adicionales. */
   const [agotada, setAgotada] = useState<CuotaCapsulas | null>(null);
   const [abierta, setAbierta] = useState<EtapaGeneracion['etapa'] | null>(null);
@@ -186,13 +189,21 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
               <button className="boton" type="button" disabled={ocupado} onClick={() => void accion(() => api.continuarGeneracion(g.id), 'No se pudo continuar')}>Continuar</button>
             ) : null}
             {!abiertaGen ? (
-              <button className="boton primario" type="button" disabled={ocupado || !materialListo} onClick={() => void accion(() => api.generar(proyectoId), 'No se pudo lanzar la generación')}>
+              <button className="boton primario" type="button" disabled={ocupado || !materialListo} onClick={() => void accion(() => api.generar(proyectoId, { ingles: conIngles, paquete: conPaquete }), 'No se pudo lanzar la generación')}>
                 {g ? 'Generar de nuevo' : 'Generar SCORM'}
               </button>
             ) : null}
           </div>
         ) : null}
       </div>
+      {puedeGenerar && !abiertaGen ? (
+        <fieldset className="generacion-a-pedido">
+          <legend>Hacer también dentro de la generación</legend>
+          <label><input type="checkbox" checked={conIngles} onChange={(ev) => setConIngles(ev.target.checked)} /> Traducir al inglés (etapa 9, si el proyecto tiene inglés)</label>
+          <label><input type="checkbox" checked={conPaquete} onChange={(ev) => setConPaquete(ev.target.checked)} /> Armar el paquete de prueba (etapa 11)</label>
+          <p className="sec">Sin marcar, el inglés se hace en Idiomas y el paquete en Entrega, como hasta ahora. La voz en inglés siempre se pide en Idiomas.</p>
+        </fieldset>
+      ) : null}
       {error ? <div className="nota error" role="alert">{error}</div> : null}
       {agotada ? <AvisoCuotaAgotada cuota={agotada} alAcreditar={(_c, m) => { setAgotada(null); setAviso(m); }} /> : null}
       {aviso ? <div className="nota aviso" role="status">{aviso}</div> : null}
@@ -237,6 +248,8 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
               const propuesta = enRevision ? RESULTADOS[e.etapa] : undefined;
               const enVivo = e.estado === 'EN_CURSO' && RESULTADOS[e.etapa]?.enVivo ? RESULTADOS[e.etapa] : undefined;
               const fuera = fueraDeLaGeneracion(e);
+              // SUP-461 · Si la etapa corrió dentro de la generación, su resultado se revisa en el mismo lugar de siempre.
+              const destino = !fuera && (e.estado === 'COMPLETADO' || e.estado === 'EN_REVISION') ? FUERA_DE_LA_GENERACION[e.etapa] : undefined;
               const nombre = nombreEtapa(e, vozEnIngles(g));
               return (
               <li key={e.etapa} className={`etapa ${e.estado === 'COMPLETADO' ? 'hecha' : e.estado === 'EN_CURSO' ? 'en-curso' : enRevision ? 'en-revision' : ''}`} aria-label={nombre}>
@@ -251,6 +264,9 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
                 </span>
                 {fuera ? (
                   <a className="boton etapa-ver" href={`/proyectos/${proyectoId}/${fuera.sub}`} onClick={(ev) => { ev.preventDefault(); navegar(`/proyectos/${proyectoId}/${fuera.sub}`); }}>{fuera.boton}</a>
+                ) : null}
+                {destino ? (
+                  <a className="boton etapa-ver" href={`/proyectos/${proyectoId}/${destino.sub}`} onClick={(ev) => { ev.preventDefault(); navegar(`/proyectos/${proyectoId}/${destino.sub}`); }}>{destino.boton}</a>
                 ) : null}
                 {resultado ? (
                   <button className="boton etapa-ver" type="button" aria-expanded={abierta === e.etapa} onClick={() => setAbierta(abierta === e.etapa ? null : e.etapa)}>

@@ -370,6 +370,8 @@ export class GeneracionesService {
     const parametros = {
       pantallas: dto.pantallas ?? p.pantallasObjetivo, idiomas: dto.idiomas ?? p.idiomas, publico: dto.publico ?? p.publico,
       tono: dto.tono ?? p.tono, porcentajeActividades: dto.porcentajeActividades ?? p.porcentajeActividades ?? 40,
+      // SUP-461 · Solo se guarda lo que se pidió: sin esto, las etapas 9 y 11 siguen haciéndose aparte.
+      ...(dto.automatico?.ingles || dto.automatico?.paquete ? { automatico: { ...(dto.automatico.ingles ? { ingles: true } : {}), ...(dto.automatico.paquete ? { paquete: true } : {}) } } : {}),
     };
     const g = await this.bd.$transaction(async (tx) => {
       // Cerrojo por proyecto: dos clics simultáneos no crean dos generaciones (CP-037).

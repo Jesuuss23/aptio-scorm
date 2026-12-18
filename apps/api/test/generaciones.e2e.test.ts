@@ -106,6 +106,20 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
     expect((await como('revisor').get(`/proyectos/${id}/generaciones`)).body.map((g: { id: string }) => g.id)).toEqual([res.body.id]);
   });
 
+  it('CP-366 · las etapas 9 y 11 dentro de la generación se piden al lanzarla; sin pedirlas no queda nada guardado', async () => {
+    const sin = await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { automatico: { ingles: false } });
+    expect(sin.status).toBe(202);
+    expect(sin.body.parametros).not.toHaveProperty('automatico');
+    const con = await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { automatico: { paquete: true, ingles: false } });
+    expect(con.status).toBe(202);
+    expect(con.body.parametros.automatico).toEqual({ paquete: true });
+    const las2 = await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { automatico: { paquete: true, ingles: true } });
+    expect(las2.body.parametros.automatico).toEqual({ ingles: true, paquete: true });
+    // Valores que no son sí o no, o campos desconocidos, se rechazan.
+    expect((await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { automatico: { paquete: 'si' } })).status).toBe(422);
+    expect((await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { automatico: { video: true } })).status).toBe(422);
+  });
+
   it('CP-037 · un segundo lanzamiento, aunque sea simultáneo, recibe 409 y no crea otra generación', async () => {
     const id = await proyecto();
     const [a, b] = await Promise.all([como('productor').post(`/proyectos/${id}/generaciones`), como('productor').post(`/proyectos/${id}/generaciones`)]);
