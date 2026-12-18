@@ -265,6 +265,7 @@
   - Dejar el clip con su propio sonido y su botón, arrancándolo solo: descartada, porque los navegadores no dejan arrancar un video con sonido sin un gesto y quedarían dos controles (el del clip y el de la narración) y dos subtítulos.
 - **Consecuencias:**
   - Costo por curso: el clip se cobra por segundo de narración (unos US$ 2 por pantalla en la prueba: US$ 21.98 por 11 pantallas) y cada cambio de texto vuelve a cobrar esa pantalla. Va contra la meta de costo de ADR-008, así que el costo se muestra antes de generar y el modo es una elección del kit.
+  - Se aparta del punto «nada se reproduce solo con sonido» de la lista de control (`docs/ia-multimedia/08-referencia-scorm-storyline.md`), solo en las pantallas con personaje hablado y por pedido del responsable; la lista de control lo dice con el número de pantallas.
   - El paquete lleva el clip y además el audio de la narración de esas pantallas.
   - El clip se hace con la voz de un idioma: en el otro idioma la boca no coincide con lo que se oye. Queda pendiente decidir si se hace un clip por idioma.
   - **Sin verificar con servicios reales:** que el clip de Kling y la narración queden alineados cuadro a cuadro (el worker ya reemplaza el audio del clip por la narración original, así que duran lo mismo) y el arranque automático dentro de cada LMS.
