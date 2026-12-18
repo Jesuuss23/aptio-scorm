@@ -61,6 +61,8 @@ export const CONEXIONES: DefinicionConexion[] = [
     opciones: [
       { proveedor: 'google', nombre: 'Google Text-to-Speech', variableClave: 'GOOGLE_TTS_API_KEY' },
       { proveedor: 'elevenlabs', nombre: 'ElevenLabs', variableClave: 'ELEVENLABS_API_KEY' },
+      // Cierre 4.4 · La voz por defecto de los kits (ADR-025): se factura por la cuenta de fal, con su misma llave.
+      { proveedor: 'eleven-v4', nombre: 'Eleven v4 (fal.ai)', variableClave: 'FAL_KEY' },
       { proveedor: 'azure', nombre: 'Azure Speech', proximamente: true },
     ],
   },

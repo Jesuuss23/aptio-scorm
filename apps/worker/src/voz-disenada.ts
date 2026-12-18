@@ -65,7 +65,7 @@ export function crearAlCompletarVoz(deps: () => DependenciasFal): AlCompletarFal
     await bd.vozDisenada.update({ where: { id: vozId }, data: { estado: 'COMPROBANDO', voiceId, semilla, muestraRecursoId, costoUsd: costo, peticionId: peticion.id } });
     try {
       const prueba = await enviarPeticionFal(bd, deps(), {
-        etapa: ETAPA_VOZ_DISENADA_PRUEBA, endpoint: MODELO_ELEVEN_V4, entrada: entradaElevenV4(FRASE_PRUEBA_V4, voiceId, 'es', 1),
+        etapa: ETAPA_VOZ_DISENADA_PRUEBA, endpoint: MODELO_ELEVEN_V4, entrada: entradaElevenV4(FRASE_PRUEBA_V4, voiceId, 'es'),
         organizacionId: voz.organizacionId, referencia: { vozId },
       });
       await bd.vozDisenada.updateMany({ where: { id: vozId, pruebaPeticionId: null }, data: { pruebaPeticionId: prueba.id } });

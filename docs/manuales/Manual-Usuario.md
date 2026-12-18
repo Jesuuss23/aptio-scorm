@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.68 · 17 de diciembre de 2026**
+**Versión 1.69 · 18 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -332,7 +332,7 @@ En el detalle del cliente, sección **Kit de marca**. El kit está ordenado en 8
 2. **Estilo y tipografías:** elige el estilo (por ejemplo, Industrial o Corporativo) y las letras de títulos y textos.
 3. **Logo:** súbelo con **Subir logo**.
 4. **Voz** (en **Voces de la narración**): elige la voz con la que se narrarán las cápsulas en cada idioma.
-   En **Proveedor** puedes dejar Google Text-to-Speech o elegir **Eleven v4 (fal.ai)**, una voz más natural. Con Eleven v4 aparecen **Voz de respaldo**, **Voz de último recurso** y **Velocidad en videos**; el botón **Usar las voces de Aptio** las completa con las voces recomendadas (Roxas como principal, Mark de respaldo y Aria de último recurso, a velocidad 0,9). Si la voz principal deja de estar disponible, el curso completo se narra con la de respaldo para que no se mezclen voces, la etapa **Voz en español** dice qué voz se usó y el administrador recibe un correo.
+   En **Proveedor** puedes dejar Google Text-to-Speech o elegir **Eleven v4 (fal.ai)**, una voz más natural. Con Eleven v4 aparecen **Voz de respaldo**, **Voz de último recurso** y **Velocidad en videos**; el botón **Usar las voces de Aptio** las completa con las voces recomendadas (Roxas como principal, Mark de respaldo y Aria de último recurso, a velocidad 0,9). La velocidad se aplica al audio ya narrado, sin cambiar el tono de la voz; la muestra que escuchas aquí suena al ritmo natural de la voz. Si la voz principal deja de estar disponible, el curso completo se narra con la de respaldo para que no se mezclen voces, la etapa **Voz en español** dice qué voz se usó y el administrador recibe un correo.
 5. Pulsa **Guardar kit**.
 
 **Voces diseñadas.** Si ninguna voz de la lista suena como el cliente necesita, debajo de **Voz** está **Voces diseñadas**. Ahí la IA crea una voz nueva a partir de una descripción:
@@ -678,6 +678,7 @@ Las etapas 9 (versión en inglés) y 11 (paquete) llevan el chip **Aparte** y no
 **Sin recuadro de fondo.** Cuando una ilustración tiene el motivo sobre un fondo liso, ese fondo se vuelve transparente: la imagen se apoya directamente sobre el fondo de la pantalla, sea claro u oscuro, sin un recuadro blanco. Una escena que llena todo el cuadro se deja como está. Las ilustraciones hechas antes de este cambio se corrigen rehaciendo la muestra.
 
 **La muestra de ilustraciones.** En la etapa 5 no se juzga cada imagen por separado sino la serie junta: ¿parecen dibujadas por la misma persona, con la misma luz y los colores del cliente? Arriba de las imágenes ves la dirección de arte que se usó y de dónde salió (guardada en el kit, propuesta desde su estilo o la base si el cliente no tiene kit).
+- Debajo de cada imagen ves **con qué se dibujó**: el modelo y cuántas referencias del kit recibió. Si dice **Solo con texto, sin referencias**, esa imagen no copió el estilo de tus ejemplos y puede verse distinta al resto: sube referencias en el kit y rehaz la muestra.
 - Debajo de los botones ves el **gasto previsto**: cuántas imágenes faltan, cuánto costarían aproximadamente y cuánto se lleva gastado este mes en imágenes contra el límite de **Ilustraciones** en Conexiones IA. Si lo previsto pasa lo que queda del límite, verás un aviso: la etapa se detendrá al llegar al límite y se continúa cuando lo subas.
 - Si la serie se ve bien, pulsa **Aprobar la muestra y dibujar el resto**. Se dibujan las demás imágenes con la misma dirección y las de la muestra se conservan. Si la dirección era la propuesta desde el estilo, queda guardada en el kit del cliente.
 - Si no, pulsa **Rehacer la muestra con indicaciones** y escribe qué cambiar (por ejemplo, «menos saturado, más luz»). Se dibuja otra muestra con tus indicaciones; solo se vuelve a pagar la muestra, nunca el lote.
@@ -1387,7 +1388,7 @@ Los montos están en dólares, como los cobra cada proveedor, y debajo del total
 **Cómo se usa.**
 
 En **Empresa → Conexiones IA** (solo administración) hay una fila por tarea: resumen, estructura y guion; pantallas animadas; traducción al inglés; control de calidad; voz; ilustraciones; boca del personaje y transcripción.
-1. En **Proveedor y modelo** elige el proveedor y el modelo. En las tareas de texto puedes elegir **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)**: al cambiar de proveedor, la lista de modelos cambia a la de ese proveedor. Los tres siguen las mismas reglas y su resultado se revisa igual antes de usarse. En **Voz** puedes elegir Google Text-to-Speech o ElevenLabs (Azure Speech no está conectado) y escribir la voz en español y en inglés: se usa cuando la voz del kit es de otro proveedor. Ilustraciones, boca y transcripción tienen un proveedor fijo: las ilustraciones van con **Nano Banana Pro (fal.ai)** y GPT Image de respaldo, salvo que la dirección de arte del cliente elija otro.
+1. En **Proveedor y modelo** elige el proveedor y el modelo. En las tareas de texto puedes elegir **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)**: al cambiar de proveedor, la lista de modelos cambia a la de ese proveedor. Los tres siguen las mismas reglas y su resultado se revisa igual antes de usarse. En **Voz** puedes elegir Google Text-to-Speech, ElevenLabs o **Eleven v4 (fal.ai)** (Azure Speech no está conectado) y escribir la voz en español y en inglés: se usa cuando la voz del kit es de otro proveedor. Si el kit del cliente ya narra con Eleven v4, esa voz manda. Debajo de cada tarea, **Usado este mes** dice con qué proveedor y modelo se trabajó de verdad y cuánto costó; si no coincide con lo elegido aparece **Distinto del elegido**, que en Voz es normal cuando el kit trae su propia voz. Ilustraciones, boca y transcripción tienen un proveedor fijo: las ilustraciones van con **Nano Banana Pro (fal.ai)** y GPT Image de respaldo, salvo que la dirección de arte del cliente elija otro.
 2. **Clave** dice **Sí** o **No**: si el servidor tiene la clave de ese proveedor. La clave nunca se muestra ni se escribe aquí; la configura quien administra el servidor.
 3. Verás el **costo estimado por SCORM** y el **gasto del mes** (con la hora de Lima). En **Límite mensual (US$)** escribe el tope de esa tarea o déjalo vacío para no tener límite.
 4. Pulsa **Guardar** en la fila. El cambio vale para lo próximo que se genere: lo ya generado no se rehace.
@@ -2246,6 +2247,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.69 | 18-12-2026 | Conexiones IA ofrece Eleven v4 y muestra lo usado en el mes (17.2); cada ilustración dice con qué modelo y cuántas referencias se dibujó (12.2); la velocidad de Eleven v4 se aplica al audio ya narrado (kit, voces). |
 | 1.68 | 17-12-2026 | Personaje del cliente animado dentro del curso, sin video: animación del personaje en la ficha y nuevo modo en el kit (12.3). La actividad ya no espera a la narración (15.1) y la escena da más espacio al contenido (12.3.1). |
 | 1.67 | 17-12-2026 | Video corto: la pantalla del curso compuesta en lugar de la ilustración sola, el personaje recortado sobre el color del kit y el rótulo arriba (16.10). |
 | 1.66 | 17-12-2026 | Personaje del cliente sin fondo: toma sobre verde en la ficha y fondo del clip «solo el personaje» o «con su fondo» (12.3, 12.3.1). |

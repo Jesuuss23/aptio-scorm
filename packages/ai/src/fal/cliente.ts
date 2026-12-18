@@ -102,9 +102,26 @@ export function clienteFalSimulado(o: { fallar?: Partial<Record<string, Error[]>
   };
 }
 
-/** El cliente del entorno: el real con FAL_KEY; si no hay clave, el simulado. */
+/** Sin llave en modo real: cada envío falla y lo dice (no es un error temporal, así que no se reintenta). */
+export class FalSinLlave extends Error {
+  constructor() {
+    super('fal.ai no está configurado en este entorno: falta FAL_KEY (Configuración › Llaves) y los proveedores están en modo real');
+    this.name = 'FalSinLlave';
+  }
+}
+export function clienteFalSinLlave(): ClienteFal {
+  const fallar = async (): Promise<never> => { throw new FalSinLlave(); };
+  return { nombre: 'fal', enviar: fallar, estado: fallar, resultado: fallar };
+}
+
+/**
+ * El cliente del entorno: el real con FAL_KEY. Sin clave, el simulado solo si los proveedores están en modo simulado
+ * (el valor por defecto); con `PROVEEDORES_MODO=real` falla de forma visible, como la voz y las ilustraciones. Antes
+ * devolvía el simulado y un despliegue que perdía la clave entregaba imágenes de 1 píxel y audio en silencio como éxito.
+ */
 export function clienteFalDesdeEntorno(env: NodeJS.ProcessEnv): ClienteFal {
-  return env.FAL_KEY ? clienteFalSdk({ apiKey: env.FAL_KEY }) : clienteFalSimulado();
+  if (env.FAL_KEY) return clienteFalSdk({ apiKey: env.FAL_KEY });
+  return (env.PROVEEDORES_MODO ?? 'simulado') === 'simulado' ? clienteFalSimulado() : clienteFalSinLlave();
 }
 
 // ---------- Errores y reintentos (03-integracion-fal.md, apartado 7) ----------

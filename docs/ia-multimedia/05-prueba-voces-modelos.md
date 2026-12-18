@@ -83,7 +83,7 @@ El Playground mostró **US$ 0.08 por cada 1,000 caracteres** para Eleven v4 (US$
 
 ## Pendiente
 
-- **Velocidad de Roxas para cursos.** Roxas lee a 166 palabras por minuto, bien para redes. Para cursos, probar `speed` en 0.9 y elegir de oído. Mark, más pausado, puede ser la voz por defecto de cursos y Roxas la de videos para redes: se decide con el primer curso real.
+- **Velocidad de Roxas para cursos.** Roxas lee a 166 palabras por minuto, bien para redes. Para cursos, probar el ritmo 0,9 y elegir de oído (Aptio lo aplica al audio con ffmpeg, SUP-458; el endpoint no recibe `speed`). Mark, más pausado, puede ser la voz por defecto de cursos y Roxas la de videos para redes: se decide con el primer curso real.
 - **Licencia de las voces de la biblioteca** usadas a través de fal: revisarla junto con los términos de fal (lista del ADR).
 - **Diccionario de pronunciación:** en esta prueba no hizo falta («Zea mays» y «EPP» sacaron 4–5), pero se mantiene en el diseño.
 

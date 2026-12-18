@@ -11,6 +11,17 @@ const ORIGEN: Record<IlustracionesCurso['origenDireccion'], string> = {
   curso: 'propia de este curso', kit: 'guardada en el kit', derivada: 'propuesta desde el estilo del kit', base: 'del estilo base (el cliente no tiene kit)',
 };
 
+/**
+ * Cierre 4.3 · Con qué se dibujó cada imagen: el modelo y cuántas referencias del kit recibió. Sin referencias, Nano
+ * Banana Pro dibuja solo con el texto y la serie sale menos pareja: se avisa en la imagen, no solo en el resumen.
+ */
+function dibujo(x: IlustracionesCurso['imagenes'][number]): { soloTexto: boolean; detalle: string } {
+  if (x.reutilizada || !x.referencias) return { soloTexto: false, detalle: x.modelo && !x.reutilizada ? `Modelo: ${x.modelo}` : '' };
+  const n = x.referencias.length;
+  const con = n === 0 ? 'sin referencias del kit' : n === 1 ? 'con 1 referencia del kit' : `con ${n} referencias del kit`;
+  return { soloTexto: n === 0, detalle: `${x.modelo ? `Modelo: ${x.modelo}, ` : 'Dibujada '}${con}` };
+}
+
 export function IlustracionesVista({ generacionId, clave }: { generacionId: string; clave?: string }) {
   const [d, setD] = useState<IlustracionesCurso | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -66,7 +77,9 @@ export function IlustracionesVista({ generacionId, clave }: { generacionId: stri
               <figcaption>
                 <b>{x.pantallaId}</b> · {x.uso}{x.reutilizada ? <span className="chip">De la biblioteca</span> : null}{x.respaldo ? <span className="chip aviso">Del respaldo: {NOMBRE_PROVEEDOR_IMAGEN[x.respaldo as ProveedorImagen] ?? x.respaldo}</span> : null}
                 {x.revisarColor?.length ? <span className="chip aviso">Revisar color</span> : null}
+                {dibujo(x).soloTexto ? <span className="chip aviso">Solo con texto, sin referencias</span> : null}
                 <span className="sec">{x.alt}</span>
+                {dibujo(x).detalle ? <span className="sec">{dibujo(x).detalle}</span> : null}
                 {x.revisarColor?.map((m) => <span key={m} className="sec">{m}</span>)}
               </figcaption>
             </figure>

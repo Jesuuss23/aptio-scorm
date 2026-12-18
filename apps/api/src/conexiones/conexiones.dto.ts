@@ -17,6 +17,14 @@ export class VocesConexionDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(120) en?: string;
 }
 
+/** Cierre 4.4 · Lo que la tarea usó de verdad en el mes, por proveedor y modelo (de los trabajos registrados). */
+export class UsoProveedorDto {
+  @ApiProperty() proveedor: string;
+  @ApiProperty() modelo: string;
+  @ApiProperty({ description: 'Trabajos del mes de Lima con ese proveedor y modelo' }) trabajos: number;
+  @ApiProperty({ description: 'USD de esos trabajos' }) costoUsd: number;
+}
+
 /** HU-1304 · Una tarea de la lista cerrada con su conexión. Nunca lleva claves (RN-13-3). */
 export class ConexionIADto {
   @ApiProperty({ enum: TAREAS_CONEXION }) tarea: string;
@@ -34,6 +42,7 @@ export class ConexionIADto {
   @ApiProperty({ description: 'El gasto del mes llegó al límite: los trabajos de esta tarea se detienen (LIMITE_GASTO)' }) limiteAlcanzado: boolean;
   @ApiProperty({ description: 'false mientras se usen los valores del entorno' }) configurada: boolean;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) actualizadoEn: string | null;
+  @ApiProperty({ type: [UsoProveedorDto], description: 'Proveedores y modelos con que se trabajó en el mes; puede no coincidir con el elegido (la voz del kit manda sobre la de la conexión)' }) usadoMes: UsoProveedorDto[];
 }
 
 export class ConexionesIADto {

@@ -43,7 +43,7 @@ Son 42 pruebas sin dependencias externas. `rasterizar.ts` necesita `@resvg/resvg
 
 ## Pendientes antes de producción
 
-1. **Velocidad de la voz en cursos:** probar Roxas con `speed` en 0.9, frente a Mark a velocidad normal, y elegir de oído.
+1. **Velocidad de la voz en cursos:** probar Roxas a ritmo 0,9 (Aptio lo aplica al audio con ffmpeg, SUP-458; el endpoint no recibe `speed`), frente a Mark a velocidad normal, y elegir de oído.
 2. **Revisión de términos de fal y de OpenAI,** según la lista del ADR.
 3. **Primera integración real:** verificar los campos que `03-integracion-fal.md` marca como «verificar».
 4. **Asignar número al ADR** y enlazarlo desde ADR-018.

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ARCHIVO_COOKIES_JSON, ARCHIVO_REDIRECCIONES, CLAVE_ACTUAL, claveBlog, claveMarca, claveVersion, leerFuente, opcionesRenderDesdeEnv, type Pedido, type PunteroSitio, renderizar404, renderizarMantenimiento } from '@aptio/sitio';
 import type { CookiesPublicadas } from '@aptio/schema/cookies';
 import { ajustesPublicados, type AjustesSitio } from '@aptio/schema/sitio-ajustes';
@@ -9,11 +9,32 @@ import { AlmacenService } from '../recursos/almacen.service.js';
 export const PLAZO_PUNTERO_MS = 5000;
 const MAX_OBJETOS = 300;
 
-const noExiste = (e: unknown) =>
-  ['NoSuchKey', 'NotFound'].includes((e as { name?: string }).name ?? '') || (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404;
+/** Falta el objeto. Que falte el bucket también responde 404 en S3, pero no es «sin publicar»: es no poder leer. */
+const noExiste = (e: unknown) => {
+  const nombre = (e as { name?: string }).name ?? '';
+  if (nombre === 'NoSuchBucket') return false;
+  return ['NoSuchKey', 'NotFound'].includes(nombre) || (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404;
+};
+
+/**
+ * Cierre 2.4 · El almacén no dejó leer el sitio (llaves sin permiso, bucket que no existe, red caída). No es un 404:
+ * el sitio puede estar publicado y la API no lo ve. El visitante recibe un 503 y el registro dice la causa.
+ */
+export class AlmacenNoLegible extends Error {
+  constructor(readonly clave: string, readonly causa: string) {
+    super(`No se pudo leer ${clave} del almacén: ${causa}`);
+    this.name = 'AlmacenNoLegible';
+  }
+}
+/** Cada cuánto se repite en el registro el mismo aviso del sitio (un visitante por segundo no lo llena). */
+const PLAZO_AVISO_MS = 60_000;
+/** Cabecera con que la respuesta dice por qué no hay página: `sin-publicar` (404) o `sin-almacen` (503). */
+export const CABECERA_ESTADO_SITIO = 'X-Sitio-Estado';
 
 export interface Respuesta {
   estado: 200 | 404 | 503; tipo: Pedido['tipo'] | '404' | '503'; cuerpo: Uint8Array; archivo?: string;
+  /** Cierre 2.4 · Por qué no hay página: todavía no se publicó ninguna versión, o el almacén no se pudo leer. */
+  motivo?: 'sin-publicar' | 'sin-almacen';
   /** HU-1606 · Las etiquetas publicadas en la versión de la página, para su CSP. */
   cookies?: CookiesPublicadas | null;
 }
@@ -29,6 +50,8 @@ export interface Redireccion301 { estado: 301; hacia: string }
 export class SitioPublicoService {
   private puntero: { valor: PunteroSitio | null; hasta: number } | null = null;
   private readonly objetos = new Map<string, Uint8Array | null>();
+  private readonly registro = new Logger('SitioPublico');
+  private readonly avisado = new Map<string, number>();
 
   constructor(private readonly almacen: AlmacenService) {}
 
@@ -68,7 +91,10 @@ export class SitioPublicoService {
       return b ? { estado: 200, tipo: 'blog', cuerpo: b, archivo: pedido.archivo } : this.noEncontrada(null);
     }
     const version = await this.version();
-    if (version === null) return this.noEncontrada(null);
+    if (version === null) {
+      this.avisar('sin-publicar', `El sitio no tiene una versión publicada (falta ${CLAVE_ACTUAL} en el bucket): publica desde Sitio comercial › Versiones`);
+      return { ...(await this.noEncontrada(null)), motivo: 'sin-publicar' };
+    }
     if (pedido) {
       const cuerpo = await this.leer(claveVersion(version, pedido.archivo), true);
       if (cuerpo) return { estado: 200, tipo: pedido.tipo, cuerpo, ...(pedido.tipo === 'pagina' ? { cookies: await this.cookies(version) } : {}) };
@@ -111,6 +137,20 @@ export class SitioPublicoService {
     return { estado: 503, tipo: '503', cuerpo: new TextEncoder().encode(html) };
   }
 
+  /** Cierre 2.4 · El almacén no se pudo leer: 503 con el aviso del sitio y la causa en el registro (nunca al visitante). */
+  sinAlmacen(ajustes: AjustesSitio, e: AlmacenNoLegible): Respuesta {
+    this.avisar('sin-almacen', `${e.message}. Revisa AWS_ENDPOINT, S3_BUCKET_NAME y los permisos de la llave del almacén`);
+    const html = renderizarMantenimiento({ sitio: ajustesPublicados(ajustes) }, opcionesRenderDesdeEnv(), 'El sitio no está disponible en este momento. Vuelve a intentar en unos minutos.');
+    return { estado: 503, tipo: '503', cuerpo: new TextEncoder().encode(html), motivo: 'sin-almacen' };
+  }
+
+  private avisar(motivo: string, mensaje: string): void {
+    const ahora = Date.now();
+    if ((this.avisado.get(motivo) ?? 0) > ahora - PLAZO_AVISO_MS) return;
+    this.avisado.set(motivo, ahora);
+    this.registro.warn(mensaje);
+  }
+
   private async noEncontrada(version: number | null): Promise<Respuesta> {
     const guardada = version === null ? null : await this.leer(claveVersion(version, '404.html'), true);
     return { estado: 404, tipo: '404', cuerpo: guardada ?? new TextEncoder().encode(renderizar404(null, opcionesRenderDesdeEnv())) };
@@ -123,7 +163,7 @@ export class SitioPublicoService {
     try {
       cuerpo = await this.almacen.almacen.leer(clave);
     } catch (e) {
-      if (!noExiste(e)) throw e;
+      if (!noExiste(e)) throw new AlmacenNoLegible(clave, (e as { name?: string }).name || (e instanceof Error ? e.message : 'error desconocido'));
       cuerpo = null;
     }
     if (guardar) {

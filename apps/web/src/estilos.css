@@ -2772,6 +2772,7 @@ ul.fila-chips {
 .conexiones input.limite { width: 110px; }
 .conexiones input[aria-invalid='true'] { border-color: var(--color-error); }
 .conexion-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.conexion-usado { margin: 6px 0 0; font-size: var(--texto-xs); max-width: 280px; }
 .conexion-estado { margin: 4px 0 0; font-size: var(--texto-xs); color: var(--color-texto-sec); max-width: 220px; }
 .conexion-estado.ok { color: var(--color-validado); }
 .conexion-estado.error { color: var(--color-error); }

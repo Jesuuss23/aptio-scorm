@@ -30,7 +30,7 @@ Lo implementa un `ProveedorVoz` (en `codigo/apps/worker/src/conexiones/proveedor
 | `voice` | ID de la voz principal del kit (ver «Voces del kit», más abajo) | Acepta voces del catálogo básico y cualquier ID de la biblioteca de ElevenLabs |
 | `stability` | `0.5` | Valor probado |
 | `similarity_boost` | `0.75` | Valor probado |
-| `speed` | `1` en videos; a definir en cursos (probar 0.9 con Roxas) | Roxas lee a 166 ppm |
+| `speed` | No se envía (SUP-458): según las pruebas reales del cierre, el endpoint no tiene velocidad de lectura. El ritmo del kit (0,9 en cursos) se aplica al audio con `atempo` de ffmpeg | Roxas lee a 166 ppm |
 | `language_code` | `"es"` (o `"en"` en VERSION_EN) | Fija el idioma y la forma de leer números y fechas |
 | `timestamps` | `true` | Devuelve el tiempo de cada palabra, necesario para los subtítulos |
 | `apply_text_normalization` | `"auto"` | Lee bien números, fechas y símbolos |

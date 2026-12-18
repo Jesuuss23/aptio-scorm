@@ -167,11 +167,17 @@ function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => v
             </select>
           ) : c.voces ? (
             <>
-              <input aria-label={`Voz en español para ${c.nombre}`} placeholder={proveedor === 'elevenlabs' ? 'voice_id en español' : 'Voz del kit'} value={vozEs} onChange={(e) => setVozEs(e.target.value)} />
-              <input aria-label={`Voz en inglés para ${c.nombre}`} placeholder={proveedor === 'elevenlabs' ? 'voice_id en inglés' : 'Voz del kit'} value={vozEn} onChange={(e) => setVozEn(e.target.value)} />
+              <input aria-label={`Voz en español para ${c.nombre}`} placeholder={proveedor === 'elevenlabs' ? 'voice_id en español' : proveedor === 'eleven-v4' ? 'Voz de Eleven v4 en español' : 'Voz del kit'} value={vozEs} onChange={(e) => setVozEs(e.target.value)} />
+              <input aria-label={`Voz en inglés para ${c.nombre}`} placeholder={proveedor === 'elevenlabs' ? 'voice_id en inglés' : proveedor === 'eleven-v4' ? 'Voz de Eleven v4 en inglés' : 'Voz del kit'} value={vozEn} onChange={(e) => setVozEn(e.target.value)} />
             </>
           ) : null}
         </div>
+        {c.usadoMes?.length ? (
+          <p className="sec conexion-usado">
+            Usado este mes: {c.usadoMes.map((u) => `${c.opciones.find((o) => o.proveedor === u.proveedor)?.nombre ?? u.proveedor} · ${u.modelo} (${usd(u.costoUsd)})`).join('; ')}
+            {c.usadoMes.some((u) => u.proveedor !== c.proveedor) ? <span className="chip aviso">Distinto del elegido</span> : null}
+          </p>
+        ) : null}
       </td>
       <td>{c.claveConfigurada ? <span className="chip validado">Sí</span> : <span className="chip aviso">No</span>}</td>
       <td className="d num">{usd(c.costoEstimadoScormUsd)}</td>

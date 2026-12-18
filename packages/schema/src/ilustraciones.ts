@@ -280,6 +280,8 @@ export interface ImagenIlustracion {
   original?: string;
   requestId?: string;
   referencias?: string[];
+  /** Cierre 4.3 · Modelo que la dibujó (con Nano Banana Pro, el de edición con referencias o el de solo texto). */
+  modelo?: string;
   /** HU-2005 · Si salió del respaldo (el principal siguió fallando), el proveedor que la dibujó. */
   respaldo?: string;
   /** HU-2014 · Lleva al personaje del cliente (su ficha aprobada fue de referencia). */

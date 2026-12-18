@@ -38,6 +38,11 @@ test.describe('conexiones IA (HU-1304)', () => {
     // Voz: Azure se ofrece como próximamente; Boca no se elige; Imagen sin clave.
     const voz = fila(page, 'Voz');
     await expect(voz.getByRole('option', { name: 'Azure Speech (próximamente)' })).toBeDisabled();
+    // CP-361 · Eleven v4 se puede elegir, y la fila dice con qué se narró de verdad este mes (la voz del kit manda).
+    await expect(voz.getByRole('option', { name: 'Eleven v4 (fal.ai)' })).toBeEnabled();
+    await expect(voz).toContainText('Usado este mes: Eleven v4 (fal.ai) · elevenlabs/tts/eleven-v4 (US$ 6.20)');
+    await expect(voz.getByText('Distinto del elegido')).toBeVisible();
+    await expect(texto.getByText('Usado este mes')).toHaveCount(0);
     await expect(fila(page, 'Boca del personaje').getByRole('combobox')).toHaveCount(0);
     await expect(fila(page, 'Ilustraciones').getByText('No', { exact: true })).toBeVisible();
     // SUP-431 · Las ilustraciones van por defecto con Nano Banana Pro en fal.ai (Recraft queda como opción del kit).

@@ -20,7 +20,7 @@ import { opcionesRenderDesdeEnv } from '@aptio/sitio';
 import { bucketRespaldosDesdeEnv, crearRespaldo, purgarRespaldos } from '@aptio/respaldo';
 import { configurarAvisoLimite } from './conexiones.js';
 import { correoDesdeEntorno } from './correo.js';
-import { clienteFalDesdeEntorno, generadorImagenDesdeEntorno, proveedorDesdeEntorno, proveedorSimulado, sintetizadorDesdeEntorno, transcribirScribe, transcriptorDesdeEntorno } from '@aptio/ai';
+import { clienteFalDesdeEntorno, conRitmo, generadorImagenDesdeEntorno, proveedorDesdeEntorno, proveedorSimulado, sintetizadorDesdeEntorno, transcribirScribe, transcriptorDesdeEntorno } from '@aptio/ai';
 import { Almacen } from '@aptio/almacen';
 import { borrarLeadsVencidos, prisma, publicarProgramadas, ultimaVersion } from '@aptio/db';
 import { prerenderizarVersion, versionPendienteDePrerender } from './sitio-prerender.js';
@@ -56,6 +56,7 @@ import { cerrarOcr, ocrTesseract } from './extraer/ocr.js';
 import { crearGenerador } from './generar.js';
 import { mediosFfmpeg } from './extraer/medios.js';
 import { audioPaqueteFfmpeg } from './extraer/audio-paquete.js';
+import { ritmoFfmpeg } from './extraer/audio-ritmo.js';
 import { imagenPaqueteSharp } from './imagen-paquete.js';
 import { alCompletarPieza, alFallarPieza, ETAPA_BIBLIOTECA_AUDIO, generarPiezaAudio } from './biblioteca-audio.js';
 import { crearAlCompletarToma, alFallarToma, ETAPA_FICHA_PERSONAJE, generarFicha } from './ficha-personaje.js';
@@ -101,7 +102,9 @@ const transcribir = crearTranscriptor({ bd: prisma, redis, leer: (clave) => alma
 const ilustraciones = crearEtapaIlustraciones({
   generar: generadorImagenDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), urlFirmada: (clave) => almacen.urlDescarga(clave),
 });
-const vozEs = crearEtapaVoz({ sintetizar: sintetizadorDesdeEntorno(process.env), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), enviar: correoDesdeEntorno(process.env) });
+// SUP-458 · Eleven v4 no tiene velocidad de lectura: el ritmo de los cursos se aplica al audio con ffmpeg.
+const sintetizar = conRitmo(sintetizadorDesdeEntorno(process.env), ritmoFfmpeg);
+const vozEs = crearEtapaVoz({ sintetizar, subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), enviar: correoDesdeEntorno(process.env) });
 // La etapa 7 (HU-0702) lee cada audio y calcula su boca con Rhubarb (modo real) o por letras (simulado).
 const boca = crearEtapaBoca({ calcular: calculadorBocasDesdeEntorno(process.env), leer: (clave) => almacen.leer(clave) });
 // La etapa 8 (HU-0801) escribe un WebVTT por narración y lo guarda en el almacenamiento.
@@ -136,7 +139,7 @@ const revisarCalidad = crearRevisorCalidad({ bd: prisma, redis, proveedor: prove
 // HU-2009 · Las narraciones del paquete en MP3 mono de 64 kbps a -16 LUFS (ffmpeg en dos pasadas).
 const exportar = crearExportador({ bd: prisma, redis, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), audioPaquete: audioPaqueteFfmpeg, imagenPaquete: imagenPaqueteSharp,
   // ADR-027 (fase 4, entrega 2) · La voz nueva de la historia narrada del video corto.
-  historia: { sintetizar: sintetizadorDesdeEntorno(process.env), calcularBocas: calculadorBocasDesdeEntorno(process.env) },
+  historia: { sintetizar, calcularBocas: calculadorBocasDesdeEntorno(process.env) },
 });
 // El audio del cliente (HU-0704): la grabación como narración (cola voz) y la limpieza de ruido (cola media), con ffmpeg.
 const grabacion = crearGrabacion({ bd: prisma, leer: (clave) => almacen.leer(clave), subir: (clave, cuerpo, mime) => almacen.subir(clave, cuerpo, mime), calcular: calculadorBocasDesdeEntorno(process.env) });
