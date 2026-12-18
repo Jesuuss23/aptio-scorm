@@ -1125,7 +1125,7 @@ Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **form
 **Lista de control del paquete.** Debajo de esas líneas, la verificación revisa 9 puntos que conviene cumplir antes de entregar:
 - **Nota reportada al LMS** y **Respuestas de la evaluación reportadas**: con una evaluación sumativa, el LMS recibe la nota, «aprobado» o «desaprobado», y lo que respondió bien o mal cada alumno.
 - **Avance guardado** dentro de lo que el LMS admite.
-- **Nada suena solo**: la narración y los videos empiezan cuando el alumno los inicia.
+- **Sonido al llegar a una pantalla**: la narración y los videos empiezan cuando el alumno los inicia. La excepción son las pantallas con personaje hablado, donde la narración arranca sola cuando el alumno llega; la lista dice cuántas son.
 - **Medios dentro de la meta de peso**: videos livianos, ilustraciones de hasta 120 KB y un total de unos 10 MB por cada 23 pantallas.
 - **Sin restos de otros cursos del cliente**: busca en los textos los nombres de sus otros proyectos.
 - **Tipografías del kit**, con licencia para ir dentro del paquete.

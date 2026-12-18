@@ -56,6 +56,19 @@ describe('lista de control del paquete (CP-270)', () => {
     expect(de(total, 'peso-medios').detalle).toMatch(/^Pasan la meta: el total de los medios \(20(\.\d)? MB de una meta de 13 MB\)\.$/);
   });
 
+  // ADR-033 · La lista dice la verdad sobre el sonido: con personaje hablado, la narración de esas pantallas arranca sola.
+  it('con personaje hablado, dice en cuántas pantallas la narración arranca sola; con el personaje animado, en ninguna', () => {
+    const c = cursoLoto() as unknown as { modulos: { capsulas: { pantallas: { id: string; bloques: Record<string, unknown>[] }[] }[] }[] };
+    c.modulos[0]!.capsulas[0]!.pantallas.find((p) => p.id === 'p02')!.bloques.unshift({ id: 'p02-avatar', tipo: 'video', recursoId: 'clip', narracionIncluida: true, marcadores: [] });
+    const sonido = (items: ItemControl[]) => items.find((i) => i.id === 'sin-sonido-automatico')!;
+    expect(sonido(listaControl(cursoLoto(), ctx)).detalle).toMatch(/empiezan cuando el alumno los inicia\.$/);
+    expect(sonido(listaControl(cursoLoto(), ctx)).detalle).not.toMatch(/arranca sola/);
+    const hablado = sonido(listaControl(c, ctx));
+    expect(hablado.estado).toBe('ok');
+    expect(hablado.detalle).toMatch(/^En 1 pantalla con personaje hablado la narración arranca sola cuando el alumno llega/);
+    expect(sonido(listaControl(c, { ...ctx, kit: { modoPersonaje: { modo: 'animado' } } })).detalle).not.toMatch(/arranca sola/);
+  });
+
   it('en HTML no aplican la nota, las respuestas ni suspend_data', () => {
     const items = listaControl(cursoLoto(), { ...ctx, formato: 'HTML', suspendDataCaracteres: null });
     expect(items.filter((i) => i.estado === 'no-aplica').map((i) => i.id)).toEqual(['nota', 'interacciones', 'suspend-data']);
