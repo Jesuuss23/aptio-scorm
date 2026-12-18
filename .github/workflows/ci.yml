@@ -89,6 +89,8 @@ jobs:
         run: pnpm --workspace-concurrency=1 test
       - name: Salidas de IA del caso LOTO
         run: pnpm ia:casos
+      - name: Compilado de producción (la API y el worker cargan desde dist, SUP-462)
+        run: pnpm compilar && pnpm compilado:comprobar
       - name: Contrato OpenAPI
         run: pnpm openapi:lint
 
@@ -167,7 +169,7 @@ jobs:
           cache-to: type=gha,scope=${{ matrix.servicio }},mode=max
       - name: Comprobar las herramientas del worker
         if: matrix.servicio == 'worker'
-        run: docker run --rm aptio-worker:ci sh -c 'test "$(id -u)" = 10001 && ffmpeg -version | head -1 && "$RHUBARB_PATH" --version && "$PG_BIN_DIR/pg_dump" --version && fc-list | grep -q DejaVu && node --input-type=module -e "const { chromium } = await import(\"playwright-core\"); const b = await chromium.launch(); console.log(\"Chromium\", b.version()); await b.close()"'
+        run: docker run --rm aptio-worker:ci sh -c 'test "$(id -u)" = 10001 && ffmpeg -version | head -1 && "$RHUBARB_PATH" --version && "$PG_BIN_DIR/pg_dump" --version && fc-list | grep -q DejaVu && node --input-type=module -e "const { chromium } = await import(\"playwright-core\"); const b = await chromium.launch(); console.log(\"Chromium\", b.version()); await b.close()" && cd /app && node scripts/comprobar-compilado.mjs worker rutas'
       - name: Comprobar que la API corre sin privilegios
         if: matrix.servicio == 'api'
-        run: docker run --rm aptio-api:ci sh -c 'test "$(id -u)" = 10001 && node --version && pnpm --version'
+        run: docker run --rm aptio-api:ci sh -c 'test "$(id -u)" = 10001 && node --version && pnpm --version && test -f dist/main.js && cd /app && node scripts/comprobar-compilado.mjs api'

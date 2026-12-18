@@ -30,10 +30,12 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store pnpm f
 
 FROM deps AS build
 COPY . .
-# La API corre su TypeScript con @swc-node y empaqueta el reproductor con esbuild al exportar: necesita esas dependencias.
+# SUP-462 · El TypeScript se compila aquí (`pnpm compilar`) y el contenedor arranca el JavaScript de `dist/`: nada se
+# transpila al arrancar. Las dependencias de desarrollo se quedan porque la tarea previa del despliegue usa Prisma y tsx.
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --offline --prod=false --filter "api..." --filter aptio-scorm \
-  && pnpm db:generate
+  && pnpm db:generate \
+  && pnpm compilar && node scripts/comprobar-compilado.mjs api
 
 FROM base AS runtime
 COPY --from=build --chown=aptio:aptio /app /app
@@ -45,4 +47,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/v1/salud').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["/usr/local/bin/aptio-entrada"]
-CMD ["node", "--enable-source-maps", "--import", "@swc-node/register/esm-register", "src/main.ts"]
+CMD ["node", "--enable-source-maps", "--conditions=aptio-compilado", "--no-experimental-strip-types", "--import", "../../scripts/arranque-compilado.mjs", "dist/main.js"]

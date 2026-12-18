@@ -4680,6 +4680,29 @@ Y las casillas se usan con el teclado y axe no encuentra fallas
 
 Pruebas: `apps/web/e2e/etapas-a-pedido.spec.ts`.
 
+**CP-368 · Configuración del arranque compilado (SUP-462)**
+
+```gherkin
+Dado el repositorio
+Cuando reviso los paquetes que cargan la API y el worker
+Entonces todos están en la lista de `pnpm compilar` y ofrecen `dist/` con la condición `aptio-compilado` y `src/` por defecto
+Y `start:prod`, las imágenes de la API y del worker y PM2 arrancan `dist/` con Node, sin `@swc-node/register` ni `tsx`
+Y el arranque revisa que el compilado esté al día sin cargar el compilador
+```
+
+Pruebas: `infra/test/compilado.test.ts`.
+
+**CP-369 · La API y el worker cargan enteros desde el compilado (SUP-462)**
+
+```gherkin
+Dado el repositorio recién compilado con `pnpm compilar`
+Cuando corro `pnpm compilado:comprobar`
+Entonces la API y los módulos de generación y exportación del worker cargan con el TypeScript nativo de Node apagado y sin leer ningún archivo `.ts` del repositorio
+Y desde el compilado se leen los casos simulados y los prompts, el curso LOTO valida contra el esquema y el reproductor se empaqueta
+```
+
+Pruebas: paso «Compilado de producción» del CI y la comprobación dentro de las imágenes de la API y del worker (`scripts/comprobar-compilado.mjs`).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

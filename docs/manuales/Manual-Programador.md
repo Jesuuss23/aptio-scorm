@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.73 · 18 de diciembre de 2026**
+**Versión 1.74 · 18 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -76,7 +76,15 @@ docs/         especificación: módulos, historias, API, ADR, diseño, ESTADO.md
 
 `@aptio/schema` se importa por subrutas (`@aptio/schema/generacion`, `@aptio/schema/proyecto`, `@aptio/schema/marca`, `@aptio/schema/voz`, `@aptio/schema/revision`) para que la web cargue solo lo que usa.
 
-Los paquetes se consumen como fuente TypeScript (`workspace:*`), sin compilar: la API corre con `@swc-node/register` y el worker con `tsx`. Un cambio en un paquete se ve en todas las apps sin publicar nada.
+Los paquetes se consumen como fuente TypeScript (`workspace:*`), sin compilar: en desarrollo la API corre con `@swc-node/register` y el worker con `tsx`. Un cambio en un paquete se ve en todas las apps sin publicar nada.
+
+**Arranque compilado en producción (SUP-462).** En producción no se transpila al arrancar:
+
+- `pnpm compilar` (`scripts/compilar.mjs`) pasa por `@swc/core` cada `src/x.ts` de la API, del worker y de los paquetes que cargan, y lo deja en `dist/x.js` con su mapa de fuente. Usa los mismos ajustes de decoradores que la API en desarrollo y no comprueba tipos (eso es `pnpm typecheck`). Como `dist/` queda a la misma profundidad que `src/`, las rutas relativas a `import.meta.url` (prompts, casos, esquema) no cambian.
+- Cada paquete declara en `exports` la condición `aptio-compilado` (hacia `dist/`) antes de `default` (hacia `src/`). Solo la activa `node --conditions=aptio-compilado`; Vite, Vitest, `tsx` y TypeScript siguen tomando `src/`. Un paquete nuevo que carguen la API o el worker se agrega a `UNIDADES` y lleva esa condición (lo vigila `infra/test/compilado.test.ts`, CP-368).
+- `pnpm --filter api start:prod` y `pnpm --filter worker start:prod` arrancan `dist/` con `--no-experimental-strip-types`, para que un `dist/` incompleto falle en vez de cargar TypeScript, y con `--import ../../scripts/arranque-compilado.mjs`, que compara la huella del código fuente (`dist/.huella`) y no deja arrancar un compilado viejo.
+- `pnpm compilado:comprobar` (`scripts/comprobar-compilado.mjs`, CP-369) importa la API y los módulos del worker desde `dist/` y falla si se lee algún `.ts` del repositorio; corre en el CI y dentro de las imágenes.
+- El reproductor de los paquetes se sigue empaquetando con esbuild desde `packages/player/src` al exportar.
 
 ## 4. Stack
 
@@ -735,6 +743,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.74 | 18-12-2026 | Arranque compilado en producción (SUP-462): `scripts/compilar.mjs`, `scripts/arranque-compilado.mjs` y `scripts/comprobar-compilado.mjs`; condición `aptio-compilado` en los `exports` de los paquetes; `start:prod` en la API y el worker; `infra/test/compilado.test.ts` (CP-368) y el paso «Compilado de producción» del CI (CP-369). |
 | 1.73 | 18-12-2026 | Etapas 9 y 11 a pedido (SUP-461): `ETAPAS_A_PEDIDO` y `etapaPedida` en `@aptio/schema/generacion`, `apps/worker/src/etapas/cierre.ts` (`crearEtapaIngles` sobre el traductor de Idiomas y `crearEtapaPaquete` sobre el exportador de Entrega), `automatico` en `GeneracionEntradaDto` y en `api.generar`, y las casillas de `GeneracionScorm.tsx` (CP-366, CP-367). Una etapa a pedido sin pedir se trata como sin ejecutor. |
 | 1.72 | 18-12-2026 | Ajustes de producción (SUP-460): helmet en `configurarApp` (política de contenido cerrada salvo en `/api/v1/docs`, HSTS solo en producción), migración `20261218120000_indices_cierre`, `pnpm audit --prod --audit-level=high` en el CI, sharp 0.35.5 y `overrides` de `ws`, `effect` y `deepmerge-ts` (CP-364, CP-365). Si la auditoría del CI falla, sube la dependencia o agrega un `override` en el `package.json` de la raíz; no bajes el nivel. |
 | 1.71 | 18-12-2026 | Cierre de integraciones (SUP-458, SUP-459): `entradaElevenV4` sin `speed`, `conRitmo`, `escalarTiempos` y `RITMO_VOZ` en `@aptio/ai`, `apps/worker/src/extraer/audio-ritmo.ts` (`atempo`); `clienteFalDesdeEntorno` devuelve `clienteFalSinLlave()` en modo real sin `FAL_KEY` (`FalSinLlave`); `modelo` en cada imagen de `IlustracionesCurso`; opción `eleven-v4` en la conexión VOZ y `usadoMes` en `ConexionIADto`; `AlmacenNoLegible`, `sinAlmacen()` y la cabecera `X-Sitio-Estado` en el sitio público; `.env.vps.example` con las variables de la API y del worker (CP-358 a CP-363). |

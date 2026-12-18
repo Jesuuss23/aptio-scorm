@@ -6,6 +6,13 @@
   "description": "Copias de seguridad diarias de PostgreSQL y S3, su retención y su restauración (HU-1403, CP-108)",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "aptio-compilado": "./dist/index.js",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "restaurar": "tsx src/cli-restaurar.ts",
     "typecheck": "tsc -p .",
