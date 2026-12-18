@@ -15,7 +15,7 @@
 | ADR-011 | Sitio comercial administrable desde un panel superadmin | Aceptada (2026-11-13) |
 | ADR-012 | Multi-organización, planes y facturación electrónica (reemplaza la decisión 13 de `CLAUDE.md`) | Aceptada (2026-11-17) |
 | ADR-030 | Escenario 16:9 por defecto: cada pantalla se arma en un lienzo fijo de 1280 × 720 que se escala entero a la ventana, sin scroll, con el narrador de cuerpo entero y la escena del kit también en las actividades; en vertical angosto se apila como hasta ahora (modifica la decisión 10 de `CLAUDE.md` y precisa ADR-028) | Aceptada (2026-12-17), en implementación |
-| ADR-033 | Personaje hablado integrado al curso: el clip de Kling del personaje del cliente es el personaje de la pantalla, sigue a la narración (arranca, se pausa y se mueve con ella, sin botón propio), se genera después de «Voz en español», se avisa cuando queda desactualizado y puede decir información adicional a la de la pantalla (modifica ADR-032 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-18), entrega 1 de 4 |
+| ADR-033 | Personaje hablado integrado al curso: el clip de Kling del personaje del cliente es el personaje de la pantalla, sigue a la narración (arranca, se pausa y se mueve con ella, sin botón propio), se genera después de «Voz en español», se avisa cuando queda desactualizado y puede decir información adicional a la de la pantalla (modifica ADR-032 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-18), entregas 1 y 2 de 4 |
 | ADR-032 | Personaje del cliente animado dentro del curso, sin video: la IA dibuja una sola vez 8 cuadros del personaje (base, bocas, parpadeo y gestos) sobre verde, el worker les quita el fondo y el reproductor los alterna con las marcas de boca de la narración, como al narrador dibujado; es el modo recomendado con personaje propio y el clip de Kling queda como opción (modifica ADR-031, ADR-027 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-17), en implementación |
 | ADR-031 | Personaje del cliente sin el fondo del video: el clip de Kling se hace desde una toma de la ficha sobre verde croma, se recorta a retrato y el reproductor quita el verde en el navegador; el personaje animado reemplaza al narrador dentro de la escena del kit, y el clip con su fondo queda como opción del kit (modifica ADR-027 y la decisión 7 de `CLAUDE.md`) | Aceptada (2026-12-17), en implementación |
 | ADR-029 | Sopa de letras (INT-10) como práctica formativa en el catálogo cerrado y saludo con el nombre que da el LMS, sin guardarlo ni enviarlo (precisa la decisión 6 de `CLAUDE.md` y SUP-57) | Aceptada (2026-12-16), implementada (SUP-449) |
@@ -270,7 +270,7 @@
   - El clip se hace con la voz de un idioma: en el otro idioma la boca no coincide con lo que se oye. Queda pendiente decidir si se hace un clip por idioma.
   - **Sin verificar con servicios reales:** que el clip de Kling y la narración queden alineados cuadro a cuadro (el worker ya reemplaza el audio del clip por la narración original, así que duran lo mismo) y el arranque automático dentro de cada LMS.
   - Modifica ADR-032 (el video deja de ser solo la alternativa) y la decisión 7 de `CLAUDE.md`.
-  - Entrega 1 (SUP-463): el punto 1, en el reproductor. Los puntos 2 a 4 van en entregas siguientes.
+  - Entrega 1 (SUP-463): el punto 1, en el reproductor. Entrega 2 (SUP-464): el punto 3, el aviso en Personaje y voz. Los puntos 2 y 4 van en entregas siguientes.
 
 ## ADR-032 · Personaje del cliente animado dentro del curso, sin video
 

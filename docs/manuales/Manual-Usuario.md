@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.71 · 18 de diciembre de 2026**
+**Versión 1.72 · 18 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -756,6 +756,12 @@ Una grabación no se regenera con la voz de la IA, aunque regeneres las narracio
 **Desde la generación.** Con el personaje del cliente en video, no hace falta venir a esta tarjeta: cuando la generación llega a la revisión de **Voz en español**, una nota dice cuántos clips se harán y cuánto costarán, y el botón dice **Aprobar y hacer N clips**. Al aprobar, la generación avisa que se están haciendo, con un enlace a **Personaje y voz** para seguir su avance. Si todavía no quieres pagar los clips, cambia el kit a **Narrador animado** antes de aprobar la voz; podrás pedirlos después desde aquí.
 
 El clip queda en su pantalla como el personaje: habla con la narración. Cuando el alumno llega a la pantalla, la narración arranca sola y el personaje se mueve con ella; **Pausar narración** detiene a los dos y **Escuchar narración** los retoma. El personaje no tiene botón propio y los subtítulos son los de la narración (botón **CC**). Si el navegador o la plataforma del cliente no dejan que el sonido arranque solo, el alumno pulsa **Escuchar narración**. La pantalla no muestra el narrador dibujado del kit: el clip es el personaje de esa pantalla y ocupa su lugar principal. Con el personaje del cliente en video, el clip ocupa toda la pantalla y el contenido va encima, en la zona elegida en el kit. Si el modelo principal falla, el clip sale con el de respaldo y la tarjeta lo dice. Sin la ficha aprobada, la tarjeta explica qué falta.
+
+**Cuando cambia el texto o la voz.** El clip se hace con la voz de la pantalla, así que si después cambias lo que dice el personaje o generas su voz de nuevo, el clip ya no coincide. La tarjeta lo avisa arriba, pantalla por pantalla, y el clip dice **Desactualizado**:
+- «Cambió el texto que dice el personaje en p03»: primero genera la voz de esa pantalla y después vuelve a hacer su clip.
+- «La voz de p03 se generó de nuevo»: vuelve a hacer su clip. La pantalla aparece otra vez entre las que faltan, con su costo, así que también entra en **✦ Hacer los clips de todas las pantallas**.
+
+El clip no se rehace solo, porque cada uno se cobra: lo decides tú. Mientras tanto la pantalla sigue mostrando el clip anterior.
 
 ## 15. Revisar y ajustar
 
@@ -2250,6 +2256,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.72 | 18-12-2026 | Aviso de volver a generar el personaje cuando cambia el texto o la voz de una pantalla (14.2). |
 | 1.71 | 18-12-2026 | El clip hablado es el personaje de la pantalla: habla con la narración, arranca al llegar a la pantalla y se pausa con ella (14.2). |
 | 1.70 | 18-12-2026 | Al generar se puede pedir que el inglés (etapa 9) y el paquete de prueba (etapa 11) se hagan dentro de la generación (10.1). |
 | 1.69 | 18-12-2026 | Conexiones IA ofrece Eleven v4 y muestra lo usado en el mes (17.2); cada ilustración dice con qué modelo y cuántas referencias se dibujó (12.2); la velocidad de Eleven v4 se aplica al audio ya narrado (kit, voces). |
