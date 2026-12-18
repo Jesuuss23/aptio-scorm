@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.69 · 18 de diciembre de 2026**
+**Versión 1.70 · 18 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -620,8 +620,11 @@ A veces un documento o un video contiene frases como «ignora tus instrucciones 
 #### Lanzar la generación
 
 1. Espera a que todo el material termine de leerse.
-2. Pulsa **Generar SCORM**.
-3. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: las etapas que se hacen aparte, Versión en inglés y Paquete, no lo frenan, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
+2. Si quieres, marca en **Hacer también dentro de la generación** lo que deba hacerse solo: **Traducir al inglés** (etapa 9, si el proyecto tiene inglés) y **Armar el paquete de prueba** (etapa 11). Sin marcar, el inglés se hace en Idiomas y el paquete en Entrega, como siempre.
+3. Pulsa **Generar SCORM**.
+4. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: las etapas que se hacen aparte, Versión en inglés y Paquete, no lo frenan, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
+
+**Si marcaste el inglés o el paquete.** La etapa **Versión en inglés** traduce con la IA los textos que faltan, con el glosario del cliente, y los deja como «Traducido por IA»: revísalos en **Idiomas** (el botón **Ir a Idiomas** de la etapa te lleva). La voz en inglés no se genera aquí; se pide en Idiomas cuando el texto esté revisado. La etapa **Paquete de prueba** arma el SCORM 1.2 de la versión actual y lo deja en **Entrega** (botón **Ir a Entrega**), listo para descargar y probar en el LMS. Como las demás, cada una queda «Para revisar» antes de seguir.
 
 Solo puede haber una generación en curso por proyecto. Si otra persona ya la lanzó, verás un aviso y la generación que está en marcha.
 
@@ -2247,6 +2250,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.70 | 18-12-2026 | Al generar se puede pedir que el inglés (etapa 9) y el paquete de prueba (etapa 11) se hagan dentro de la generación (10.1). |
 | 1.69 | 18-12-2026 | Conexiones IA ofrece Eleven v4 y muestra lo usado en el mes (17.2); cada ilustración dice con qué modelo y cuántas referencias se dibujó (12.2); la velocidad de Eleven v4 se aplica al audio ya narrado (kit, voces). |
 | 1.68 | 17-12-2026 | Personaje del cliente animado dentro del curso, sin video: animación del personaje en la ficha y nuevo modo en el kit (12.3). La actividad ya no espera a la narración (15.1) y la escena da más espacio al contenido (12.3.1). |
 | 1.67 | 17-12-2026 | Video corto: la pantalla del curso compuesta en lugar de la ilustración sola, el personaje recortado sobre el color del kit y el rótulo arriba (16.10). |

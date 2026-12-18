@@ -110,6 +110,8 @@ test.describe('imágenes en el editor (HU-0609)', () => {
     await page.goto(URL_P05);
     const bloque = lienzo(page).locator('[data-bloque="p05-imagen"]');
     await expect(bloque).toBeVisible();
+    // El lienzo puede estar redibujándose al cargar: se espera a que el bloque tenga caja antes de medirlo.
+    await expect.poll(async () => (await bloque.boundingBox()) !== null).toBe(true);
     const antes = await bloque.boundingBox();
     await bloque.click();
     await propiedades(page).getByRole('button', { name: 'Reemplazar imagen' }).click();
@@ -126,7 +128,7 @@ test.describe('imágenes en el editor (HU-0609)', () => {
     // El lienzo se vuelve a dibujar al guardar: se espera a que el bloque tenga caja otra vez antes de medirlo.
     await expect.poll(async () => {
       const despues = await lienzo(page).locator('[data-bloque="p05-imagen"]').boundingBox();
-      return despues ? Math.abs(despues.x - antes!.x) : Number.POSITIVE_INFINITY;
+      return despues && antes ? Math.abs(despues.x - antes.x) : Number.POSITIVE_INFINITY;
     }).toBeLessThan(40);
     await expect(imagenes(page).getByRole('status')).toHaveCount(0);
     // Deshacer vuelve a la ilustración generada.

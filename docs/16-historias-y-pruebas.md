@@ -4653,6 +4653,33 @@ Entonces Curso, Generacion, Exportacion y MaterialFuente tienen índice por orga
 
 Pruebas: `packages/db/src/indices.test.ts`.
 
+**CP-366 · Etapas 9 y 11 dentro de la generación**
+
+```gherkin
+Dado un proyecto en español e inglés con su curso listo
+Cuando se lanza la generación pidiendo el inglés y el paquete
+Entonces la etapa 9 traduce los textos pendientes con el glosario y los deja «Traducido por IA»
+Y la etapa 11 deja en Entrega el ZIP del SCORM 1.2 de la versión actual del curso
+Y con las 11 etapas hechas el proyecto pasa a revisión
+Dado que no se pidió ninguna
+Entonces las dos quedan aparte y no se traduce ni se exporta nada
+Y en un proyecto solo en español la 9 termina sin traducir; en una prueba sin descarga la 11 no arma el paquete
+```
+
+Pruebas: `apps/worker/test/etapas-cierre.test.ts`, `apps/worker/test/generar.test.ts` y `apps/api/test/generaciones.e2e.test.ts`.
+
+**CP-367 · Pedir las etapas 9 y 11 al generar**
+
+```gherkin
+Dado el proyecto con material leído
+Cuando marco «Traducir al inglés» y «Armar el paquete de prueba» y pulso Generar SCORM
+Entonces la generación se lanza con esas dos opciones y las etapas 9 y 11 muestran su resultado con un enlace a Idiomas y a Entrega
+Y sin marcar nada se lanza como siempre y las dos quedan «Aparte»
+Y las casillas se usan con el teclado y axe no encuentra fallas
+```
+
+Pruebas: `apps/web/e2e/etapas-a-pedido.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

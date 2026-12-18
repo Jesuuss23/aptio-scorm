@@ -8,7 +8,7 @@ import { type EstadoTrabajo, publicarEvento } from '@aptio/colas';
 import type { Prisma, PrismaClient } from '@aptio/db';
 import {
   avanceGeneracion, DETALLE_PROXIMAMENTE, ETAPAS, ETAPAS_VERIFICADAS, type Etapa, type IndicacionesEtapa, NOMBRE_ETAPA, TAREA_GENERAR,
-  type VerificacionEtapa,
+  type VerificacionEtapa, etapaPedida,
 } from '@aptio/schema/generacion';
 import type { Redis } from 'ioredis';
 import { verificarIndicaciones } from './etapas/verificacion.js';
@@ -123,14 +123,16 @@ export function crearGenerador({ bd, redis, proveedor, ejecutores, revisionHuman
       if (e.estado === 'COMPLETADO') anteriores[e.etapa as Etapa] = (e.detalle as { datos?: unknown } | null)?.datos;
     }
 
+    const ejecutorDe = (etapa: Etapa) => (etapaPedida(etapa, g.parametros) ? ejecutores[etapa] : undefined);
     for (const e of g.etapas) {
       if (e.estado === 'COMPLETADO') continue;
       const etapa = e.etapa as Etapa;
-      const ejecutor = ejecutores[etapa];
+      // SUP-461 · Las etapas a pedido (inglés y paquete) sin pedir se tratan como sin ejecutor: se hacen aparte.
+      const ejecutor = ejecutorDe(etapa);
       if (!ejecutor) {
         // Una etapa sin ejecutor (sprint siguiente) queda en cola con el aviso. Si alguna posterior ya existe, la
         // generación sigue con ella (SUP-24: Ilustraciones, del S9, no frena la voz del S4); si no, termina aquí.
-        const siguen = g.etapas.some((x) => x.orden > e.orden && x.estado !== 'COMPLETADO' && ejecutores[x.etapa as Etapa]);
+        const siguen = g.etapas.some((x) => x.orden > e.orden && x.estado !== 'COMPLETADO' && ejecutorDe(x.etapa as Etapa));
         const pendientes = siguen ? [e.id] : g.etapas.filter((x) => x.orden >= e.orden && x.estado !== 'COMPLETADO').map((x) => x.id);
         await bd.generacionEtapa.updateMany({ where: { id: { in: pendientes } }, data: { estado: 'EN_COLA', detalle: { texto: DETALLE_PROXIMAMENTE } } });
         if (siguen) continue;
