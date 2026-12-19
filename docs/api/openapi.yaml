@@ -17420,6 +17420,53 @@ components:
           description: ADR-027 · Solo al aprobar VOZ_ES con el personaje del cliente en video, los clips que se pidieron
           allOf:
           - $ref: '#/components/schemas/ClipsPersonaje'
+        personajeHablado:
+          description: >-
+            ADR-033 · Solo al consultar una generación o la lista (en la más reciente), con el kit en «personaje del
+            cliente en video»: el paso «Personaje hablado», que va después de la voz en español
+          allOf:
+          - $ref: '#/components/schemas/PersonajeHablado'
+    PersonajeHablado:
+      type: object
+      description: ADR-033 · Cómo van los clips del personaje del cliente en español, por pantalla (el último intento)
+      required:
+      - disponible
+      - motivo
+      - pantallas
+      - listos
+      - enCurso
+      - conError
+      - porRegenerar
+      - pendientes
+      - costoPendientesUsd
+      properties:
+        disponible:
+          type: boolean
+          description: El kit tiene la imagen del personaje que usan los clips
+        motivo:
+          type: string
+          nullable: true
+          description: Por qué no se pueden hacer los clips
+        pantallas:
+          type: integer
+          description: Pantallas con la voz en español lista
+        listos:
+          type: integer
+          description: Pantallas con su clip listo y hecho con la voz actual
+        enCurso:
+          type: integer
+        conError:
+          type: integer
+          description: Pantallas cuyo último intento falló
+        porRegenerar:
+          type: integer
+          description: Clips que ya no corresponden al texto o a la voz de su pantalla
+        pendientes:
+          type: integer
+          description: Pantallas narradas sin clip vigente ni en curso
+        costoPendientesUsd:
+          type: number
+          description: Lo que costaría hacer los pendientes
     Trabajo:
       type: object
       description: Trabajo largo en una cola (TrabajoIA). Amplía Trabajo202.

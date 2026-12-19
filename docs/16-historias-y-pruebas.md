@@ -4788,6 +4788,31 @@ Y la casilla se usa con el teclado y axe no encuentra fallas
 
 Pruebas: `apps/web/e2e/informacion-adicional.spec.ts`.
 
+**CP-377 · La generación trae el paso «Personaje hablado» (ADR-033)**
+
+```gherkin
+Dado un curso con el kit en «personaje del cliente en video», tres pantallas con la voz lista y el clip de una hecho con la voz vigente
+Cuando consulto la generación
+Entonces trae personajeHablado con 3 pantallas, 1 lista, 2 pendientes y el costo de las pendientes
+Y con un clip haciéndose, otro con error y el texto de la primera cambiado, cuenta 1 en curso, 1 con error y 1 por volver a generar
+Y con el narrador animado la generación no trae el paso
+```
+
+Pruebas: `apps/api/test/clip-avatar.e2e.test.ts`.
+
+**CP-378 · «Personaje hablado» se ve como paso de la generación (ADR-033)**
+
+```gherkin
+Dado el proyecto con el personaje del cliente en video y la generación en la revisión de la voz en español
+Entonces el paso «Personaje hablado» está justo después de «Voz en español», dice «Por generar» y cuántas pantallas faltan con su costo
+Cuando apruebo la voz con «Aprobar y hacer 2 clips»
+Entonces el paso dice «Trabajando…» y «2 clips haciéndose», y «Ver los clips» lleva a Personaje y voz
+Y con el narrador animado el paso no aparece
+Y axe no encuentra fallas en el paso
+```
+
+Pruebas: `apps/web/e2e/clips-generacion.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
