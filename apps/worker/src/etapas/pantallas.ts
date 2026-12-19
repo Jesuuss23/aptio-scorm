@@ -12,7 +12,7 @@ import { validarCurso, VERSION_ESQUEMA } from '@aptio/schema';
 import {
   type CamposPantalla, DISPOSICION_DE_ACTIVIDAD, DISPOSICIONES_DE_JUEGO, type EstructuraCurso, type GuionCurso, type PantallaCompuesta,
   indicacionesDePantalla, indicacionesParaPrompt, type PantallaGuion, type PantallasCurso, lineaItemPantalla, pantallasARehacer, pantallasCitadas, repeticionesSeguidas,
-  type ResumenMaterial,
+  narracionCompleta, type ResumenMaterial,
 } from '@aptio/schema/generacion';
 import { type Disposicion, KIT_INICIAL, modelosParaGenerar, type Paleta, type RolColor } from '@aptio/schema/marca';
 import type { ContextoEtapa, EjecutorEtapa } from '../generar.js';
@@ -338,7 +338,8 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
           id: x.id, titulo: { es: g.titulo }, tipo: tipoCurso(e.tipo, x.disposicion),
           ...(e.objetivoIds.length ? { objetivoIds: e.objetivoIds } : {}),
           plantilla: plantillas.get(x.disposicion)!, estado: 'propuesta-ia', obligatoria: true, bloques,
-          ...(g.narracion.trim() ? { narracion: narracion(g.narracion.trim(), voz, conPersonaje ? `${x.id}-personaje` : undefined) } : {}),
+          // ADR-033 · El personaje dice la narración y, después, la información adicional del guion.
+          ...(narracionCompleta(g) ? { narracion: narracion(narracionCompleta(g), voz, conPersonaje ? `${x.id}-personaje` : undefined) } : {}),
           disposicion: x.disposicion, fondo: x.fondo as RolColor,
         }];
       }),

@@ -34,6 +34,12 @@
             "maxLength": 400,
             "description": "Lo que dice el personaje; máximo 45 palabras, frases cortas"
           },
+          "adicional": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400,
+            "description": "ADR-033 · Lo que el personaje dice además, con datos del material que no están en pantalla; máximo 40 palabras. Opcional"
+          },
           "visual": {
             "type": "string",
             "minLength": 1,

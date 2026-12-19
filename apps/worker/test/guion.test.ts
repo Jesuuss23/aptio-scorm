@@ -1,4 +1,4 @@
-// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v3): texto corto en pantalla y narración por pantalla, con la misma
+// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v4): texto corto en pantalla y narración por pantalla, con la misma
 // secuencia y actividades de la estructura; más de 30 palabras en pantalla queda con advertencia (CP-040). PostgreSQL real.
 import { proveedorSimulado } from '@aptio/ai';
 import { prisma } from '@aptio/db';
@@ -119,8 +119,26 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 3 en el generador', () => 
     expect(datos.capsulas[0]).toMatchObject({ id: 'cap-loto', moduloId: 'mod-1' });
 
     const trabajo = await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-05' } });
-    expect(trabajo).toMatchObject({ versionPrompt: 'IA-05.v3', intentos: 2 });
+    expect(trabajo).toMatchObject({ versionPrompt: 'IA-05.v4', intentos: 2 });
+    // ADR-033 · Sin pedirla, el prompt dice «no» y ninguna pantalla guarda información adicional, aunque la IA la traiga.
+    expect(pedido).toContain('(solo si «Información adicional» dice «sí»: no)');
+    expect(lista.some((p) => 'adicional' in p)).toBe(false);
     expect(await conteo(generacionId)).toMatchObject({ 'IA-04': 1, 'IA-05': 1 });
+  });
+
+  // ADR-033 · CP-374 · Con la opción marcada, el guion guarda lo que el personaje dice además y el curso lo narra.
+  it('CP-374 · con la información adicional pedida, el guion la guarda por pantalla y lo dice en su resumen', async () => {
+    const { generacionId } = await e.preparar(undefined, { pantallas: 30, publico: 'Operarios de planta', porcentajeActividades: 40, informacionAdicional: true });
+    const proveedor = comoReal({ 'IA-04': [JSON.stringify(estructura12())], 'IA-05': [JSON.stringify(storyboard12())] });
+    expect(await e.correr(generacionId, proveedor, etapas)).toEqual({ estado: 'COMPLETADO' });
+    expect(proveedor.llamadas.find((l) => l.tarea === 'IA-05')!.mensajes[0]!.texto).toContain('(solo si «Información adicional» dice «sí»: sí)');
+    const { texto, datos } = (await etapaDe(generacionId, 'STORYBOARD_GUION')).detalle as unknown as { texto: string; datos: GuionCurso };
+    expect(texto).toBe('30 pantallas con texto en pantalla y narración · 3 pantallas con información adicional del personaje · todas dentro del límite de palabras');
+    const lista = datos.capsulas.flatMap((c) => c.pantallas);
+    expect(lista.filter((p) => p.adicional).map((p) => p.id)).toEqual(['p04', 'p06', 'p08']);
+    expect(lista.find((p) => p.id === 'p08')!.adicional).toBe('Esa energía se libera o se bloquea antes de intervenir: se purga, se descarga, se baja o se calza.');
+    // La página de donde salió queda en el origen.
+    expect(lista.find((p) => p.id === 'p04')!.origen.paginas).toEqual([8, 12]);
   });
 
   it('sin la estructura de la etapa 2 la etapa 3 queda en error y no llama a la IA', async () => {

@@ -26,6 +26,8 @@ export class GeneracionEntradaDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) tono?: string;
   @ApiPropertyOptional({ minimum: 0, maximum: 100 }) @IsOptional() @IsInt() @Min(0) @Max(100) porcentajeActividades?: number;
   @ApiPropertyOptional({ type: AutomaticoGeneracionDto }) @IsOptional() @ValidateNested() @Type(() => AutomaticoGeneracionDto) automatico?: AutomaticoGeneracionDto;
+  @ApiPropertyOptional({ description: 'ADR-033 · La IA propone en el guion la información adicional que dice el personaje (del material, no va en pantalla). Alarga la voz y los clips del personaje' })
+  @IsOptional() @IsBoolean() informacionAdicional?: boolean;
 }
 
 export class EtapaDto {

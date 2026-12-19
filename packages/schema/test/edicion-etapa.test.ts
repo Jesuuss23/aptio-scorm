@@ -1,6 +1,6 @@
 // ADR-017 · fase 3, parte 2: corregir a mano los textos de las etapas 1 a 3 al aprobarlas.
 import { describe, expect, it } from 'vitest';
-import { aplicarEdiciones, bloqueDeCampoPantalla, camposEditables, type EstructuraCurso, type GuionCurso, type PantallasCurso, type ResumenMaterial } from '../src/generacion.js';
+import { aplicarEdiciones, bloqueDeCampoPantalla, camposEditables, type EstructuraCurso, type GuionCurso, LIMITE_ADICIONAL, narracionCompleta, type PantallasCurso, type ResumenMaterial } from '../src/generacion.js';
 
 const resumen: ResumenMaterial = {
   tema: null, documentos: [], metaMinutos: null, minutosEstimados: null, observaciones: [],
@@ -27,7 +27,7 @@ describe('edición directa al aprobar (fase 3, parte 2)', () => {
   it('lista los textos editables de cada etapa con su valor actual', () => {
     expect(camposEditables('RESUMEN_MATERIAL', resumen).map((c) => `${c.id}|${c.campo}|${c.grupo}`)).toEqual(['t01-f01|texto|Ideas clave · Riesgos', 'acta|textoActa|Acta de omitidos']);
     expect(camposEditables('OBJETIVOS_ESTRUCTURA', estructura).map((c) => `${c.id}|${c.campo}`)).toEqual(['O1|texto', 'O1|verbo', 'M1|tituloModulo', 'C1|tituloCapsula', 'p01|proposito']);
-    expect(camposEditables('STORYBOARD_GUION', guion).map((c) => c.campo)).toEqual(['titulo', 'textoPantalla', 'narracion', 'visual', 'consigna', 'notas']);
+    expect(camposEditables('STORYBOARD_GUION', guion).map((c) => c.campo)).toEqual(['titulo', 'textoPantalla', 'narracion', 'adicional', 'visual', 'consigna', 'notas']);
     expect(camposEditables('PANTALLAS', {})).toEqual([]);
     expect(camposEditables('VOZ_ES', { pantallas: [] })).toEqual([]);
   });
@@ -51,6 +51,26 @@ describe('edición directa al aprobar (fase 3, parte 2)', () => {
     expect(p.actividad!.consigna).toBe('Elige la respuesta correcta');
     expect(p.origen).toEqual({ tipo: 'documento', paginas: [3], revisado: true });
     expect((r.datos as GuionCurso).advertencias).toEqual([{ pantallaId: 'p02', campo: 'narracion', palabras: 50, limite: 45 }]);
+  });
+
+  // ADR-033 · CP-375 · La información adicional se escribe, se corrige y se quita en la revisión del guion.
+  it('la información adicional se agrega, avisa si pasa de 40 palabras, se quita vaciándola y se suma a lo que dice el personaje', () => {
+    const una = aplicarEdiciones('STORYBOARD_GUION', guion, [{ id: 'p02', campo: 'adicional', valor: 'Un pulsador de parada no aísla el equipo.' }]);
+    expect(una.errores).toEqual([]);
+    const p = (una.datos as GuionCurso).capsulas[0]!.pantallas[0]!;
+    expect(p.adicional).toBe('Un pulsador de parada no aísla el equipo.');
+    expect(p.origen.revisado).toBe(true);
+    expect(narracionCompleta(p)).toBe('Antes de intervenir, corta la energía. Un pulsador de parada no aísla el equipo.');
+    expect(narracionCompleta(guion.capsulas[0]!.pantallas[0]!)).toBe('Antes de intervenir, corta la energía.');
+
+    const larga = Array.from({ length: 41 }, (_, i) => `dato${i}`).join(' ');
+    const dos = aplicarEdiciones('STORYBOARD_GUION', una.datos, [{ id: 'p02', campo: 'adicional', valor: larga }]);
+    expect((dos.datos as GuionCurso).advertencias).toEqual([{ pantallaId: 'p02', campo: 'adicional', palabras: 41, limite: LIMITE_ADICIONAL }]);
+
+    const tres = aplicarEdiciones('STORYBOARD_GUION', dos.datos, [{ id: 'p02', campo: 'adicional', valor: '' }]);
+    expect(tres.errores).toEqual([]);
+    expect('adicional' in (tres.datos as GuionCurso).capsulas[0]!.pantallas[0]!).toBe(false);
+    expect((tres.datos as GuionCurso).advertencias).toEqual([]);
   });
 
   it('rechaza todo si hay un campo desconocido, vacío, repetido o demasiado largo, o una etapa sin edición', () => {

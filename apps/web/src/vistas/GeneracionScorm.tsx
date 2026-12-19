@@ -95,6 +95,7 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
   // SUP-461 · Las etapas 9 y 11 dentro de la generación, solo si se marcan al lanzarla.
   const [conIngles, setConIngles] = useState(false);
   const [conPaquete, setConPaquete] = useState(false);
+  const [conAdicional, setConAdicional] = useState(false);
   /** HU-1705 · 402 CUOTA_AGOTADA al lanzar la primera generación: la cuota con la oferta de adicionales. */
   const [agotada, setAgotada] = useState<CuotaCapsulas | null>(null);
   const [abierta, setAbierta] = useState<EtapaGeneracion['etapa'] | null>(null);
@@ -189,7 +190,7 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
               <button className="boton" type="button" disabled={ocupado} onClick={() => void accion(() => api.continuarGeneracion(g.id), 'No se pudo continuar')}>Continuar</button>
             ) : null}
             {!abiertaGen ? (
-              <button className="boton primario" type="button" disabled={ocupado || !materialListo} onClick={() => void accion(() => api.generar(proyectoId, { ingles: conIngles, paquete: conPaquete }), 'No se pudo lanzar la generación')}>
+              <button className="boton primario" type="button" disabled={ocupado || !materialListo} onClick={() => void accion(() => api.generar(proyectoId, { ingles: conIngles, paquete: conPaquete }, conAdicional), 'No se pudo lanzar la generación')}>
                 {g ? 'Generar de nuevo' : 'Generar SCORM'}
               </button>
             ) : null}
@@ -202,6 +203,13 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
           <label><input type="checkbox" checked={conIngles} onChange={(ev) => setConIngles(ev.target.checked)} /> Traducir al inglés (etapa 9, si el proyecto tiene inglés)</label>
           <label><input type="checkbox" checked={conPaquete} onChange={(ev) => setConPaquete(ev.target.checked)} /> Armar el paquete de prueba (etapa 11)</label>
           <p className="sec">Sin marcar, el inglés se hace en Idiomas y el paquete en Entrega, como hasta ahora. La voz en inglés siempre se pide en Idiomas.</p>
+        </fieldset>
+      ) : null}
+      {puedeGenerar && !abiertaGen ? (
+        <fieldset className="generacion-a-pedido">
+          <legend>Lo que dice el personaje</legend>
+          <label><input type="checkbox" checked={conAdicional} onChange={(ev) => setConAdicional(ev.target.checked)} /> Agregar información del material que no va en pantalla</label>
+          <p className="sec">La IA la propone en el guion (etapa 3), pantalla por pantalla, y la revisas antes de la voz. El personaje habla más: sube el costo de la voz y, con el personaje del cliente en video, el de sus clips.</p>
         </fieldset>
       ) : null}
       {error ? <div className="nota error" role="alert">{error}</div> : null}

@@ -359,6 +359,14 @@ export const conActividad = (p: { tipo: string; actividadSugerida?: string }) =>
 /** Palabras máximas por pantalla (CP-040): pasar el límite no rechaza el guion, lo deja con advertencia. */
 export const LIMITE_PALABRAS = { textoPantalla: 30, narracion: 45 } as const;
 export type CampoGuion = keyof typeof LIMITE_PALABRAS;
+/**
+ * ADR-033 · Información adicional: lo que el personaje dice después de la narración y que no está en pantalla. La
+ * propone la IA desde el material si la generación lo pide (`parametros.informacionAdicional`) y el equipo la ajusta
+ * en la revisión del guion. Se dice junto con la narración: en el curso es parte del texto narrado.
+ */
+export const LIMITE_ADICIONAL = 40;
+/** Lo que el personaje dice en la pantalla: la narración y, si hay, la información adicional. */
+export const narracionCompleta = (p: { narracion: string; adicional?: string }): string => [p.narracion, p.adicional ?? ''].map((t) => t.trim()).filter(Boolean).join(' ');
 
 /** Cuenta palabras: separadas por espacios y con al menos una letra o cifra («·» o «—» sueltos no cuentan). */
 export const contarPalabras = (texto: string) => texto.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
@@ -378,6 +386,8 @@ export interface PantallaGuion {
   titulo: string;
   textoPantalla: string;
   narracion: string;
+  /** ADR-033 · Lo que el personaje dice además, que no está en pantalla. */
+  adicional?: string;
   visual: string;
   actividad?: { tipo: string; consigna: string };
   objetivoIds: string[];
@@ -388,7 +398,7 @@ export interface PantallaGuion {
 
 export interface AdvertenciaGuion {
   pantallaId: string;
-  campo: CampoGuion;
+  campo: CampoGuion | 'adicional';
   palabras: number;
   limite: number;
 }
@@ -400,10 +410,11 @@ export interface GuionCurso {
 }
 
 /** Advertencias de longitud de un guion: cada campo de cada pantalla que pasa su límite de palabras. */
-export function advertenciasDeLongitud(pantallas: Pick<PantallaGuion, 'id' | 'textoPantalla' | 'narracion'>[]): AdvertenciaGuion[] {
-  return pantallas.flatMap((p) => (Object.keys(LIMITE_PALABRAS) as CampoGuion[])
-    .map((campo) => ({ pantallaId: p.id, campo, palabras: contarPalabras(p[campo]), limite: LIMITE_PALABRAS[campo] }))
-    .filter((a) => a.palabras > a.limite));
+export function advertenciasDeLongitud(pantallas: Pick<PantallaGuion, 'id' | 'textoPantalla' | 'narracion' | 'adicional'>[]): AdvertenciaGuion[] {
+  return pantallas.flatMap((p) => [
+    ...(Object.keys(LIMITE_PALABRAS) as CampoGuion[]).map((campo): AdvertenciaGuion => ({ pantallaId: p.id, campo, palabras: contarPalabras(p[campo]), limite: LIMITE_PALABRAS[campo] })),
+    { pantallaId: p.id, campo: 'adicional' as const, palabras: contarPalabras(p.adicional ?? ''), limite: LIMITE_ADICIONAL },
+  ].filter((a) => a.palabras > a.limite));
 }
 
 // ---------- Etapa 4 · Pantallas con el kit (HU-0406) ----------
@@ -621,7 +632,7 @@ export function bloqueDeCampoPantalla(p: Pick<PantallaCompuesta, 'id' | 'campos'
 }
 
 const NOMBRE_CAMPO_GUION: Record<string, string> = {
-  titulo: 'Título', textoPantalla: 'Texto en pantalla', narracion: 'Narración', visual: 'Visual', consigna: 'Consigna de la actividad', notas: 'Notas',
+  titulo: 'Título', textoPantalla: 'Texto en pantalla', narracion: 'Narración', adicional: 'Información adicional (la dice el personaje, no va en pantalla)', visual: 'Visual', consigna: 'Consigna de la actividad', notas: 'Notas',
 };
 
 function editables(etapa: Etapa, datos: unknown): Editable[] {
@@ -662,11 +673,12 @@ function editables(etapa: Etapa, datos: unknown): Editable[] {
     for (const c of d.capsulas ?? []) {
       for (const p of c.pantallas ?? []) {
         const grupo = `${p.id} · ${p.titulo}`;
-        const campo = (campo: 'titulo' | 'textoPantalla' | 'narracion' | 'visual' | 'notas', extra: Partial<Editable> = {}) =>
+        const campo = (campo: 'titulo' | 'textoPantalla' | 'narracion' | 'adicional' | 'visual' | 'notas', extra: Partial<Editable> = {}) =>
           agregar({ id: p.id, campo, grupo, etiqueta: `${p.id} · ${NOMBRE_CAMPO_GUION[campo]}`, valor: p[campo] ?? '', poner: (v) => { p[campo] = v; }, ...extra });
         campo('titulo', { largoMax: 200, multilinea: false });
         campo('textoPantalla');
         campo('narracion');
+        campo('adicional', { opcional: true });
         campo('visual');
         if (p.actividad) {
           const act = p.actividad;
@@ -736,6 +748,7 @@ export function aplicarEdiciones(etapa: Etapa, datos: unknown, ediciones: readon
       p.palabras = { textoPantalla: contarPalabras(p.textoPantalla), narracion: contarPalabras(p.narracion) };
       p.origen = { ...p.origen, revisado: true };
       if (!p.notas) delete p.notas;
+      if (!p.adicional?.trim()) delete p.adicional;
     }
     g.advertencias = advertenciasDeLongitud(pantallas);
   }

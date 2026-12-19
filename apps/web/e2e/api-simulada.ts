@@ -356,9 +356,11 @@ function estructuraLoto() {
  * Resultado de la etapa 3: el storyboard LOTO con la actividad de p05 y p08 (las que agrega estructuraLoto) y un texto
  * largo en p05 para ver la advertencia de CP-040 (34 palabras en pantalla).
  */
-function guionLoto() {
+/** `conAdicional` (ADR-033): con la información adicional que dice el personaje, como cuando se pide al generar. */
+function guionLoto(conAdicional = false) {
   const leer = (f: string) => JSON.parse(readFileSync(new URL(`../../../packages/ai/casos/loto/salidas/${f}`, import.meta.url), 'utf8'));
-  const s = leer('03-IA-05-storyboard.json') as { capsulaId: string; pantallas: { id: string; textoPantalla: string; narracion: string; origen: Record<string, unknown> }[] };
+  const s = leer('03-IA-05-storyboard.json') as { capsulaId: string; pantallas: { id: string; textoPantalla: string; narracion: string; adicional?: string; origen: Record<string, unknown> }[] };
+  if (!conAdicional) for (const p of s.pantallas) delete p.adicional;
   const e = estructuraLoto().modulos[0]!.capsulas[0]!.pantallas;
   const largo = 'Antes de abrir el tablero mira cada fuente: luz, agua, aire, gas, peso y calor. Pon tu candado y tu tarjeta, y prueba que el equipo no arranque. Si dudas, llama a tu jefe.';
   const contar = (t: string) => t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
@@ -2219,7 +2221,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const crear = () => {
         const g: GeneracionSim = {
           id: `00000000-0000-4000-8000-${String(950 + generaciones.length).padStart(12, '0')}`, proyectoId, estado: 'EN_COLA', avance: 0, costoUsd: 0,
-          parametros: ((req.postDataJSON() ?? {}) as { automatico?: Record<string, boolean> }).automatico ? { automatico: (req.postDataJSON() as { automatico: Record<string, boolean> }).automatico } : {}, etapas: ETAPAS.map((etapa, i) => ({ etapa, orden: i + 1, estado: 'EN_COLA', detalle: null, inicio: null, fin: null, costoUsd: 0, rondas: 0 })),
+          parametros: {
+            ...(((req.postDataJSON() ?? {}) as { automatico?: Record<string, boolean> }).automatico ? { automatico: (req.postDataJSON() as { automatico: Record<string, boolean> }).automatico } : {}),
+            ...(((req.postDataJSON() ?? {}) as { informacionAdicional?: boolean }).informacionAdicional ? { informacionAdicional: true } : {}),
+          }, etapas: ETAPAS.map((etapa, i) => ({ etapa, orden: i + 1, estado: 'EN_COLA', detalle: null, inicio: null, fin: null, costoUsd: 0, rondas: 0 })),
           creadoEn: new Date().toISOString(), terminadoEn: null,
         };
         generaciones.push(g);
@@ -2242,7 +2247,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       return responder(202, conAvance(crear()));
     }
     /** Lo que guardó la etapa: la propuesta grabada de LOTO, o la corregida al aprobar. */
-    const datosEtapa = (g: { id: string }, e: EtapaSim): unknown => {
+    const datosEtapa = (g: { id: string; parametros?: unknown }, e: EtapaSim): unknown => {
       if (e.corregidos !== undefined) return e.corregidos;
       const lista = ['COMPLETADO', 'EN_REVISION'].includes(e.estado);
       const listas = (etapa: string) => (lista ? 30 : (pantallasListas.get(`${g.id}:${etapa}`) ?? 0));
@@ -2254,7 +2259,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       }
       return e.etapa === 'PANTALLAS' && (lista || e.estado === 'EN_CURSO') ? pantallasLoto(listas('PANTALLAS'))
         : e.etapa === 'VOZ_ES' && (lista || e.estado === 'EN_CURSO') ? vozLoto(listas('VOZ_ES'))
-        : !lista ? null : e.etapa === 'RESUMEN_MATERIAL' ? resumenLoto() : e.etapa === 'OBJETIVOS_ESTRUCTURA' ? estructuraLoto() : e.etapa === 'STORYBOARD_GUION' ? guionLoto() : null;
+        : !lista ? null : e.etapa === 'RESUMEN_MATERIAL' ? resumenLoto() : e.etapa === 'OBJETIVOS_ESTRUCTURA' ? estructuraLoto() : e.etapa === 'STORYBOARD_GUION' ? guionLoto((g.parametros as { informacionAdicional?: boolean } | undefined)?.informacionAdicional === true) : null;
     };
     // ADR-017 · Aprobar o rehacer la etapa que espera revisión.
     const decision = ruta.match(/^\/generaciones\/([0-9a-f-]+)\/etapas\/([A-Z_]+)\/(aprobar|rehacer)$/);
