@@ -29,7 +29,7 @@ import { type AjusteElemento, type CursoReproductor, type Disparador, duracionDe
 import { elementoRevisarTiempo, marcasPalabra, ORIGEN_REVISAR_TIEMPO, sincronizarConVoz, type TiempoSincronizado } from '@aptio/schema/tiempos';
 import { type PiezaKit, posicionSoltada } from '@aptio/schema/biblioteca';
 import { type CursoDoc, type PantallaDoc, pantallasDe } from '@aptio/schema/revision';
-import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type DragEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type Curso, EDITAN_PANTALLAS, ErrorApi, type Kit, type Propuesta, type Recurso, type Rol } from '../api';
 import type { EstadoTrabajo } from '@aptio/schema/generacion';
 import { navegar } from '../ruta';
@@ -409,7 +409,9 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
   const espacioRef = useRef(() => {});
   const pasoRef = useRef(paso);
   const guardarPendientesRef = useRef(guardarPendientes);
-  useEffect(() => {
+  // Con el dibujo y no después de pintar: un Ctrl+Z justo tras «Cambio guardado.» debe encontrar el `paso` de ese dibujo,
+  // no el anterior, que aún se veía ocupado y descartaba la tecla.
+  useLayoutEffect(() => {
     guardarRef.current = guardar;
     moverRef.current = mover;
     quitarRef.current = quitar;
