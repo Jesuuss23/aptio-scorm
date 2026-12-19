@@ -4727,6 +4727,31 @@ Y axe no encuentra fallas
 
 Pruebas: `apps/web/e2e/personaje-recortado.spec.ts`.
 
+**CP-372 · El clip queda desactualizado al cambiar el texto o la voz (ADR-033)**
+
+```gherkin
+Dado un clip listo de la pantalla p01, hecho con el audio de su narración
+Cuando la narración queda por regenerar
+Entonces la lista de clips lo marca desactualizado con el motivo «texto»
+Y cuando la voz se genera de nuevo el motivo es «voz» y p01 vuelve a estar entre las pendientes, con su costo
+Y con el clip nuevo haciéndose o listo deja de avisar
+```
+
+Pruebas: `apps/api/test/clip-avatar.e2e.test.ts`.
+
+**CP-373 · Aviso de volver a generar el personaje (ADR-033)**
+
+```gherkin
+Dado un curso con dos clips que ya no corresponden a su pantalla
+Cuando abro Personaje y voz
+Entonces una alerta dice de qué pantallas hay que volver a generar el personaje y qué hacer en cada una
+Y los dos clips dicen «Desactualizado»
+Y al pedir el clip nuevo de la pantalla con su voz lista, esa pantalla deja de avisar
+Y axe no encuentra fallas
+```
+
+Pruebas: `apps/web/e2e/clips-desactualizados.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

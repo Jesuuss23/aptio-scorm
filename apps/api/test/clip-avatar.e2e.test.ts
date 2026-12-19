@@ -249,4 +249,41 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
     expect(ok.status).toBe(202);
     expect(await prisma.clipAvatar.findUniqueOrThrow({ where: { id: ok.body.id } })).toMatchObject({ imagenRecursoId: verde });
   });
+  // ADR-033 · CP-372 · El clip queda desactualizado cuando cambia el texto o la voz de su pantalla.
+  it('avisa que hay que volver a generar el personaje cuando cambia el texto o la voz de la pantalla (CP-372)', async () => {
+    const ruta = `/cursos/${cursoId}/clips-avatar`;
+    await prisma.clipAvatar.deleteMany({ where: { cursoId } });
+    const n = await prisma.narracion.findUniqueOrThrow({ where: { cursoId_pantallaId_idioma: { cursoId, pantallaId: 'p01', idioma: 'es' } } });
+    const clip = await prisma.clipAvatar.create({ data: { organizacionId: orgId, cursoId, pantallaId: 'p01', idioma: 'es', estado: 'LISTO', modelo: 'pro', duracionS: 4.5, costoEstimadoUsd: 0.52, imagenRecursoId: plano, audioRecursoId: n.audioRecursoId!, creadoPorId: usuarioId } });
+
+    // Al día: el clip se hizo con el audio que suena en la pantalla.
+    const alDia = (await como('instruccional').get(ruta)).body;
+    expect(alDia.desactualizados).toEqual([]);
+    expect(alDia.clips[0]).toMatchObject({ id: clip.id, desactualizado: null });
+    expect(alDia.pendientes).not.toContain('p01');
+
+    // Cambió el texto: la narración queda por regenerar y el clip, desactualizado.
+    await prisma.narracion.update({ where: { id: n.id }, data: { estado: 'DESACTUALIZADA' } });
+    const texto = (await como('instruccional').get(ruta)).body;
+    expect(texto.desactualizados).toEqual([{ clipId: clip.id, pantallaId: 'p01', idioma: 'es', motivo: 'texto' }]);
+    expect(texto.clips[0].desactualizado).toBe('texto');
+    expect(texto.pendientes).not.toContain('p01');
+
+    // Se generó la voz de nuevo: el clip es de otra voz y la pantalla vuelve a estar pendiente, con su costo.
+    const audio = randomUUID();
+    await prisma.recurso.create({ data: { id: audio, organizacionId: orgId, clienteId, tipo: 'AUDIO', origen: 'GENERADO', claveS3: `org/${orgId}/${audio}`, mime: 'audio/mpeg', bytes: 10n, hash: audio, nombre: 'p01-nueva.mp3' } });
+    await prisma.narracion.update({ where: { id: n.id }, data: { estado: 'ACTUALIZADA', audioRecursoId: audio } });
+    const voz = (await como('instruccional').get(ruta)).body;
+    expect(voz.desactualizados).toEqual([{ clipId: clip.id, pantallaId: 'p01', idioma: 'es', motivo: 'voz' }]);
+    expect(voz.pendientes).toContain('p01');
+    expect(voz.costoPendientesUsd).toBeGreaterThan(0);
+
+    // Con el clip nuevo haciéndose, el anterior deja de avisar; al quedar listo con la voz vigente, todo al día.
+    const nuevo = await prisma.clipAvatar.create({ data: { organizacionId: orgId, cursoId, pantallaId: 'p01', idioma: 'es', estado: 'GENERANDO', modelo: 'pro', duracionS: 4.5, costoEstimadoUsd: 0.52, imagenRecursoId: plano, audioRecursoId: audio, creadoPorId: usuarioId } });
+    expect((await como('instruccional').get(ruta)).body.desactualizados).toEqual([]);
+    await prisma.clipAvatar.update({ where: { id: nuevo.id }, data: { estado: 'LISTO' } });
+    const fin = (await como('instruccional').get(ruta)).body;
+    expect(fin.desactualizados).toEqual([]);
+    expect(fin.pendientes).not.toContain('p01');
+  });
 });

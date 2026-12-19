@@ -291,7 +291,8 @@ export interface OpcionesSimulacion {
   conAudioCliente?: boolean;
   /** HU-2015 · Clips hablados del personaje: sin la opción, la tarjeta no aparece; «sin-ficha» la muestra sin poder pedir. */
   /** ADR-027 · `modo-cliente`: con ficha y el kit en el modo «personaje del cliente en video». */
-  clipsAvatar?: 'sin-ficha' | 'con-ficha' | 'modo-cliente';
+  /** `con-viejos` (ADR-033): modo cliente con dos clips listos que ya no corresponden a su pantalla (p01 por la voz, p30 por el texto). */
+  clipsAvatar?: 'sin-ficha' | 'con-ficha' | 'modo-cliente' | 'con-viejos';
   /** ADR-028 · El kit de Minera Andina ya trae una escena (una oficina con pizarra, el contenido a la derecha). */
   escenasKit?: boolean;
   /** HU-2016 · Voces diseñadas del kit: sin la opción, la tarjeta no aparece; «rechazada» hace que la prueba en Eleven v4 falle. */
@@ -812,8 +813,15 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     id: `00000000-0000-4000-8000-0000000c1${String(clipsSim.length).padStart(3, '0')}`, pantallaId: p.pantallaId, idioma: 'es', estado: 'GENERANDO', modelo: 'pro', respaldo: false, motivoRespaldo: null,
     duracionS: p.duracionS, costoEstimadoUsd: p.costoEstimadoUsd, costoUsd: 0, motivo: null, url: null, posterUrl: null, bytes: null, creadoEn: new Date().toISOString(), consultas: 0,
   });
-  // ADR-027 · Las pantallas narradas sin clip en curso ni listo, y lo que costarían.
-  const clipsPendientesSim = () => pantallasClips.filter((p) => !clipsSim.some((c) => c.pantallaId === p.pantallaId && c.estado !== 'ERROR'));
+  if (clipsAvatar === 'con-viejos') {
+    for (const [p, desactualizado] of [[pantallasClips[1]!, 'texto'], [pantallasClips[0]!, 'voz']] as const) {
+      clipsSim.unshift({ ...nuevoClipSim(p), estado: 'LISTO', costoUsd: p.costoEstimadoUsd, bytes: 1_520_000, desactualizado });
+    }
+  }
+  /** ADR-033 · Los clips vigentes (el más nuevo de cada pantalla) que ya no corresponden a su narración. */
+  const clipsViejosSim = () => clipsSim.filter((c, i) => c.desactualizado && clipsSim.findIndex((x) => x.pantallaId === c.pantallaId && x.estado !== 'ERROR') === i);
+  // ADR-027 · Las pantallas narradas sin clip en curso ni listo, y lo que costarían. ADR-033 · Un clip de otra voz no cuenta.
+  const clipsPendientesSim = () => pantallasClips.filter((p) => !clipsSim.some((c) => c.pantallaId === p.pantallaId && c.estado !== 'ERROR' && c.desactualizado !== 'voz'));
   const costoClipsSim = (ps: typeof pantallasClips) => Math.round(ps.reduce((s, p) => s + p.duracionS, 0) * 0.115 * 100) / 100;
   /** ADR-027 · En la voz en español con el kit en «personaje del cliente en video», los clips que se piden al aprobar. */
   const clipsPersonajeSim = () => {
@@ -2431,7 +2439,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const pantallas = pantallasClips;
       const pendientes = clipsPendientesSim();
       const base = {
-        modelo: 'pro', costoSegUsd: 0.115, modoPersonaje: clipsAvatar === 'modo-cliente' ? 'cliente' : 'narrador',
+        modelo: 'pro', costoSegUsd: 0.115, modoPersonaje: clipsAvatar === 'modo-cliente' || clipsAvatar === 'con-viejos' ? 'cliente' : 'narrador',
+        desactualizados: clipsViejosSim().map((c) => ({ clipId: c.id, pantallaId: c.pantallaId, idioma: 'es', motivo: c.desactualizado })).sort((a, b) => String(a.pantallaId).localeCompare(String(b.pantallaId))),
         pendientes: pendientes.map((p) => p.pantallaId), costoPendientesUsd: costoClipsSim(pendientes),
       };
       const nuevoClip = nuevoClipSim;
@@ -2458,7 +2467,8 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
             Object.assign(c, { estado: 'LISTO', costoUsd: c.costoEstimadoUsd, url: `${origen}/s3-simulado/video-60s.webm`, posterUrl: svg, bytes: 1_520_000 });
           }
         }
-        return responder(200, { ...base, disponible: true, motivo: null, pantallas, clips: clipsSim.map(({ consultas: _c, ...c }) => c) });
+        const viejos = new Set(clipsViejosSim().map((c) => c.id));
+        return responder(200, { ...base, disponible: true, motivo: null, pantallas, clips: clipsSim.map(({ consultas: _c, ...c }) => ({ ...c, desactualizado: viejos.has(c.id) ? c.desactualizado : null })) });
       }
       if (req.method() === 'POST') {
         if (rol === 'REVISOR_CLIENTE' || rol === 'DISENADOR_GRAFICO') return responder(403, { mensaje: 'Tu rol no puede pedir clips' });

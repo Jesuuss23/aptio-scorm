@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.75 · 18 de diciembre de 2026**
+**Versión 1.76 · 18 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -743,6 +743,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.76 | 18-12-2026 | Aviso de clip desactualizado (ADR-033, SUP-464): `clipDesactualizado` y `avisoClipViejo` en `@aptio/schema/avatar-hablado`; `ClipAvatarService.desactualizados` y `pendientes` (un clip de otra voz no cuenta); `desactualizado` en cada clip y `desactualizados` en `GET /cursos/{id}/clips-avatar`; alerta en `ClipsAvatar.tsx`; CP-372 y CP-373. |
 | 1.75 | 18-12-2026 | Personaje hablado que sigue a la narración (ADR-033, SUP-463): en `packages/player/src/reproductor.ts`, `audioDe` ya no descarta la narración de una pantalla con clip, `tomarClip` deja el clip mudo y sin controles con la clase `ap-clip-esclavo` y lo alinea con el audio (`DESFASE_CLIP_S`), y `ir` arranca la narración al llegar; CP-370 y CP-371. |
 | 1.74 | 18-12-2026 | Arranque compilado en producción (SUP-462): `scripts/compilar.mjs`, `scripts/arranque-compilado.mjs` y `scripts/comprobar-compilado.mjs`; condición `aptio-compilado` en los `exports` de los paquetes; `start:prod` en la API y el worker; `infra/test/compilado.test.ts` (CP-368) y el paso «Compilado de producción» del CI (CP-369). |
 | 1.73 | 18-12-2026 | Etapas 9 y 11 a pedido (SUP-461): `ETAPAS_A_PEDIDO` y `etapaPedida` en `@aptio/schema/generacion`, `apps/worker/src/etapas/cierre.ts` (`crearEtapaIngles` sobre el traductor de Idiomas y `crearEtapaPaquete` sobre el exportador de Entrega), `automatico` en `GeneracionEntradaDto` y en `api.generar`, y las casillas de `GeneracionScorm.tsx` (CP-366, CP-367). Una etapa a pedido sin pedir se trata como sin ejecutor. |
