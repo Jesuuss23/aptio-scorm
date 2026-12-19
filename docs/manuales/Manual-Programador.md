@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.77 · 19 de diciembre de 2026**
+**Versión 1.78 · 19 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -743,6 +743,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.78 | 19-12-2026 | Paso «Personaje hablado» (ADR-033, SUP-466): `personajeHablado` (`PersonajeHabladoDto`) en `GET /generaciones/{id}` y en la más reciente de la lista, armado en `GeneracionesService.conPersonaje` sobre `ClipAvatarService.listar`; `pasoPersonaje` y la fila tras `VOZ_ES` en `GeneracionScorm.tsx`; CP-377 y CP-378. En `EditorVista.tsx` los refs de los atajos se actualizan con `useLayoutEffect` (un Ctrl+Z inmediato tras guardar se perdía). |
 | 1.77 | 19-12-2026 | Información adicional del personaje (ADR-033, SUP-465): `IA-05.v4.md` y `adicional` en `IA-05.salida.schema.json`; `PantallaGuion.adicional`, `LIMITE_ADICIONAL` y `narracionCompleta` en `@aptio/schema/generacion` (editable en la revisión de la etapa 3); `parametros.informacionAdicional` en `POST /proyectos/{id}/generaciones`; `apps/worker/src/etapas/guion.ts` la guarda solo si se pidió y `pantallas.ts` la narra tras la narración; CP-374 a CP-376. |
 | 1.76 | 18-12-2026 | Aviso de clip desactualizado (ADR-033, SUP-464): `clipDesactualizado` y `avisoClipViejo` en `@aptio/schema/avatar-hablado`; `ClipAvatarService.desactualizados` y `pendientes` (un clip de otra voz no cuenta); `desactualizado` en cada clip y `desactualizados` en `GET /cursos/{id}/clips-avatar`; alerta en `ClipsAvatar.tsx`; CP-372 y CP-373. |
 | 1.75 | 18-12-2026 | Personaje hablado que sigue a la narración (ADR-033, SUP-463): en `packages/player/src/reproductor.ts`, `audioDe` ya no descarta la narración de una pantalla con clip, `tomarClip` deja el clip mudo y sin controles con la clase `ap-clip-esclavo` y lo alinea con el audio (`DESFASE_CLIP_S`), y `ir` arranca la narración al llegar; CP-370 y CP-371. |

@@ -45,6 +45,26 @@ test('CP-293 · al aprobar la voz se piden los clips del personaje del cliente c
   await expect(page).toHaveURL(/\/proyectos\/00000000-0000-4000-8000-000000000702\/voz$/);
 });
 
+test('ADR-033 · CP-378 · «Personaje hablado» es un paso de la generación, justo después de la voz en español, con su avance y costo', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { gen, voz } = await hastaLaVoz(page, 'modo-cliente');
+  const pasos = await gen.getByRole('list', { name: 'Etapas de la generación' }).locator('> li').evaluateAll((ls) => ls.map((l) => l.getAttribute('aria-label')));
+  expect(pasos.indexOf('Personaje hablado')).toBe(pasos.indexOf('Voz en español') + 1);
+  const paso = gen.getByRole('listitem', { name: 'Personaje hablado' });
+  await expect(paso).toContainText('Por generar');
+  await expect(paso).toContainText('0 de 2 pantallas con su clip listo · faltan 2 pantallas (unos US$ 6.03).');
+
+  const { violations } = await new AxeBuilder({ page }).include('[aria-label="Personaje hablado"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+
+  await voz.getByRole('button', { name: 'Aprobar y hacer 2 clips' }).click();
+  await expect(paso).toContainText('Trabajando…');
+  await expect(paso).toContainText('0 de 2 pantallas con su clip listo · 2 clips haciéndose.');
+  await paso.getByRole('link', { name: 'Ver los clips' }).click();
+  await expect(page).toHaveURL(/\/proyectos\/00000000-0000-4000-8000-000000000702\/voz$/);
+});
+
 test('CP-293 · con el narrador animado la voz se aprueba como siempre, sin clips', async ({ page }) => {
   test.setTimeout(60_000);
   const { gen, voz } = await hastaLaVoz(page);
@@ -52,4 +72,5 @@ test('CP-293 · con el narrador animado la voz se aprueba como siempre, sin clip
   await voz.getByRole('button', { name: 'Aprobar y continuar' }).click();
   await expect(gen.getByRole('listitem', { name: 'Voz en español' })).toContainText('Lista');
   await expect(gen.getByText('clips del personaje del cliente')).toHaveCount(0);
+  await expect(gen.getByRole('listitem', { name: 'Personaje hablado' })).toHaveCount(0);
 });

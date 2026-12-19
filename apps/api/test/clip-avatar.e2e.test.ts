@@ -286,4 +286,37 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
     expect(fin.desactualizados).toEqual([]);
     expect(fin.pendientes).not.toContain('p01');
   });
+
+  it('la generación trae el paso «Personaje hablado» con el avance de los clips, solo con el personaje del cliente en video (CP-377)', async () => {
+    await prisma.kitMarca.update({ where: { clienteId }, data: { modoPersonaje: { modo: 'cliente', zona: 'izquierda', fondo: 'video' } } });
+    const { proyectoId } = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId }, select: { proyectoId: true } });
+    const g = await prisma.generacion.create({
+      data: {
+        organizacionId: orgId, proyectoId, estado: 'COMPLETADO', parametros: { pantallas: 30 }, iniciadoPorId: usuarioId,
+        etapas: { create: ETAPAS.map((etapa, i) => ({ etapa, orden: i + 1, estado: 'COMPLETADO' as const })) },
+      },
+    });
+    const ver = async () => (await como('productor').get(`/generaciones/${g.id}`)).body.personajeHablado;
+    const lista = (await como('productor').get(`/cursos/${cursoId}/clips-avatar`)).body;
+
+    // p01 tiene su clip con la voz vigente; p02 y p03 están narradas y sin clip.
+    expect(await ver()).toEqual({ disponible: true, motivo: null, pantallas: 3, listos: 1, enCurso: 0, conError: 0, porRegenerar: 0, pendientes: 2, costoPendientesUsd: lista.costoPendientesUsd });
+    expect(lista.costoPendientesUsd).toBeGreaterThan(0);
+    // La lista del proyecto lo trae en la más reciente.
+    const generaciones = (await como('productor').get(`/proyectos/${proyectoId}/generaciones`)).body;
+    expect(generaciones[0]).toMatchObject({ id: g.id, personajeHablado: { pantallas: 3, listos: 1 } });
+
+    // Uno haciéndose, uno con error y el de p01 con el texto cambiado.
+    const audioDe = async (pantallaId: string) => (await prisma.narracion.findUniqueOrThrow({ where: { cursoId_pantallaId_idioma: { cursoId, pantallaId, idioma: 'es' } } })).audioRecursoId!;
+    const base = { organizacionId: orgId, cursoId, idioma: 'es', modelo: 'pro', duracionS: 4.5, costoEstimadoUsd: 0.52, imagenRecursoId: plano, creadoPorId: usuarioId };
+    await prisma.clipAvatar.create({ data: { ...base, pantallaId: 'p02', estado: 'GENERANDO', audioRecursoId: await audioDe('p02') } });
+    await prisma.clipAvatar.create({ data: { ...base, pantallaId: 'p03', estado: 'ERROR', audioRecursoId: await audioDe('p03') } });
+    await prisma.narracion.update({ where: { cursoId_pantallaId_idioma: { cursoId, pantallaId: 'p01', idioma: 'es' } }, data: { estado: 'DESACTUALIZADA' } });
+    expect(await ver()).toMatchObject({ pantallas: 2, listos: 0, enCurso: 1, conError: 1, porRegenerar: 1, pendientes: 1 });
+
+    // Con el narrador animado la generación va sin el paso.
+    await prisma.kitMarca.update({ where: { clienteId }, data: { modoPersonaje: { modo: 'narrador', zona: 'izquierda' } } });
+    expect(await ver()).toBeUndefined();
+    await prisma.generacion.delete({ where: { id: g.id } });
+  });
 });

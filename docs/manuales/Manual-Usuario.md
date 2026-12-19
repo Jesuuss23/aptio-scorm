@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.73 · 19 de diciembre de 2026**
+**Versión 1.74 · 19 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -754,7 +754,7 @@ Una grabación no se regenera con la voz de la IA, aunque regeneres las narracio
 
 **Todas las pantallas de una vez.** Con el personaje del cliente en video, cada pantalla narrada necesita su clip. La tarjeta muestra qué pantallas con la narración lista todavía no lo tienen y el botón **✦ Hacer los clips de todas las pantallas**, con cuántos son y su costo total. Al pulsarlo te pregunta si estás seguro y repite el costo; confirma con **Sí, hacer N clips** o vuelve con **Cancelar**. Los clips se hacen en paralelo y aparecen como **Haciéndose** y luego **Listo**. Un clip que falló vuelve a la lista de pendientes.
 
-**Desde la generación.** Con el personaje del cliente en video, no hace falta venir a esta tarjeta: cuando la generación llega a la revisión de **Voz en español**, una nota dice cuántos clips se harán y cuánto costarán, y el botón dice **Aprobar y hacer N clips**. Al aprobar, la generación avisa que se están haciendo, con un enlace a **Personaje y voz** para seguir su avance. Si todavía no quieres pagar los clips, cambia el kit a **Narrador animado** antes de aprobar la voz; podrás pedirlos después desde aquí.
+**Desde la generación.** Con el personaje del cliente en video, no hace falta venir a esta tarjeta: cuando la generación llega a la revisión de **Voz en español**, una nota dice cuántos clips se harán y cuánto costarán, y el botón dice **Aprobar y hacer N clips**. Al aprobar, la generación avisa que se están haciendo, con un enlace a **Personaje y voz** para seguir su avance. Además, la lista de etapas muestra el paso **Personaje hablado** justo después de **Voz en español**: dice cuántas pantallas ya tienen su clip, cuántos se están haciendo, cuántos hay que volver a generar porque cambió el texto o la voz, cuántos fallaron y lo que costarían los que faltan. Su botón **Ver los clips** lleva a esta tarjeta. Si todavía no quieres pagar los clips, cambia el kit a **Narrador animado** antes de aprobar la voz; podrás pedirlos después desde aquí.
 
 El clip queda en su pantalla como el personaje: habla con la narración. Cuando el alumno llega a la pantalla, la narración arranca sola y el personaje se mueve con ella; **Pausar narración** detiene a los dos y **Escuchar narración** los retoma. El personaje no tiene botón propio y los subtítulos son los de la narración (botón **CC**). Si el navegador o la plataforma del cliente no dejan que el sonido arranque solo, el alumno pulsa **Escuchar narración**. La pantalla no muestra el narrador dibujado del kit: el clip es el personaje de esa pantalla y ocupa su lugar principal. Con el personaje del cliente en video, el clip ocupa toda la pantalla y el contenido va encima, en la zona elegida en el kit. Si el modelo principal falla, el clip sale con el de respaldo y la tarjeta lo dice. Sin la ficha aprobada, la tarjeta explica qué falta.
 
@@ -2257,6 +2257,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.74 | 19-12-2026 | Paso «Personaje hablado» en la generación, después de «Voz en español», con su avance y costo (14.2). |
 | 1.73 | 19-12-2026 | Información adicional que dice el personaje: se pide al generar y se ajusta en el guion (9 y 14.2). |
 | 1.72 | 18-12-2026 | Aviso de volver a generar el personaje cuando cambia el texto o la voz de una pantalla (14.2). |
 | 1.71 | 18-12-2026 | El clip hablado es el personaje de la pantalla: habla con la narración, arranca al llegar a la pantalla y se pausa con ella (14.2). |

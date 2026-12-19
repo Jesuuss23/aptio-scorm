@@ -68,11 +68,37 @@ export class GeneracionesService {
 
   async listar(u: UsuarioSesion, proyectoId: string): Promise<GeneracionDto[]> {
     await this.proyecto(u, proyectoId);
-    return (await this.bd.generacion.findMany({ where: { proyectoId }, include: conEtapas, orderBy: { creadoEn: 'desc' }, take: 10 })).map(aDto);
+    const lista = (await this.bd.generacion.findMany({ where: { proyectoId }, include: conEtapas, orderBy: { creadoEn: 'desc' }, take: 10 })).map(aDto);
+    return lista[0] ? [await this.conPersonaje(u, lista[0]), ...lista.slice(1)] : lista;
   }
 
   async ver(u: UsuarioSesion, id: string): Promise<GeneracionDto> {
-    return aDto(await this.generacion(u, id));
+    return this.conPersonaje(u, aDto(await this.generacion(u, id)));
+  }
+
+  /**
+   * ADR-033 · El paso «Personaje hablado»: con el kit en «personaje del cliente en video», cómo van los clips en español
+   * (por pantalla, el último intento). Sin ese modo o sin curso, la generación va sin el paso.
+   */
+  private async conPersonaje(u: UsuarioSesion, g: GeneracionDto): Promise<GeneracionDto> {
+    const curso = await this.bd.curso.findUnique({ where: { proyectoId: g.proyectoId }, select: { id: true } });
+    const c = curso ? await this.clips.listar(u, curso.id, 'es').catch(() => null) : null;
+    if (!c || c.modoPersonaje !== 'cliente') return g;
+    const viejos = new Set(c.desactualizados.filter((x) => x.idioma === 'es').map((x) => x.pantallaId));
+    // Los clips llegan del más nuevo al más antiguo: el primero de cada pantalla es su último intento.
+    const ultimo = (pantallaId: string) => c.clips.find((x) => x.idioma === 'es' && x.pantallaId === pantallaId)?.estado;
+    const ids = c.pantallas.map((p) => p.pantallaId);
+    return {
+      ...g,
+      personajeHablado: {
+        disponible: c.disponible, motivo: c.motivo, pantallas: ids.length,
+        listos: ids.filter((id) => !c.pendientes.includes(id) && !viejos.has(id) && ultimo(id) === 'LISTO').length,
+        enCurso: ids.filter((id) => ultimo(id) === 'GENERANDO').length,
+        conError: ids.filter((id) => ultimo(id) === 'ERROR').length,
+        porRegenerar: viejos.size,
+        pendientes: c.pendientes.length, costoPendientesUsd: c.costoPendientesUsd,
+      },
+    };
   }
 
   /**

@@ -49,6 +49,19 @@ export class ClipsPersonajeDto {
   @ApiPropertyOptional({ example: 8, description: 'Al aprobar: cuántos se pidieron' }) pedidos?: number;
 }
 
+/** ADR-033 · El paso «Personaje hablado» de la generación: cómo van los clips del personaje del cliente en español. */
+export class PersonajeHabladoDto {
+  @ApiProperty({ description: 'El kit tiene la imagen del personaje que usan los clips' }) disponible: boolean;
+  @ApiProperty({ type: String, nullable: true, description: 'Por qué no se pueden hacer los clips' }) motivo: string | null;
+  @ApiProperty({ example: 11, description: 'Pantallas con la voz en español lista' }) pantallas: number;
+  @ApiProperty({ example: 9, description: 'Pantallas con su clip listo y hecho con la voz actual' }) listos: number;
+  @ApiProperty({ example: 1, description: 'Pantallas con un clip haciéndose' }) enCurso: number;
+  @ApiProperty({ example: 0, description: 'Pantallas cuyo último intento falló' }) conError: number;
+  @ApiProperty({ example: 1, description: 'Pantallas cuyo clip ya no corresponde a su texto o a su voz' }) porRegenerar: number;
+  @ApiProperty({ example: 1, description: 'Pantallas narradas sin clip vigente ni en curso (incluye las que hay que volver a generar)' }) pendientes: number;
+  @ApiProperty({ example: 2.3, description: 'Lo que costaría hacer los pendientes' }) costoPendientesUsd: number;
+}
+
 export class GeneracionDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) proyectoId: string;
@@ -61,6 +74,8 @@ export class GeneracionDto {
   @ApiProperty({ nullable: true }) terminadoEn: string | null;
   @ApiPropertyOptional({ type: () => ClipsPersonajeDto, description: 'ADR-027 · Al aprobar la voz en español con el personaje del cliente en video: los clips que se pidieron' })
   clipsPersonaje?: ClipsPersonajeDto;
+  @ApiPropertyOptional({ type: () => PersonajeHabladoDto, description: 'ADR-033 · Solo al consultar una generación o la lista (en la más reciente), con el kit en «personaje del cliente en video»: el paso «Personaje hablado»' })
+  personajeHablado?: PersonajeHabladoDto;
 }
 
 /** ADR-017 · Una indicación al rehacer una etapa. */

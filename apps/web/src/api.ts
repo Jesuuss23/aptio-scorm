@@ -408,6 +408,21 @@ export interface Generacion {
   terminadoEn: string | null;
   /** ADR-027 · Al aprobar la voz: los clips del personaje del cliente que se pidieron. */
   clipsPersonaje?: ClipsPersonaje;
+  /** ADR-033 · El paso «Personaje hablado» (solo con el personaje del cliente en video). */
+  personajeHablado?: PersonajeHablado;
+}
+
+/** ADR-033 · Cómo van los clips del personaje del cliente en español. */
+export interface PersonajeHablado {
+  disponible: boolean;
+  motivo: string | null;
+  pantallas: number;
+  listos: number;
+  enCurso: number;
+  conError: number;
+  porRegenerar: number;
+  pendientes: number;
+  costoPendientesUsd: number;
 }
 
 /** HU-1101 · Documento del curso del proyecto (lo dibuja el reproductor). */

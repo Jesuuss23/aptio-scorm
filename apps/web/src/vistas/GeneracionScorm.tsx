@@ -3,8 +3,8 @@
 // con error o cancelada. Una sola generación activa por proyecto (CP-037).
 import { esLimiteGasto } from '@aptio/schema/conexiones';
 import { DETALLE_PROXIMAMENTE, NOMBRE_ETAPA } from '@aptio/schema/generacion';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { api, type CuotaCapsulas, ErrorApi, type EtapaGeneracion, type Generacion } from '../api';
+import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { api, type CuotaCapsulas, ErrorApi, type EtapaGeneracion, type Generacion, type PersonajeHablado } from '../api';
 import { AvisoCuotaAgotada } from './CuotaCapsulas';
 import { usd } from '../formato';
 import { navegar } from '../ruta';
@@ -24,6 +24,8 @@ const NOMBRE_ESTADO: Record<Generacion['estado'], string> = {
 };
 const CHIP: Partial<Record<Generacion['estado'], string>> = { EN_CURSO: 'ia', EN_REVISION: 'aviso', COMPLETADO: 'validado', ERROR: 'error', CANCELADO: 'aviso' };
 const CONSULTA_MS = 2000;
+/** ADR-033 · Cada cuánto se miran los clips del personaje cuando la generación ya no está activa. */
+const CONSULTA_CLIPS_MS = 5000;
 /** SUP-435 · Cada cuánto se vuelve a mirar si la generación sigue en espera sin arrancar. */
 const RELOJ_MS = 15_000;
 /**
@@ -74,6 +76,26 @@ function detalle(e: EtapaGeneracion): string {
   if (fuera) return fuera.texto;
   if (e.detalle) return sinCodigoLimite(e.detalle);
   return e.estado === 'CANCELADO' ? 'Se detuvo antes de terminar; no se guardó nada de esta etapa' : '';
+}
+
+/**
+ * ADR-033 · El paso «Personaje hablado»: va después de la voz en español, porque el clip mueve la boca con esa voz. No es
+ * una etapa de la cola: los clips se piden al aprobar la voz y se siguen (o se vuelven a generar) en Personaje y voz.
+ */
+function pasoPersonaje(p: PersonajeHablado): { chip: string; clase: string; detalle: string; hecho: boolean } {
+  const clips = (n: number) => (n === 1 ? '1 clip' : `${n} clips`);
+  if (!p.disponible) return { chip: 'Falta el personaje', clase: 'aviso', detalle: p.motivo ?? 'El kit no tiene la imagen del personaje para los clips.', hecho: false };
+  if (!p.pantallas && !p.porRegenerar) return { chip: 'En espera', clase: '', detalle: 'Se hace al aprobar la voz en español: el personaje mueve la boca con esa voz.', hecho: false };
+  const partes = [`${p.listos} de ${p.pantallas} pantallas con su clip listo`];
+  if (p.enCurso) partes.push(`${clips(p.enCurso)} haciéndose`);
+  if (p.porRegenerar) partes.push(`${clips(p.porRegenerar)} por volver a generar (cambió el texto o la voz)`);
+  if (p.conError) partes.push(`${clips(p.conError)} con error`);
+  if (p.pendientes) partes.push(`${p.pendientes === 1 ? 'falta 1 pantalla' : `faltan ${p.pendientes} pantallas`} (unos ${usd(p.costoPendientesUsd)})`);
+  const detalle = `${partes.join(' · ')}.`;
+  if (p.enCurso) return { chip: 'Trabajando…', clase: 'ia', detalle, hecho: false };
+  if (p.conError) return { chip: 'Con error', clase: 'error', detalle, hecho: false };
+  if (p.porRegenerar || p.pendientes) return { chip: 'Por generar', clase: 'aviso', detalle, hecho: false };
+  return { chip: 'Lista', clase: 'validado', detalle, hecho: true };
 }
 
 export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = false, materialListo, alCambiar }: {
@@ -150,13 +172,23 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
     };
   }, [id, activa, refrescar]);
 
+  // ADR-033 · Los clips siguen haciéndose aunque la generación ya haya terminado: mientras haya alguno, se vuelve a mirar.
+  const clipsEnCurso = Boolean(g?.personajeHablado?.enCurso);
+  useEffect(() => {
+    if (!id || activa || !clipsEnCurso) return;
+    const t = setInterval(() => refrescar(id), CONSULTA_CLIPS_MS);
+    return () => clearInterval(t);
+  }, [id, activa, clipsEnCurso, refrescar]);
+  /** Las respuestas de una acción no traen el paso del personaje: se conserva el último hasta la siguiente consulta. */
+  const poner = (nueva: Generacion) => setG((antes) => (nueva.personajeHablado || antes?.id !== nueva.id ? nueva : { ...nueva, personajeHablado: antes.personajeHablado }));
+
   async function accion(hacer: () => Promise<Generacion>, mensajeError: string) {
     setOcupado(true);
     setError('');
     setAviso('');
     setAgotada(null);
     try {
-      setG(await hacer());
+      poner(await hacer());
       alCambiar();
     } catch (e) {
       if (e instanceof ErrorApi && e.codigo === 'CUOTA_AGOTADA' && e.detalles[0]) {
@@ -259,8 +291,10 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
               // SUP-461 · Si la etapa corrió dentro de la generación, su resultado se revisa en el mismo lugar de siempre.
               const destino = !fuera && (e.estado === 'COMPLETADO' || e.estado === 'EN_REVISION') ? FUERA_DE_LA_GENERACION[e.etapa] : undefined;
               const nombre = nombreEtapa(e, vozEnIngles(g));
+              const personaje = e.etapa === 'VOZ_ES' && g.personajeHablado ? pasoPersonaje(g.personajeHablado) : null;
               return (
-              <li key={e.etapa} className={`etapa ${e.estado === 'COMPLETADO' ? 'hecha' : e.estado === 'EN_CURSO' ? 'en-curso' : enRevision ? 'en-revision' : ''}`} aria-label={nombre}>
+              <Fragment key={e.etapa}>
+              <li className={`etapa ${e.estado === 'COMPLETADO' ? 'hecha' : e.estado === 'EN_CURSO' ? 'en-curso' : enRevision ? 'en-revision' : ''}`} aria-label={nombre}>
                 <span className="etapa-numero" aria-hidden="true">{e.estado === 'COMPLETADO' ? '✓' : e.orden}</span>
                 <span className="etapa-texto">
                   <b>{nombre}</b>
@@ -286,10 +320,22 @@ export function GeneracionScorm({ proyectoId, puedeGenerar, puedeRegenerar = fal
                 {enRevision ? (
                   <div className="etapa-resultado">
                     {propuesta ? <propuesta.Vista key={`${e.etapa}-${e.rondas ?? 0}-${e.fin ?? ''}`} generacionId={g.id} proyectoId={proyectoId} clave={`revision-${e.rondas ?? 0}-${e.fin ?? ''}`} /> : null}
-                    <RevisionEtapa key={`r-${e.etapa}-${e.rondas ?? 0}-${e.fin ?? ''}`} generacionId={g.id} proyectoId={proyectoId} etapa={e.etapa} puedeDecidir={puedeGenerar} alDecidir={(nueva) => { setG(nueva); if (nueva.clipsPersonaje?.pedidos) setClipsPedidos({ pedidos: nueva.clipsPersonaje.pedidos, costoEstimadoUsd: nueva.clipsPersonaje.costoEstimadoUsd }); alCambiar(); }} />
+                    <RevisionEtapa key={`r-${e.etapa}-${e.rondas ?? 0}-${e.fin ?? ''}`} generacionId={g.id} proyectoId={proyectoId} etapa={e.etapa} puedeDecidir={puedeGenerar} alDecidir={(nueva) => { poner(nueva); if (nueva.clipsPersonaje?.pedidos) setClipsPedidos({ pedidos: nueva.clipsPersonaje.pedidos, costoEstimadoUsd: nueva.clipsPersonaje.costoEstimadoUsd }); alCambiar(); }} />
                   </div>
                 ) : null}
               </li>
+              {personaje ? (
+                <li className={`etapa ${personaje.hecho ? 'hecha' : personaje.clase === 'ia' ? 'en-curso' : ''}`} aria-label="Personaje hablado">
+                  <span className="etapa-numero" aria-hidden="true">{personaje.hecho ? '✓' : `${e.orden}b`}</span>
+                  <span className="etapa-texto">
+                    <b>Personaje hablado</b>
+                    <span className={personaje.clase === 'error' ? 'sec texto-error' : 'sec'}>{personaje.detalle}</span>
+                  </span>
+                  <span className="etapa-estado"><span className={`chip ${personaje.clase}`}>{personaje.chip}</span></span>
+                  <a className="boton etapa-ver" href={`/proyectos/${proyectoId}/voz`} onClick={(ev) => { ev.preventDefault(); navegar(`/proyectos/${proyectoId}/voz`); }}>Ver los clips</a>
+                </li>
+              ) : null}
+              </Fragment>
               );
             })}
           </ol>

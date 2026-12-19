@@ -830,6 +830,20 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     const ps = clipsPendientesSim();
     return clipsAvatar === 'modo-cliente' && ps.length ? { pendientes: ps.length, costoEstimadoUsd: costoClipsSim(ps), modelo: 'pro' } : null;
   };
+  /** ADR-033 · El paso «Personaje hablado» de la generación, con el kit en «personaje del cliente en video». */
+  const personajeHabladoSim = () => {
+    if (clipsAvatar !== 'modo-cliente' && clipsAvatar !== 'con-viejos') return null;
+    const ultimo = (id: string) => clipsSim.find((c) => c.pantallaId === id);
+    const pendientes = clipsPendientesSim();
+    const viejos = clipsViejosSim();
+    return {
+      disponible: true, motivo: null, pantallas: pantallasClips.length,
+      listos: pantallasClips.filter((p) => ultimo(p.pantallaId)?.estado === 'LISTO' && !ultimo(p.pantallaId)?.desactualizado).length,
+      enCurso: pantallasClips.filter((p) => ultimo(p.pantallaId)?.estado === 'GENERANDO').length,
+      conError: pantallasClips.filter((p) => ultimo(p.pantallaId)?.estado === 'ERROR').length,
+      porRegenerar: viejos.length, pendientes: pendientes.length, costoPendientesUsd: costoClipsSim(pendientes),
+    };
+  };
   const vocesSim: Record<string, unknown>[] = [];
   const subidas = new Map<string, { nombre: string; mime: string; proyectoId?: string }>();
   // HU-0206 · La propuesta de kit por cliente: «procesando» en la primera consulta y luego lista (o el error del material).
@@ -2134,7 +2148,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     };
     const conAvance = (g: GeneracionSim) => {
       const hechas = g.etapas.filter((e) => e.estado === 'COMPLETADO');
-      return { ...g, etapas: g.etapas.map(({ revisiones: _r, ...e }) => e), avance: Math.round((hechas.length / ETAPAS.length) * 100), costoUsd: Math.round(hechas.reduce((t, e) => t + e.costoUsd, 0) * 100) / 100 };
+      return { ...g, ...(personajeHabladoSim() ? { personajeHablado: personajeHabladoSim() } : {}), etapas: g.etapas.map(({ revisiones: _r, ...e }) => e), avance: Math.round((hechas.length / ETAPAS.length) * 100), costoUsd: Math.round(hechas.reduce((t, e) => t + e.costoUsd, 0) * 100) / 100 };
     };
     const avanzar = (g: GeneracionSim) => {
       // SUP-435 · «atascada»: tras la etapa 2, la 3 queda en cola y nadie la toma (el trabajo repetido que BullMQ descartaba).
