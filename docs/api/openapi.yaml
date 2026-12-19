@@ -16564,6 +16564,9 @@ components:
             paquete:
               type: boolean
               description: Etapa 11; arma el SCORM 1.2 de prueba (perfil genérico, un idioma), que queda en Entrega
+        informacionAdicional:
+          type: boolean
+          description: ADR-033 · La IA propone en el guion la información adicional que dice el personaje con datos del material que no van en pantalla; alarga la voz y los clips del personaje
     EstadoTrabajo:
       type: string
       description: EN_REVISION (ADR-017) es una etapa terminada que espera la revisión de una persona, con la generación detenida.

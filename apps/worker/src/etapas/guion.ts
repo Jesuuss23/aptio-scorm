@@ -1,4 +1,4 @@
-// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v3): por cada pantalla de la estructura, título, texto corto en pantalla,
+// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v4): por cada pantalla de la estructura, título, texto corto en pantalla,
 // narración del personaje, visual, actividad y origen con su página. Más de 30 palabras en pantalla (o 45 de narración)
 // no rechaza el guion: queda con advertencia para el diseñador (CP-040).
 import { textoSeguro } from '@aptio/ai';
@@ -8,8 +8,11 @@ import {
 import type { ContextoEtapa, EjecutorEtapa } from '../generar.js';
 import { variablesRevision } from './revision.js';
 
-/** v3 (ADR-017): recibe la propuesta anterior de la cápsula y las indicaciones del diseñador al rehacer. */
-export const VERSION_PROMPT = 'v3';
+/**
+ * v4 (ADR-033): si la generación lo pide, cada pantalla puede traer la información adicional que dice el personaje.
+ * v3 (ADR-017): recibe la propuesta anterior de la cápsula y las indicaciones del diseñador al rehacer.
+ */
+export const VERSION_PROMPT = 'v4';
 type SalidaIa = { capsulaId: string; pantallas: Omit<PantallaGuion, 'tipo' | 'palabras'>[] };
 type Documento = ResumenMaterial['documentos'][number];
 
@@ -63,8 +66,11 @@ export function textoGuion(g: GuionCurso): string {
   const avisos = [
     largas('textoPantalla') ? `${plural(largas('textoPantalla'), 'pantalla supera', 'pantallas superan')} 30 palabras en pantalla` : '',
     largas('narracion') ? `${plural(largas('narracion'), 'narración supera', 'narraciones superan')} 45 palabras` : '',
+    largas('adicional') ? `${plural(largas('adicional'), 'información adicional supera', 'informaciones adicionales superan')} 40 palabras` : '',
   ].filter(Boolean);
-  return avisos.length ? `${base} · ${avisos.join(' · ')}` : `${base} · todas dentro del límite de palabras`;
+  const conAdicional = g.capsulas.reduce((n, c) => n + c.pantallas.filter((p) => p.adicional).length, 0);
+  const extra = conAdicional ? ` · ${plural(conAdicional, 'pantalla', 'pantallas')} con información adicional del personaje` : '';
+  return avisos.length ? `${base}${extra} · ${avisos.join(' · ')}` : `${base}${extra} · todas dentro del límite de palabras`;
 }
 
 export const escribirGuion: EjecutorEtapa = async (ctx: ContextoEtapa) => {
@@ -81,6 +87,8 @@ export const escribirGuion: EjecutorEtapa = async (ctx: ContextoEtapa) => {
   const tono = proyecto.tono ?? (typeof parametros.tono === 'string' ? parametros.tono : 'cercano');
   const publico = typeof parametros.publico === 'string' ? parametros.publico : proyecto.publico;
   const ideas = new Map(resumen.ideas.map((i) => [i.id, i]));
+  // ADR-033 · Solo si quien lanzó la generación lo pidió: alarga lo que dice el personaje, y con ello la voz y los clips.
+  const conAdicional = parametros.informacionAdicional === true;
 
   const capsulas: GuionCurso['capsulas'] = [];
   for (const m of estructura.modulos) {
@@ -93,6 +101,7 @@ export const escribirGuion: EjecutorEtapa = async (ctx: ContextoEtapa) => {
         proyecto: { publico: publico ? textoSeguro(publico) : null },
         personaje, tono: textoSeguro(tono),
         capsula: { id: c.id },
+        informacionAdicional: conAdicional ? 'sí' : 'no',
         estructura: c.pantallas.map(({ paginas: _p, ...x }) => x),
         fragmentos: usadas.map((i) => `${i.id} · documento ${i.materialId} · p. ${i.paginas.join(', ')} · ${textoSeguro(i.texto)}`).join('\n'),
         // Al rehacer, cada cápsula corrige su propio guion anterior.
@@ -108,8 +117,11 @@ export const escribirGuion: EjecutorEtapa = async (ctx: ContextoEtapa) => {
           // el real se rechaza en revisarGuion) no se puede trazar y queda como agregado por la IA.
           const d = x.origen.tipo === 'documento' ? documentoDe(resumen.documentos, x.origen.documentoId) : undefined;
           const origen = d ? { ...x.origen, documentoId: d.materialId, archivo: d.nombre } : x.origen.tipo === 'documento' ? { tipo: 'ia' as const, revisado: false } : x.origen;
+          const { adicional: propuesta, ...resto } = x;
+          const adicional = conAdicional ? propuesta?.trim() : undefined;
           return {
-            ...x,
+            ...resto,
+            ...(adicional ? { adicional } : {}),
             tipo: (c.pantallas.find((e) => e.id === x.id) ?? c.pantallas[i])?.tipo ?? 'contenido',
             origen,
             palabras: { textoPantalla: contarPalabras(x.textoPantalla), narracion: contarPalabras(x.narracion) },

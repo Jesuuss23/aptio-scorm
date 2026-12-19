@@ -120,6 +120,17 @@ describe.skipIf(!hayBase && !process.env.CI)('generación del SCORM (HU-0401, HU
     expect((await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { automatico: { video: true } })).status).toBe(422);
   });
 
+  // ADR-033 · CP-374 · La información adicional del personaje se pide al lanzar la generación.
+  it('CP-374 · la información adicional se guarda en la generación solo si se pide', async () => {
+    const sin = await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { informacionAdicional: false });
+    expect(sin.status).toBe(202);
+    expect(sin.body.parametros).not.toHaveProperty('informacionAdicional');
+    const con = await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { informacionAdicional: true });
+    expect(con.status).toBe(202);
+    expect(con.body.parametros.informacionAdicional).toBe(true);
+    expect((await como('productor').post(`/proyectos/${await proyecto()}/generaciones`, { informacionAdicional: 'si' })).status).toBe(422);
+  });
+
   it('CP-037 · un segundo lanzamiento, aunque sea simultáneo, recibe 409 y no crea otra generación', async () => {
     const id = await proyecto();
     const [a, b] = await Promise.all([como('productor').post(`/proyectos/${id}/generaciones`), como('productor').post(`/proyectos/${id}/generaciones`)]);

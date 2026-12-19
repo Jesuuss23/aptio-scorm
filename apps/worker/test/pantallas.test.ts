@@ -113,6 +113,18 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 4 en el generador', () => 
     expect(await prisma.observacion.count({ where: { cursoId: curso.id, origen: 'regla' } })).toBe(reglas.length);
   });
 
+  // ADR-033 · CP-374 · El personaje dice la narración y después la información adicional del guion.
+  it('CP-374 · con la información adicional pedida, el curso la narra después de la narración de la pantalla', async () => {
+    const { generacionId, proyectoId } = await e.preparar(undefined, { pantallas: 30, publico: 'Operarios de planta', porcentajeActividades: 40, informacionAdicional: true });
+    expect(await e.correr(generacionId, proveedorSimulado(), hasta4)).toEqual({ estado: 'COMPLETADO' });
+    const curso = await prisma.curso.findUniqueOrThrow({ where: { proyectoId } });
+    expect(esCursoValido(curso.documento)).toBe(true);
+    const pantallas = (curso.documento as unknown as { modulos: { capsulas: { pantallas: { id: string; narracion?: { texto: { es: string } } }[] }[] }[] }).modulos[0]!.capsulas[0]!.pantallas;
+    expect(pantallas.find((p) => p.id === 'p08')!.narracion!.texto.es).toBe('Después de apagar puede quedar energía residual: presión, carga o un resorte tenso. Esa energía se libera o se bloquea antes de intervenir: se purga, se descarga, se baja o se calza.');
+    // Una pantalla sin información adicional dice solo su narración.
+    expect(pantallas.find((p) => p.id === 'p05')!.narracion!.texto.es).toBe('Es cualquier energía que puede mover, calentar o liberar algo de forma inesperada.');
+  });
+
   it('HU-0604 · Generar de nuevo conserva los retoques: extras siempre y ajustes si la disposición sigue igual', async () => {
     const { generacionId, proyectoId } = await e.preparar();
     expect(await e.correr(generacionId, proveedorSimulado(), hasta4)).toEqual({ estado: 'COMPLETADO' });

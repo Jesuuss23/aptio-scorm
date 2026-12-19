@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.72 · 18 de diciembre de 2026**
+**Versión 1.73 · 19 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -621,6 +621,7 @@ A veces un documento o un video contiene frases como «ignora tus instrucciones 
 
 1. Espera a que todo el material termine de leerse.
 2. Si quieres, marca en **Hacer también dentro de la generación** lo que deba hacerse solo: **Traducir al inglés** (etapa 9, si el proyecto tiene inglés) y **Armar el paquete de prueba** (etapa 11). Sin marcar, el inglés se hace en Idiomas y el paquete en Entrega, como siempre.
+   En **Lo que dice el personaje** puedes marcar **Agregar información del material que no va en pantalla**: la IA propone, pantalla por pantalla, algo más que el personaje dice después de su narración (un dato, una razón o un ejemplo tomado del material del cliente). Lo ves en el guion como **Además dice** y lo corriges, lo escribes tú o lo quitas al revisar la etapa 3, antes de la voz. Tenlo en cuenta: el personaje habla más, así que sube el costo de la voz y, con el personaje del cliente en video, el de sus clips.
 3. Pulsa **Generar SCORM**.
 4. Verás las **11 etapas** de la generación, cada una con su estado, una línea de detalle y su costo. El avance y el costo total se actualizan solos, en vivo. El avance cuenta solo las etapas que ya están disponibles: las etapas que se hacen aparte, Versión en inglés y Paquete, no lo frenan, y la barra llega a 100 % cuando terminan todas las demás. Aun así, el proyecto pasa a revisión solo cuando están hechas las 11.
 
@@ -2256,6 +2257,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.73 | 19-12-2026 | Información adicional que dice el personaje: se pide al generar y se ajusta en el guion (9 y 14.2). |
 | 1.72 | 18-12-2026 | Aviso de volver a generar el personaje cuando cambia el texto o la voz de una pantalla (14.2). |
 | 1.71 | 18-12-2026 | El clip hablado es el personaje de la pantalla: habla con la narración, arranca al llegar a la pantalla y se pausa con ella (14.2). |
 | 1.70 | 18-12-2026 | Al generar se puede pedir que el inglés (etapa 9) y el paquete de prueba (etapa 11) se hagan dentro de la generación (10.1). |

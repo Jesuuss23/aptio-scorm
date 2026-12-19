@@ -1,6 +1,6 @@
 // HU-0404 · Resultado de la etapa 3: por pantalla, título, texto en pantalla, narración, visual, actividad y origen.
 // CP-040: el texto que pasa de 30 palabras en pantalla (o 45 de narración) se muestra con advertencia y su conteo.
-import { type AdvertenciaGuion, type CampoGuion, type GuionCurso, LIMITE_PALABRAS } from '@aptio/schema/generacion';
+import { type AdvertenciaGuion, type CampoGuion, contarPalabras, type GuionCurso, LIMITE_ADICIONAL, LIMITE_PALABRAS } from '@aptio/schema/generacion';
 import { useEffect, useState } from 'react';
 import { api, ErrorApi } from '../api';
 import { NOMBRE_INTERACCION, NOMBRE_TIPO_PANTALLA, paginas } from '../formato';
@@ -64,6 +64,19 @@ export function GuionVista({ generacionId }: { generacionId: string }) {
                     <dt>Narración</dt>
                     <dd>{p.narracion}<Conteo campo="narracion" palabras={p.palabras.narracion} aviso={aviso(p.id, 'narracion')} /></dd>
                   </div>
+                  {p.adicional ? (
+                    <div>
+                      <dt>Además dice</dt>
+                      <dd>
+                        {p.adicional}
+                        <span className="guion-conteo">
+                          {g.advertencias.some((a) => a.pantallaId === p.id && a.campo === 'adicional')
+                            ? <span className="chip aviso">Supera el límite: {contarPalabras(p.adicional)} palabras de información adicional (máximo {LIMITE_ADICIONAL})</span>
+                            : <span className="sec num">{contarPalabras(p.adicional)} / {LIMITE_ADICIONAL} palabras · no va en pantalla</span>}
+                        </span>
+                      </dd>
+                    </div>
+                  ) : null}
                   <div><dt>Visual</dt><dd className="sec">{p.visual}</dd></div>
                   {p.actividad ? (
                     <div><dt>Actividad</dt><dd>{p.actividad.tipo} · {NOMBRE_INTERACCION[p.actividad.tipo] ?? 'Interacción'}: {p.actividad.consigna}</dd></div>

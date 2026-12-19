@@ -46,6 +46,7 @@
       "titulo": "Apagado no es lo mismo que seguro",
       "textoPantalla": "Un equipo puede guardar energía aunque esté apagado.",
       "narracion": "Ojo: apagado no significa energía cero. Un equipo puede guardar energía aunque esté apagado.",
+      "adicional": "Y recuerda: un pulsador de parada no es un dispositivo de aislamiento.",
       "visual": "Cifra o frase grande con ícono de alerta",
       "objetivoIds": [
         "obj-1"
@@ -54,6 +55,7 @@
         "tipo": "documento",
         "documentoId": "doc-pets-seg-014",
         "paginas": [
+          8,
           12
         ],
         "revisado": false
@@ -82,6 +84,7 @@
       "titulo": "Seis tipos de energía",
       "textoPantalla": "Eléctrica · Mecánica · Hidráulica · Neumática · Térmica · Química",
       "narracion": "Hay seis tipos: eléctrica, mecánica, hidráulica, neumática, térmica y química.",
+      "adicional": "Por ejemplo, la eléctrica está en tableros, motores y condensadores; la neumática, en el aire comprimido de líneas y tanques.",
       "visual": "Íconos del kit para cada elemento",
       "objetivoIds": [
         "obj-1"
@@ -119,6 +122,7 @@
       "titulo": "La energía residual",
       "textoPantalla": "Después de apagar, puede quedar presión en una manguera, carga en un condensador o un resorte tenso.",
       "narracion": "Después de apagar puede quedar energía residual: presión, carga o un resorte tenso.",
+      "adicional": "Esa energía se libera o se bloquea antes de intervenir: se purga, se descarga, se baja o se calza.",
       "visual": "Manguera presurizada y resorte tenso con señal de alerta",
       "objetivoIds": [
         "obj-1"

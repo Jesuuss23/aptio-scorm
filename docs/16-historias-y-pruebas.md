@@ -4752,6 +4752,42 @@ Y axe no encuentra fallas
 
 Pruebas: `apps/web/e2e/clips-desactualizados.spec.ts`.
 
+**CP-374 · La IA propone la información adicional si se pide (ADR-033)**
+
+```gherkin
+Dada una generación lanzada con «Agregar información del material que no va en pantalla»
+Cuando corre la etapa de storyboard y guion
+Entonces el pedido a la IA dice que sí la quiere y el guion guarda por pantalla lo que el personaje dice además, con sus páginas en el origen
+Y el curso armado narra la narración y después la información adicional
+Y sin pedirla, el guion no la guarda aunque la IA la traiga
+```
+
+Pruebas: `apps/worker/test/guion.test.ts`, `apps/worker/test/pantallas.test.ts` y `apps/api/test/generaciones.e2e.test.ts`.
+
+**CP-375 · El equipo ajusta la información adicional en la revisión del guion (ADR-033)**
+
+```gherkin
+Dado el guion de una pantalla en revisión
+Cuando escribo o corrijo su información adicional
+Entonces queda guardada, el origen se marca como revisado y pasa a ser parte de lo que dice el personaje
+Y si supera 40 palabras queda con advertencia
+Y si la dejo vacía, se quita
+```
+
+Pruebas: `packages/schema/test/edicion-etapa.test.ts`.
+
+**CP-376 · Pedir y ver la información adicional (ADR-033)**
+
+```gherkin
+Dado el proyecto con material leído
+Cuando marco «Agregar información del material que no va en pantalla» y pulso Generar SCORM
+Entonces la generación se lanza con esa opción y el guion muestra «Además dice» en las pantallas que la tienen, con su conteo de palabras
+Y sin marcarla se lanza como siempre y el guion no la muestra
+Y la casilla se usa con el teclado y axe no encuentra fallas
+```
+
+Pruebas: `apps/web/e2e/informacion-adicional.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
