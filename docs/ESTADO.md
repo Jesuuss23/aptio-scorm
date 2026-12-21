@@ -484,6 +484,8 @@ Plan de evolución aprobado por el responsable del producto el 2026-12-11 («pla
 
 ## Cambios recientes
 
+- **ADR-034 propuesta (2026-12-21):** el Producto 2 (video corto como tipo de proyecto) queda descrito y sin programar: el documento 03 de la entrega v4 pide confirmar cinco supuestos antes, y depende de Chromium en el worker y de la dirección de arte del kit. Es el único plan de la entrega v4 que no se ejecutó.
+
 - **La ilustración como fondo (2026-12-21, SUP-470):** con «Fondo libre para el texto» en el kit, la ilustración principal de cada pantalla de contenido llega a los cuatro bordes del lienzo y el texto va en la franja izquierda, sin tarjeta. No cambia las pantallas con actividad o video ni los cursos ya generados. CP-386 y CP-387. Capturas en `entrega-v4/ilustracion-de-fondo.png`.
 
 - **Nombre escrito por el participante (2026-12-21, SUP-469):** Navegación tiene «Pedir el nombre al participante»: la pantalla de entrada muestra «Ingresa tu nombre», saluda, recuerda el nombre en el navegador y lo pone donde un texto diga `{nombre}`. No se envía al LMS y funciona en el HTML. El manual de usuario suma la configuración de navegación recomendada por tipo de curso. CP-384 y CP-385. No verificado en un LMS real.
