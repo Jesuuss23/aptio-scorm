@@ -117,7 +117,7 @@ export function OperacionVista() {
                 <tbody>
                   {datos.etapas.porEtapa.map((e, i) => (
                     <tr key={e.etapa}>
-                      <th scope="row"><span className="num sec">{String(i + 1).padStart(2, '0')}</span> {e.nombre}</th>
+                      <th scope="row"><span className="num sec">{e.etapa === 'PERSONAJE_HABLADO' ? '+' : String(i + 1).padStart(2, '0')}</span> {e.nombre}</th>
                       <td className="d num">{e.ejecuciones}</td>
                       <td className="d num">{duracion(e.duracionPromedioMs)}</td>
                       <td className="d num">{e.ejecuciones ? usd(e.costoPromedioUsd) : '—'}</td>

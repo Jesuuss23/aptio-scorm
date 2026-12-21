@@ -1,4 +1,4 @@
-// HU-1304 · Empresa › Conexiones IA contra la API simulada (PNT-23, CP-099, CP-100): la tabla de las 8 tareas con
+// HU-1304 · Empresa › Conexiones IA contra la API simulada (PNT-23, CP-099, CP-100): la tabla de las tareas con
 // proveedor y modelo (Azure «próximamente», Boca fija), clave Sí/No, costo estimado, gasto del mes y límite editable;
 // «Probar» en modo simulado; cambiar el modelo y la voz guarda solo eso. Con el texto al tope, el aviso arriba, el
 // medidor de la barra lateral en rojo y la generación detenida con «Continuar» que sigue al subir el límite. Solo

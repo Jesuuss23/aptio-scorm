@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.75 · 21 de diciembre de 2026**
+**Versión 1.76 · 21 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1397,14 +1397,14 @@ Los montos están en dólares, como los cobra cada proveedor, y debajo del total
 
 **Cómo se usa.**
 
-En **Empresa → Conexiones IA** (solo administración) hay una fila por tarea: resumen, estructura y guion; pantallas animadas; traducción al inglés; control de calidad; voz; ilustraciones; boca del personaje y transcripción.
+En **Empresa → Conexiones IA** (solo administración) hay una fila por tarea: resumen, estructura y guion; pantallas animadas; traducción al inglés; control de calidad; voz; ilustraciones; boca del personaje; transcripción y **personaje hablado** (los clips del personaje del cliente en video).
 1. En **Proveedor y modelo** elige el proveedor y el modelo. En las tareas de texto puedes elegir **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)**: al cambiar de proveedor, la lista de modelos cambia a la de ese proveedor. Los tres siguen las mismas reglas y su resultado se revisa igual antes de usarse. En **Voz** puedes elegir Google Text-to-Speech, ElevenLabs o **Eleven v4 (fal.ai)** (Azure Speech no está conectado) y escribir la voz en español y en inglés: se usa cuando la voz del kit es de otro proveedor. Si el kit del cliente ya narra con Eleven v4, esa voz manda. Debajo de cada tarea, **Usado este mes** dice con qué proveedor y modelo se trabajó de verdad y cuánto costó; si no coincide con lo elegido aparece **Distinto del elegido**, que en Voz es normal cuando el kit trae su propia voz. Ilustraciones, boca y transcripción tienen un proveedor fijo: las ilustraciones van con **Nano Banana Pro (fal.ai)** y GPT Image de respaldo, salvo que la dirección de arte del cliente elija otro.
 2. **Clave** dice **Sí** o **No**: si el servidor tiene la clave de ese proveedor. La clave nunca se muestra ni se escribe aquí; la configura quien administra el servidor.
 3. Verás el **costo estimado por SCORM** y el **gasto del mes** (con la hora de Lima). En **Límite mensual (US$)** escribe el tope de esa tarea o déjalo vacío para no tener límite.
 4. Pulsa **Guardar** en la fila. El cambio vale para lo próximo que se genere: lo ya generado no se rehace.
 5. **Probar** hace una llamada mínima al proveedor y te dice si respondió y cuánto tardó. En el modo simulado responde «simulado, OK» sin costo.
 
-**Cuando una tarea llega a su límite.** Arriba aparece un aviso con las tareas al límite, la fila se marca **Al límite** y el medidor **Costo de IA del mes** del menú se pone en rojo. La IA de esa tarea se detiene antes de gastar: en **Producción**, la generación se queda en la etapa que la usaba con el aviso **Se alcanzó el límite de gasto de IA del mes**. Administración recibe además un correo la primera vez que una tarea llega a su límite en el mes. Sube el límite en Conexiones IA, vuelve al proyecto y pulsa **Continuar**: sigue desde esa etapa sin repetir lo hecho. El medidor compara lo gastado en el mes con la suma de los límites que definiste.
+**Cuando una tarea llega a su límite.** Arriba aparece un aviso con las tareas al límite, la fila se marca **Al límite** y el medidor **Costo de IA del mes** del menú se pone en rojo. La IA de esa tarea se detiene antes de gastar: en **Producción**, la generación se queda en la etapa que la usaba con el aviso **Se alcanzó el límite de gasto de IA del mes**. Administración recibe además un correo la primera vez que una tarea llega a su límite en el mes. Sube el límite en Conexiones IA, vuelve al proyecto y pulsa **Continuar**: sigue desde esa etapa sin repetir lo hecho. En **Personaje hablado** el límite se revisa al pedir los clips: si lo gastado en el mes, más los clips que se están haciendo, más los que pides pasaría el límite, no se pide ninguno y un aviso te dice cuánto falta. Cada clip terminado suma en el costo del proyecto y en el gasto del mes. Como es lo más caro de producir, conviene ponerle siempre un límite. El medidor compara lo gastado en el mes con la suma de los límites que definiste.
 
 ### 17.3 Operación y copias de seguridad
 
@@ -1418,7 +1418,7 @@ En **Empresa → Operación** (solo administración) ves en una sola página có
 
 1. **Errores por proveedor.** Una fila por proveedor (Claude, Google, ElevenLabs…) con los errores de las últimas 24 horas y de los últimos 7 días, cuántos trabajos hubo y el último error con su fecha. Lo que se detuvo por el límite de gasto no cuenta como error: aparece aparte como «detenidos por el límite». Las filas «Plataforma (cola …)» son fallos de la propia herramienta, como armar un paquete.
 2. **Colas.** Cuántos trabajos esperan, cuántos están en curso y cuántos fallaron en cada cola (IA, voz, medios, paquetes y mantenimiento). Si dice que las colas no responden, avisa a quien administra el servidor.
-3. **Tiempo y costo por etapa.** Para las 11 etapas de la generación, cuántas veces terminaron bien en los últimos 30 días, cuánto tardan en promedio y cuánto cuestan.
+3. **Tiempo y costo por etapa.** Para las 11 etapas de la generación, cuántas veces terminaron bien en los últimos 30 días, cuánto tardan en promedio y cuánto cuestan. Al final, la fila **Personaje hablado (por clip)** dice lo mismo de los clips del personaje del cliente.
 4. **Copias de seguridad.** Todos los días a las 03:00 (hora de Lima) se copia la base de datos y todos los archivos. Ves la última copia exitosa y la lista de los últimos 14 días con su fecha, estado (**Exitosa**, **Fallida** con su motivo, **En curso**), si fue programada o manual, su tamaño, cuánto tardó y cuántos archivos tiene. Las copias de más de 14 días se borran solas.
 
 **Respaldar ahora** pide una copia en ese momento, por ejemplo antes de un cambio grande. Aparece **En curso** y, en unos minutos, **Exitosa**. Mientras haya una en curso, el botón queda desactivado.
@@ -2257,6 +2257,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.76 | 21-12-2026 | El costo de los clips del personaje hablado suma en el proyecto y en el mes, tiene su límite en Conexiones IA y su fila en Operación (17.2 y 17.3). |
 | 1.75 | 21-12-2026 | Personaje del cliente en video: la toma sobre verde es de cuerpo entero y el clip muestra al personaje completo; el clip ya no pide «Mira el video» ni bloquea «Siguiente» (12.3 y 14.2). |
 | 1.74 | 19-12-2026 | Paso «Personaje hablado» en la generación, después de «Voz en español», con su avance y costo (14.2). |
 | 1.73 | 19-12-2026 | Información adicional que dice el personaje: se pide al generar y se ajusta en el guion (9 y 14.2). |

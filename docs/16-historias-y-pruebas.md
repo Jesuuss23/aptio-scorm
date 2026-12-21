@@ -4846,6 +4846,19 @@ Y con más de 0,3 s de desfase salta al segundo de la narración
 
 Pruebas: `packages/player/test/clip-avatar.test.ts`.
 
+**CP-382 · El costo de los clips del personaje hablado se registra y se ve (SUP-468)**
+- Dado un clip del personaje del cliente que termina.
+- Entonces queda un trabajo de IA del proyecto (tarea `HU-2015`, tipo `AVATAR`, proveedor fal) con el costo del clip.
+- Y Empresa › Operación muestra la fila «Personaje hablado (por clip)» con cuántos clips terminaron, cuánto tardan y cuánto cuestan.
+- Pruebas: `apps/worker/test/avatar-hablado.test.ts`, `packages/schema/test/operacion.test.ts`, `apps/api/test/operacion.e2e.test.ts`, `apps/web/e2e/operacion.spec.ts`.
+
+**CP-383 · El límite mensual de «Personaje hablado» frena los clips antes de gastar (SUP-468)**
+- Dado un límite mensual en la tarea «Personaje hablado» de Conexiones IA y un gasto del mes cercano a él.
+- Cuando se pide un clip, o todos los que faltan, y el total pasaría el límite.
+- Entonces la API responde 422 `LIMITE_GASTO` con el límite, lo comprometido y el costo, y no se crea ningún clip.
+- Y al subir el límite el clip se pide; el clip en curso cuenta contra el límite del siguiente.
+- Prueba: `apps/api/test/clip-avatar.e2e.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

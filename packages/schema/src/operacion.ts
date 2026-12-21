@@ -96,8 +96,11 @@ export interface EtapaObservada {
   costoUsd: number;
 }
 
+/** SUP-468 · Los clips del personaje hablado no son una etapa de la cola, pero su tiempo y su costo se informan con ellas. */
+export const FILA_PERSONAJE_HABLADO = 'PERSONAJE_HABLADO' as const;
+
 export interface ResumenEtapa {
-  etapa: Etapa;
+  etapa: Etapa | typeof FILA_PERSONAJE_HABLADO;
   nombre: string;
   /** Ejecuciones completadas en la ventana. */
   ejecuciones: number;
@@ -119,6 +122,18 @@ export function resumirEtapas(etapas: EtapaObservada[]): ResumenEtapa[] {
       costoPromedioUsd: hechas.length ? r4(total / hechas.length) : 0, costoTotalUsd: r4(total),
     };
   });
+}
+
+/** SUP-468 · La fila «Personaje hablado»: un clip terminado es una ejecución, con lo que tardó y lo que costó. */
+export function resumirClips(clips: { costoUsd: number; duracionMs: number | null }[]): ResumenEtapa {
+  const r4 = (n: number) => Math.round(n * 10_000) / 10_000;
+  const tiempos = clips.flatMap((c) => (c.duracionMs == null ? [] : [c.duracionMs]));
+  const total = clips.reduce((n, c) => n + c.costoUsd, 0);
+  return {
+    etapa: FILA_PERSONAJE_HABLADO, nombre: 'Personaje hablado (por clip)', ejecuciones: clips.length,
+    duracionPromedioMs: tiempos.length ? Math.round(tiempos.reduce((a, b) => a + b, 0) / tiempos.length) : null,
+    costoPromedioUsd: clips.length ? r4(total / clips.length) : 0, costoTotalUsd: r4(total),
+  };
 }
 
 export interface EstadoCola {

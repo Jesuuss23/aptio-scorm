@@ -2,7 +2,10 @@
 // no», RN-13-3) y su límite de gasto mensual (RN-04-7). Lo comparten la API, el worker y la pantalla Empresa › Conexiones IA.
 
 /** Las tareas de la lista cerrada, con el mismo nombre que el enum TareaProveedor. */
-export const TAREAS_CONEXION = ['TEXTO', 'PANTALLAS', 'TRADUCCION', 'CALIDAD', 'VOZ', 'IMAGEN', 'BOCA', 'TRANSCRIPCION'] as const;
+export const TAREAS_CONEXION = ['TEXTO', 'PANTALLAS', 'TRADUCCION', 'CALIDAD', 'VOZ', 'IMAGEN', 'BOCA', 'TRANSCRIPCION', 'AVATAR'] as const;
+/** SUP-468 · La tarea de los clips hablados del personaje del cliente y el nombre con que se registra cada clip. */
+export const TAREA_AVATAR = 'AVATAR' as const;
+export const TAREA_IA_CLIP = 'HU-2015';
 export type TareaConexion = (typeof TAREAS_CONEXION)[number];
 
 export interface OpcionProveedor {
@@ -84,6 +87,11 @@ export const CONEXIONES: DefinicionConexion[] = [
   {
     tarea: 'TRANSCRIPCION', nombre: 'Transcripción de video y audio', fijo: true, proveedorPorDefecto: 'google', modeloPorDefecto: 'speech-v1', modelos: [], costoEstimadoScorm: 0.1,
     opciones: [{ proveedor: 'google', nombre: 'Google Speech-to-Text', variableClave: 'GOOGLE_TTS_API_KEY' }],
+  },
+  {
+    // SUP-468 · Opcional y aparte del SCORM base (US$ 0,115 por segundo con Pro): por eso su costo estimado por SCORM es 0.
+    tarea: 'AVATAR', nombre: 'Personaje hablado (clips del personaje del cliente)', fijo: true, proveedorPorDefecto: 'fal', modeloPorDefecto: 'kling-avatar-v2', modelos: [], costoEstimadoScorm: 0,
+    opciones: [{ proveedor: 'fal', nombre: 'Kling AI Avatar v2 (fal.ai)', variableClave: 'FAL_KEY' }],
   },
 ];
 

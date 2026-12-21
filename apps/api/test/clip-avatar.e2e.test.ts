@@ -319,4 +319,29 @@ describe.skipIf(!hayBase && !process.env.CI)('clips hablados (HU-2015)', () => {
     expect(await ver()).toBeUndefined();
     await prisma.generacion.delete({ where: { id: g.id } });
   });
+
+  it('el límite mensual de «Personaje hablado» frena los clips que lo pasarían y deja pedirlos al subirlo (CP-383)', async () => {
+    const ruta = `/cursos/${cursoId}/clips-avatar`;
+    await prisma.clipAvatar.deleteMany({ where: { cursoId } });
+    const { proyectoId } = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId }, select: { proyectoId: true } });
+    await prisma.kitMarca.update({ where: { clienteId }, data: { modoPersonaje: { modo: 'cliente', zona: 'izquierda', fondo: 'video' } } });
+    const [una, otra] = (await como('productor').get(ruta)).body.pantallas as { pantallaId: string; costoEstimadoUsd: number }[];
+    // Con US$ 0,80 ya gastados en el mes y un límite al que le falta un centavo para el clip, no entra.
+    const limite = Math.round((0.8 + una!.costoEstimadoUsd - 0.01) * 100) / 100;
+    await prisma.trabajoIA.create({ data: { organizacionId: orgId, proyectoId, tarea: 'HU-2015', tipo: 'AVATAR', proveedor: 'fal', modelo: 'kling', costoUsd: 0.8, estado: 'COMPLETADO', intentos: 1 } });
+    await prisma.configProveedor.create({ data: { organizacionId: orgId, tarea: 'AVATAR', proveedor: 'fal', modelo: 'kling-avatar-v2', limiteGastoMensualUsd: limite } });
+    const frenado = await como('productor').post(ruta, { pantallaId: una!.pantallaId, confirmarCosto: true });
+    expect(frenado.status).toBe(422);
+    expect(frenado.body).toMatchObject({ codigo: 'LIMITE_GASTO', detalles: [{ limiteUsd: limite, comprometidoUsd: 0.8, costoEstimadoUsd: una!.costoEstimadoUsd }] });
+    expect(frenado.body.mensaje).toContain('Empresa › Conexiones IA');
+    expect((await como('productor').post(`${ruta}/todas`, { confirmarCosto: true })).body).toMatchObject({ codigo: 'LIMITE_GASTO' });
+    expect(await prisma.clipAvatar.count({ where: { cursoId } })).toBe(0);
+    // Con el límite justo, se pide; y el clip que se está haciendo cuenta contra el límite del siguiente.
+    await prisma.configProveedor.updateMany({ where: { organizacionId: orgId, tarea: 'AVATAR' }, data: { limiteGastoMensualUsd: limite + 0.01 } });
+    expect((await como('productor').post(ruta, { pantallaId: una!.pantallaId, confirmarCosto: true })).status).toBe(202);
+    expect((await como('productor').post(ruta, { pantallaId: otra!.pantallaId, confirmarCosto: true })).body).toMatchObject({ codigo: 'LIMITE_GASTO' });
+    await prisma.clipAvatar.deleteMany({ where: { cursoId } });
+    await prisma.trabajoIA.deleteMany({ where: { organizacionId: orgId } });
+    await prisma.configProveedor.deleteMany({ where: { organizacionId: orgId } });
+  });
 });

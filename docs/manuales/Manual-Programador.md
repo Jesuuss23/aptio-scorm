@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.79 · 21 de diciembre de 2026**
+**Versión 1.80 · 21 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -743,6 +743,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.80 | 21-12-2026 | Costo del personaje hablado (SUP-468): `AVATAR` en `TareaProveedor` (migración `20261221120000_tarea_avatar`) y en `TAREAS_CONEXION`/`CONEXIONES`; `crearAlCompletarClip` crea el `TrabajoIA` del clip (`TAREA_IA_CLIP`, `TAREA_AVATAR`); `ClipAvatarService.vigilarLimite` responde 422 `LIMITE_GASTO` al pedir; `resumirClips` y `FILA_PERSONAJE_HABLADO` en `@aptio/schema/operacion`. |
 | 1.79 | 21-12-2026 | Personaje hablado (SUP-467): `navegacion.ts` no cuenta el clip (`narracionIncluida`) como actividad ni como video; `cajaPersonaje`, `cajaConMargen` y `filtroRecorte` en `@aptio/schema/avatar-hablado` reemplazan a `FILTRO_RECORTE` (el clip y su póster se recortan a la figura medida en la toma, `cajaDeToma` y `posterRecortado` en el worker); la toma `plano_verde` se pide de cuerpo entero; `alinearClip` corrige el desfase fino con `playbackRate`; prompt de Kling más preciso. CP-379 a CP-381. |
 | 1.78 | 19-12-2026 | Paso «Personaje hablado» (ADR-033, SUP-466): `personajeHablado` (`PersonajeHabladoDto`) en `GET /generaciones/{id}` y en la más reciente de la lista, armado en `GeneracionesService.conPersonaje` sobre `ClipAvatarService.listar`; `pasoPersonaje` y la fila tras `VOZ_ES` en `GeneracionScorm.tsx`; CP-377 y CP-378. En `EditorVista.tsx` los refs de los atajos se actualizan con `useLayoutEffect` (un Ctrl+Z inmediato tras guardar se perdía). |
 | 1.77 | 19-12-2026 | Información adicional del personaje (ADR-033, SUP-465): `IA-05.v4.md` y `adicional` en `IA-05.salida.schema.json`; `PantallaGuion.adicional`, `LIMITE_ADICIONAL` y `narracionCompleta` en `@aptio/schema/generacion` (editable en la revisión de la etapa 3); `parametros.informacionAdicional` en `POST /proyectos/{id}/generaciones`; `apps/worker/src/etapas/guion.ts` la guarda solo si se pidió y `pantallas.ts` la narra tras la narración; CP-374 a CP-376. |

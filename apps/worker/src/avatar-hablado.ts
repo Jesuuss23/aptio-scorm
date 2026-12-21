@@ -17,6 +17,7 @@ import { costoFal } from '@aptio/ai';
 import type { Prisma, PrismaClient } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
 import { argsPosprocesoClip, bloqueClipId, cajaConMargen, cajaPersonaje, type CajaToma, costoClipUsd, entradaKling, type ModeloKling, NOMBRE_KLING, TAMANO_RETRATO } from '@aptio/schema/avatar-hablado';
+import { TAREA_AVATAR, TAREA_IA_CLIP } from '@aptio/schema/conexiones';
 import { TOMA_VERDE, VERDE_CROMA } from '@aptio/schema/ficha-personaje';
 import sharp from 'sharp';
 import { type AlCompletarFal, type AlFallarFal, type DependenciasFal, enviarPeticionFal } from './fal.js';
@@ -185,6 +186,15 @@ export function crearAlCompletarClip(almacen: { leer: (clave: string) => Promise
         },
       });
       await bd.peticionIA.update({ where: { id: peticion.id }, data: { costoUsd: costo } });
+      // SUP-468 · El clip queda como trabajo de IA del proyecto: así su costo entra en el costo del proyecto, en
+      // Rentabilidad, en Operación y en el límite mensual de «Personaje hablado» (antes solo se veía en el tablero de fal).
+      await bd.trabajoIA.create({
+        data: {
+          organizacionId: clip.organizacionId, proyectoId, tarea: TAREA_IA_CLIP, tipo: TAREA_AVATAR, proveedor: 'fal', modelo: peticion.endpoint,
+          segundosAudio: Math.round(segundos), costoUsd: costo, estado: 'COMPLETADO', intentos: 1, duracionMs: Math.max(0, Date.now() - clip.creadoEn.getTime()),
+          resultado: { clipId, pantallaId: clip.pantallaId, idioma: clip.idioma },
+        },
+      });
       await llevarAlCurso(bd, clip, { id: videoId, bytes: cuerpo.byteLength, duracionMs: Math.round(segundos * 1000) }, posterId, verde);
       await bd.clipAvatar.update({ where: { id: clipId }, data: { estado: 'LISTO', videoRecursoId: videoId, posterRecursoId: posterId, bytes: cuerpo.byteLength, costoUsd: costo, duracionS: segundos } });
     } catch (e) {

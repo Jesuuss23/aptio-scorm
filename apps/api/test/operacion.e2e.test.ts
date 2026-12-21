@@ -133,7 +133,12 @@ describe.skipIf(!hayBase && !process.env.CI)('operación y copias (HU-1403)', ()
     expect(body.errores.porProveedor.find((f: { proveedor: string }) => f.proveedor === 'cola:ia')).toMatchObject({ errores7d: 1, ultimoError: { mensaje: 'ENOSPC: sin espacio' } });
     expect(body.colas.map((c: { nombre: string }) => c.nombre)).toEqual(['ia', 'voz', 'media', 'export', 'mantenimiento']);
     expect(body.colas.find((c: { nombre: string }) => c.nombre === 'ia')).toMatchObject({ fallidos: 2, pendientes: 0, activos: 0 });
-    expect(body.etapas.porEtapa).toHaveLength(11);
+    // CP-382 · Las 11 etapas y, al final, la fila de los clips del personaje hablado.
+    expect(body.etapas.porEtapa).toHaveLength(12);
+    expect(body.etapas.porEtapa[11]).toMatchObject({ etapa: 'PERSONAJE_HABLADO', ejecuciones: 0, costoTotalUsd: 0 });
+    await prisma.trabajoIA.create({ data: { organizacionId: orgs[0]!, tarea: 'HU-2015', tipo: 'AVATAR', proveedor: 'fal', modelo: 'kling', costoUsd: 4.83, duracionMs: 120_000, estado: 'COMPLETADO', intentos: 1 } });
+    const conClip = (await como('admin').get('/operacion').expect(200)).body.etapas.porEtapa[11];
+    expect(conClip).toEqual({ etapa: 'PERSONAJE_HABLADO', nombre: 'Personaje hablado (por clip)', ejecuciones: 1, duracionPromedioMs: 120_000, costoPromedioUsd: 4.83, costoTotalUsd: 4.83 });
     expect(body.etapas.porEtapa[0]).toMatchObject({ etapa: 'RESUMEN_MATERIAL', ejecuciones: 1, duracionPromedioMs: 60_000, costoPromedioUsd: 0.4 });
     expect(body.etapas.porEtapa[1]).toMatchObject({ etapa: 'OBJETIVOS_ESTRUCTURA', ejecuciones: 0 });
     expect(body.respaldos).toMatchObject({ retencionDias: 14 });
