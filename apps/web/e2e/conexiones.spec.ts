@@ -26,7 +26,10 @@ test.describe('conexiones IA (HU-1304)', () => {
     await page.getByRole('navigation', { name: 'Menú principal' }).getByRole('link', { name: 'Conexiones IA' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Conexiones IA' })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Modo simulado' })).toBeVisible();
-    await expect(tabla(page).locator('tbody tr')).toHaveCount(8);
+    await expect(tabla(page).locator('tbody tr')).toHaveCount(9);
+    // SUP-468 · «Personaje hablado» es una tarea más, con proveedor fijo y su límite mensual.
+    await expect(fila(page, 'Personaje hablado')).toContainText('Kling AI Avatar v2 (fal.ai)');
+    await expect(fila(page, 'Personaje hablado').getByRole('combobox')).toHaveCount(0);
 
     // Texto: Claude con su modelo, clave Sí, costo estimado y gasto del mes.
     const texto = fila(page, 'Resumen, estructura y guion');
