@@ -480,13 +480,16 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   const pideNombre = curso.navegacion?.pedirNombre === true;
   const claveNombre = `${CLAVE_NOMBRE}:${curso.id}`;
   let nombre = delLms || (pideNombre && !revision ? nombreGuardado(claveNombre) : '');
-  const conToken: { nodo: Text; original: string }[] = [];
-  const pintarNombre = () => { for (const x of conToken) x.nodo.data = ponerNombre(x.original, nombre); };
+  // Las pantallas se dibujan una vez y se reutilizan: de cada una se recuerdan sus textos con la marca, tal como venían.
+  const conToken = new Map<HTMLElement, { nodo: Text; original: string }[]>();
+  const pintarNombre = () => { for (const lista of conToken.values()) for (const x of lista) x.nodo.data = ponerNombre(x.original, nombre); };
   const anotarNombre = (el: HTMLElement) => {
-    conToken.length = 0;
+    if (conToken.has(el)) return;
+    const lista: { nodo: Text; original: string }[] = [];
     const paseo = document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */);
-    for (let n = paseo.nextNode(); n; n = paseo.nextNode()) if ((n as Text).data.includes(TOKEN_NOMBRE)) conToken.push({ nodo: n as Text, original: (n as Text).data });
-    pintarNombre();
+    for (let n = paseo.nextNode(); n; n = paseo.nextNode()) if ((n as Text).data.includes(TOKEN_NOMBRE)) lista.push({ nodo: n as Text, original: (n as Text).data });
+    conToken.set(el, lista);
+    for (const x of lista) x.nodo.data = ponerNombre(x.original, nombre);
   };
   const conSaludo = conMarco && !revision && opciones.sinSaludo !== true;
   const saludo: HTMLElement | null = !conSaludo ? null

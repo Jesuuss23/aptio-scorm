@@ -163,6 +163,11 @@ describe('nombre escrito por el participante (CP-384, CP-385)', () => {
     zona.querySelector<HTMLButtonElement>('.ap-cambiar-nombre')!.click();
     expect(c.shadowRoot!.querySelector<HTMLInputElement>('.ap-campo-nombre')!.value).toBe('<b>Ana</b> Lucía');
     escribir(c, 'Rosa');
+    // La pantalla ya dibujada toma el nombre nuevo, también al volver a ella.
+    expect(c.shadowRoot!.textContent).toContain('Bienvenida, Rosa. Empecemos.');
+    r.siguiente();
+    r.anterior();
+    expect(c.shadowRoot!.textContent).toContain('Bienvenida, Rosa. Empecemos.');
     r.destruir();
     // Al volver, saluda sin preguntar.
     const r2 = montar(c, conCampo(), {});
