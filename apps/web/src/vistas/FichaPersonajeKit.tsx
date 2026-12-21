@@ -127,7 +127,13 @@ export function FichaPersonajeKit({ clienteId, puedeGenerar, puedeAprobar, alApr
       {ficha?.estado === 'APROBADA' && verde?.estado !== 'LISTA' ? (
         <p className="sec">
           Solo si vas a usar al personaje en video. Para que el clip muestre solo al personaje, parado en la escena del kit, genera la toma sobre verde: la IA lo
-          dibuja en plano medio sobre un fondo verde liso, que el curso quita al reproducirlo.
+          dibuja de cuerpo entero sobre un fondo verde liso, que el curso quita al reproducirlo.
+        </p>
+      ) : null}
+      {ficha?.estado === 'APROBADA' && verde?.estado === 'LISTA' ? (
+        <p className="sec">
+          Si en el curso el personaje sale cortado (en la cintura, la cola o las manos), rehaz la toma sobre verde: ahora se dibuja de cuerpo entero. Después
+          vuelve a generar los clips en Personaje y voz.
         </p>
       ) : null}
       <div className="acciones-form">

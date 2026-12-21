@@ -80,7 +80,7 @@ test('CP-347 · el kit pide la toma sobre verde y guarda el clip con solo el per
   const pedido = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/toma-verde'));
   await ficha.getByRole('button', { name: 'Generar la toma sobre verde (US$ 0.15)' }).click();
   await pedido;
-  await expect(ficha.getByRole('img', { name: 'Plano medio sobre verde, para recortar del personaje' })).toBeVisible({ timeout: 8000 });
+  await expect(ficha.getByRole('img', { name: 'Cuerpo entero sobre verde, para recortar del personaje' })).toBeVisible({ timeout: 8000 });
   await expect(ficha.getByRole('button', { name: 'Rehacer la toma sobre verde (US$ 0.15)' })).toBeEnabled();
   expect((await new AxeBuilder({ page }).include('[aria-label="Ficha del personaje"]').withTags(REGLAS).analyze()).violations).toEqual([]);
 

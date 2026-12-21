@@ -7,7 +7,8 @@ import type { PersonajeKit } from './personaje-kit.js';
 /** Las 4 tomas de la ficha, en orden. */
 export const TOMAS_FICHA = ['frente', 'plano_medio', 'perfil', 'escenario'] as const;
 /**
- * ADR-031 · La toma para el clip «solo el personaje»: el plano medio sobre verde croma liso, centrado. No es parte de la
+ * ADR-031 · La toma para el clip «solo el personaje»: de cuerpo entero (SUP-467; antes era un plano medio y cortaba al
+ * personaje en la cintura) sobre verde croma liso, centrado y sin tocar los bordes. No es parte de la
  * ficha que se aprueba: se pide aparte, también sobre una ficha ya aprobada, cuando el kit usa el personaje recortado.
  */
 export const TOMA_VERDE = 'plano_verde' as const;
@@ -16,7 +17,7 @@ export type TomaFicha = (typeof TOMAS_FICHA)[number] | typeof TOMA_VERDE;
 export const VERDE_CROMA = '#00b140';
 export const NOMBRE_TOMA: Record<TomaFicha, string> = {
   frente: 'De frente, cuerpo entero', plano_medio: 'Plano medio, a punto de hablar', perfil: 'De perfil', escenario: 'En su escenario',
-  plano_verde: 'Plano medio sobre verde, para recortar',
+  plano_verde: 'Cuerpo entero sobre verde, para recortar',
 };
 /** El orden de cada toma en la ficha (la verde, al final; los cuadros de la animación, ADR-032, después). */
 export const ordenToma = (t: string): number => {
@@ -53,7 +54,7 @@ export function promptToma(toma: TomaFicha, p: Pick<PersonajeKit, 'descripcionPr
     frente: 'New shot: full body, standing, facing the viewer, neutral friendly expression, arms relaxed. Plain light background.',
     plano_medio: `New shot: medium close-up from the waist up, facing the viewer directly, smiling warmly with the mouth closed, as if about to speak, one hand slightly raised in a friendly gesture. The face is large and clearly visible. The character stands on the right third of the image. ${fondo} Leave clean empty space on the left for text.`,
     perfil: 'New shot: full body side profile view, facing left, standing naturally. Plain light background.',
-    plano_verde: `New shot: medium close-up from the waist up, facing the viewer directly, smiling warmly with the mouth closed, as if about to speak, one hand slightly raised in a friendly gesture. The face is large and clearly visible. The character is centered in the image. Background: one flat, uniform chroma key green (${VERDE_CROMA}) filling the whole image, with no shadows, no gradients, no floor and no objects. Do not use that green on the character.`,
+    plano_verde: `New shot: full body, standing, facing the viewer directly, smiling warmly with the mouth closed, as if about to speak, one hand slightly raised in a friendly gesture. The entire character is visible from the top of the head to the feet, including ears, hands, tail and anything it wears or holds: nothing is cut by the edges of the image. The character is centered and there is empty green space above, below and on both sides of it. Background: one flat, uniform chroma key green (${VERDE_CROMA}) filling the whole image, with no shadows, no gradients, no floor and no objects. Do not use that green on the character.`,
     escenario: conEscenario
       ? 'New scene: the character inside the same setting as the setting reference, keeping its elements, doing a typical task of the job. Place the character on the right two thirds of the image.'
       : 'New scene: the character in a typical workplace for the job, doing a typical task. Place the character on the right two thirds of the image.',

@@ -12,6 +12,12 @@ export interface PantallaPlana {
   conVideo: boolean;
 }
 
+/**
+ * ADR-033 · El clip hablado del personaje del cliente es el personaje de la pantalla, no un video que mirar: no cuenta
+ * como actividad ni bloquea «Siguiente» (con el personaje animado, ADR-032, ni siquiera se dibuja).
+ */
+const esVideoDeContenido = (b: Pantalla['bloques'][number]) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida !== true;
+
 /** Las pantallas del curso en orden de recorrido. */
 export function aplanar(curso: CursoReproductor): PantallaPlana[] {
   const lista: PantallaPlana[] = [];
@@ -20,8 +26,8 @@ export function aplanar(curso: CursoReproductor): PantallaPlana[] {
       for (const p of c.pantallas)
         lista.push({
           pantalla: p, indice: lista.length, moduloId: m.id, capsulaId: c.id,
-          conActividad: p.obligatoria && p.bloques.some((b) => b.tipo === 'interaccion' || b.tipo === 'video'),
-          conVideo: p.obligatoria && !p.bloques.some((b) => b.tipo === 'interaccion') && p.bloques.some((b) => b.tipo === 'video'),
+          conActividad: p.obligatoria && p.bloques.some((b) => b.tipo === 'interaccion' || esVideoDeContenido(b)),
+          conVideo: p.obligatoria && !p.bloques.some((b) => b.tipo === 'interaccion') && p.bloques.some(esVideoDeContenido),
         });
   return lista;
 }
