@@ -126,6 +126,11 @@ describe.skipIf(!baseLista && !process.env.CI)('clip hablado del personaje (HU-2
     expect((await sharp(Buffer.from(almacen.get(poster.claveS3)!)).metadata())).toMatchObject({ format: 'webp', width: 1280, height: 720 });
     // El costo: los segundos medidos × la tarifa de Pro.
     expect(Number(hecho.costoUsd)).toBeCloseTo(duracion * 0.115, 2);
+    // CP-382 · Y queda como trabajo de IA del proyecto, con el mismo costo: así entra en el costo del proyecto y en el límite.
+    const trabajos = await prisma.trabajoIA.findMany({ where: { organizacionId: orgId, tipo: 'AVATAR' } });
+    expect(trabajos).toHaveLength(1);
+    expect(trabajos[0]).toMatchObject({ tarea: 'HU-2015', proveedor: 'fal', modelo: ENDPOINT_KLING.pro, estado: 'COMPLETADO', proyectoId: expect.any(String), resultado: { clipId: c.id, pantallaId: 'p01', idioma: 'es' } });
+    expect(Number(trabajos[0]!.costoUsd)).toBeCloseTo(Number(hecho.costoUsd), 4);
     // En su pantalla: el bloque de video con póster, subtítulos y la narración incluida; el curso valida.
     expect(await bloque()).toEqual({ id: 'p01-avatar', tipo: 'video', recursoId: video.id, poster: poster.id, narracionIncluida: true, marcadores: [], reglas: { impedirAdelantar: false, porcentajeMinimo: 0 }, subtitulos: { es: ids.vtt } });
     const curso = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } });

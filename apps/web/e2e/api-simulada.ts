@@ -1104,6 +1104,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         etapaSim('BOCA', 'Boca del personaje', 3, 48_000, 0), etapaSim('SUBTITULOS', 'Subtítulos', 3, 5_000, 0),
         etapaSim('VERSION_EN', 'Versión en inglés', 1, 300_000, 0.5), etapaSim('CONTROL_CALIDAD', 'Control de calidad', 3, 75_000, 0.2),
         etapaSim('PAQUETE', 'Paquete de prueba', 3, 12_000, 0),
+        etapaSim('PERSONAJE_HABLADO', 'Personaje hablado (por clip)', 6, 210_000, 2.3),
       ],
     },
     respaldos: {

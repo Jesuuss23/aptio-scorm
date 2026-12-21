@@ -3304,7 +3304,8 @@ paths:
         Errores por proveedor de la organización en las últimas 24 h y en los últimos 7 días de Lima, desde TrabajoIA y
         los trabajos fallidos de BullMQ sin TrabajoIA (proveedor `cola:<nombre>`); lo detenido por LIMITE_GASTO se cuenta
         aparte. Colas de la plataforma (null si Redis no responde en 2 s). Tiempo y costo promedio de las 11 etapas en 30
-        días (organización). Copias de seguridad de la plataforma de los últimos 14 días.
+        días (organización) y, al final, la fila `PERSONAJE_HABLADO` con los clips del personaje hablado terminados
+        en esos días (SUP-468). Copias de seguridad de la plataforma de los últimos 14 días.
       responses:
         '200':
           description: OK
@@ -7141,7 +7142,9 @@ paths:
         de video con sus subtítulos y `narracionIncluida`. Si Pro falla, sale con Standard y queda registrado. ADR-031:
         con el kit en «personaje del cliente» y fondo recortado, la imagen es la toma sobre verde; el clip y el póster
         quedan en un retrato de 540 × 720 y el bloque lleva `croma` (#00b140), que el reproductor quita (sin esa toma,
-        409 SIN_FICHA_APROBADA con dónde generarla). Sin
+        409 SIN_FICHA_APROBADA con dónde generarla). SUP-468: cada clip terminado queda como TrabajoIA del proyecto
+        (tipo AVATAR) y, si lo gastado en el mes más los clips en curso más este pasaría el límite mensual de la tarea
+        AVATAR de Conexiones IA, responde 422 LIMITE_GASTO antes de pedir nada. Sin
         ficha aprobada, 409 SIN_FICHA_APROBADA; más de 30 s sin `confirmarCosto`, 409 CONFIRMAR_COSTO; otro clip de la
         misma pantalla en curso, 409 CLIP_EN_CURSO; sin narración lista, 422 SIN_NARRACION. Auditoría CLIP_AVATAR_PEDIDO.
       parameters:
@@ -7197,7 +7200,8 @@ paths:
       description: >-
         ADR-027. Encola un clip hablado (como el de HU-2015) por cada pantalla con la narración lista en el idioma que
         no tiene un clip en curso ni listo. Siempre pide `confirmarCosto`: sin él, 409 CONFIRMAR_COSTO con el total y
-        cuántos son. Sin ficha aprobada, 409 SIN_FICHA_APROBADA; sin pantallas pendientes, 422 SIN_PENDIENTES.
+        cuántos son. Sin ficha aprobada, 409 SIN_FICHA_APROBADA; sin pantallas pendientes, 422 SIN_PENDIENTES. SUP-468:
+        si el total pasaría el límite mensual de «Personaje hablado» de Conexiones IA, 422 LIMITE_GASTO.
         Administración, diseño instruccional y producción. Auditoría CLIPS_AVATAR_PEDIDOS.
       parameters:
       - name: cursoId
@@ -20435,6 +20439,7 @@ components:
           - IMAGEN
           - BOCA
           - TRANSCRIPCION
+          - AVATAR
         nombre:
           type: string
         proveedor:

@@ -29,8 +29,9 @@ test('administración ve las 4 tarjetas y pide una copia con «Respaldar ahora»
   await expect(fila(page, 'Colas de trabajo', 'ia').getByRole('cell')).toHaveText(['2', '1', '3']);
   await expect(page.getByRole('table', { name: 'Colas de trabajo' }).locator('tbody tr')).toHaveCount(5);
 
-  // 3 · Tiempo y costo por etapa: las 11 etapas.
-  await expect(page.getByRole('table', { name: 'Tiempo y costo por etapa' }).locator('tbody tr')).toHaveCount(11);
+  // 3 · Tiempo y costo por etapa: las 11 etapas y, aparte, los clips del personaje hablado (CP-382).
+  await expect(page.getByRole('table', { name: 'Tiempo y costo por etapa' }).locator('tbody tr')).toHaveCount(12);
+  await expect(fila(page, 'Tiempo y costo por etapa', /Personaje hablado/).getByRole('cell')).toHaveText(['6', '3 min 30 s', 'US$ 2.30', 'US$ 13.80']);
   await expect(fila(page, 'Tiempo y costo por etapa', /Pantallas con el kit/).getByRole('cell')).toHaveText(['4', '6 min 50 s', 'US$ 1.60', 'US$ 6.40']);
   await expect(fila(page, 'Tiempo y costo por etapa', /Ilustraciones/).getByRole('cell')).toHaveText(['0', '—', '—', 'US$ 0.00']);
 

@@ -6,6 +6,7 @@ import { COLA_FAL, type DatosFalClipAvatar, opcionesRedis, prefijoColas, TAREA_F
 import type { ClipAvatar } from '@aptio/db';
 import { costoClipsCursoUsd, modoPersonajeDe } from '@aptio/schema/modo-personaje';
 import { clipDesactualizado, COSTO_SEG_KLING, costoClipUsd, MAX_SEG_SIN_CONFIRMAR, type ModeloKling, modeloKlingDe, type MotivoClipViejo } from '@aptio/schema/avatar-hablado';
+import { CODIGO_LIMITE_GASTO, inicioMesLima, TAREA_AVATAR } from '@aptio/schema/conexiones';
 import { puedeUsarPersonaje, TOMA_VERDE } from '@aptio/schema/ficha-personaje';
 import { nivelEfectivo } from '@aptio/schema/nivel-calidad';
 import type { PersonajeKit } from '@aptio/schema/personaje-kit';
@@ -134,6 +135,28 @@ export class ClipAvatarService implements OnModuleDestroy {
     };
   }
 
+  /**
+   * SUP-468 · El límite mensual de «Personaje hablado» (Empresa › Conexiones IA) se revisa antes de pedir clips, con lo
+   * que costarían: lo gastado en el mes, más los clips que se están haciendo, más los nuevos no puede pasar el límite.
+   * Sin límite cargado no frena nada.
+   */
+  private async vigilarLimite(organizacionId: string, costoNuevoUsd: number): Promise<void> {
+    const conexion = await this.bd.configProveedor.findFirst({ where: { organizacionId, tarea: TAREA_AVATAR, activo: true }, select: { limiteGastoMensualUsd: true } });
+    if (conexion?.limiteGastoMensualUsd == null) return;
+    const limite = Number(conexion.limiteGastoMensualUsd);
+    const [gastado, enCurso] = await Promise.all([
+      this.bd.trabajoIA.aggregate({ where: { organizacionId, tipo: TAREA_AVATAR, creadoEn: { gte: inicioMesLima(new Date()) } }, _sum: { costoUsd: true } }),
+      this.bd.clipAvatar.aggregate({ where: { organizacionId, estado: 'GENERANDO' }, _sum: { costoEstimadoUsd: true } }),
+    ]);
+    const comprometido = Number(gastado._sum.costoUsd ?? 0) + Number(enCurso._sum.costoEstimadoUsd ?? 0);
+    if (comprometido + costoNuevoUsd <= limite) return;
+    throw new UnprocessableEntityException({
+      codigo: CODIGO_LIMITE_GASTO,
+      mensaje: `Estos clips costarían unos US$ ${costoNuevoUsd.toFixed(2)} y «Personaje hablado» ya lleva US$ ${comprometido.toFixed(2)} de su límite mensual de US$ ${limite.toFixed(2)}. Sube el límite en Empresa › Conexiones IA para pedirlos.`,
+      detalles: [{ limiteUsd: limite, comprometidoUsd: Math.round(comprometido * 100) / 100, costoEstimadoUsd: costoNuevoUsd }],
+    });
+  }
+
   async crear(u: UsuarioSesion, cursoId: string, dto: ClipAvatarEntradaDto): Promise<ClipAvatarDto> {
     const c = await this.cursos.buscar(u, cursoId);
     const idioma = dto.idioma ?? 'es';
@@ -145,6 +168,7 @@ export class ClipAvatarService implements OnModuleDestroy {
       throw new UnprocessableEntityException({ codigo: 'SIN_NARRACION', mensaje: 'La pantalla no tiene su narración lista en ese idioma: genérala primero' });
     }
     const costoEstimadoUsd = costoClipUsd(pantalla.duracionS, modelo);
+    await this.vigilarLimite(c.organizacionId, costoEstimadoUsd);
     if (pantalla.duracionS > MAX_SEG_SIN_CONFIRMAR && !dto.confirmarCosto) {
       throw new ConflictException({ codigo: 'CONFIRMAR_COSTO', mensaje: `El clip dura ${pantalla.duracionS} s (más de ${MAX_SEG_SIN_CONFIRMAR} s) y costaría unos US$ ${costoEstimadoUsd.toFixed(2)}: confírmalo para seguir`, detalles: [{ duracionS: pantalla.duracionS, costoEstimadoUsd }] });
     }
@@ -179,6 +203,7 @@ export class ClipAvatarService implements OnModuleDestroy {
     const pendientes = await this.pendientes(c, idioma);
     if (!pendientes.length) throw new UnprocessableEntityException({ codigo: 'SIN_PENDIENTES', mensaje: 'Todas las pantallas narradas ya tienen su clip o se está haciendo' });
     const costoEstimadoUsd = costoClipsCursoUsd(pendientes.map((p) => p.duracionS), modelo);
+    await this.vigilarLimite(c.organizacionId, costoEstimadoUsd);
     if (!dto.confirmarCosto) {
       throw new ConflictException({ codigo: 'CONFIRMAR_COSTO', mensaje: `Son ${pendientes.length} clips y costarían unos US$ ${costoEstimadoUsd.toFixed(2)}: confírmalo para seguir`, detalles: [{ pedidos: pendientes.length, costoEstimadoUsd }] });
     }

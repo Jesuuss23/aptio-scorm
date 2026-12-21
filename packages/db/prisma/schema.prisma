@@ -448,6 +448,8 @@ enum TareaProveedor {
   TRADUCCION
   TRANSCRIPCION
   CALIDAD
+  /// SUP-468 · Clips hablados del personaje del cliente (Kling en fal).
+  AVATAR
 }
 
 model TrabajoIA {

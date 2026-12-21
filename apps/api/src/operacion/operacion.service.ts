@@ -3,7 +3,7 @@ import {
   COLA_MANTENIMIENTO, COLAS, type DatosRespaldo, ID_RESPALDO_MANUAL, opcionesRedis, prefijoColas, TAREA_RESPALDO,
 } from '@aptio/colas';
 import {
-  agruparErrores, DIAS_ETAPAS, type EstadoCola, type FalloCola, inicioDiaLima, type Operacion, RETENCION_RESPALDOS_DIAS, resumirEtapas,
+  agruparErrores, DIAS_ETAPAS, type EstadoCola, type FalloCola, inicioDiaLima, type Operacion, RETENCION_RESPALDOS_DIAS, resumirClips, resumirEtapas,
   ventanasErrores,
 } from '@aptio/schema/operacion';
 import { Queue } from 'bullmq';
@@ -52,7 +52,7 @@ export class OperacionService implements OnModuleDestroy {
     const desdeEtapas = inicioDiaLima(ahora, DIAS_ETAPAS - 1);
     const desdeRespaldos = new Date(ahora.getTime() - RETENCION_RESPALDOS_DIAS * 24 * 3600_000);
 
-    const [trabajos, etapas, respaldos, ultimoExitoso, estadoColas] = await Promise.all([
+    const [trabajos, etapas, clips, respaldos, ultimoExitoso, estadoColas] = await Promise.all([
       this.bd.trabajoIA.findMany({
         where: { organizacionId, creadoEn: { gte: desde7d } },
         select: { id: true, proveedor: true, estado: true, error: true, creadoEn: true, generacionId: true, proyectoId: true },
@@ -61,6 +61,8 @@ export class OperacionService implements OnModuleDestroy {
         where: { generacion: { organizacionId }, inicio: { gte: desdeEtapas } },
         select: { etapa: true, estado: true, inicio: true, fin: true, costoUsd: true },
       }),
+      // SUP-468 · Los clips del personaje hablado: no son una etapa, pero gastan como ninguna.
+      this.bd.trabajoIA.findMany({ where: { organizacionId, tipo: 'AVATAR', estado: 'COMPLETADO', creadoEn: { gte: desdeEtapas } }, select: { costoUsd: true, duracionMs: true } }),
       this.bd.respaldo.findMany({ where: { fecha: { gte: desdeRespaldos } }, orderBy: { fecha: 'desc' } }),
       this.bd.respaldo.findFirst({ where: { estado: 'EXITOSO' }, orderBy: { fecha: 'desc' }, select: { fecha: true } }),
       this.leerColas(organizacionId, desde7d).catch(() => null),
@@ -74,7 +76,7 @@ export class OperacionService implements OnModuleDestroy {
       generadoEn: ahora.toISOString(),
       errores: { desde24h: desde24h.toISOString(), desde7d: desde7d.toISOString(), porProveedor: agruparErrores(trabajos, fallos, ahora) },
       colas: estadoColas?.colas ?? null,
-      etapas: { desde: desdeEtapas.toISOString(), porEtapa: resumirEtapas(etapas.map((e) => ({ ...e, costoUsd: Number(e.costoUsd) }))) },
+      etapas: { desde: desdeEtapas.toISOString(), porEtapa: [...resumirEtapas(etapas.map((e) => ({ ...e, costoUsd: Number(e.costoUsd) }))), resumirClips(clips.map((c) => ({ costoUsd: Number(c.costoUsd), duracionMs: c.duracionMs })))] },
       respaldos: {
         retencionDias: RETENCION_RESPALDOS_DIAS,
         ultimoExitoso: ultimoExitoso?.fecha.toISOString() ?? null,

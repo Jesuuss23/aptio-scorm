@@ -1263,7 +1263,7 @@ export interface BloqueSitio {
 }
 export type { Operacion };
 export interface ConexionIA {
-  tarea: 'TEXTO' | 'PANTALLAS' | 'TRADUCCION' | 'CALIDAD' | 'VOZ' | 'IMAGEN' | 'BOCA' | 'TRANSCRIPCION';
+  tarea: 'TEXTO' | 'PANTALLAS' | 'TRADUCCION' | 'CALIDAD' | 'VOZ' | 'IMAGEN' | 'BOCA' | 'TRANSCRIPCION' | 'AVATAR';
   nombre: string; proveedor: string; modelo: string;
   opciones: { proveedor: string; nombre: string; proximamente?: boolean; modelos?: string[] }[];
   modelos: string[]; fijo: boolean; voces: { es?: string; en?: string } | null; claveConfigurada: boolean;

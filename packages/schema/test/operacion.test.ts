@@ -1,7 +1,7 @@
 // HU-1403 · Observabilidad: ventanas de 24 h y de 7 días de Lima, errores por proveedor (LIMITE_GASTO aparte, fallos de
 // cola sin proveedor) y tiempo y costo promedio por etapa.
 import { describe, expect, it } from 'vitest';
-import { agruparErrores, inicioDiaLima, nombreProveedor, resumirEtapas, ventanasErrores } from '../src/operacion.js';
+import { agruparErrores, inicioDiaLima, nombreProveedor, resumirClips, resumirEtapas, ventanasErrores } from '../src/operacion.js';
 
 // Viernes 13 de noviembre de 2026, 01:00 en Lima.
 const AHORA = new Date('2026-11-13T06:00:00Z');
@@ -53,5 +53,11 @@ describe('tiempo y costo por etapa', () => {
     expect(r[0]).toEqual({ etapa: 'RESUMEN_MATERIAL', nombre: 'Leer y resumir el material', ejecuciones: 2, duracionPromedioMs: 90_000, costoPromedioUsd: 0.4, costoTotalUsd: 0.8 });
     expect(r.find((x) => x.etapa === 'VOZ_ES')).toMatchObject({ ejecuciones: 1, duracionPromedioMs: null, costoPromedioUsd: 1.2 });
     expect(r.find((x) => x.etapa === 'PAQUETE')).toMatchObject({ ejecuciones: 0, duracionPromedioMs: null, costoPromedioUsd: 0 });
+  });
+
+  it('CP-382 · la fila «Personaje hablado» promedia el tiempo y el costo de los clips terminados', () => {
+    expect(resumirClips([])).toEqual({ etapa: 'PERSONAJE_HABLADO', nombre: 'Personaje hablado (por clip)', ejecuciones: 0, duracionPromedioMs: null, costoPromedioUsd: 0, costoTotalUsd: 0 });
+    expect(resumirClips([{ costoUsd: 0.52, duracionMs: 60_000 }, { costoUsd: 4.83, duracionMs: 180_000 }, { costoUsd: 1.15, duracionMs: null }]))
+      .toEqual({ etapa: 'PERSONAJE_HABLADO', nombre: 'Personaje hablado (por clip)', ejecuciones: 3, duracionPromedioMs: 120_000, costoPromedioUsd: 2.1667, costoTotalUsd: 6.5 });
   });
 });
