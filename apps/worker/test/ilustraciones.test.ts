@@ -140,6 +140,8 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 en el generador', () => 
       const bloque = p.bloques.find((b) => b.id === x.pedidoId && b.tipo === 'imagen');
       const exploracion = p.bloques.find((b) => b.interaccion?.datos?.imagenId === x.recursoId);
       expect(bloque?.recursoId ?? exploracion?.interaccion?.datos?.imagenId).toBe(x.recursoId);
+      // SUP-470 · Sin «Fondo libre para el texto» en el kit, la imagen va como siempre.
+      expect((bloque as { comoFondo?: boolean } | undefined)?.comoFondo).toBeUndefined();
       expect(ids.has(x.recursoId)).toBe(true);
     }
     expect(pantallas(fd).find((p) => p.id === editada.id)!.bloques.some((b) => b.tipo === 'imagen')).toBe(false);
@@ -242,6 +244,31 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 en el generador', () => 
     expect(d.origenDireccion).toBe('kit');
     expect(d.direccion).toEqual(direccionArte);
     expect(pedidos.every((p) => p.prompt.includes('Technique: Acuarela digital suave') && p.prompt.includes('#F2A900'))).toBe(true);
+    await prisma.kitMarca.delete({ where: { clienteId: e.ids.clienteId } });
+  });
+
+  it('SUP-470 (CP-387) · con «Fondo libre para el texto» en el kit, las ilustraciones principales van como fondo de su pantalla', async () => {
+    const direccionArte = { tecnica: 'Ilustración pintada con textura', luz: 'Luz cálida', escenario: 'Planta industrial', reglas: [], proveedor: 'nano-banana', fondo: 'warm cream #F5F7FA' };
+    await prisma.kitMarca.create({
+      data: {
+        clienteId: e.ids.clienteId, estilo: 'Industrial', paleta: { primario: '#12355B', secundario: '#2E7D6B', acento: '#F2A900', fondo: '#F5F7FA', texto: '#102033' },
+        tipografias: { titulos: 'Montserrat', textos: 'Inter' }, voces: { es: { proveedor: 'google', voz: 'es-US-Neural2-A' } }, direccionArte,
+      },
+    });
+    const { generacionId, proyectoId } = await e.preparar();
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: contar().g, subir, esperaMs: 0 }) });
+    await aprobarMuestra(generacionId);
+    await e.correr(generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: contar().g, subir, esperaMs: 0 }) });
+    const d = await datosDe(generacionId);
+    const final = await prisma.curso.findUniqueOrThrow({ where: { proyectoId } });
+    expect(esCursoValido(final.documento)).toBe(true);
+    const bloques = pantallas(final.documento as unknown as Doc).flatMap((p) => p.bloques).filter((b) => b.tipo === 'imagen') as unknown as { id: string; comoFondo?: boolean }[];
+    expect(bloques.length).toBeGreaterThan(0);
+    for (const b of bloques) {
+      const uso = d.imagenes.find((x) => x.pedidoId === b.id)!.uso;
+      expect(b.comoFondo, `${b.id} (${uso})`).toBe(uso === 'principal' || uso === 'fondo' ? true : undefined);
+    }
+    expect(bloques.some((b) => b.comoFondo)).toBe(true);
     await prisma.kitMarca.delete({ where: { clienteId: e.ids.clienteId } });
   });
 });

@@ -487,6 +487,11 @@ button:disabled{cursor:not-allowed}
 .ap-modo-escenario .ap-con-escenario>.ap-escenario{position:absolute;inset:0;aspect-ratio:auto}
 .ap-modo-escenario .ap-con-escenario>.ap-escenario-zona{position:absolute;z-index:1;left:var(--ap-ez-x);top:var(--ap-ez-y);width:var(--ap-ez-ancho);height:var(--ap-ez-alto);overflow:hidden;padding:28px 32px;border-radius:16px;background:color-mix(in srgb,var(--ap-bg) 92%,transparent);display:flex;flex-direction:column;gap:16px}
 .ap-modo-escenario .ap-escenario-zona>*,.ap-modo-escenario .ap-pantalla:not(.ap-con-escenario)>:is(.ap-contenido,.ap-actividad){zoom:var(--ap-ajuste,1)}
+/* SUP-470 · Ilustración de fondo: sin tarjeta; el texto en la franja izquierda sobre un velo del color de fondo que se desvanece hacia el dibujo. */
+.ap-modo-escenario .ap-fondo-ilustracion>.ap-escenario-zona{justify-content:center;padding:48px 32px 48px 56px;border-radius:0;box-shadow:none;background:linear-gradient(90deg,color-mix(in srgb,var(--ap-bg) 62%,transparent) 0%,color-mix(in srgb,var(--ap-bg) 40%,transparent) 55%,transparent 100%)}
+.ap-modo-escenario .ap-fondo-ilustracion .ap-titulo-pantalla{font-size:44px;line-height:1.1}
+.ap-modo-escenario .ap-fondo-ilustracion.ap-con-presentador>.ap-escenario-zona{left:0;width:46%}
+.ap-modo-escenario .ap-fondo-ilustracion .ap-escenario-personaje{height:58%;width:22%}
 /* Con presentador, la zona deja al menos el 30 % del lienzo para el personaje de cuerpo entero, sin taparlo. */
 .ap-modo-escenario .ap-con-presentador.ap-escenario-izquierda>.ap-escenario-zona{left:max(var(--ap-ez-x),30%);width:calc(var(--ap-ez-x) + var(--ap-ez-ancho) - max(var(--ap-ez-x),30%))}
 .ap-modo-escenario .ap-con-presentador.ap-escenario-derecha>.ap-escenario-zona{width:min(var(--ap-ez-ancho),calc(70% - var(--ap-ez-x)))}

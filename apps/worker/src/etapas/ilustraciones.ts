@@ -526,7 +526,8 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
 
     if (!lote) return { texto: textoIlustraciones(datos(), true), datos: datos() };
 
-    const sinTocar = await llevarAlCurso(ctx, curso.id, [...listas.values()], previo?.imagenes ?? []);
+    // SUP-470 · Con «Fondo libre para el texto» en el kit, la ilustración principal deja la izquierda despejada: va de fondo.
+    const sinTocar = await llevarAlCurso(ctx, curso.id, [...listas.values()], previo?.imagenes ?? [], fal && Boolean(direccion.fondo?.trim()));
     if (sinTocar.length) advertencias.push(`${sinTocar.join(', ')} ${sinTocar.length === 1 ? 'se editó' : 'se editaron'} a mano: sus imágenes quedan en la etapa y no se agregan solas`);
     const final: IlustracionesCurso = { ...datos(), ...(sinTocar.length ? { sinTocar } : {}) };
     return { texto: textoIlustraciones(final, true), datos: final };
@@ -537,7 +538,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
  * Pone cada imagen en su pantalla: la escena de una exploración (INT-06) en su interacción y las demás como bloque
  * `imagen` con id del pedido. Una pantalla editada a mano no cambia (HU-1822). Devuelve las pantallas que no se tocaron.
  */
-async function llevarAlCurso(ctx: ContextoEtapa, cursoId: string, imagenes: ImagenIlustracion[], anteriores: ImagenIlustracion[]): Promise<string[]> {
+async function llevarAlCurso(ctx: ContextoEtapa, cursoId: string, imagenes: ImagenIlustracion[], anteriores: ImagenIlustracion[], comoFondo = false): Promise<string[]> {
   for (let intento = 0; intento < 3; intento++) {
     const actual = await ctx.bd.curso.findUniqueOrThrow({ where: { id: cursoId } });
     const doc = structuredClone(actual.documento) as unknown as CursoDoc;
@@ -563,7 +564,7 @@ async function llevarAlCurso(ctx: ContextoEtapa, cursoId: string, imagenes: Imag
           marcadores.add(x.pedidoId);
           exploracion.interaccion.datos.imagenId = x.recursoId;
         } else {
-          const bloque = { id: x.pedidoId, tipo: 'imagen', recursoId: x.recursoId, decorativa: x.decorativa, ...(x.decorativa ? {} : { alt: { es: x.alt } }) };
+          const bloque = { id: x.pedidoId, tipo: 'imagen', recursoId: x.recursoId, decorativa: x.decorativa, ...(x.decorativa ? {} : { alt: { es: x.alt } }), ...(comoFondo && (x.uso === 'principal' || x.uso === 'fondo') ? { comoFondo: true } : {}) };
           const i = p.bloques.findIndex((b) => b.id === x.pedidoId);
           if (i >= 0) p.bloques[i] = bloque;
           else p.bloques.push(bloque);

@@ -1712,6 +1712,10 @@
               "decorativa": {
                 "type": "boolean"
               },
+              "comoFondo": {
+                "type": "boolean",
+                "description": "SUP-470 · La imagen es el fondo de la pantalla: llega a los cuatro bordes del lienzo y el texto va en la zona libre de la izquierda (42 %). Solo en pantallas sin actividad ni video; en las demás se ve como una imagen normal"
+              },
               "alt": {
                 "$ref": "#/$defs/textoI18n"
               },
