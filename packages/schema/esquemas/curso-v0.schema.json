@@ -321,6 +321,10 @@
         "saludarConNombre": {
           "type": "boolean",
           "description": "ADR-029 · En un LMS, el paquete lee el nombre del participante (cmi.core.student_name) solo para saludarlo en la primera pantalla. No se guarda ni se envía a ningún lado, y el modo diagnóstico lo oculta. Fuera de un LMS (vista previa, HTML) no hay saludo"
+        },
+        "pedirNombre": {
+          "type": "boolean",
+          "description": "SUP-469 · La pantalla de entrada pide al participante que escriba su nombre («Ingresa tu nombre»). Queda en su navegador (no se envía al LMS ni se guarda en el avance), funciona también en el HTML y se reutiliza donde un texto de pantalla diga {nombre}. Si el curso además saluda con el nombre del LMS y el LMS lo da, no se pregunta"
         }
       }
     },

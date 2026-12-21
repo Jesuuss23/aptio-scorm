@@ -50,6 +50,8 @@ class CamposNavegacion {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() atajosTeclado?: boolean;
   @ApiPropertyOptional({ description: 'ADR-029 · En un LMS, saludar al participante con su nombre de pila (cmi.core.student_name) en la primera pantalla. El paquete no lo guarda ni lo envía; en la vista previa y en el HTML no hay saludo' })
   @IsOptional() @IsBoolean() saludarConNombre?: boolean;
+  @ApiPropertyOptional({ description: 'SUP-469 · La pantalla de entrada pide «Ingresa tu nombre»: queda en el navegador del participante, vale también en el HTML y se reutiliza donde un texto diga {nombre}' })
+  @IsOptional() @IsBoolean() pedirNombre?: boolean;
 }
 
 /** HU-1103 · Patrón y reglas del curso, con la versión leída y el patrón preferido del cliente (kit de marca). */

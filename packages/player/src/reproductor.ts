@@ -95,6 +95,8 @@ export interface OpcionesReproductor {
    * cambia de pantalla. Solo se muestra; el reproductor no lo guarda ni lo envía.
    */
   nombreAlumno?: string | undefined;
+  /** Interno · Al volver a montar por el cambio de idioma lejos de la pantalla de entrada: sin saludo ni campo del nombre. */
+  sinSaludo?: boolean | undefined;
 }
 
 export interface EstadoReproductor extends EstadoSeguimiento {
@@ -151,12 +153,13 @@ export function montar(contenedor: HTMLElement, curso: CursoReproductor, opcione
       ...opciones, idioma: nuevo, inicio: e.pantallaId,
       // ADR-029 · El saludo sigue (en el idioma nuevo) solo si todavía no se cambió de pantalla.
       nombreAlumno: saludando ? opciones.nombreAlumno : undefined,
+      sinSaludo: !saludando,
       reanudar: { pantallaId: e.pantallaId, vistas: e.vistas, resultados: e.resultados },
     }, cambiar);
     contenedor.shadowRoot?.querySelector<HTMLElement>('.ap-idioma')?.focus();
     opciones.alCambiarIdioma?.(nuevo, r.estado());
   };
-  let saludando = Boolean(opciones.nombreAlumno);
+  let saludando = Boolean(opciones.nombreAlumno) || curso.navegacion?.pedirNombre === true;
   r = montarUno(contenedor, curso, opciones, cambiar, () => { saludando = false; });
   return {
     ir: (d) => r.ir(d),
@@ -471,8 +474,52 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     ...(conPie ? [] : [motivo]),
   ];
   // ADR-029 · Saludo con el nombre que dio el LMS (solo con marco y fuera de la revisión).
-  const nombre = opciones.nombreAlumno?.trim();
-  const saludo = nombre && conMarco && !revision ? h('p', { class: 'ap-saludo', role: 'status' }, tx.saludo(nombre)) : null;
+  const delLms = opciones.nombreAlumno?.trim();
+  // SUP-469 · O con el nombre que escribe el participante («Ingresa tu nombre»): se queda en su navegador, vale también
+  // fuera del LMS y se reutiliza donde un texto diga {nombre}. Si el LMS ya dio el nombre, no se pregunta.
+  const pideNombre = curso.navegacion?.pedirNombre === true;
+  const claveNombre = `${CLAVE_NOMBRE}:${curso.id}`;
+  let nombre = delLms || (pideNombre && !revision ? nombreGuardado(claveNombre) : '');
+  // Las pantallas se dibujan una vez y se reutilizan: de cada una se recuerdan sus textos con la marca, tal como venían.
+  const conToken = new Map<HTMLElement, { nodo: Text; original: string }[]>();
+  const pintarNombre = () => { for (const lista of conToken.values()) for (const x of lista) x.nodo.data = ponerNombre(x.original, nombre); };
+  const anotarNombre = (el: HTMLElement) => {
+    if (conToken.has(el)) return;
+    const lista: { nodo: Text; original: string }[] = [];
+    const paseo = document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */);
+    for (let n = paseo.nextNode(); n; n = paseo.nextNode()) if ((n as Text).data.includes(TOKEN_NOMBRE)) lista.push({ nodo: n as Text, original: (n as Text).data });
+    conToken.set(el, lista);
+    for (const x of lista) x.nodo.data = ponerNombre(x.original, nombre);
+  };
+  const conSaludo = conMarco && !revision && opciones.sinSaludo !== true;
+  const saludo: HTMLElement | null = !conSaludo ? null
+    : delLms ? h('p', { class: 'ap-saludo', role: 'status' }, tx.saludo(delLms))
+      : pideNombre ? h('div', { class: 'ap-saludo ap-pide-nombre' }) : null;
+  if (saludo && !delLms) {
+    const pintarSaludo = (editar: boolean, enfocar = false) => {
+      if (nombre && !editar) {
+        const cambiar = h('button', { type: 'button', class: 'ap-cambiar-nombre', onclick: () => pintarSaludo(true, true) }, tx.cambiarNombre);
+        vaciar(saludo, h('span', { role: 'status' }, tx.saludo(nombre)), cambiar);
+        if (enfocar) cambiar.focus();
+        return;
+      }
+      const campo = h('input', { type: 'text', id: 'ap-nombre', class: 'ap-campo-nombre', maxlength: String(MAX_NOMBRE), autocomplete: 'given-name', value: nombre });
+      const formulario = h('form', {
+        onsubmit: (e: Event) => {
+          e.preventDefault();
+          const v = campo.value.replace(/\s+/g, ' ').trim().slice(0, MAX_NOMBRE);
+          if (!v) { campo.focus(); return; }
+          nombre = v;
+          recordarNombre(claveNombre, v);
+          pintarSaludo(false, true);
+          pintarNombre();
+        },
+      }, h('label', { for: 'ap-nombre' }, tx.ingresaNombre), campo, h('button', { type: 'submit', class: 'ap-boton' }, tx.guardarNombre));
+      vaciar(saludo, formulario);
+      if (enfocar) campo.focus();
+    };
+    pintarSaludo(false);
+  }
   const pie = conPie ? h('footer', { class: marco.avance === 'desplazar' ? 'ap-pie ap-pie-vertical' : 'ap-pie' }, anterior, h('span', { class: 'ap-centro' }, mostrar.has('contador') ? contador : null, motivo), siguiente) : null;
   const cuerpo = h('div', { class: 'ap-cuerpo' }, temario, marcoEscena, ...flotantes);
   const raiz = h('div', {
@@ -492,7 +539,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   if (atajos) {
     raiz.addEventListener('keydown', (e) => {
       const destino = e.target as HTMLElement;
-      if (pendiente || enMapa || destino.closest('.ap-actividad, .ap-temario, .ap-reanudar, .ap-creditos, .ap-panel') || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (pendiente || enMapa || destino.closest('.ap-actividad, .ap-temario, .ap-reanudar, .ap-creditos, .ap-panel, .ap-pide-nombre') || e.altKey || e.ctrlKey || e.metaKey) return;
       // Vertical también con ↓ y ↑ (sin quitarle al navegador el desplazamiento dentro de la pantalla: solo en los botones).
       const vertical = marco.avance === 'desplazar' && destino.closest('.ap-pie');
       if (e.key === 'ArrowRight' || (vertical && e.key === 'ArrowDown')) { e.preventDefault(); irA(actual + 1, true); }
@@ -595,6 +642,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   vigiaTexto?.observe(raiz, { attributes: true, attributeFilter: ['data-texto'] });
   /** Pone la pantalla en el lienzo y, en el escenario, la encaja cuando ya se dibujó. */
   const ponerPantalla = (el: HTMLElement) => {
+    anotarNombre(el);
     vaciar(escena, el);
     if (modoEscenario) requestAnimationFrame(encajar);
   };
@@ -1089,5 +1137,28 @@ function recordarSubtitulos(si: boolean) {
     globalThis.localStorage?.setItem(CLAVE_SUBTITULOS, si ? '1' : '0');
   } catch {
     // Sin almacenamiento, la preferencia dura lo que dure la página.
+  }
+}
+
+// SUP-469 · El nombre que escribe el participante: solo en su navegador (nunca al LMS ni a suspend_data).
+const CLAVE_NOMBRE = 'aptio:nombre';
+const MAX_NOMBRE = 40;
+/** Donde un texto de la pantalla dice {nombre} va el nombre del participante; sin nombre, la marca se quita con su coma. */
+export const TOKEN_NOMBRE = '{nombre}';
+export function ponerNombre(texto: string, nombre: string): string {
+  return nombre ? texto.replaceAll(TOKEN_NOMBRE, nombre) : texto.replace(/,?[ \t]*\{nombre\}/g, '');
+}
+function nombreGuardado(clave: string): string {
+  try {
+    return (globalThis.localStorage?.getItem(clave) ?? '').trim().slice(0, MAX_NOMBRE);
+  } catch {
+    return '';
+  }
+}
+function recordarNombre(clave: string, nombre: string): void {
+  try {
+    globalThis.localStorage?.setItem(clave, nombre);
+  } catch {
+    // Sin almacenamiento (modo privado, file://): el nombre vale solo en esta visita.
   }
 }

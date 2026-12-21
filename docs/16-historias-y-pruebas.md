@@ -4859,6 +4859,19 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Y al subir el límite el clip se pide; el clip en curso cuenta contra el límite del siguiente.
 - Prueba: `apps/api/test/clip-avatar.e2e.test.ts`.
 
+**CP-384 · El participante escribe su nombre en la pantalla de entrada (SUP-469)**
+- Dado un curso con «Pedir el nombre al participante».
+- Cuando se abre fuera de la revisión, en el LMS o en el HTML.
+- Entonces la pantalla de entrada muestra «Ingresa tu nombre»; al escribirlo saluda («¡Hola, Rosa!») y al volver lo recuerda sin preguntar; «Cambiar nombre» lo corrige.
+- Y si el curso saluda con el nombre del LMS y el LMS lo da, no se pregunta.
+- Pruebas: `packages/player/test/saludo.test.ts`, `apps/api/test/navegacion.e2e.test.ts`, `apps/web/e2e/navegacion.spec.ts`.
+
+**CP-385 · El nombre escrito se reutiliza y no sale del navegador (SUP-469)**
+- Dado un texto de pantalla con la marca `{nombre}`.
+- Entonces con nombre se lee «Bienvenida, Rosa.» y sin nombre «Bienvenida.».
+- Y el nombre no se escribe en ningún elemento del LMS; un nombre con etiquetas se muestra como texto.
+- Prueba: `packages/player/test/saludo.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

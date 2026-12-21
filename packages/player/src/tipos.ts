@@ -141,6 +141,8 @@ export interface Navegacion {
   atajosTeclado?: boolean;
   /** ADR-029 · En un LMS, saludar al participante con su nombre en la primera pantalla (nunca se guarda ni se envía). */
   saludarConNombre?: boolean;
+  /** SUP-469 · La pantalla de entrada pide «Ingresa tu nombre»: queda en el navegador y se reutiliza donde un texto diga {nombre}. */
+  pedirNombre?: boolean;
   /** HU-1105 · Al volver al paquete: preguntar (por defecto), reanudar sin preguntar o empezar siempre de cero. */
   reanudar?: 'preguntar' | 'automatica' | 'no';
 }
