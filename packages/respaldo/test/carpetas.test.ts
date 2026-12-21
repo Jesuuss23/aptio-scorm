@@ -1,10 +1,17 @@
 // HU-1403 · Reglas puras de las copias: carpeta por copia, día de Lima, retención de 14 días, elección de la copia a
 // restaurar y los resguardos para no restaurar sobre la base o el bucket en uso.
 import { describe, expect, it } from 'vitest';
-import { carpetaDe, diaLima, elegirCarpeta, entornoPg, fechaDeCarpeta, limiteRetencion, mismaBase } from '../src/carpetas.js';
+import { bucketRespaldosDesdeEnv, carpetaDe, diaLima, elegirCarpeta, entornoPg, fechaDeCarpeta, limiteRetencion, mismaBase } from '../src/carpetas.js';
 import { ErrorRestauracion, validarDestino } from '../src/restaurar.js';
 
 describe('carpetas de las copias', () => {
+  it('el bucket de respaldos usa el nombre por defecto si la variable falta o está vacía', () => {
+    expect(bucketRespaldosDesdeEnv({})).toBe('aptio-scorm-respaldos');
+    expect(bucketRespaldosDesdeEnv({ S3_BUCKET_RESPALDOS: '' })).toBe('aptio-scorm-respaldos');
+    expect(bucketRespaldosDesdeEnv({ S3_BUCKET_RESPALDOS: '  ' })).toBe('aptio-scorm-respaldos');
+    expect(bucketRespaldosDesdeEnv({ S3_BUCKET_RESPALDOS: 'otro' })).toBe('otro');
+  });
+
   it('la carpeta se lee de vuelta como la fecha de inicio', () => {
     const f = new Date('2026-11-13T08:00:01.234Z');
     expect(carpetaDe(f)).toBe('2026-11-13T08-00-01-234Z');

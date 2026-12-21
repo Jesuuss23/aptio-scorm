@@ -4813,6 +4813,39 @@ Y axe no encuentra fallas en el paso
 
 Pruebas: `apps/web/e2e/clips-generacion.spec.ts`.
 
+**CP-379 · El clip recortado muestra al personaje entero (SUP-467)**
+
+```gherkin
+Dada una toma sobre verde con el personaje al centro y su cola fuera del retrato centrado
+Cuando se mide la caja del personaje y se posprocesa el clip
+Entonces la caja encierra el cuerpo y la cola, y el clip de 540 × 720 conserva la cola, apoyado abajo y con verde alrededor
+Y un punto suelto no agranda la caja, y sin verde o sin personaje no se recorta nada
+```
+
+Pruebas: `packages/schema/test/avatar-hablado.test.ts`, `apps/worker/test/avatar-hablado.test.ts`.
+
+**CP-380 · El clip hablado no bloquea «Siguiente» (SUP-467)**
+
+```gherkin
+Dada una pantalla obligatoria con el clip hablado del personaje y sin actividad
+Cuando el participante quiere avanzar
+Entonces no hay motivo de bloqueo ni el texto «Mira el video y responde sus preguntas para continuar»
+Y una pantalla obligatoria con un video de contenido sigue pidiendo verlo
+```
+
+Pruebas: `packages/player/test/clip-avatar.test.ts`.
+
+**CP-381 · La boca del clip sigue a la voz (SUP-467)**
+
+```gherkin
+Dado el clip hablado sonando con la narración
+Cuando el clip va 0,1 s atrás o adelante de la voz
+Entonces el clip acelera o frena un poco, sin salto, y vuelve al ritmo normal al igualarse
+Y con más de 0,3 s de desfase salta al segundo de la narración
+```
+
+Pruebas: `packages/player/test/clip-avatar.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

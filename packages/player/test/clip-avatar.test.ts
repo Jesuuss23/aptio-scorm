@@ -2,6 +2,7 @@
 // HU-2015 (ADR-025) · CP-261 · El clip hablado del personaje en el reproductor: el video muestra su póster y los
 // subtítulos del idioma. ADR-033 · CP-370: con la narración de la pantalla, el clip es el personaje y la sigue mudo.
 import { afterEach, describe, expect, it } from 'vitest';
+import { aplanar, motivoBloqueo } from '../src/navegacion.ts';
 import { montar } from '../src/reproductor.ts';
 import type { BloqueVideo, CursoReproductor, ModoPersonajeReproductor } from '../src/tipos.ts';
 import { cursoLotoBase } from './catalogo.ts';
@@ -74,6 +75,53 @@ describe('clip hablado en el reproductor (CP-261)', () => {
     expect(video.currentTime).toBe(2);
     audio.dispatchEvent(new Event('pause'));
     expect(llamadas).toEqual(['play', 'pause']);
+  });
+
+  it('un desfase chico de la boca se corrige con el ritmo del clip, sin salto; al igualarse vuelve al ritmo normal', () => {
+    const contenedor = document.createElement('div');
+    document.body.replaceChildren(contenedor);
+    const sonidos: HTMLAudioElement[] = [];
+    const crear = document.createElement.bind(document);
+    document.createElement = ((nombre: string, o?: ElementCreationOptions) => {
+      const el = crear(nombre, o);
+      if (nombre === 'audio') sonidos.push(el as HTMLAudioElement);
+      return el;
+    }) as typeof document.createElement;
+    try {
+      montar(contenedor, curso(true), { idioma: 'es', revision: true, urlRecurso: (id) => URLS[id] }).ir('p18');
+    } finally {
+      document.createElement = crear;
+    }
+    const video = contenedor.shadowRoot!.querySelector('video')!;
+    const audio = sonidos.find((a) => a.getAttribute('src') === 'https://cdn/p18.mp3')!;
+    const en = (deAudio: number, deVideo: number) => {
+      Object.defineProperty(audio, 'currentTime', { value: deAudio, writable: true, configurable: true });
+      Object.defineProperty(video, 'currentTime', { value: deVideo, writable: true, configurable: true });
+      audio.dispatchEvent(new Event('timeupdate'));
+    };
+    en(2, 1.9);
+    expect([video.currentTime, video.playbackRate]).toEqual([1.9, 1.1]);
+    en(2, 2.12);
+    expect([video.currentTime, Math.round(video.playbackRate * 100)]).toEqual([2.12, 88]);
+    en(2, 2.01);
+    expect(video.playbackRate).toBe(1);
+    en(5, 2);
+    expect([video.currentTime, video.playbackRate]).toEqual([5, 1]);
+  });
+
+  // El clip es el personaje, no un video que mirar: la pantalla obligatoria no queda bloqueada con «Mira el video».
+  it('el clip hablado no cuenta como actividad ni bloquea «Siguiente»; un video de contenido, sí', () => {
+    const plana = (narracionIncluida: boolean) => {
+      const c = curso(narracionIncluida);
+      const p = c.modulos.flatMap((m) => m.capsulas.flatMap((x) => x.pantallas)).find((x) => x.id === 'p18')!;
+      p.obligatoria = true;
+      p.bloques = p.bloques.filter((b) => b.tipo !== 'interaccion');
+      const lista = aplanar(c);
+      const x = lista.find((y) => y.pantalla.id === 'p18')!;
+      return { conActividad: x.conActividad, conVideo: x.conVideo, motivo: motivoBloqueo(lista, { actual: x.indice, maxima: x.indice, resultados: new Map() }, 'secuencial', x.indice + 1) };
+    };
+    expect(plana(true)).toEqual({ conActividad: false, conVideo: false, motivo: null });
+    expect(plana(false)).toEqual({ conActividad: true, conVideo: true, motivo: 'video' });
   });
 
   it('sin audio de narración en el idioma, el clip queda con sus controles y su sonido; sin clip, la narración suena normal', () => {

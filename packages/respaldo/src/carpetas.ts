@@ -9,7 +9,8 @@ export const ARCHIVO_MANIFIESTO = 'manifiesto.json';
 export const CARPETA_OBJETOS = 'objetos/';
 
 /** Bucket de respaldos (SUP-157): separado del de recursos; en la nube lo crea la infraestructura (HU-1405). */
-export const bucketRespaldosDesdeEnv = (env: NodeJS.ProcessEnv = process.env) => env.S3_BUCKET_RESPALDOS ?? 'aptio-scorm-respaldos';
+/** Una variable declarada pero vacía (`S3_BUCKET_RESPALDOS=`) también usa el nombre por defecto: con `??` pasaba vacía y la copia fallaba sin bucket. */
+export const bucketRespaldosDesdeEnv = (env: NodeJS.ProcessEnv = process.env) => env.S3_BUCKET_RESPALDOS?.trim() || 'aptio-scorm-respaldos';
 
 /** Carpeta de una copia: su inicio en UTC sin «:» ni «.», p. ej. `2026-11-13T08-00-00-000Z`. */
 export const carpetaDe = (fecha: Date) => fecha.toISOString().replace(/[:.]/g, '-');

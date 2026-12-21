@@ -3229,7 +3229,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
         if (rol !== 'ADMINISTRADOR' && rol !== 'DISENADOR_INSTRUCCIONAL' && rol !== 'DISENADOR_GRAFICO') return responder(403, { mensaje: 'Tu rol no puede pedir la toma' });
         if (!ficha || ficha.estado !== 'APROBADA') return responder(409, { codigo: 'FICHA_NO_APROBADA', mensaje: 'Aprueba la ficha antes de pedir la toma sobre verde' });
         const sinVerde = (ficha.tomas as Record<string, unknown>[]).filter((t) => t.toma !== 'plano_verde');
-        const conVerde = { ...ficha, tomas: [...sinVerde, { toma: 'plano_verde', nombre: 'Plano medio sobre verde, para recortar', estado: 'GENERANDO', motivo: null, recursoId: null, url: null, costoUsd: 0 }] };
+        const conVerde = { ...ficha, tomas: [...sinVerde, { toma: 'plano_verde', nombre: 'Cuerpo entero sobre verde, para recortar', estado: 'GENERANDO', motivo: null, recursoId: null, url: null, costoUsd: 0 }] };
         fichasPersonaje.set(fichaKit[1]!, conVerde);
         return responder(202, conVerde);
       }

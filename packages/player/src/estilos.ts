@@ -132,7 +132,7 @@ button:disabled{cursor:not-allowed}
 .ap-d-dato .ap-dato{background:none;border:0;box-shadow:none;padding:0;font-family:var(--ap-f-titulos),system-ui,sans-serif;font-size:clamp(32px,9cqi,64px);line-height:1.05;color:var(--ap-primario)}
 .ap-oscuro.ap-d-dato .ap-dato{color:var(--ap-acento)}
 .ap-medios{display:flex;gap:12px;justify-content:center;align-items:flex-end}
-.ap-personaje{margin:0;width:min(34cqi,160px);flex:0 0 auto}
+.ap-personaje{margin:0;width:min(34cqi,400px);flex:0 0 auto}
 .ap-personaje svg,.ap-personaje img{display:block;width:100%;height:auto}
 .ap-personaje.ap-personaje-animado{width:min(42cqi,280px)}
 .ap-pa-marco{position:relative;width:100%;aspect-ratio:3/4}

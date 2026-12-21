@@ -268,6 +268,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   // en el idioma (un clip suelto), el clip queda como estaba, con su botón y su sonido.
   let clip: HTMLVideoElement | null = null;
   const DESFASE_CLIP_S = 0.3;
+  const DESFASE_FINO_S = 0.04;
+  const AJUSTE_RITMO = 0.15;
   const tomarClip = (conVoz: boolean) => {
     clip = null;
     const b = conVoz ? bloqueClip(actual) : undefined;
@@ -285,8 +287,15 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     (v.closest('.ap-personaje-clip') ?? v.closest('.ap-video'))?.classList.add('ap-clip-esclavo');
     clip = v;
   };
+  // La boca se nota desfasada desde unas décimas: un desfase chico se corrige acelerando o frenando apenas el clip (sin
+  // salto a la vista); uno grande, saltando al segundo de la narración.
   const alinearClip = () => {
-    if (clip && Math.abs(clip.currentTime - audio.currentTime) > DESFASE_CLIP_S) clip.currentTime = audio.currentTime;
+    if (!clip) return;
+    const falta = audio.currentTime - clip.currentTime;
+    if (Math.abs(falta) > DESFASE_CLIP_S) {
+      clip.currentTime = audio.currentTime;
+      clip.playbackRate = 1;
+    } else clip.playbackRate = Math.abs(falta) > DESFASE_FINO_S ? 1 + Math.max(-AJUSTE_RITMO, Math.min(AJUSTE_RITMO, falta)) : 1;
   };
   audio.addEventListener('play', () => { alinearClip(); void clip?.play()?.catch(() => undefined); });
   audio.addEventListener('pause', () => clip?.pause());

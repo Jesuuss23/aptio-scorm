@@ -140,7 +140,7 @@ describe.skipIf(!hayBase && !process.env.CI)('ficha del personaje del cliente (H
     expect(verde.status).toBe(202);
     expect(verde.body.estado).toBe('APROBADA');
     expect(verde.body.tomas.map((t: { toma: string }) => t.toma)).toEqual(['frente', 'plano_medio', 'perfil', 'escenario', 'plano_verde']);
-    expect(verde.body.tomas.at(-1)).toMatchObject({ toma: 'plano_verde', nombre: 'Plano medio sobre verde, para recortar', estado: 'GENERANDO' });
+    expect(verde.body.tomas.at(-1)).toMatchObject({ toma: 'plano_verde', nombre: 'Cuerpo entero sobre verde, para recortar', estado: 'GENERANDO' });
     expect(encoladas.at(-1)).toBe(g.body.id);
     expect((await como('grafico').post(`${ficha}/${g.body.id}/toma-verde`)).body).toMatchObject({ codigo: 'FICHA_EN_CURSO' });
     // Rehacerla con error vuelve a GENERANDO sin otra fila.

@@ -16,7 +16,7 @@ import { promisify } from 'node:util';
 import { costoFal } from '@aptio/ai';
 import type { Prisma, PrismaClient } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
-import { argsPosprocesoClip, bloqueClipId, costoClipUsd, entradaKling, type ModeloKling, NOMBRE_KLING, TAMANO_RETRATO } from '@aptio/schema/avatar-hablado';
+import { argsPosprocesoClip, bloqueClipId, cajaConMargen, cajaPersonaje, type CajaToma, costoClipUsd, entradaKling, type ModeloKling, NOMBRE_KLING, TAMANO_RETRATO } from '@aptio/schema/avatar-hablado';
 import { TOMA_VERDE, VERDE_CROMA } from '@aptio/schema/ficha-personaje';
 import sharp from 'sharp';
 import { type AlCompletarFal, type AlFallarFal, type DependenciasFal, enviarPeticionFal } from './fal.js';
@@ -32,6 +32,32 @@ type DepsClip = DependenciasFal & { urlFirmada: (clave: string) => Promise<strin
 /** ADR-031 · ¿La imagen del clip es la toma sobre verde de una ficha? */
 const esTomaVerde = async (bd: PrismaClient, recursoId: string): Promise<boolean> =>
   Boolean(await bd.fichaPersonajeToma.findFirst({ where: { recursoId, toma: TOMA_VERDE }, select: { id: true } }));
+
+/**
+ * SUP-467 · Dónde está el personaje en la toma sobre verde (se mide en una copia chica): el clip y su póster se recortan
+ * a esa caja, para no cortar la cola, las orejas o las manos. Null si no se puede medir: entonces no se recorta nada.
+ */
+export async function cajaDeToma(imagen: Uint8Array): Promise<CajaToma | null> {
+  try {
+    const { data, info } = await sharp(Buffer.from(imagen)).resize({ width: 480, withoutEnlargement: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return cajaPersonaje(data, info.width, info.height, 3);
+  } catch {
+    return null;
+  }
+}
+
+/** El póster del clip recortado: la misma porción de la toma, entera, apoyada abajo sobre verde. */
+export async function posterRecortado(imagen: Uint8Array, caja: CajaToma | null): Promise<Uint8Array> {
+  let base = sharp(Buffer.from(imagen));
+  if (caja) {
+    const { width = 0, height = 0 } = await base.metadata();
+    const c = cajaConMargen(caja);
+    const left = Math.min(width - 1, Math.floor(width * c.x));
+    const top = Math.min(height - 1, Math.floor(height * c.y));
+    base = base.extract({ left, top, width: Math.max(1, Math.min(width - left, Math.floor(width * c.ancho))), height: Math.max(1, Math.min(height - top, Math.floor(height * c.alto))) });
+  }
+  return new Uint8Array(await base.resize({ width: TAMANO_RETRATO.ancho, height: TAMANO_RETRATO.alto, fit: 'contain', position: 'bottom', background: VERDE_CROMA }).webp({ quality: 80 }).toBuffer());
+}
 
 /** Envía el clip a Kling con el modelo que tiene guardado. Devuelve su estado. */
 export async function generarClip(bd: PrismaClient, deps: DepsClip, clipId: string): Promise<string> {
@@ -122,7 +148,8 @@ export function crearAlCompletarClip(almacen: { leer: (clave: string) => Promise
       await writeFile(join(carpeta, 'narracion'), await almacen.leer(clave(clip.audioRecursoId)));
       const imagen = await almacen.leer(clave(clip.imagenRecursoId));
       const verde = await esTomaVerde(bd, clip.imagenRecursoId);
-      const posproceso = () => argsPosprocesoClip(join(carpeta, 'kling.mp4'), join(carpeta, 'narracion'), join(carpeta, 'clip.mp4'), { recortado: verde });
+      const caja = verde ? await cajaDeToma(imagen) : null;
+      const posproceso = () => argsPosprocesoClip(join(carpeta, 'kling.mp4'), join(carpeta, 'narracion'), join(carpeta, 'clip.mp4'), { recortado: verde, caja });
       try {
         await ejecutar('ffmpeg', posproceso(), { maxBuffer: 8 * 1024 * 1024 });
       } catch (e) {
@@ -135,8 +162,7 @@ export function crearAlCompletarClip(almacen: { leer: (clave: string) => Promise
       }
       const cuerpo = new Uint8Array(await readFile(join(carpeta, 'clip.mp4')));
       const segundos = await duracionDe(join(carpeta, 'clip.mp4'));
-      const marco = verde ? { width: TAMANO_RETRATO.ancho, height: TAMANO_RETRATO.alto } : { width: 1280, height: 720 };
-      const poster = new Uint8Array(await sharp(Buffer.from(imagen)).resize({ ...marco, fit: 'cover' }).webp({ quality: 80 }).toBuffer());
+      const poster = verde ? await posterRecortado(imagen, caja) : new Uint8Array(await sharp(Buffer.from(imagen)).resize({ width: 1280, height: 720, fit: 'cover' }).webp({ quality: 80 }).toBuffer());
       const { clienteId, id: proyectoId } = clip.curso.proyecto;
       const videoId = randomUUID();
       const posterId = randomUUID();
