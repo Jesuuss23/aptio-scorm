@@ -789,6 +789,8 @@ export interface Navegacion {
   mostrar?: string[];
   /** ADR-029 · Saludar con el nombre que da el LMS. */
   saludarConNombre?: boolean;
+  /** SUP-469 · Pedir el nombre al participante en la pantalla de entrada. */
+  pedirNombre?: boolean;
   patronPreferido: PatronNavegacion | null;
   patronPreferidoDelCliente: boolean;
   hayKit: boolean;
@@ -806,6 +808,7 @@ export interface NavegacionCambio {
   reanudar?: Reanudar;
   mostrar?: string[];
   saludarConNombre?: boolean;
+  pedirNombre?: boolean;
   patronPreferidoDelCliente?: boolean;
   glosario?: TerminoGlosarioCurso[];
   descargables?: Omit<DescargableCurso, 'nombre'>[];

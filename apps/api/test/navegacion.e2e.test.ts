@@ -121,6 +121,10 @@ describe.skipIf(!hayBase && !process.env.CI)('patrones de navegación (HU-1103)'
     expect((await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: version + 1, saludarConNombre: 'Ana' })).status).toBe(422);
     const no = await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: version + 1, saludarConNombre: false });
     expect(no.body.saludarConNombre).toBe(false);
+    // SUP-469 · CP-384 · «Pedir el nombre al participante» se guarda igual y el curso sigue validando.
+    const pide = await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: no.body.version, pedirNombre: true });
+    expect(pide.body).toMatchObject({ pedirNombre: true, saludarConNombre: false });
+    expect((await como('instruccional').put(`/cursos/${cursoId}/navegacion`, { version: pide.body.version, pedirNombre: 'sí' })).status).toBe(422);
   });
 
   it('SUP-104 · el glosario del curso se guarda con la navegación, vuelve en el GET y vacío se quita', async () => {

@@ -48,9 +48,9 @@ const LIMITE_MS = 120_000;
 const vigenteDe = (l: Propuesta[]) => l.find((p) => p.tipo === 'patron' && p.patron && (p.estado === 'PENDIENTE' || p.estado === 'VENCIDA')) ?? null;
 const baseDe = (patron: PatronNavegacion, personalizado?: { base: PatronBase }): PatronBase => (patron === 'personalizado' ? personalizado?.base ?? 'clasico' : patron);
 const mensajeDe = (e: unknown, otro: string) => (e instanceof ErrorApi ? e.message : otro);
-interface Borrador { patron: PatronNavegacion; modo: ModoNavegacion; reanudar: Reanudar; saludar: boolean; mostrar: string[]; preferido: boolean; glosario: TerminoGlosarioCurso[]; descargables: DescargableCurso[] }
+interface Borrador { patron: PatronNavegacion; modo: ModoNavegacion; reanudar: Reanudar; saludar: boolean; pedirNombre: boolean; mostrar: string[]; preferido: boolean; glosario: TerminoGlosarioCurso[]; descargables: DescargableCurso[] }
 const borradorDe = (n: Navegacion): Borrador => ({
-  patron: n.patron, modo: n.modo ?? 'condiciones', reanudar: n.reanudar ?? 'preguntar', saludar: n.saludarConNombre === true,
+  patron: n.patron, modo: n.modo ?? 'condiciones', reanudar: n.reanudar ?? 'preguntar', saludar: n.saludarConNombre === true, pedirNombre: n.pedirNombre === true,
   mostrar: n.mostrar ?? ['temario', 'progreso'], preferido: n.patronPreferidoDelCliente, glosario: n.glosario ?? [], descargables: n.descargables ?? [],
 });
 const igual = (a: Borrador, b: Borrador) => JSON.stringify({ ...a, mostrar: [...a.mostrar].sort() }) === JSON.stringify({ ...b, mostrar: [...b.mostrar].sort() });
@@ -203,6 +203,7 @@ export function NavegacionVista({ proyectoId, rol, alCargar }: { proyectoId: str
       const n = await api.guardarNavegacion(cursoId, {
         version: nav.version, patron: borrador.patron, modo: borrador.modo, reanudar: borrador.reanudar, mostrar: borrador.mostrar,
         ...(borrador.saludar !== (nav.saludarConNombre === true) ? { saludarConNombre: borrador.saludar } : {}),
+        ...(borrador.pedirNombre !== (nav.pedirNombre === true) ? { pedirNombre: borrador.pedirNombre } : {}),
         ...(borrador.preferido && nav.patronPreferido !== borrador.patron ? { patronPreferidoDelCliente: true } : {}),
         ...(descargablesCambio ? { descargables: borrador.descargables.map(({ id, recursoId, titulo }) => ({ id, recursoId, titulo: limpio(titulo) })) } : {}),
         ...(glosarioCambio ? { glosario: idsGlosario(borrador.glosario, idiomas[0]!).map((x) => ({ id: x.id, termino: limpio(x.termino), definicion: limpio(x.definicion) })) } : {}),
@@ -335,6 +336,10 @@ export function NavegacionVista({ proyectoId, rol, alCargar }: { proyectoId: str
               <label className={`opcion-tarjeta${borrador.saludar ? ' activa' : ''}`}>
                 <input type="checkbox" checked={borrador.saludar} onChange={(e) => cambiar({ saludar: e.target.checked })} />
                 <span><b>Saludar con el nombre</b><small>En el LMS, la primera pantalla dice «¡Hola, Ana!» con el nombre del participante. No se guarda ni se envía; en la vista previa y en el HTML no hay saludo.</small></span>
+              </label>
+              <label className={`opcion-tarjeta${borrador.pedirNombre ? ' activa' : ''}`}>
+                <input type="checkbox" checked={borrador.pedirNombre} onChange={(e) => cambiar({ pedirNombre: e.target.checked })} />
+                <span><b>Pedir el nombre al participante</b><small>La pantalla de entrada muestra «Ingresa tu nombre». Lo que escribe queda en su navegador, funciona también en el HTML y aparece donde un texto de pantalla diga {'{nombre}'}. Si el LMS ya dio el nombre, no se pregunta.</small></span>
               </label>
             </fieldset>
           </section>

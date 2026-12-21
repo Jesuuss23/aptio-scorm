@@ -324,6 +324,9 @@ button:disabled{cursor:not-allowed}
 .ap-sopa-item.ap-sopa-hallada .ap-sopa-check{color:var(--ap-bien-texto)}
 .ap-sopa-item.ap-sopa-faltante .ap-sopa-check{color:var(--ap-mal-texto)}
 .ap-sopa-pista{font-weight:400}
+.ap-pide-nombre,.ap-pide-nombre form{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px}
+.ap-campo-nombre{font:inherit;font-weight:400;min-height:44px;padding:4px 12px;border:2px solid var(--ap-texto);border-radius:8px;background:var(--ap-blanco);color:var(--ap-texto);max-width:min(100%,280px)}
+.ap-cambiar-nombre{font:inherit;font-size:14px;font-weight:400;min-height:44px;padding:4px 8px;border:0;background:none;color:var(--ap-texto);text-decoration:underline;cursor:pointer}
 .ap-saludo{margin:0;padding:8px 16px;background:var(--ap-blanco);color:var(--ap-texto);border-bottom:4px solid var(--ap-acento);font-weight:700;font-size:18px;text-align:center}
 @container (min-width:640px){.ap-sopa-tablero{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}.ap-sopa-palabras{flex-direction:column;align-items:flex-start}}
 .ap-id{align-self:flex-start;font:12px/1.4 ui-monospace,monospace;background:rgba(16,32,51,.85);color:#fff;border-radius:6px;padding:2px 6px}

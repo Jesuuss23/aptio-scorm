@@ -136,6 +136,9 @@ const TEXTOS = {
     sopaFaltaba: 'faltaba',
     sopaTerminar: 'Terminar y ver las que faltan',
     saludo: (nombre: string) => `¡Hola, ${nombre}!`,
+    ingresaNombre: 'Ingresa tu nombre',
+    guardarNombre: 'Listo',
+    cambiarNombre: 'Cambiar nombre',
   },
   en: {
     anterior: 'Previous',
@@ -264,6 +267,9 @@ const TEXTOS = {
     sopaFaltaba: 'missed',
     sopaTerminar: 'Finish and show the missing ones',
     saludo: (nombre: string) => `Hi, ${nombre}!`,
+    ingresaNombre: 'Enter your name',
+    guardarNombre: 'Done',
+    cambiarNombre: 'Change name',
   },
 } satisfies Record<Idioma, unknown>;
 

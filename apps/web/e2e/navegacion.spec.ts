@@ -177,6 +177,12 @@ test('ADR-029 · CP-329 · «Saludar con el nombre» se enciende y se guarda con
   await page.getByRole('button', { name: 'Guardar navegación' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Navegación guardada' })).toBeVisible();
   expect(pedidos.at(-1)).toMatchObject({ saludarConNombre: true });
+  // SUP-469 · CP-384 · «Pedir el nombre al participante» se guarda aparte.
+  const pedir = page.getByRole('group', { name: 'Saludo' }).getByRole('checkbox', { name: /Pedir el nombre al participante/ });
+  await expect(pedir).not.toBeChecked();
+  await pedir.check();
+  await page.getByRole('button', { name: 'Guardar navegación' }).click();
+  await expect.poll(() => pedidos.at(-1)).toMatchObject({ pedirNombre: true });
   await page.reload();
   await expect(page.getByRole('group', { name: 'Saludo' }).getByRole('checkbox', { name: /Saludar con el nombre/ })).toBeChecked();
 });
