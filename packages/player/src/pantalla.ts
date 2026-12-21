@@ -9,7 +9,7 @@ import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepa
 import { t, type Textos } from './textos.ts';
 import { esPieza, piezaSvg } from './biblioteca.ts';
 import { elementoVideo } from './video.ts';
-import type { AjusteElemento, Bloque, BloqueInteraccion, BloqueVideo, ElementoExtra, EscenaReproductor, Idioma, ModoPersonajeReproductor, Pantalla, PersonajeAnimadoReproductor, RolColor } from './tipos.ts';
+import type { AjusteElemento, Bloque, BloqueImagen, BloqueInteraccion, BloqueVideo, ElementoExtra, EscenaReproductor, Idioma, ModoPersonajeReproductor, Pantalla, PersonajeAnimadoReproductor, RolColor } from './tipos.ts';
 import { figuraAnimada, gestoDePantalla } from './personaje-animado.ts';
 
 export interface ContextoPantalla {
@@ -40,6 +40,9 @@ export interface ContextoPantalla {
  * ADR-028 · Las pantallas de video no llevan escena. ADR-030 · Las de actividad sí: en el escenario 16:9 la actividad va
  * en la zona de la escena; apiladas (celular vertical o kit adaptable), la escena se oculta y la actividad ocupa todo.
  */
+/** SUP-470 · Zona del texto sobre una ilustración de fondo: la franja izquierda (42 % del lienzo más el margen). */
+export const ZONA_ILUSTRACION = { x: 0, y: 0, ancho: 46, alto: 100 } as const;
+
 export function admiteEscena(p: Pantalla): boolean {
   // ADR-031 · El clip recortado (con croma) es el presentador: va parado en la escena, no la quita.
   return p.tipo !== 'video' && !p.bloques.some((b) => b.tipo === 'video' && !b.croma);
@@ -198,8 +201,14 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   const completa = conClip && modoCliente;
   let fondoClip: HTMLElement | null = null;
   // ADR-028 · Con escena: la imagen a pantalla completa, el contenido en su zona y el narrador parado dentro.
-  const urlEscena = ctx.escena && admiteEscena(p) ? (ctx.escena.url ?? (ctx.escena.recursoId ? ctx.urlRecurso(ctx.escena.recursoId) : undefined)) : undefined;
-  const escena = urlEscena ? ctx.escena! : null;
+  // SUP-470 · La ilustración de la pantalla como fondo: llega a los cuatro bordes y el texto va en su zona libre de la
+  // izquierda. Manda sobre la escena del kit. No en pantallas con actividad o video, ni con el clip a pantalla completa.
+  const ilustracion = admiteEscena(p) && !completa && !p.bloques.some((b) => b.tipo === 'interaccion')
+    ? p.bloques.find((b): b is BloqueImagen => b.tipo === 'imagen' && b.comoFondo === true && Boolean(ctx.urlRecurso(b.recursoId))) ?? null
+    : null;
+  const urlEscena = ilustracion ? ctx.urlRecurso(ilustracion.recursoId)
+    : ctx.escena && admiteEscena(p) ? (ctx.escena.url ?? (ctx.escena.recursoId ? ctx.urlRecurso(ctx.escena.recursoId) : undefined)) : undefined;
+  const escena: EscenaReproductor | null = ilustracion ? { zona: ZONA_ILUSTRACION, personaje: 'derecha' } : urlEscena ? ctx.escena! : null;
   const enEscena: Node[] = [];
 
   for (const b of p.bloques) {
@@ -249,6 +258,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
       }
       (escena ? enEscena : medios).push(figura);
     } else if (b.tipo === 'imagen') {
+      if (b === ilustracion) continue;
       const url = ctx.urlRecurso(b.recursoId);
       const alt = b.decorativa ? '' : t(b.alt, ctx.idioma);
       medios.push(aj(h('figure', { class: 'ap-imagen', 'data-bloque': b.id },
@@ -283,15 +293,17 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   if (!conTitulo) texto.unshift(h('h2', { class: 'ap-titulo-pantalla', id: idTitulo, tabindex: '-1' }, t(p.titulo, ctx.idioma)));
 
   // ADR-031 · El clip recortado tiene su botón: la escena no puede quedar oculta al lector de pantalla.
+  // Una ilustración de fondo que informa conserva su descripción para el lector de pantalla.
+  const altFondo = ilustracion && !ilustracion.decorativa ? t(ilustracion.alt, ctx.idioma) : '';
   const conPresentadorClip = enEscena.some((n) => n instanceof HTMLElement && n.classList.contains('ap-personaje-clip'));
   const extras = (p.extras ?? []).filter((e) => !(sinSvg && e.tipo === 'personaje'));
   // ADR-028 · La escena del kit reemplaza a las capas decorativas del fondo.
   const conCapas = TIPOS_CON_CAPAS.has(p.tipo) && !escena;
   const quietas = ctx.capasQuietas === true;
   // SUP-456 · La zona del contenido crece hasta un mínimo útil: la de la imagen puede ser muy chica.
-  const zona = escena && !fondoClip ? zonaUtil(escena.zona, { presentador: enEscena.length ? escena.personaje : null, actividad: actividades.length > 0 }) : null;
+  const zona = ilustracion ? ZONA_ILUSTRACION : escena && !fondoClip ? zonaUtil(escena.zona, { presentador: enEscena.length ? escena.personaje : null, actividad: actividades.length > 0 }) : null;
   const seccion = h('section', {
-    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${escena && !fondoClip ? ` ap-con-escenario ap-escenario-${escena.personaje}${enEscena.length ? ' ap-con-presentador' : ''}${actividades.length ? ' ap-escena-actividad' : ''}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
+    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${ilustracion ? ' ap-fondo-ilustracion' : ''}${escena && !fondoClip ? ` ap-con-escenario ap-escenario-${escena.personaje}${enEscena.length ? ' ap-con-presentador' : ''}${actividades.length ? ' ap-escena-actividad' : ''}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
     style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px${zona ? `;--ap-ez-x:${zona.x}%;--ap-ez-y:${zona.y}%;--ap-ez-ancho:${zona.ancho}%;--ap-ez-alto:${zona.alto}%` : ''}`,
     'data-pantalla': p.id, 'aria-labelledby': idTitulo,
   },
@@ -302,7 +314,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
     if (fondoClip) return [h('div', { class: 'ap-capa-contenido' }, contenido, actividades)];
     if (escena) {
       return [
-        h('div', { class: 'ap-escenario', 'aria-hidden': conPresentadorClip ? null : 'true' }, h('img', { class: 'ap-escenario-img', src: urlEscena!, alt: '' }), enEscena.length ? h('div', { class: `ap-escenario-personaje ap-lado-${escena.personaje}` }, enEscena) : null),
+        h('div', { class: 'ap-escenario', 'aria-hidden': conPresentadorClip || altFondo ? null : 'true' }, h('img', { class: 'ap-escenario-img', src: urlEscena!, alt: altFondo }), enEscena.length ? h('div', { class: `ap-escenario-personaje ap-lado-${escena.personaje}` }, enEscena) : null),
         h('div', { class: 'ap-escenario-zona' }, contenido, actividades),
       ];
     }

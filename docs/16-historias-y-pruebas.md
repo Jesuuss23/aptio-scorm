@@ -4872,6 +4872,17 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Y el nombre no se escribe en ningún elemento del LMS; un nombre con etiquetas se muestra como texto.
 - Prueba: `packages/player/test/saludo.test.ts`.
 
+**CP-386 · La ilustración marcada como fondo llena la pantalla (SUP-470)**
+- Dado un bloque de imagen con `comoFondo` en una pantalla sin actividad ni video.
+- Entonces la imagen llega a los bordes del lienzo, el texto va en la franja izquierda y la imagen no se repite en una tarjeta.
+- Y si informa, conserva su descripción; con actividad, sin la marca o sin el archivo, va como siempre.
+- Prueba: `packages/player/test/ilustracion-fondo.test.ts`.
+
+**CP-387 · La etapa de ilustraciones marca el fondo según el kit (SUP-470)**
+- Dado un kit con «Fondo libre para el texto» y Nano Banana.
+- Entonces las ilustraciones principales quedan con `comoFondo` y el curso valida; sin ese campo, ninguna.
+- Prueba: `apps/worker/test/ilustraciones.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

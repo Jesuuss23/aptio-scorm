@@ -12,7 +12,8 @@ export interface Visual {
 }
 
 export type BloqueTexto = { id: string; tipo: 'texto'; rol: 'titulo' | 'subtitulo' | 'cuerpo' | 'destacado'; contenido: TextoI18n };
-export type BloqueImagen = { id: string; tipo: 'imagen'; recursoId: string; decorativa: boolean; alt?: TextoI18n };
+/** `comoFondo` (SUP-470): la ilustración es el fondo de la pantalla y el texto va en su zona libre de la izquierda. */
+export type BloqueImagen = { id: string; tipo: 'imagen'; recursoId: string; decorativa: boolean; alt?: TextoI18n; comoFondo?: boolean };
 export type BloquePersonaje = { id: string; tipo: 'personaje'; recursoId: string; pose?: string; lado?: 'izquierda' | 'derecha' };
 export type BloqueInteraccion = { id: string; tipo: 'interaccion'; interaccion: Interaccion };
 /** HU-0901 · Marcador del video: una pregunta pausa el video en su tiempo (RN-09-1). */
