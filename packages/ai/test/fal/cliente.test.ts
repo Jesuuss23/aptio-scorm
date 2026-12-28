@@ -4,7 +4,7 @@ import { ApiError } from '@fal-ai/client';
 import { describe, expect, it } from 'vitest';
 import {
   archivosDeSalidaFal, CABECERAS_FAL, clasificarErrorFal, clienteFalDesdeEntorno, clienteFalSimulado, FalSinLlave, ESPERAS_REINTENTO_FAL_MS, extensionDeMime, leerWebhookFal,
-  politicaErrorFal, salidaSimuladaFal, VIDA_ARCHIVOS_FAL_SEG,
+  clienteFalSdk, errorLegibleFal, politicaErrorFal, salidaSimuladaFal, VIDA_ARCHIVOS_FAL_SEG,
 } from '../../src/fal/cliente.js';
 import { costoFal, TARIFAS_FAL_REFERENCIA, unidadesFal } from '../../src/fal/tarifas.js';
 
@@ -103,5 +103,38 @@ describe('CP-217 · costo por tarifa', () => {
     expect(costoFal('fal-ai/elevenlabs/speech-to-text/scribe-v2', {}, {}, TARIFAS_FAL_REFERENCIA, 90)).toBe(0.012);
     expect(costoFal('fal-ai/desconocido', {}, {})).toBeNull();
     expect(unidadesFal({ endpoint: 'x', unidad: 'segundo', precioUsd: 1 }, { duration: 7 }, {})).toBe(7);
+  });
+});
+
+describe('SUP-472 (CP-391) · un rechazo de fal dice qué pasó y qué revisar', () => {
+  it('un 403 a secas pasa a decir que fal rechazó la petición, con el detalle de fal y el estado intacto', () => {
+    const e = errorLegibleFal(new ApiError({ message: 'Forbidden', status: 403, body: { detail: 'Cuenta bloqueada de ejemplo' } })) as ApiError<unknown>;
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e.status).toBe(403);
+    expect(e.message).toContain('fal rechazó la petición (403: Cuenta bloqueada de ejemplo)');
+    expect(e.message).toContain('saldo');
+    expect(e.message).toContain('FAL_KEY');
+    expect(clasificarErrorFal(e)).toBe('otro');
+  });
+
+  it('sin detalle conserva el texto de fal; un 401 se trata igual', () => {
+    expect((errorLegibleFal(new ApiError({ message: 'Forbidden', status: 403, body: {} })) as Error).message).toContain('(403: Forbidden)');
+    expect((errorLegibleFal(new ApiError({ message: 'Unauthorized', status: 401, body: undefined })) as Error).message).toContain('(401: Unauthorized)');
+  });
+
+  it('los demás errores solo suman su detalle, y lo que no es de fal pasa igual', () => {
+    const e422 = errorLegibleFal(new ApiError({ message: 'Unprocessable Entity', status: 422, body: { detail: [{ msg: 'field required' }, { msg: 'too long' }] } })) as ApiError<unknown>;
+    expect(e422.message).toBe('Unprocessable Entity: field required; too long');
+    expect(clasificarErrorFal(e422)).toBe('validacion');
+    const mismo = new ApiError({ message: 'fal 500', status: 500, body: {} });
+    expect(errorLegibleFal(mismo)).toBe(mismo);
+    const otro = new Error('socket hang up');
+    expect(errorLegibleFal(otro)).toBe(otro);
+  });
+
+  it('el cliente real entrega el error legible cuando fal responde 403 al enviar', async () => {
+    const fetchFalso = (async () => new Response(JSON.stringify({ detail: 'Cuenta bloqueada de ejemplo' }), { status: 403, statusText: 'Forbidden', headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
+    const cliente = clienteFalSdk({ apiKey: 'clave-de-prueba', fetch: fetchFalso });
+    await expect(cliente.enviar('fal-ai/nano-banana-pro/edit', { prompt: 'x' })).rejects.toThrow('fal rechazó la petición (403');
   });
 });

@@ -28,13 +28,17 @@ export function clienteFalSdk(o: { apiKey: string; fetch?: typeof fetch }): Clie
   return {
     nombre: 'fal',
     async enviar(endpoint, input, opciones = {}) {
-      const r = await fal.queue.submit(endpoint, {
-        input,
-        ...(opciones.webhookUrl ? { webhookUrl: opciones.webhookUrl } : {}),
-        headers: { ...CABECERAS_FAL },
-        storageSettings: { expiresIn: VIDA_ARCHIVOS_FAL_SEG },
-      });
-      return { requestId: r.request_id };
+      try {
+        const r = await fal.queue.submit(endpoint, {
+          input,
+          ...(opciones.webhookUrl ? { webhookUrl: opciones.webhookUrl } : {}),
+          headers: { ...CABECERAS_FAL },
+          storageSettings: { expiresIn: VIDA_ARCHIVOS_FAL_SEG },
+        });
+        return { requestId: r.request_id };
+      } catch (e) {
+        throw errorLegibleFal(e);
+      }
     },
     async estado(endpoint, requestId) {
       const s = await fal.queue.status(endpoint, { requestId });
@@ -44,6 +48,30 @@ export function clienteFalSdk(o: { apiKey: string; fetch?: typeof fetch }): Clie
       return (await fal.queue.result(endpoint, { requestId })).data;
     },
   };
+}
+
+/** El detalle que fal manda en el cuerpo de un error (`detail` como texto o como lista de `{ msg }`), o '' si no hay. */
+function detalleFal(cuerpo: unknown): string {
+  const d = (cuerpo as { detail?: unknown } | null | undefined)?.detail;
+  if (typeof d === 'string') return d.trim();
+  if (Array.isArray(d)) return d.map((x) => (typeof x === 'string' ? x : typeof (x as { msg?: unknown })?.msg === 'string' ? (x as { msg: string }).msg : '')).filter(Boolean).join('; ');
+  return '';
+}
+
+/**
+ * SUP-472 · Un 401 o 403 de fal llega como «Unauthorized» o «Forbidden» a secas, y así quedaba en pantalla. Este error
+ * dice qué pasó y qué revisar, con el detalle que mande fal, y conserva el estado para `clasificarErrorFal`. Los demás
+ * errores solo suman su detalle si el mensaje no lo trae.
+ */
+export function errorLegibleFal(e: unknown): unknown {
+  if (!(e instanceof ApiError)) return e;
+  const detalle = detalleFal(e.body);
+  const conDetalle = detalle && !e.message.includes(detalle) ? `: ${detalle}` : '';
+  const mensaje = e.status === 401 || e.status === 403
+    ? `fal rechazó la petición (${e.status}${conDetalle || `: ${e.message}`}). Revisa en el panel de fal que la cuenta tenga saldo y no esté bloqueada, y que la llave FAL_KEY sea la vigente`
+    : `${e.message}${conDetalle}`;
+  if (mensaje === e.message) return e;
+  return new ApiError({ message: mensaje.slice(0, 500), status: e.status, body: e.body });
 }
 
 // ---------- Simulado ----------

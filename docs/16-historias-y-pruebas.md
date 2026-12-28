@@ -4902,6 +4902,12 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Y acepta generar la ficha del personaje con sus rasgos; aprobada, el kit queda en el modo «personaje del cliente» recortado.
 - Prueba: `apps/api/test/kit-listo.e2e.test.ts`.
 
+**CP-391 · Un rechazo de fal dice qué pasó y qué revisar (SUP-472)**
+- Dado que fal responde 401 o 403 al enviar una petición.
+- Entonces el motivo que queda en la toma, el clip o la imagen dice que fal rechazó la petición, con el detalle de fal, y pide revisar el saldo, el bloqueo de la cuenta y la llave.
+- Y los demás errores conservan su mensaje, con el detalle de fal si lo hay; la clasificación del error no cambia.
+- Prueba: `packages/ai/test/fal/cliente.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
