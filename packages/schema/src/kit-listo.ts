@@ -1,11 +1,12 @@
 // SUP-471 · Kit listo de calidad alta con personaje propio (`pnpm kit:listo`). Los datos de un kit completo, para no
-// armarlo a mano en un entorno nuevo: paleta con contraste AA, tipografías, voz de Google Text-to-Speech, dirección de arte de Nano
-// Banana Pro con el fondo libre para el texto (la ilustración va de fondo de la pantalla, SUP-470), nivel de calidad
-// «alto», el personaje del cliente en video recortado (ADR-031) con sus imágenes de referencia, y dos escenas. El
-// personaje y las escenas son arte propio de Aptio, de ejemplo: se cambian por los del cliente en el mismo kit. Lo que
-// gasta en IA (la ficha, la toma sobre verde y los clips) no lo hace el comando: lo pide una persona con el costo a la vista.
+// armarlo a mano en un entorno nuevo: paleta con contraste AA, tipografías, voz, dirección de arte con el fondo libre
+// para el texto (la ilustración va de fondo de la pantalla, SUP-470), nivel de calidad «alto», personaje y escenas. El
+// personaje, las referencias y las escenas son arte propio de Aptio, de ejemplo: se cambian por los del cliente en el
+// mismo kit. El comando no gasta en IA.
+// SUP-474 · Nada de lo que un curso necesita pasa por fal: narradora animada (SVG con bocas y gestos), ilustraciones con
+// GPT Image de OpenAI y sus referencias de estilo, y voz de Google. El personaje en video queda preparado, pero es opcional.
 import { type EscenaKit, erroresEscenas } from './escenas-kit.js';
-import { type DireccionArte, erroresDireccion } from './ilustraciones.js';
+import { type DireccionArte, erroresDireccion, erroresReferencias, type ReferenciaEstilo } from './ilustraciones.js';
 import { ESTILOS_KIT, type EstiloKit, FAMILIAS_KIT, KIT_INICIAL, type Paleta, revisarPaleta } from './marca.js';
 import type { ModoPersonajeKit } from './modo-personaje.js';
 import type { NivelCalidad } from './nivel-calidad.js';
@@ -30,14 +31,14 @@ export const KIT_LISTO = {
   cliente: {
     nombre: 'Kit listo · calidad alta con personaje propio',
     idiomas: ['es'],
-    notas: 'Kit de partida cargado con `pnpm kit:listo`. El personaje y las escenas son de ejemplo: cámbialos por los del cliente. Falta generar y aprobar la ficha del personaje y pedir la toma sobre verde.',
+    notas: 'Kit de partida cargado con `pnpm kit:listo`. El personaje y las escenas son de ejemplo: cámbialos por los del cliente. Genera cursos completos sin saldo en fal; solo el personaje en video lo necesita.',
   },
   estilo: 'Corporativo' as EstiloKit,
   paleta: { primario: '#1F4E79', secundario: '#1E7268', acento: '#F4A261', fondo: '#F7F9FB', texto: '#14202E' } satisfies Paleta,
   tipografias: { titulos: 'Plus Jakarta Sans', textos: 'Atkinson Hyperlegible' },
   voces: { es: vozGoogle },
   nivelCalidad: 'alto' as NivelCalidad,
-  modoPersonaje: { modo: 'cliente', zona: 'izquierda', fondo: 'recortado' } satisfies ModoPersonajeKit,
+  modoPersonaje: { modo: 'narrador', zona: 'izquierda', fondo: 'recortado' } satisfies ModoPersonajeKit,
   direccionArte: {
     tecnica: 'Ilustración editorial semiplana, formas limpias con volumen suave, texturas sutiles y acabado profesional',
     luz: 'Luz natural suave desde la izquierda, sombras difusas y cortas',
@@ -49,10 +50,17 @@ export const KIT_LISTO = {
       'El tercio izquierdo queda libre y despejado para el texto',
       'Los colores del kit dominan; un solo color de acento por imagen',
     ],
-    proveedor: 'nano-banana',
+    proveedor: 'gpt-image',
     fondo: 'soft off-white',
     suelo: '',
   } satisfies DireccionArte,
+  /** La narradora animada: SVG con las 9 bocas, el parpadeo, las poses y el esqueleto de gestos, en los colores del kit. */
+  narradora: { archivo: 'narradora.svg', nombre: 'Valeria' },
+  /** Fijan el estilo de las ilustraciones. GPT Image exige al menos una. */
+  referenciasEstilo: [
+    { archivo: 'estilo-escritorio.png', nombre: 'Estilo · escritorio.png', ancho: 1536, alto: 1024 },
+    { archivo: 'estilo-seguridad.png', nombre: 'Estilo · lista y escudo.png', ancho: 1536, alto: 1024 },
+  ] satisfies ImagenKitListo[],
   personaje: {
     nombre: 'Valeria',
     descripcionPrompt: 'Friendly Latin American woman in her early thirties, warm tan skin, dark brown straight bob haircut with side-swept fringe, small round orange earrings, navy blue blazer with two orange buttons over a teal blouse, white ID badge on the left chest, dark slate trousers, black flat shoes, calm confident smile.',
@@ -85,6 +93,11 @@ export function escenasKitListo(recursos: readonly string[]): EscenaKit[] {
   return KIT_LISTO.escenas.map((e, i) => ({ id: e.id, nombre: e.nombre, recursoId: recursos[i]!, zona: { ...e.zona }, personaje: e.personaje, licencia: e.licencia }));
 }
 
+/** Las referencias de estilo como se guardan, con los recursos ya subidos (en el orden de `KIT_LISTO.referenciasEstilo`). */
+export function referenciasKitListo(recursos: readonly string[]): ReferenciaEstilo[] {
+  return KIT_LISTO.referenciasEstilo.map((_r, i) => ({ recursoId: recursos[i]!, origen: 'cliente', licencia: TITULAR, activa: true }));
+}
+
 /** Lo que haría fallar el kit listo contra las mismas reglas que aplica la API al guardarlo; [] si sirve. */
 export function erroresKitListo(): string[] {
   const k = KIT_LISTO;
@@ -96,6 +109,7 @@ export function erroresKitListo(): string[] {
   if (!FAMILIAS_KIT.includes(k.tipografias.titulos) || !FAMILIAS_KIT.includes(k.tipografias.textos)) errores.push('Una tipografía no está en el catálogo');
   errores.push(...erroresDireccion(k.direccionArte));
   errores.push(...erroresPersonajeKit(personajeKitListo(k.personaje.referencias.map((_r, i) => UUID_DE_PRUEBA(i + 1)))));
+  errores.push(...erroresReferencias(referenciasKitListo(k.referenciasEstilo.map((_r, i) => UUID_DE_PRUEBA(i + 21)))));
   errores.push(...erroresEscenas(escenasKitListo(k.escenas.map((_e, i) => UUID_DE_PRUEBA(i + 11)))));
   return errores;
 }

@@ -17,8 +17,7 @@
   <!-- planta -->
   <path d="M176 880 h120 l-16 -110 h-88 z" fill="#1F4E79"/>
   <path d="M236 772 C200 700 150 680 120 610 C190 630 230 680 240 740 C236 660 250 590 300 540 C310 620 290 700 250 772 C290 720 340 700 380 690 C350 740 300 770 250 780 Z" fill="#2A9D8F"/>
-  <!-- panel del contenido -->
-  <rect x="826" y="92" width="1030" height="864" rx="28" fill="#1F4E79" opacity=".10"/>
-  <rect x="814" y="80" width="1030" height="864" rx="28" fill="#FFFFFF"/>
-  <rect x="814" y="80" width="1030" height="14" rx="7" fill="#F4A261"/>
+  <!-- zocalo y luz: la tarjeta del contenido la pone el reproductor -->
+  <path d="M760 0H1920V868H1040Z" fill="#FFFFFF" opacity=".28"/>
+  <rect x="700" y="640" width="1220" height="6" fill="#C9D6E2"/><rect x="700" y="646" width="1220" height="222" fill="#D3DEE8" opacity=".55"/>
 </svg>
