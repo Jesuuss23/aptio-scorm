@@ -37,7 +37,7 @@ export interface DefinicionConexion {
 }
 
 /** Modelos de Claude con tarifa registrada en `TARIFAS` de @aptio/ai (el worker rechaza otro). */
-export const MODELOS_CLAUDE = ['claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-5-5'];
+export const MODELOS_CLAUDE = ['claude-opus-5-5', 'claude-opus-5-6', 'claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-5-5'];
 /** ADR-014 · Modelos de OpenAI con tarifa registrada en `TARIFAS` de @aptio/ai. */
 export const MODELOS_OPENAI = ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna'];
 /** ADR-015 · Modelos de Gemini con tarifa registrada en `TARIFAS` de @aptio/ai. */

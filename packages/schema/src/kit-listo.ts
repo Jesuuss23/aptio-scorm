@@ -1,16 +1,16 @@
 // SUP-471 · Kit listo de calidad alta con personaje propio (`pnpm kit:listo`). Los datos de un kit completo, para no
-// armarlo a mano en un entorno nuevo: paleta con contraste AA, tipografías, voces Eleven v4, dirección de arte de Nano
+// armarlo a mano en un entorno nuevo: paleta con contraste AA, tipografías, voz de Google Text-to-Speech, dirección de arte de Nano
 // Banana Pro con el fondo libre para el texto (la ilustración va de fondo de la pantalla, SUP-470), nivel de calidad
 // «alto», el personaje del cliente en video recortado (ADR-031) con sus imágenes de referencia, y dos escenas. El
 // personaje y las escenas son arte propio de Aptio, de ejemplo: se cambian por los del cliente en el mismo kit. Lo que
 // gasta en IA (la ficha, la toma sobre verde y los clips) no lo hace el comando: lo pide una persona con el costo a la vista.
 import { type EscenaKit, erroresEscenas } from './escenas-kit.js';
 import { type DireccionArte, erroresDireccion } from './ilustraciones.js';
-import { ESTILOS_KIT, type EstiloKit, FAMILIAS_KIT, type Paleta, revisarPaleta } from './marca.js';
+import { ESTILOS_KIT, type EstiloKit, FAMILIAS_KIT, KIT_INICIAL, type Paleta, revisarPaleta } from './marca.js';
 import type { ModoPersonajeKit } from './modo-personaje.js';
 import type { NivelCalidad } from './nivel-calidad.js';
 import { erroresPersonajeKit, type PersonajeKit, type VistaPersonaje } from './personaje-kit.js';
-import { VOCES_APTIO, type VozKit } from './voz.js';
+import type { VozKit } from './voz.js';
 
 const TITULAR = 'Aptio (arte de ejemplo del kit listo)';
 
@@ -23,10 +23,8 @@ export interface ImagenKitListo {
   alto: number;
 }
 
-const vozV4: VozKit = {
-  proveedor: 'eleven-v4', voz: VOCES_APTIO.principal.id, nombre: VOCES_APTIO.principal.nombre, velocidad: VOCES_APTIO.velocidadCursos,
-  respaldo: VOCES_APTIO.respaldo.id, ultimoRecurso: VOCES_APTIO.ultimoRecurso.id, velocidadVideos: VOCES_APTIO.velocidadVideos,
-};
+// SUP-473 · Google Text-to-Speech, la voz por defecto de Conexiones IA: la narración no pasa por fal.
+const vozGoogle: VozKit = { ...KIT_INICIAL.voces.es, proveedor: 'google' };
 
 export const KIT_LISTO = {
   cliente: {
@@ -37,7 +35,7 @@ export const KIT_LISTO = {
   estilo: 'Corporativo' as EstiloKit,
   paleta: { primario: '#1F4E79', secundario: '#1E7268', acento: '#F4A261', fondo: '#F7F9FB', texto: '#14202E' } satisfies Paleta,
   tipografias: { titulos: 'Plus Jakarta Sans', textos: 'Atkinson Hyperlegible' },
-  voces: { es: vozV4 },
+  voces: { es: vozGoogle },
   nivelCalidad: 'alto' as NivelCalidad,
   modoPersonaje: { modo: 'cliente', zona: 'izquierda', fondo: 'recortado' } satisfies ModoPersonajeKit,
   direccionArte: {
