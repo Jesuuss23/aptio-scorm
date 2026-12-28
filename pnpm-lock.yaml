@@ -432,6 +432,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@aptio/almacen':
+        specifier: workspace:*
+        version: link:../almacen
       '@aptio/schema':
         specifier: workspace:*
         version: link:../schema

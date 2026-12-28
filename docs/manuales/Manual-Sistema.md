@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.40 · 21 de diciembre de 2026**
+**Versión 1.41 · 28 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -422,7 +422,12 @@ pnpm db:deploy                       # prisma migrate deploy: nunca reset en un 
 SEED_CLAVE='<clave-de-16+-caracteres>' pnpm db:seed   # solo la primera vez, sobre la base vacía
 # Opcional: un usuario de prueba por rol, sin tocar los datos (se desactivan en el panel cuando ya no hagan falta)
 USUARIOS_PRUEBA_CLAVE='<clave-de-16+-caracteres>' NODE_ENV=production pnpm usuarios:prueba
+# Opcional: un cliente con su kit completo de calidad alta y personaje propio (SUP-471)
+set -a; . apps/api/.env; set +a      # las variables del almacén de la API (S3_BUCKET_NAME, AWS_*, ALMACEN_CIFRADO…)
+KIT_ORGANIZACION=<slug-de-la-organización> pnpm kit:listo
 ```
+
+`pnpm kit:listo` crea el cliente «Kit listo · calidad alta con personaje propio», sube sus cuatro imágenes a la biblioteca del cliente y guarda el kit. Necesita la base ya migrada y las mismas variables del almacén con que corre la API; si esas variables están en otro archivo, cárgalas desde ahí. Con una sola organización no hace falta `KIT_ORGANIZACION`; con varias, el comando las lista y se detiene. No gasta en IA, no toca kits existentes y una segunda corrida no cambia nada. En una actualización (A.11) se corre una vez, después de `pnpm db:deploy`.
 
 ### A.7 Compilar la API, el worker y la web
 
@@ -1166,6 +1171,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.41 | 28-12-2026 | Kit listo (SUP-471): `pnpm kit:listo` en los datos iniciales del VPS (A.6), después de migrar. |
 | 1.40 | 21-12-2026 | Costo del personaje hablado (SUP-468): migración `20261221120000_tarea_avatar` (valor `AVATAR` en `TareaProveedor`); tras desplegar, cargar el límite mensual de «Personaje hablado» en Empresa › Conexiones IA. Copias: una `S3_BUCKET_RESPALDOS` vacía ya no deja el bucket sin nombre (SUP-467). |
 | 1.39 | 18-12-2026 | Arranque compilado (SUP-462): `pnpm compilar` en la instalación (A.7) y en cada actualización (A.11), PM2 con `start:prod` (A.8) y las imágenes de la API y del worker arrancan `dist/`. |
 | 1.38 | 18-12-2026 | Ajustes de producción (SUP-460): cabeceras de seguridad de la API con HSTS en producción, migración `20261218120000_indices_cierre` y auditoría de dependencias en el CI (anexo A.0). |

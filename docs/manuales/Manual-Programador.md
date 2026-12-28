@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.82 · 21 de diciembre de 2026**
+**Versión 1.83 · 28 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -743,6 +743,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.83 | 28-12-2026 | Kit listo (SUP-471): los datos en `@aptio/schema/kit-listo` (`KIT_LISTO`, `erroresKitListo`), la carga en `packages/db/src/kit-listo.ts` (`cargarKitListo(bd, almacen, { organizacion, carpeta })`, exportada por `@aptio/db`), el comando `packages/db/prisma/kit-listo.ts` (`pnpm kit:listo`) y las imágenes en `packages/db/recursos/kit-listo/` (los `.svg` son la fuente; los `.png` se suben). `@aptio/db` depende ahora de `@aptio/almacen` solo para el comando. Para cambiar el kit de partida se edita `KIT_LISTO` y corre CP-388. |
 | 1.82 | 21-12-2026 | Ilustración de fondo (SUP-470): `comoFondo` en el bloque `imagen` del esquema; `dibujarPantalla` la dibuja como escena (`ZONA_ILUSTRACION`, clase `ap-fondo-ilustracion`) y manda sobre la escena del kit; `llevarAlCurso` la marca cuando la dirección de arte tiene `fondo` y el proveedor es de fal. |
 | 1.81 | 21-12-2026 | Nombre escrito por el participante (SUP-469): `navegacion.pedirNombre` en el esquema del curso y en `NavegacionCambioDto`; en `reproductor.ts`, el campo de `.ap-pide-nombre`, `ponerNombre`/`TOKEN_NOMBRE` (se aplica a los nodos de texto de cada pantalla en `ponerPantalla`) y `localStorage` con la clave `aptio:nombre:<curso>`; nunca se escribe en el LMS. |
 | 1.80 | 21-12-2026 | Costo del personaje hablado (SUP-468): `AVATAR` en `TareaProveedor` (migración `20261221120000_tarea_avatar`) y en `TAREAS_CONEXION`/`CONEXIONES`; `crearAlCompletarClip` crea el `TrabajoIA` del clip (`TAREA_IA_CLIP`, `TAREA_AVATAR`); `ClipAvatarService.vigilarLimite` responde 422 `LIMITE_GASTO` al pedir; `resumirClips` y `FILA_PERSONAJE_HABLADO` en `@aptio/schema/operacion`. |
