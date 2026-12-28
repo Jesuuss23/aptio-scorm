@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.41 · 28 de diciembre de 2026**
+**Versión 1.42 · 28 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -425,9 +425,11 @@ USUARIOS_PRUEBA_CLAVE='<clave-de-16+-caracteres>' NODE_ENV=production pnpm usuar
 # Opcional: un cliente con su kit completo de calidad alta y personaje propio (SUP-471)
 set -a; . apps/api/.env; set +a      # las variables del almacén de la API (S3_BUCKET_NAME, AWS_*, ALMACEN_CIFRADO…)
 KIT_ORGANIZACION=<slug-de-la-organización> pnpm kit:listo
+# A un kit que ya existe, ponerle solo lo que le falta para generar sin fal (SUP-474)
+KIT_ORGANIZACION=<slug-de-la-organización> KIT_COMPLETAR=1 KIT_CLIENTE="<nombre del cliente>" pnpm kit:listo
 ```
 
-`pnpm kit:listo` crea el cliente «Kit listo · calidad alta con personaje propio», sube sus cuatro imágenes a la biblioteca del cliente y guarda el kit. Necesita la base ya migrada y las mismas variables del almacén con que corre la API; si esas variables están en otro archivo, cárgalas desde ahí. Con una sola organización no hace falta `KIT_ORGANIZACION`; con varias, el comando las lista y se detiene. No gasta en IA, no toca kits existentes y una segunda corrida no cambia nada. En una actualización (A.11) se corre una vez, después de `pnpm db:deploy`.
+`pnpm kit:listo` crea el cliente «Kit listo · calidad alta con personaje propio», sube sus imágenes a la biblioteca del cliente y guarda el kit. Necesita la base ya migrada y las mismas variables del almacén con que corre la API; si esas variables están en otro archivo, cárgalas desde ahí. Con una sola organización no hace falta `KIT_ORGANIZACION`; con varias, el comando las lista y se detiene. No gasta en IA, no toca kits existentes y una segunda corrida no cambia nada. En una actualización (A.11) se corre una vez, después de `pnpm db:deploy`.
 
 ### A.7 Compilar la API, el worker y la web
 
@@ -1171,6 +1173,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.42 | 28-12-2026 | `KIT_COMPLETAR=1` y `KIT_CLIENTE` en `pnpm kit:listo` (A.6, SUP-474). |
 | 1.41 | 28-12-2026 | Kit listo (SUP-471): `pnpm kit:listo` en los datos iniciales del VPS (A.6), después de migrar. |
 | 1.40 | 21-12-2026 | Costo del personaje hablado (SUP-468): migración `20261221120000_tarea_avatar` (valor `AVATAR` en `TareaProveedor`); tras desplegar, cargar el límite mensual de «Personaje hablado» en Empresa › Conexiones IA. Copias: una `S3_BUCKET_RESPALDOS` vacía ya no deja el bucket sin nombre (SUP-467). |
 | 1.39 | 18-12-2026 | Arranque compilado (SUP-462): `pnpm compilar` en la instalación (A.7) y en cada actualización (A.11), PM2 con `start:prod` (A.8) y las imágenes de la API y del worker arrancan `dist/`. |

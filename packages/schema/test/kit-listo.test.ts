@@ -9,12 +9,14 @@ describe('kit listo de calidad alta con personaje propio', () => {
     expect(erroresKitListo()).toEqual([]);
   });
 
-  it('CP-388 · pide calidad alta, el personaje del cliente recortado y la ilustración como fondo', () => {
+  it('CP-388 · pide calidad alta y la ilustración como fondo, y nada de lo que usa un curso pasa por fal (SUP-474)', () => {
     expect(NIVELES_CALIDAD).toContain(KIT_LISTO.nivelCalidad);
     expect(KIT_LISTO.nivelCalidad).toBe('alto');
     expect(CATALOGO_CALIDAD.alto.avatar.modelo).toBe('pro');
-    expect(modoPersonajeDe(KIT_LISTO.modoPersonaje)).toEqual({ modo: 'cliente', zona: 'izquierda', fondo: 'recortado' });
-    expect(KIT_LISTO.direccionArte.proveedor).toBe('nano-banana');
+    expect(modoPersonajeDe(KIT_LISTO.modoPersonaje)).toEqual({ modo: 'narrador', zona: 'izquierda', fondo: 'recortado' });
+    expect(KIT_LISTO.direccionArte.proveedor).toBe('gpt-image');
+    expect(KIT_LISTO.referenciasEstilo.length).toBeGreaterThan(0);
+    expect(KIT_LISTO.voces.es.proveedor).toBe('google');
     expect(KIT_LISTO.direccionArte.fondo.trim()).not.toBe('');
   });
 

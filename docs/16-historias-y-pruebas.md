@@ -4908,6 +4908,13 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Y los demás errores conservan su mensaje, con el detalle de fal si lo hay; la clasificación del error no cambia.
 - Prueba: `packages/ai/test/fal/cliente.test.ts`.
 
+**CP-392 · Completar un kit para generar sin fal (SUP-474)**
+- Dado un kit sin narradora, sin referencias de estilo, con Nano Banana Pro, voz Eleven v4 y el personaje en video.
+- Cuando se corre `pnpm kit:listo` con `KIT_COMPLETAR=1`.
+- Entonces queda con narradora animada, dos referencias activas, GPT Image, voz de Google y modo narrador, y las primeras escenas del kit listo cambian de imagen.
+- Y no cambian los colores, la técnica de las ilustraciones, la voz en inglés ni el personaje del cliente; otra corrida no toca nada.
+- Prueba: `packages/db/src/kit-listo.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

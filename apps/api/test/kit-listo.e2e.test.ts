@@ -1,6 +1,6 @@
 // SUP-471 (CP-390) · El kit que deja `pnpm kit:listo` sirve tal cual en la API, contra PostgreSQL y el almacén reales:
-// se lee con sus imágenes firmadas, guarda el modo «personaje del cliente» aunque valga como narrador hasta aprobar la
-// ficha, acepta generar la ficha del personaje y, aprobada, queda en el modo del cliente.
+// se lee con sus imágenes firmadas y su narradora, no depende de fal, y acepta generar y aprobar la ficha del personaje y
+// pasar después al modo del cliente en video.
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -72,12 +72,16 @@ describe.skipIf(!hayBase && !process.env.CI)('kit listo de calidad alta con pers
     expect(kit.status).toBe(200);
     expect(kit.body).toMatchObject({
       estilo: 'Corporativo', paleta: KIT_LISTO.paleta, tipografias: KIT_LISTO.tipografias, nivelCalidad: 'alto', version: 1,
-      direccionArte: { proveedor: 'nano-banana', fondo: 'soft off-white' }, contraste: { cumpleAA: true }, advertencias: [],
+      direccionArte: { proveedor: 'gpt-image', fondo: 'soft off-white' }, contraste: { cumpleAA: true }, advertencias: [],
       voces: { es: { proveedor: 'google', voz: 'es-US-Neural2-A' } },
     });
     expect(kit.body.personajeCliente).toMatchObject({ nombre: 'Valeria', fichaAprobada: false, logosComoCapa: true, derechos: { licencia: 'propio', basadoEnPersonaReal: false } });
-    const imagenes: string[] = [...kit.body.personajeCliente.referencias, ...kit.body.escenas].map((x: { url: string }) => x.url);
-    expect(imagenes).toHaveLength(4);
+    expect(kit.body.modoPersonaje.modo).toBe('narrador');
+    expect(kit.body.personaje).toMatchObject({ nombre: 'Valeria', articulado: true, bocasFaltantes: [], avisos: [], eliminadosAlSanear: [] });
+    expect(await (await fetch(kit.body.personaje.url)).text()).toContain('id="esqueleto"');
+    expect(kit.body.referenciasEstilo.filter((r: { activa: boolean }) => r.activa)).toHaveLength(2);
+    const imagenes: string[] = [...kit.body.personajeCliente.referencias, ...kit.body.escenas, ...kit.body.referenciasEstilo].map((x: { url: string }) => x.url);
+    expect(imagenes).toHaveLength(6);
     for (const url of imagenes) {
       const res = await fetch(url);
       expect(res.status).toBe(200);
@@ -86,7 +90,7 @@ describe.skipIf(!hayBase && !process.env.CI)('kit listo de calidad alta con pers
     expect(kit.body.escenas.map((e: { id: string; personaje: string }) => [e.id, e.personaje])).toEqual([['oficina', 'izquierda'], ['estudio', 'derecha']]);
   });
 
-  it('CP-390 · acepta generar la ficha y, aprobada, el kit queda con el personaje del cliente recortado', async () => {
+  it('CP-390 · acepta generar la ficha y, aprobada, deja pasar al personaje del cliente en video', async () => {
     const ficha = `/clientes/${clienteId}/kit/personaje-cliente/ficha`;
     const g = await post(ficha);
     expect(g.status).toBe(202);
@@ -104,6 +108,9 @@ describe.skipIf(!hayBase && !process.env.CI)('kit listo de calidad alta con pers
     expect((await post(`${ficha}/${g.body.id}/aprobar`)).status).toBe(200);
     const kit = await get(`/clientes/${clienteId}/kit`);
     expect(kit.body.personajeCliente.fichaAprobada).toBe(true);
-    expect(kit.body.modoPersonaje).toEqual({ modo: 'cliente', zona: 'izquierda', fondo: 'recortado' });
+    const modo = { modo: 'cliente', zona: 'izquierda', fondo: 'recortado' };
+    const cambiado = await request(servidor).put(`/api/v1/clientes/${clienteId}/kit/modo-personaje`).set('Cookie', cookie).send({ ...modo, version: kit.body.version });
+    expect(cambiado.status).toBe(200);
+    expect(cambiado.body.modoPersonaje).toEqual(modo);
   });
 });

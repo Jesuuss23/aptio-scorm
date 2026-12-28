@@ -14,8 +14,5 @@
   <rect x="1732" y="440" width="118" height="12" fill="#DCE8F2"/><rect x="1732" y="590" width="118" height="12" fill="#DCE8F2"/><rect x="1732" y="740" width="118" height="12" fill="#DCE8F2"/>
   <rect x="1740" y="490" width="22" height="100" fill="#1F4E79"/><rect x="1766" y="510" width="22" height="80" fill="#2A9D8F"/><rect x="1792" y="500" width="22" height="90" fill="#F4A261"/>
   <rect x="1744" y="660" width="70" height="80" rx="6" fill="#2A9D8F" opacity=".5"/>
-  <!-- panel del contenido -->
-  <rect x="88" y="92" width="1030" height="864" rx="28" fill="#1F4E79" opacity=".10"/>
-  <rect x="76" y="80" width="1030" height="864" rx="28" fill="#FFFFFF"/>
-  <rect x="76" y="80" width="1030" height="14" rx="7" fill="#2A9D8F"/>
+  <path d="M0 0H760L420 890H0Z" fill="#FFFFFF" opacity=".35"/>
 </svg>

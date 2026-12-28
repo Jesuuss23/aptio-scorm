@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.81 · 28 de diciembre de 2026**
+**Versión 1.82 · 28 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -533,20 +533,17 @@ Si no te convence, pulsa **Descartar**. Si el archivo no tiene colores (por ejem
 | Colores y letras | Paleta azul, verde y naranja con contraste suficiente; títulos en Plus Jakarta Sans y textos en Atkinson Hyperlegible. |
 | Voz | Google Text-to-Speech en español. Se cambia en «Voces de la narración». |
 | Nivel de calidad | Alto. |
-| Ilustraciones | Estilo editorial, con «Fondo libre para el texto» lleno: la ilustración va de fondo de la pantalla (12.2). |
-| Personaje | Modo «Personaje del cliente en video», solo el personaje, parado en la escena. Trae a «Valeria», un personaje de ejemplo con dos imágenes. |
+| Ilustraciones | GPT Image, con dos referencias de estilo ya activas y «Fondo libre para el texto» lleno: la ilustración va de fondo de la pantalla (12.2). |
+| Personaje | Modo «Narrador animado» con Valeria, que habla con boca sincronizada, parpadea y hace gestos. Trae además sus imágenes por si más adelante la quieres en video. |
 | Escenas | Dos: «Oficina con ventana» y «Estudio claro», con su zona de contenido ya marcada. |
 
 **Cómo se usa.**
 
 1. Entra a **Clientes**, abre el cliente y cámbiale el nombre por el del cliente real.
-2. Si el cliente tiene su propio personaje, en **Kit de marca › Personaje del cliente** cambia las imágenes, el nombre, los rasgos y los derechos. Si no, puedes usar a Valeria.
-3. Pulsa **Generar ficha**, revísala con el cliente y pulsa **Aprobar**. Luego pide la **toma sobre verde**. Cada paso muestra su costo antes de gastar.
-4. Crea el proyecto con ese cliente y genera el curso. Al aprobar la voz, pide los clips del personaje hablado.
+2. Cambia el logo y los colores por los del cliente, y las escenas y las referencias de estilo si las tiene.
+3. Crea el proyecto con ese cliente y genera el curso. No hace falta nada más.
 
-Si una imagen de la ficha dice «fal rechazó la petición», el proveedor no aceptó el pedido: pide a administración que revise que la cuenta del proveedor tenga saldo y que su llave esté vigente, y vuelve a generar la ficha.
-
-Hasta que la ficha esté aprobada, los cursos de ese cliente salen con el narrador animado. Cambia también el logo, los colores y las escenas por los del cliente cuando los tengas.
+**Si quieres el personaje en video.** Es opcional y se paga aparte. En **Personaje propio del cliente** pulsa **Generar ficha**, revísala con el cliente, pulsa **Aprobar**, pide la **toma sobre verde** y elige el modo **Personaje del cliente en video**. Si una imagen dice «fal rechazó la petición», pide a administración que revise el saldo y la llave de ese proveedor.
 
 ## 13. Proyectos y material del cliente
 
@@ -2298,6 +2295,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.82 | 28-12-2026 | El kit listo trae narradora animada y no necesita el proveedor de video (12.8). |
 | 1.81 | 28-12-2026 | El kit listo narra con la voz de Google (12.8). |
 | 1.80 | 28-12-2026 | Qué hacer si una generación dice «fal rechazó la petición» (12.8). |
 | 1.79 | 28-12-2026 | Kit listo de calidad alta con personaje propio (12.8): qué trae y los pasos que faltan para usarlo. |
