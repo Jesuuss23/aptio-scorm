@@ -73,7 +73,7 @@ describe.skipIf(!hayBase && !process.env.CI)('kit listo de calidad alta con pers
     expect(kit.body).toMatchObject({
       estilo: 'Corporativo', paleta: KIT_LISTO.paleta, tipografias: KIT_LISTO.tipografias, nivelCalidad: 'alto', version: 1,
       direccionArte: { proveedor: 'nano-banana', fondo: 'soft off-white' }, contraste: { cumpleAA: true }, advertencias: [],
-      voces: { es: { proveedor: 'eleven-v4' } },
+      voces: { es: { proveedor: 'google', voz: 'es-US-Neural2-A' } },
     });
     expect(kit.body.personajeCliente).toMatchObject({ nombre: 'Valeria', fichaAprobada: false, logosComoCapa: true, derechos: { licencia: 'propio', basadoEnPersonaReal: false } });
     const imagenes: string[] = [...kit.body.personajeCliente.referencias, ...kit.body.escenas].map((x: { url: string }) => x.url);

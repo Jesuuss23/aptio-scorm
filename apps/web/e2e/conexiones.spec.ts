@@ -109,7 +109,8 @@ test.describe('conexiones IA (HU-1304)', () => {
     await expect(traduccion.getByRole('button', { name: 'Guardar Traducción al inglés' })).toBeDisabled();
     // De vuelta a Claude sin guardar, vuelve su modelo.
     await proveedor.selectOption('anthropic');
-    await expect(modelo.getByRole('option')).toHaveCount(6);
+    await expect(modelo.getByRole('option')).toHaveCount(7);
+    await expect(modelo.getByRole('option', { name: 'claude-opus-5-6' })).toBeAttached();
     await expect(modelo).toHaveValue('claude-opus-5-5');
     // ADR-015 · Gemini con sus modelos.
     await proveedor.selectOption('gemini');

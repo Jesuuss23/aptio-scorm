@@ -167,6 +167,8 @@ export const SIN_CONSUMO: Consumo = { tokensEntrada: 0, tokensSalida: 0, tokensC
  */
 export const TARIFAS: Record<string, { entrada: number; salida: number; cacheLectura: number }> = {
   'claude-opus-5-5': { entrada: 4, salida: 20, cacheLectura: 0.2 },
+  // SUP-473 · Supuesto: la misma tarifa que claude-opus-5-5, sin verificar en la página de Anthropic; corregir al confirmarla.
+  'claude-opus-5-6': { entrada: 4, salida: 20, cacheLectura: 0.2 },
   'claude-opus-5': { entrada: 5, salida: 25, cacheLectura: 0.5 },
   'claude-opus-4-8': { entrada: 5, salida: 25, cacheLectura: 0.5 },
   'claude-sonnet-5-5': { entrada: 2, salida: 10, cacheLectura: 0.1 },

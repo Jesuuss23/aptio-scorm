@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.84 · 28 de diciembre de 2026**
+**Versión 1.85 · 28 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -743,6 +743,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.85 | 28-12-2026 | SUP-473: `claude-opus-5-6` en `MODELOS_CLAUDE` (`@aptio/schema/conexiones`) y en `TARIFAS` (`packages/ai/src/texto.ts`, tarifa supuesta igual a la de Opus 5.5); el kit listo usa la voz de Google de `KIT_INICIAL`. |
 | 1.84 | 28-12-2026 | Rechazo de fal legible (SUP-472): `errorLegibleFal` en `packages/ai/src/fal/cliente.ts` envuelve el `ApiError` del SDK al enviar; con 401 o 403 arma el mensaje con el detalle del cuerpo y qué revisar, y conserva `status` para `clasificarErrorFal`. |
 | 1.83 | 28-12-2026 | Kit listo (SUP-471): los datos en `@aptio/schema/kit-listo` (`KIT_LISTO`, `erroresKitListo`), la carga en `packages/db/src/kit-listo.ts` (`cargarKitListo(bd, almacen, { organizacion, carpeta })`, exportada por `@aptio/db`), el comando `packages/db/prisma/kit-listo.ts` (`pnpm kit:listo`) y las imágenes en `packages/db/recursos/kit-listo/` (los `.svg` son la fuente; los `.png` se suben). `@aptio/db` depende ahora de `@aptio/almacen` solo para el comando. Para cambiar el kit de partida se edita `KIT_LISTO` y corre CP-388. |
 | 1.82 | 21-12-2026 | Ilustración de fondo (SUP-470): `comoFondo` en el bloque `imagen` del esquema; `dibujarPantalla` la dibuja como escena (`ZONA_ILUSTRACION`, clase `ap-fondo-ilustracion`) y manda sobre la escena del kit; `llevarAlCurso` la marca cuando la dirección de arte tiene `fondo` y el proveedor es de fal. |
