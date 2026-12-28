@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200">
+  <rect width="900" height="1200" fill="#FFFFFF"/>
+  <ellipse cx="450" cy="1128" rx="190" ry="22" fill="#E6EAF0"/>
+  <!-- piernas y zapatos -->
+  <path d="M372 660 L528 660 L520 1085 L462 1085 L450 760 L438 1085 L380 1085 Z" fill="#2B3A4F"/>
+  <path d="M450 700 L450 760" stroke="#1F2B3C" stroke-width="5" stroke-linecap="round"/>
+  <path d="M366 1082 h80 a12 12 0 0 1 12 12 v22 h-112 a20 20 0 0 1 20 -34 z" fill="#14202E"/>
+  <path d="M534 1082 h-80 a12 12 0 0 0 -12 12 v22 h112 a20 20 0 0 0 -20 -34 z" fill="#14202E"/>
+  <!-- brazos (detras del saco) -->
+  <path d="M318 372 C286 392 276 470 280 560 L286 700 C288 716 326 716 328 700 L340 560 L352 420 Z" fill="#1F4E79"/>
+  <path d="M582 372 C614 392 624 470 620 560 L614 700 C612 716 574 716 572 700 L560 560 L548 420 Z" fill="#1F4E79"/>
+  <path d="M284 700 h46 l-3 20 h-40 z" fill="#FFFFFF"/>
+  <path d="M570 700 h46 l-3 20 h-40 z" fill="#FFFFFF"/>
+  <path d="M287 720 h40 c4 30 -2 56 -20 56 s-24 -26 -20 -56 z" fill="#D9A07A"/>
+  <path d="M573 720 h40 c4 30 -2 56 -20 56 s-24 -26 -20 -56 z" fill="#D9A07A"/>
+  <!-- cuello y blusa -->
+  <path d="M418 300 h64 v70 c0 22 -64 22 -64 0 z" fill="#C98F69"/>
+  <path d="M372 360 L528 360 L540 690 L360 690 Z" fill="#2A9D8F"/>
+  <path d="M418 356 C430 392 470 392 482 356 L482 372 C470 404 430 404 418 372 Z" fill="#23867A"/>
+  <!-- saco -->
+  <path d="M330 366 C352 350 392 344 418 344 L446 500 L436 706 L344 706 C332 600 322 470 330 366 Z" fill="#1F4E79"/>
+  <path d="M570 366 C548 350 508 344 482 344 L454 500 L464 706 L556 706 C568 600 578 470 570 366 Z" fill="#1F4E79"/>
+  <path d="M418 344 L446 500 L398 452 L414 426 L384 404 Z" fill="#173C5E"/>
+  <path d="M482 344 L454 500 L502 452 L486 426 L516 404 Z" fill="#173C5E"/>
+  <circle cx="443" cy="560" r="7" fill="#F4A261"/>
+  <circle cx="441" cy="620" r="7" fill="#F4A261"/>
+  <path d="M352 610 h56 v10 h-56 z M492 610 h56 v10 h-56 z" fill="#173C5E"/>
+  <!-- credencial -->
+  <path d="M520 430 h44 v58 h-44 z" fill="#FFFFFF" stroke="#D5DBE3" stroke-width="3"/>
+  <circle cx="542" cy="450" r="9" fill="#F4A261"/>
+  <path d="M528 468 h28 M528 478 h20" stroke="#9AA6B5" stroke-width="4" stroke-linecap="round"/>
+  <!-- cabello detras -->
+  <path d="M338 214 C330 96 400 52 450 52 C500 52 570 96 562 214 C560 268 556 310 540 330 L360 330 C344 310 340 268 338 214 Z" fill="#3A2418"/>
+  <!-- orejas y cara -->
+  <ellipse cx="358" cy="226" rx="14" ry="22" fill="#C98F69"/>
+  <ellipse cx="542" cy="226" rx="14" ry="22" fill="#C98F69"/>
+  <path d="M364 196 C364 122 402 96 450 96 C498 96 536 122 536 196 C536 268 500 318 450 318 C400 318 364 268 364 196 Z" fill="#D9A07A"/>
+  <!-- flequillo -->
+  <path d="M358 206 C356 120 408 82 462 86 C514 90 544 130 542 206 C524 176 500 150 470 136 C440 162 398 178 358 206 Z" fill="#3A2418"/>
+  <circle cx="358" cy="252" r="6" fill="#F4A261"/>
+  <circle cx="542" cy="252" r="6" fill="#F4A261"/>
+  <!-- cejas, ojos, nariz, boca -->
+  <path d="M392 196 q20 -12 40 -2 M468 194 q20 -10 40 2" stroke="#3A2418" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <ellipse cx="412" cy="222" rx="11" ry="13" fill="#FFFFFF"/>
+  <ellipse cx="488" cy="222" rx="11" ry="13" fill="#FFFFFF"/>
+  <circle cx="413" cy="224" r="7.5" fill="#2B1A12"/>
+  <circle cx="487" cy="224" r="7.5" fill="#2B1A12"/>
+  <circle cx="415.5" cy="221" r="2.4" fill="#FFFFFF"/>
+  <circle cx="489.5" cy="221" r="2.4" fill="#FFFFFF"/>
+  <path d="M446 238 q-8 22 6 24" stroke="#B97E5B" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="392" cy="256" rx="15" ry="9" fill="#E7A58B" opacity=".55"/>
+  <ellipse cx="508" cy="256" rx="15" ry="9" fill="#E7A58B" opacity=".55"/>
+  <path d="M420 280 q30 20 60 0 q-30 8 -60 0 z" fill="#A9483F" stroke="#A9483F" stroke-width="5" stroke-linejoin="round"/>
+</svg>

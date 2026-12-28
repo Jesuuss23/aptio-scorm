@@ -4883,6 +4883,25 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Entonces las ilustraciones principales quedan con `comoFondo` y el curso valida; sin ese campo, ninguna.
 - Prueba: `apps/worker/test/ilustraciones.test.ts`.
 
+**CP-388 · El kit listo pasa las reglas del kit (SUP-471)**
+- Dado el kit listo de calidad alta con personaje propio.
+- Entonces pasa las mismas reglas que la API aplica al guardar: paleta con contraste AA, tipografías del catálogo, dirección de arte, personaje del cliente y escenas.
+- Y pide el nivel de calidad alto, el personaje del cliente recortado y el fondo libre para el texto; el personaje nace con la ficha sin aprobar.
+- Prueba: `packages/schema/test/kit-listo.test.ts`.
+
+**CP-389 · `pnpm kit:listo` carga el cliente con su kit y sus imágenes (SUP-471)**
+- Dada una base migrada y el almacén configurado.
+- Cuando se corre el comando en una organización.
+- Entonces quedan el cliente, sus cuatro imágenes en la biblioteca (con su tamaño y su huella) y el kit completo, sin ficha ni trabajos de IA.
+- Y una segunda corrida no toca nada; con varias organizaciones y sin elegir, o si falta una imagen, se detiene sin escribir nada.
+- Prueba: `packages/db/src/kit-listo.test.ts`.
+
+**CP-390 · El kit listo sirve tal cual en la API (SUP-471)**
+- Dado el kit cargado por el comando.
+- Entonces la API lo lee completo y sus imágenes se descargan del almacén.
+- Y acepta generar la ficha del personaje con sus rasgos; aprobada, el kit queda en el modo «personaje del cliente» recortado.
+- Prueba: `apps/api/test/kit-listo.e2e.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

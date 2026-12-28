@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.78 · 21 de diciembre de 2026**
+**Versión 1.79 · 28 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -521,6 +521,30 @@ Si el cliente ya tiene un curso hecho por otra productora o un manual de marca, 
 Si no te convence, pulsa **Descartar**. Si el archivo no tiene colores (por ejemplo, un PDF escaneado), te lo dice y te sugiere subir el paquete completo o el manual original. La paleta propuesta siempre cumple el contraste 4,5:1 del texto sobre el fondo y del blanco sobre el primario. Lo pueden hacer diseño gráfico, diseño instruccional y administración.
 
 **El archivo no se guarda para siempre.** El curso anterior o el manual de marca que subes aquí se borra solo a los días de retención del cliente, contados desde la subida, porque no pertenece a ningún proyecto.
+
+### 12.8 Kit listo de calidad alta con personaje propio
+
+**Qué es.** Un cliente de partida, «Kit listo · calidad alta con personaje propio», que el equipo técnico deja cargado al instalar o actualizar el sistema. Su kit ya está completo, para no armarlo desde cero.
+
+**Por qué.** Reúne en un solo kit las opciones que dan el mejor acabado con el personaje del cliente, ya probadas juntas.
+
+| Parte del kit | Cómo viene |
+| --- | --- |
+| Colores y letras | Paleta azul, verde y naranja con contraste suficiente; títulos en Plus Jakarta Sans y textos en Atkinson Hyperlegible. |
+| Voz | La voz principal de Aptio en español, con su respaldo. |
+| Nivel de calidad | Alto. |
+| Ilustraciones | Estilo editorial, con «Fondo libre para el texto» lleno: la ilustración va de fondo de la pantalla (12.2). |
+| Personaje | Modo «Personaje del cliente en video», solo el personaje, parado en la escena. Trae a «Valeria», un personaje de ejemplo con dos imágenes. |
+| Escenas | Dos: «Oficina con ventana» y «Estudio claro», con su zona de contenido ya marcada. |
+
+**Cómo se usa.**
+
+1. Entra a **Clientes**, abre el cliente y cámbiale el nombre por el del cliente real.
+2. Si el cliente tiene su propio personaje, en **Kit de marca › Personaje del cliente** cambia las imágenes, el nombre, los rasgos y los derechos. Si no, puedes usar a Valeria.
+3. Pulsa **Generar ficha**, revísala con el cliente y pulsa **Aprobar**. Luego pide la **toma sobre verde**. Cada paso muestra su costo antes de gastar.
+4. Crea el proyecto con ese cliente y genera el curso. Al aprobar la voz, pide los clips del personaje hablado.
+
+Hasta que la ficha esté aprobada, los cursos de ese cliente salen con el narrador animado. Cambia también el logo, los colores y las escenas por los del cliente cuando los tengas.
 
 ## 13. Proyectos y material del cliente
 
@@ -2272,6 +2296,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.79 | 28-12-2026 | Kit listo de calidad alta con personaje propio (12.8): qué trae y los pasos que faltan para usarlo. |
 | 1.78 | 21-12-2026 | La ilustración como fondo de la pantalla cuando el kit tiene «Fondo libre para el texto» (Dirección de arte del kit). |
 | 1.77 | 21-12-2026 | Navegación: «Pedir el nombre al participante» (campo «Ingresa tu nombre», marca `{nombre}` en los textos) y configuración recomendada por tipo de curso (15.6). |
 | 1.76 | 21-12-2026 | El costo de los clips del personaje hablado suma en el proyecto y en el mes, tiene su límite en Conexiones IA y su fila en Operación (17.2 y 17.3). |

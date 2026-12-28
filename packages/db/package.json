@@ -23,12 +23,14 @@
     "restablecer-segundo-factor": "tsx prisma/restablecer-segundo-factor.ts",
     "sitio:inicial": "tsx prisma/sitio-inicial.ts",
     "plataforma:inicial": "tsx prisma/plataforma-inicial.ts",
+    "kit:listo": "tsx prisma/kit-listo.ts",
     "usuarios:prueba": "tsx prisma/usuarios-prueba.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@aptio/almacen": "workspace:*",
     "@aptio/schema": "workspace:*",
     "@node-rs/argon2": "^2.0.2",
     "@prisma/client": "^6.19.3"
