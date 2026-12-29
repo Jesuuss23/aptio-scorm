@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.44 · 29 de diciembre de 2026**
+**Versión 1.45 · 29 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -326,6 +326,7 @@ El piloto interno corre en un VPS de Contabo, no en AWS. Lo que cambia frente al
 - **Sitio público sin página.** `GET /s/…` responde 404 con la cabecera `X-Sitio-Estado: sin-publicar` cuando todavía no hay una versión publicada (falta `sitio/actual.json`), y 503 con `X-Sitio-Estado: sin-almacen` cuando la API no pudo leer el bucket (llave sin permiso, bucket que no existe, red). La causa queda en el registro de la API (`SitioPublico`), una vez por minuto: revisa `AWS_ENDPOINT`, `S3_BUCKET_NAME` y los permisos de la llave.
 - **Cabeceras de seguridad.** La API responde siempre con una política de contenido cerrada (`default-src 'none'`, sin marcos), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: no-referrer`. Con `NODE_ENV=production` agrega `Strict-Transport-Security` de 180 días: el dominio debe atender por HTTPS. Las páginas del sitio público conservan su propia política. La migración `20261218120000_indices_cierre` agrega 6 índices; se aplica sola con `pnpm db:deploy` y en tablas grandes puede tardar unos segundos.
 - **Almacén en Backblaze B2.** El material del cliente nunca va al disco del VPS ni a LocalStack, que es un emulador de desarrollo y ya no está en el compose del VPS. Usa dos buckets privados de B2 (material y respaldos), una llave de aplicación limitada a ellos, `ALMACEN_CIFRADO=sse`, el endpoint S3 del bucket en `AWS_ENDPOINT` y su región en `AWS_REGION` (A.5). CORS del bucket de material: `PUT` y `GET` solo desde el dominio de la web.
+- **Seguimiento del proveedor de correo.** Si los enlaces de los correos pasan por un dominio de seguimiento o traen un enlace de baja, los agrega el proveedor SMTP. Apágalos en su panel para estos correos: quien se da de baja puede dejar de recibir el cambio de clave.
 - **Correo.** Mailpit solo arranca con `--profile correo-local`, para probar sin enviar. El piloto usa un SMTP real en `SMTP_URL`, con SPF, DKIM y DMARC publicados en el DNS del dominio remitente; sin ellos, los correos caen en spam.
 - **PM2.** `ecosystem.config.cjs` del repositorio pone `TRUST_PROXY=1` en la API (Nginx es el único proxy, así los límites por IP ven la IP real) y `WORKER_CONCURRENCIA=2` en el worker, porque el VPS comparte CPU con la base, Redis y la web. Súbelo a 3 solo si `pm2 monit` muestra memoria libre durante una generación.
 - **ffmpeg y Rhubarb** se instalan como en A.2; **respaldos** como en A.12, con el bucket de respaldos en B2.
@@ -1174,6 +1175,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.45 | 29-12-2026 | Correos con diseño y seguimiento del proveedor SMTP (HU-2022). |
 | 1.44 | 29-12-2026 | Rediseño del sitio público (HU-2021): imágenes en `sitio/imagenes/` y publicar de nuevo el sitio tras actualizar. |
 | 1.43 | 29-12-2026 | Ilustraciones directo en Google (HU-2019): el worker necesita `GEMINI_API_KEY`, un proyecto con facturación activa y salida HTTPS a `generativelanguage.googleapis.com`; la API también lleva `GOOGLE_STT_API_KEY` para informar si la transcripción está configurada. |
 | 1.42 | 28-12-2026 | `KIT_COMPLETAR=1` y `KIT_CLIENTE` en `pnpm kit:listo` (A.6, SUP-474). |

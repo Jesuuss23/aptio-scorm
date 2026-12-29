@@ -87,10 +87,12 @@ export class PruebasService {
       return prueba.id;
     });
     const cupo = d.capsulas === 0 ? 'para recorrer el ejemplo' : `con ${d.capsulas === 1 ? '1 cápsula propia' : `${d.capsulas} cápsulas propias`}`;
+    const url = this.auth.enlace(token);
     await this.correo.enviar({
       para: d.correo,
       asunto: 'Tu prueba de Aptio SCORM está lista',
-      texto: `Hola ${d.nombre}:\n\nTe invitamos a probar Aptio SCORM durante ${d.dias} ${d.dias === 1 ? 'día' : 'días'}, ${cupo}. Ya tienes un cliente y un proyecto de ejemplo listos para generar.\n\nCrea tu clave con este enlace (vale 72 horas y un solo uso):\n${this.auth.enlace(token)}\n\nSi te gusta, al suscribirte con este mismo correo sigues en tu cuenta con todo lo que hiciste.`,
+      texto: `Hola ${d.nombre}:\n\nTe invitamos a probar Aptio SCORM durante ${d.dias} ${d.dias === 1 ? 'día' : 'días'}, ${cupo}. Ya tienes un cliente y un proyecto de ejemplo listos para generar.\n\nCrea tu clave con este enlace (vale 72 horas y un solo uso):\n${url}\n\nSi te gusta, al suscribirte con este mismo correo sigues en tu cuenta con todo lo que hiciste.`,
+      enlaces: [{ texto: 'Crear mi clave', url }],
     });
     return this.dto((await this.filas({ id }))[0]!, ahora);
   }

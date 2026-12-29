@@ -79,12 +79,14 @@ export class SuperadminsService {
 
   private async enviarInvitacion(s: { id: string; email: string; nombre: string }) {
     const token = await this.tokens.crear(s.id, 'INVITACION');
+    const url = this.auth.enlace(token);
     await this.correo.enviar({
       para: s.email,
       asunto: 'Te invitaron como superadmin de Aptio SCORM',
       texto:
-        `Hola ${s.nombre}:\n\nTe invitaron como superadmin de Aptio SCORM. Crea tu clave con este enlace (vale 60 minutos y un solo uso):\n${this.auth.enlace(token)}\n\n` +
+        `Hola ${s.nombre}:\n\nTe invitaron como superadmin de Aptio SCORM. Crea tu clave con este enlace (vale 60 minutos y un solo uso):\n${url}\n\n` +
         'En tu primer ingreso configurarás una aplicación de autenticación (Google Authenticator, Microsoft Authenticator u otra): la necesitarás cada vez que ingreses.',
+      enlaces: [{ texto: 'Crear mi clave', url }],
     });
   }
 

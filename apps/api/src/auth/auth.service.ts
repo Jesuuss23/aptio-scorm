@@ -102,10 +102,12 @@ export class AuthService {
     if (!u || !u.activo) return;
     if ((await this.tokens.contarRecientes(u.id, 'RESTABLECER_CLAVE')) >= PEDIDOS_CLAVE_POR_HORA) return;
     const token = await this.tokens.crear(u.id, 'RESTABLECER_CLAVE');
+    const url = this.enlace(token);
     await this.correo.enviar({
       para: u.email,
       asunto: 'Cambia tu clave de Aptio SCORM',
-      texto: `Hola ${u.nombre}:\n\nPara crear una clave nueva abre este enlace (vale 60 minutos y un solo uso):\n${this.enlace(token)}\n\nSi no lo pediste, ignora este correo.`,
+      texto: `Hola ${u.nombre}:\n\nPara crear una clave nueva abre este enlace (vale 60 minutos y un solo uso):\n${url}\n\nSi no lo pediste, ignora este correo.`,
+      enlaces: [{ texto: 'Crear clave nueva', url }],
     });
   }
 

@@ -65,7 +65,7 @@ export function correoIntento(r: FilaRenovacion, nombre: string, enlace: string,
     `Si no recibimos el pago, el ${fechaLarga(fechaDelPaso(r.periodoInicio, DIAS_INTENTOS.length))} la cuenta queda en solo lectura: el equipo podrá ver y descargar lo entregado, pero no generar ni editar.`, '',
     'El equipo de Aptio SCORM',
   ];
-  return { asunto: `Renueva tu plan de Aptio SCORM · ${total}`, texto: lineas.join('\n') };
+  return { asunto: `Renueva tu plan de Aptio SCORM · ${total}`, texto: lineas.join('\n'), enlaces: [{ texto: 'Pagar ahora', url: enlace }] };
 }
 
 export function correoSuspension(r: FilaRenovacion, nombre: string, enlace: string): Omit<Correo, 'para'> {
@@ -77,7 +77,7 @@ export function correoSuspension(r: FilaRenovacion, nombre: string, enlace: stri
     'Al confirmarse el pago, la cuenta vuelve a la normalidad y el período nuevo empieza ese día.', '',
     'El equipo de Aptio SCORM',
   ];
-  return { asunto: 'Tu cuenta de Aptio SCORM está en solo lectura', texto: lineas.join('\n') };
+  return { asunto: 'Tu cuenta de Aptio SCORM está en solo lectura', texto: lineas.join('\n'), enlaces: [{ texto: 'Pagar y reactivar', url: enlace }] };
 }
 
 /**

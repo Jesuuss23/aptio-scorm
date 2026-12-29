@@ -123,10 +123,11 @@ export function avisoPendiente(p: Pick<FilaPrueba, 'estado' | 'venceEn'> & { avi
 }
 
 /** El texto del recordatorio por correo. */
-export function textoAvisoPrueba(nombre: string, dias: 3 | 1, enlacePlanes: string): { asunto: string; texto: string } {
+export function textoAvisoPrueba(nombre: string, dias: 3 | 1, enlacePlanes: string): { asunto: string; texto: string; enlaces: { texto: string; url: string }[] } {
   return {
     asunto: dias === 1 ? 'Tu prueba de Aptio SCORM termina mañana' : 'Te quedan 3 días de prueba en Aptio SCORM',
     texto: `Hola ${nombre}:\n\n${dias === 1 ? 'Tu prueba termina mañana' : 'Te quedan 3 días de prueba'}. Lo que creaste queda guardado: si te suscribes con este mismo correo, sigues en tu cuenta sin empezar de cero.\n\nVer los planes: ${enlacePlanes}`,
+    enlaces: [{ texto: 'Ver los planes', url: enlacePlanes }],
   };
 }
 

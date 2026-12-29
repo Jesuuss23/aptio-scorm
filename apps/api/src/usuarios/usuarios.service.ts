@@ -57,10 +57,12 @@ export class UsuariosService {
       throw e;
     }
     const token = await this.tokens.crear(u.id, 'INVITACION');
+    const url = this.auth.enlace(token);
     await this.correo.enviar({
       para: u.email,
       asunto: 'Te invitaron a Aptio SCORM',
-      texto: `Hola ${u.nombre}:\n\nTe invitaron a Aptio SCORM. Crea tu clave con este enlace (vale 60 minutos y un solo uso):\n${this.auth.enlace(token)}`,
+      texto: `Hola ${u.nombre}:\n\nTe invitaron a Aptio SCORM. Crea tu clave con este enlace (vale 60 minutos y un solo uso):\n${url}`,
+      enlaces: [{ texto: 'Crear mi clave', url }],
     });
     await this.auth.auditar(admin.id, organizacionId, 'USUARIO_INVITADO', { usuarioId: u.id, rol: u.rol });
     return aUsuarioDto(u);

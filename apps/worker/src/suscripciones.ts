@@ -43,7 +43,7 @@ export function correoBienvenida(s: Solicitud, enlace: string, prueba = false): 
       : ['Crea tu clave con este enlace (vale 72 horas y un solo uso):', enlace, '', 'Si el enlace venció, usa «¿Olvidaste tu clave?» en la pantalla de ingreso con este mismo correo.', '']),
     'El equipo de Aptio SCORM',
   ];
-  return { para: s.correoAdmin, asunto: `Bienvenido a Aptio SCORM · Plan ${s.plan.nombre}`, texto: lineas.join('\n') };
+  return { para: s.correoAdmin, asunto: `Bienvenido a Aptio SCORM · Plan ${s.plan.nombre}`, texto: lineas.join('\n'), enlaces: [{ texto: prueba ? 'Entrar a Aptio SCORM' : 'Crear mi clave', url: enlace }] };
 }
 
 export async function procesarBienvenida(bd: PrismaClient, datos: DatosBienvenida, enviar: EnviarCorreo): Promise<ResultadoBienvenida> {

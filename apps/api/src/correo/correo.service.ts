@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { type ContenidoCorreo, correoHtml } from '@aptio/schema/correo';
 
-export interface Correo {
+/** HU-2022 · `enlaces`: los del sistema que van en el texto; el primero sale como botón. */
+export interface Correo extends ContenidoCorreo {
   para: string;
-  asunto: string;
-  texto: string;
 }
 
 /**
@@ -38,6 +38,6 @@ export class CorreoService {
       this.log.warn(`SMTP_URL no definido. Correo para ${correo.para}: ${correo.asunto}\n${correo.texto}`);
       return;
     }
-    await transporte.sendMail({ from: this.remitente, to: correo.para, subject: correo.asunto, text: correo.texto });
+    await transporte.sendMail({ from: this.remitente, to: correo.para, subject: correo.asunto, text: correo.texto, html: correoHtml(correo) });
   }
 }
