@@ -2,7 +2,7 @@
 // responder tras sus reintentos, la imagen sale de GPT Image en OpenAI con el mismo prompt y las mismas referencias, y
 // la trazabilidad lo registra (proveedor, modelo, plataforma, motivo y costo por tokens); un rechazo de contenido no
 // pasa al respaldo, y elegir GPT Image como principal en el kit es configuración.
-import { type ClienteFal, costoGptImage, generarNanoBanana, type GeneradorImagen, type ImagenGenerada, ImagenNoDisponible, MODELO_GPT_IMAGE, type PedidoImagenProveedor, proveedorSimulado } from '@aptio/ai';
+import { type ClienteFal, costoGeminiImage, costoGptImage, generarNanoBanana, type GeneradorImagen, type ImagenGenerada, ImagenNoDisponible, MODELO_GEMINI_IMAGE, MODELO_GPT_IMAGE, type PedidoImagenProveedor, proveedorSimulado } from '@aptio/ai';
 import { prisma } from '@aptio/db';
 import { DIRECCION_BASE, type IlustracionesCurso } from '@aptio/schema/ilustraciones';
 import sharp from 'sharp';
@@ -138,5 +138,60 @@ describe.skipIf(!baseLista && !process.env.CI)('respaldo de ilustraciones (HU-20
     expect(pedidos.every((p) => p.proveedor === 'gpt-image' && p.relacionAspecto !== '4:3')).toBe(true);
     const d = await datosDe(generacionId);
     expect(d.imagenes.every((i) => i.respaldo === undefined && i.mime === 'image/webp')).toBe(true);
+  });
+
+  /** HU-2019 · Google de la prueba: el PNG de 2K con sus tokens. */
+  const google = { resolucion: '2K' as const, tokens: { entrada: 3000, salida: 3000, imagen: 2240 } };
+  const gemini = (p: PedidoImagenProveedor): ImagenGenerada => ({
+    datos: new Uint8Array(pngFal), mime: 'image/png', proveedor: 'gemini-image', modelo: MODELO_GEMINI_IMAGE, simulada: false,
+    extras: Array.from({ length: (p.variantes ?? 1) - 1 }, () => new Uint8Array(pngFal)), google,
+  });
+  const elegirGemini = async (referenciasEstilo?: []) => {
+    const kit = await prisma.kitMarca.findUniqueOrThrow({ where: { clienteId: e.ids.clienteId } });
+    await prisma.kitMarca.update({ where: { clienteId: e.ids.clienteId }, data: { direccionArte: { ...(kit.direccionArte as object), proveedor: 'gemini-image' }, ...(referenciasEstilo ? { referenciasEstilo } : {}) } });
+  };
+
+  it('CP-394 y CP-400 · con Gemini directo en Google: WebP, licencia, tokens y costo, sin petición a fal y con el fondo en el prompt', async () => {
+    await elegirGemini();
+    const { generacionId } = await e.preparar();
+    const pedidos: PedidoImagenProveedor[] = [];
+    await e.correr(generacionId, proveedorSimulado(), etapa(async (p) => (pedidos.push(p), gemini(p))));
+    expect((await etapaDe(generacionId, 'ILUSTRACIONES')).estado).toBe('COMPLETADO');
+    expect(pedidos.every((p) => p.proveedor === 'gemini-image' && p.formato === 'png' && p.referencias?.length === 3 && p.prompt.includes('light beige') && p.prompt.includes('soil'))).toBe(true);
+    const x = (await datosDe(generacionId)).imagenes[0]!;
+    const costo = costoGeminiImage(google);
+    expect(x).toMatchObject({ mime: 'image/webp', costoUsd: costo });
+    expect(x.respaldo).toBeUndefined();
+    const r = await prisma.recurso.findUniqueOrThrow({ where: { id: x.recursoId } });
+    expect(r).toMatchObject({ proveedor: 'gemini-image', modelo: MODELO_GEMINI_IMAGE, licencia: 'Gemini 3 Pro Image en Google · uso comercial (plan de pago)' });
+    expect(r.metadatos).toMatchObject({ plataforma: 'google', resolucion: '2K', tokens: google.tokens, original: `${r.claveS3}.original.png` });
+    const t = await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tipo: 'IMAGEN' } });
+    expect(t.proveedor).toBe('gemini-image');
+    expect(Number(t.costoUsd)).toBe(costo);
+    expect(await prisma.peticionIA.count({ where: { trabajoIAId: t.id } })).toBe(0);
+  });
+
+  it('CP-398 · con la cuota de Google agotada, tras los reintentos la ilustración sale de GPT Image', async () => {
+    await elegirGemini();
+    const { generacionId } = await e.preparar();
+    const pedidos: PedidoImagenProveedor[] = [];
+    await e.correr(generacionId, proveedorSimulado(), etapa(async (p) => {
+      pedidos.push(p);
+      if (p.proveedor === 'gpt-image') return gpt(p);
+      throw new ImagenNoDisponible('Se agotó la cuota de Google para Gemini 3 Pro Image (429)');
+    }));
+    expect((await etapaDe(generacionId, 'ILUSTRACIONES')).estado).toBe('COMPLETADO');
+    const primero = pedidos.filter((p) => p.prompt === pedidos[0]!.prompt).map((p) => p.proveedor);
+    expect(primero).toEqual(['gemini-image', 'gemini-image', 'gemini-image', 'gpt-image']);
+    expect((await datosDe(generacionId)).imagenes[0]).toMatchObject({ respaldo: 'gpt-image' });
+  });
+
+  it('CP-395 · sin referencias de estilo, Gemini dibuja con el texto y el aviso lo nombra', async () => {
+    await elegirGemini([]);
+    const { generacionId } = await e.preparar();
+    await e.correr(generacionId, proveedorSimulado(), etapa(async (p) => gemini(p)));
+    const f = await etapaDe(generacionId, 'ILUSTRACIONES');
+    expect(f.estado).toBe('COMPLETADO');
+    expect(JSON.stringify(f.detalle)).toContain('Gemini 3 Pro Image dibuja solo con el texto');
   });
 });

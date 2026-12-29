@@ -56,7 +56,7 @@ export class ConexionesService {
     if (proveedor === 'gemini') return modeloVigente((variable && process.env[variableGemini(variable)]) || MODELO_GEMINI_POR_DEFECTO);
     if (proveedor === 'elevenlabs') return MODELO_ELEVENLABS;
     if (proveedor === 'eleven-v4') return MODELO_ELEVEN_V4;
-    return variable ? process.env[variable] || MODELO_POR_DEFECTO : d.modeloPorDefecto;
+    return variable ? process.env[variable] || MODELO_POR_DEFECTO : (d.opciones.find((o) => o.proveedor === proveedor)?.modeloPorDefecto ?? d.modeloPorDefecto);
   }
 
   private aDto(d: DefinicionConexion, fila: ConfigProveedor | undefined, gasto: number, usadoMes: UsoProveedorDto[] = []): ConexionIADto {
@@ -160,7 +160,7 @@ export class ConexionesService {
         await probarOpenAI({ apiKey: clave! });
         return fin(true, 'OpenAI aceptó la llave');
       }
-      if (c.proveedor === 'gemini') {
+      if (c.proveedor === 'gemini' || c.proveedor === 'gemini-image') {
         await probarGemini({ apiKey: clave! });
         return fin(true, 'Gemini aceptó la llave');
       }

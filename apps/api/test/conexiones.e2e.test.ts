@@ -127,6 +127,26 @@ describe.skipIf(!hayBase && !process.env.CI)('conexiones IA (HU-1304)', () => {
     expect((await como('admin').put('voz', { limiteGastoMensualUsd: null }).expect(200)).body).toMatchObject({ limiteGastoMensualUsd: null, limiteAlcanzado: false, proveedor: 'elevenlabs' });
   });
 
+  it('CP-401 · Ilustraciones ofrece Gemini 3 Pro Image (Google), lo guarda con su modelo y acepta límite; la transcripción mira su propia llave', async () => {
+    const llaves = { gemini: process.env.GEMINI_API_KEY, stt: process.env.GOOGLE_STT_API_KEY };
+    process.env.GEMINI_API_KEY = 'gemini-de-prueba';
+    process.env.GOOGLE_STT_API_KEY = 'stt-de-prueba';
+    try {
+      const lista = await como('ajeno').get().expect(200);
+      const de = (t: string) => lista.body.conexiones.find((c: { tarea: string }) => c.tarea === t);
+      // El proveedor por defecto no cambia.
+      expect(de('IMAGEN')).toMatchObject({ proveedor: 'nano-banana', modelo: 'fal-ai/nano-banana-pro' });
+      expect(de('IMAGEN').opciones).toContainEqual({ proveedor: 'gemini-image', nombre: 'Gemini 3 Pro Image (Google)' });
+      expect(de('TRANSCRIPCION')).toMatchObject({ claveConfigurada: true });
+      expect(de('VOZ')).toMatchObject({ claveConfigurada: false });
+      const r = await como('ajeno').put('imagen', { proveedor: 'gemini-image', limiteGastoMensualUsd: 10 }).expect(200);
+      expect(r.body).toMatchObject({ proveedor: 'gemini-image', modelo: 'gemini-3-pro-image', limiteGastoMensualUsd: 10, claveConfigurada: true });
+    } finally {
+      for (const [k, v] of [['GEMINI_API_KEY', llaves.gemini], ['GOOGLE_STT_API_KEY', llaves.stt]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      await prisma.configProveedor.deleteMany({ where: { organizacionId: orgs[1]!, tarea: 'IMAGEN' } });
+    }
+  });
+
   it('cada organización tiene sus conexiones y su gasto', async () => {
     const r = await como('ajeno').get().expect(200);
     expect(r.body.gastoMesUsd).toBe(99);

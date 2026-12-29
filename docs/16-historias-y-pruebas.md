@@ -4924,6 +4924,47 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Y con el ratón cada paso se arrastra desde toda su fila; con el dedo, desde su asa; en celular la fila cabe en la lista.
 - Prueba: `packages/schema/test/calidad.test.ts`, `packages/schema/test/actividad.test.ts`, `packages/player/test/arrastre.test.ts`, `apps/api/test/actividad.e2e.test.ts`, `apps/web/e2e/actividad.spec.ts` y `apps/web/e2e/arrastre.spec.ts`.
 
+### HU-2019 · Ilustraciones con Gemini 3 Pro Image directo en Google
+
+Como administración, quiero elegir Gemini 3 Pro Image en la cuenta de Google como proveedor de ilustraciones, para no depender del saldo de fal y tener un presupuesto con alertas (ADR-035). Los casos van del CP-394 al CP-402: la especificación los numeraba desde el CP-393, que ya estaba en uso.
+
+```gherkin
+# CP-394 · Generar una ilustración
+Dado un kit con «Gemini 3 Pro Image (Google)» como proveedor
+Cuando corre la etapa Ilustraciones
+Entonces cada imagen queda en WebP con su original, su licencia, sus tokens y su costo, y no se crea ninguna petición a fal
+
+# CP-395 · Referencias de estilo
+Dadas las referencias activas del kit
+Cuando se pide la ilustración
+Entonces se descargan y van como partes de imagen, y al rehacer la ilustración actual va primero
+Y sin referencias también dibuja y la etapa avisa que la serie puede salir menos pareja
+
+# CP-396 · Cadena de respaldo
+Entonces gemini-image cae en gpt-image, gpt-image en gemini-image y nano-banana en gpt-image; recraft y firefly no tienen respaldo
+
+# CP-397 · Sin GEMINI_API_KEY
+Entonces el mensaje nombra la variable y no se llama a la red
+
+# CP-398 · Cuota de Google agotada
+Entonces el mensaje nombra la cuota de Google y qué revisar, se reintenta y después sale del respaldo
+
+# CP-399 · Filtro de contenido
+Entonces no se reintenta ni pasa al respaldo
+
+# CP-400 · Fondo y suelo
+Entonces llegan al prompt igual que con Nano Banana Pro
+
+# CP-401 · Conexiones IA y dirección de arte
+Entonces la tarea Ilustraciones ofrece la opción, la guarda con su modelo y acepta límite de gasto, y la dirección de arte del kit la ofrece con su respaldo
+Y Transcripción mira su propia llave (GOOGLE_STT_API_KEY) y no la de la voz
+
+# CP-402 · Modo simulado
+Entonces no hay red ni costo
+```
+
+Pruebas: `packages/ai/test/gemini-image.test.ts`, `packages/schema/test/ilustraciones.test.ts`, `apps/worker/test/respaldo-imagen.test.ts`, `apps/api/test/conexiones.e2e.test.ts` y `apps/web/e2e/respaldo-imagen.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

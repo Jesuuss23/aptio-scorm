@@ -4,6 +4,7 @@
 // simulado: falta probarla con una clave real (SUP-392). Adobe Firefly queda para el cliente que exija indemnización
 // y todavía no está conectado.
 import { createHash } from 'node:crypto';
+import { GoogleGenAI, type GenerateContentResponse } from '@google/genai';
 import OpenAI, { toFile } from 'openai';
 import { archivosDeSalidaFal, type ClienteFal, clasificarErrorFal, clienteFalSdk, clienteFalSimulado } from './fal/cliente.js';
 
@@ -41,6 +42,8 @@ export interface ImagenGenerada {
   fal?: { requestId: string; endpoint: string; entrada: Record<string, unknown> };
   /** HU-2005 · La llamada directa a OpenAI: tamaño pedido y tokens de uso que trae la respuesta (el costo sale de ellos). */
   openai?: { tamano: string; tokens: { entrada: number; salida: number } };
+  /** HU-2019 · La llamada directa a Google: resolución pedida y tokens de uso (`imagen` es la parte de `salida` que es imagen). */
+  google?: { resolucion: '1K' | '2K' | '4K'; tokens: { entrada: number; salida: number; imagen: number } };
 }
 
 export type GeneradorImagen = (pedido: PedidoImagenProveedor) => Promise<ImagenGenerada>;
@@ -65,6 +68,7 @@ export function costoImagen(formato: 'svg' | 'png', proveedor: string, imagenes 
 export function licenciaImagen(proveedor: string): string {
   if (proveedor === 'simulado') return 'Imagen simulada de prueba';
   if (proveedor === 'nano-banana') return 'Nano Banana Pro en fal.ai · uso comercial (plan de pago)';
+  if (proveedor === 'gemini-image') return 'Gemini 3 Pro Image en Google · uso comercial (plan de pago)';
   if (proveedor === 'gpt-image') return 'GPT Image en OpenAI · uso comercial (plan de pago)';
   if (proveedor === 'firefly') return 'Adobe Firefly · uso comercial con indemnización (plan de pago)';
   return 'Recraft · uso comercial (plan de pago)';
@@ -266,6 +270,121 @@ export function gptImageSimulado(pedido: PedidoImagenProveedor): ImagenGenerada 
   };
 }
 
+/** HU-2019 (ADR-035) · El modelo que fal vende como Nano Banana Pro, comprado directo en la cuenta de Google. */
+export const MODELO_GEMINI_IMAGE = 'gemini-3-pro-image';
+/**
+ * HU-2019 · US$ por millón de tokens, nivel de pago estándar (https://aistudio.google.com/docs/pricing, consultado el
+ * 29-12-2026): entrada de texto e imagen, salida de texto y razonamiento, y salida de imagen.
+ */
+export const TARIFA_GEMINI_IMAGE_USD_MILLON = { entrada: 2, texto: 12, imagen: 120 } as const;
+/** HU-2019 · Tokens de salida de una imagen según la resolución (misma página): US$ 0.134 en 1K y 2K, US$ 0.24 en 4K. */
+export const TOKENS_GEMINI_IMAGE = { '1K': 1120, '2K': 1120, '4K': 2000 } as const;
+/** HU-2019 · Costo previsto de una imagen, para el tope de gasto: la imagen más un margen para referencias y razonamiento. */
+export const PREVISTO_GEMINI_IMAGE_USD = { '1K': 0.15, '2K': 0.15, '4K': 0.26 } as const;
+
+export function costoGeminiImage({ tokens }: NonNullable<ImagenGenerada['google']>): number {
+  const t = TARIFA_GEMINI_IMAGE_USD_MILLON;
+  const usd = (tokens.entrada * t.entrada + tokens.imagen * t.imagen + Math.max(0, tokens.salida - tokens.imagen) * t.texto) / 1_000_000;
+  return Math.round(usd * 10_000) / 10_000;
+}
+
+/** Motivos con los que Gemini corta una imagen por su contenido: repetir el mismo pedido no sirve. */
+const BLOQUEOS_GEMINI = new Set(['SAFETY', 'IMAGE_SAFETY', 'PROHIBITED_CONTENT', 'IMAGE_PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION', 'IMAGE_RECITATION']);
+
+/** El tipo de una referencia por sus primeros bytes (el almacén guarda PNG, WebP y JPEG). */
+function mimeDeImagen(b: Uint8Array): string {
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+  if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45) return 'image/webp';
+  return 'image/png';
+}
+
+/** El SDK de Google deja el cuerpo JSON del error como mensaje: se toma solo su texto. */
+function textoErrorGoogle(e: unknown): string {
+  const texto = e instanceof Error ? e.message : String(e);
+  try {
+    return (JSON.parse(texto) as { error?: { message?: string } }).error?.message || texto;
+  } catch {
+    return texto;
+  }
+}
+
+function errorGeminiImage(e: unknown): Error {
+  const estado = (e as { status?: number }).status;
+  const texto = textoErrorGoogle(e).slice(0, 400);
+  if (estado === 429) {
+    return new ImagenNoDisponible(`Se agotó la cuota de Google para Gemini 3 Pro Image (429): revisa en Google AI Studio que el proyecto tenga la facturación activa y cuánto queda de su límite de uso y de su presupuesto. Google dice: ${texto}`);
+  }
+  if (estado === 401 || estado === 403 || /api key/i.test(texto)) {
+    return new ImagenNoDisponible(`Google rechazó la llave de Gemini 3 Pro Image: revisa GEMINI_API_KEY, sus restricciones y que la API de Gemini esté habilitada. Google dice: ${texto}`);
+  }
+  if (estado === 400 || estado === 404 || estado === 422) return new Error(`Gemini 3 Pro Image rechazó los parámetros: ${texto}`);
+  return new ImagenNoDisponible(`Gemini 3 Pro Image no respondió: ${texto}`);
+}
+
+/**
+ * HU-2019 (ADR-035) · Gemini 3 Pro Image directo en Google: el mismo modelo, el mismo prompt y las mismas referencias que
+ * Nano Banana Pro por fal (la ilustración que se rehace va primero), enviadas como datos en línea. Cada propuesta es una
+ * llamada, porque el modelo devuelve una imagen por respuesta. Un rechazo de contenido o de parámetros no se reintenta;
+ * la cuota agotada, la llave rechazada y los errores temporales son `ImagenNoDisponible`.
+ */
+export async function generarGeminiImage(
+  pedido: PedidoImagenProveedor,
+  o: { cliente: Pick<GoogleGenAI, 'models'>; descargar?: (url: string) => Promise<Uint8Array> },
+): Promise<ImagenGenerada> {
+  const descargar = o.descargar ?? (async (url: string) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new ImagenNoDisponible(`No se pudo leer una referencia del almacén (${r.status})`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  const urls = [...(pedido.editar ? [pedido.editar] : []), ...(pedido.referencias ?? [])].slice(0, 14);
+  const imagenes = await Promise.all(urls.map(async (u) => {
+    const datos = await descargar(u);
+    return { inlineData: { mimeType: mimeDeImagen(datos), data: Buffer.from(datos).toString('base64') } };
+  }));
+  const resolucion = pedido.resolucion ?? '2K';
+  const una = async () => {
+    let r: GenerateContentResponse;
+    try {
+      r = await o.cliente.models.generateContent({
+        model: MODELO_GEMINI_IMAGE,
+        contents: [{ role: 'user', parts: [{ text: pedido.prompt.slice(0, 32_000) }, ...imagenes] }],
+        config: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: pedido.relacionAspecto, imageSize: resolucion } },
+      });
+    } catch (e) {
+      throw errorGeminiImage(e);
+    }
+    const c = r.candidates?.[0];
+    const bloqueo = r.promptFeedback?.blockReason ?? (c?.finishReason && BLOQUEOS_GEMINI.has(c.finishReason) ? c.finishReason : undefined);
+    if (bloqueo) throw new Error(`El filtro de contenido de Gemini 3 Pro Image rechazó la ilustración: revisa el asunto (${bloqueo})`);
+    // La respuesta puede traer texto y bocetos del razonamiento (`thought`): solo sirve la imagen final.
+    const parte = (c?.content?.parts ?? []).filter((x) => !x.thought && x.inlineData?.data && x.inlineData.mimeType?.startsWith('image/')).at(-1);
+    if (!parte) throw new ImagenNoDisponible(`Gemini 3 Pro Image no devolvió una imagen${c?.finishReason ? ` (${c.finishReason})` : ''}`);
+    const u = r.usageMetadata;
+    const imagen = u?.candidatesTokensDetails?.find((d) => d.modality === 'IMAGE')?.tokenCount ?? TOKENS_GEMINI_IMAGE[resolucion];
+    const salida = Math.max(imagen, (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0));
+    return { datos: Uint8Array.from(Buffer.from(parte.inlineData!.data!, 'base64')), mime: parte.inlineData!.mimeType!, tokens: { entrada: u?.promptTokenCount ?? 0, salida, imagen } };
+  };
+  const n = Math.min(4, Math.max(1, pedido.variantes ?? 1));
+  const resultados = await Promise.allSettled(Array.from({ length: n }, una));
+  // Si una propuesta falla y otra salió, se usa la que salió: ya está cobrada.
+  const hechas = resultados.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  if (!hechas.length) throw (resultados[0] as PromiseRejectedResult).reason;
+  const suma = (campo: 'entrada' | 'salida' | 'imagen') => hechas.reduce((t, h) => t + h.tokens[campo], 0);
+  return {
+    datos: hechas[0]!.datos, mime: hechas[0]!.mime, proveedor: 'gemini-image', modelo: MODELO_GEMINI_IMAGE, simulada: false, extras: hechas.slice(1).map((h) => h.datos),
+    google: { resolucion, tokens: { entrada: suma('entrada'), salida: suma('salida'), imagen: suma('imagen') } },
+  };
+}
+
+/** HU-2019 · Gemini 3 Pro Image simulado: un PNG pequeño por imagen pedida, sin red ni costo. */
+export function geminiImageSimulado(pedido: PedidoImagenProveedor): ImagenGenerada {
+  const n = Math.min(4, Math.max(1, pedido.variantes ?? 1));
+  return {
+    datos: PNG_SIMULADO, mime: 'image/png', proveedor: 'gemini-image', modelo: MODELO_GEMINI_IMAGE, simulada: true, extras: Array.from({ length: n - 1 }, () => PNG_SIMULADO),
+    google: { resolucion: pedido.resolucion ?? '2K', tokens: { entrada: 0, salida: 0, imagen: 0 } },
+  };
+}
+
 /**
  * El generador del entorno: simulado por defecto; en modo real, Recraft con `RECRAFT_API_KEY` (leída en cada pedido,
  * nunca guardada). Adobe Firefly todavía no está conectado.
@@ -273,13 +392,18 @@ export function gptImageSimulado(pedido: PedidoImagenProveedor): ImagenGenerada 
 export function generadorImagenDesdeEntorno(env: NodeJS.ProcessEnv, opciones: { fetch?: typeof fetch } = {}): GeneradorImagen {
   if ((env.PROVEEDORES_MODO ?? 'simulado') === 'simulado') {
     const falSimulado = clienteFalSimulado();
-    return async (p) => (p.proveedor === 'nano-banana' ? generarNanoBanana(p, { cliente: falSimulado, intervaloMs: 0 }) : p.proveedor === 'gpt-image' ? gptImageSimulado(p) : imagenSimulada(p));
+    return async (p) => (p.proveedor === 'nano-banana' ? generarNanoBanana(p, { cliente: falSimulado, intervaloMs: 0 }) : p.proveedor === 'gemini-image' ? geminiImageSimulado(p) : p.proveedor === 'gpt-image' ? gptImageSimulado(p) : imagenSimulada(p));
   }
   return async (p) => {
     // HU-2004 · Nano Banana Pro por la cola de fal, con la FAL_KEY leída en cada pedido.
     if (p.proveedor === 'nano-banana') {
       if (!env.FAL_KEY) throw new ImagenNoDisponible('Las ilustraciones de Nano Banana Pro no están configuradas en este entorno (FAL_KEY)');
       return generarNanoBanana(p, { cliente: clienteFalSdk({ apiKey: env.FAL_KEY, ...(opciones.fetch ? { fetch: opciones.fetch } : {}) }) });
+    }
+    // HU-2019 · Gemini 3 Pro Image directo en Google, con la misma GEMINI_API_KEY del texto, leída en cada pedido.
+    if (p.proveedor === 'gemini-image') {
+      if (!env.GEMINI_API_KEY) throw new ImagenNoDisponible('Las ilustraciones de Gemini 3 Pro Image no están configuradas en este entorno (GEMINI_API_KEY)');
+      return generarGeminiImage(p, { cliente: new GoogleGenAI({ apiKey: env.GEMINI_API_KEY, httpOptions: { timeout: 120_000 } }) });
     }
     // HU-2005 · GPT Image directo en OpenAI, con OPENAI_API_KEY leída en cada pedido.
     if (p.proveedor === 'gpt-image') {

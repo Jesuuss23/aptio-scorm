@@ -12,7 +12,7 @@
 // a esas van como referencias la ficha (frente y en su escenario) y el escenario del kit (o, sin él, la primera de
 // estilo): 2 o 3 imágenes, como pide la especificación, con sus rasgos en el prompt. Sin ficha aprobada no se dibuja con el personaje. El logo nunca lo dibuja la IA: es capa de la plantilla.
 import { createHash, randomUUID } from 'node:crypto';
-import { costoFal, costoGptImage, costoImagen, type GeneradorImagen, type ImagenGenerada, ImagenNoDisponible, licenciaImagen, MODELO_NANO_BANANA, neutralizar, PREVISTO_GPT_IMAGE_USD, type RelacionAspecto } from '@aptio/ai';
+import { costoFal, costoGeminiImage, costoGptImage, costoImagen, type GeneradorImagen, type ImagenGenerada, ImagenNoDisponible, licenciaImagen, MODELO_NANO_BANANA, neutralizar, PREVISTO_GEMINI_IMAGE_USD, PREVISTO_GPT_IMAGE_USD, type RelacionAspecto } from '@aptio/ai';
 import type { Prisma } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
 import { numerarIndicaciones, type PantallasCurso } from '@aptio/schema/generacion';
@@ -246,7 +246,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
       // sale menos pareja, así que se avisa. GPT Image sí las necesita, como principal o como respaldo.
       if (!referencias.length) {
         if (direccion.proveedor === 'gpt-image') throw new Error('GPT Image necesita al menos una referencia de estilo activa en el kit del cliente: súbela en Kit de marca › Referencias de estilo');
-        advertencias.push('El kit no tiene referencias de estilo: Nano Banana Pro dibuja solo con el texto y la serie puede salir menos pareja. Súbelas en Kit de marca › Referencias de estilo');
+        advertencias.push(`El kit no tiene referencias de estilo: ${direccion.proveedor === 'gemini-image' ? 'Gemini 3 Pro Image' : 'Nano Banana Pro'} dibuja solo con el texto y la serie puede salir menos pareja. Súbelas en Kit de marca › Referencias de estilo`);
         respaldo = null;
       }
       if (referencias.length && !urlFirmada) throw new Error('El worker no puede firmar las URLs de las referencias del kit');
@@ -261,7 +261,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
     const refsPersonaje: { recursoId: string; claveS3: string }[] = [];
     let escenarioPersonaje = false;
     if (personajeCliente && puedeUsarPersonaje(personajeCliente)) {
-      if (!fal) advertencias.push(`El personaje del cliente solo se dibuja con Nano Banana Pro o GPT Image: con ${direccion.proveedor} las ilustraciones van sin él`);
+      if (!fal) advertencias.push(`El personaje del cliente solo se dibuja con Nano Banana Pro, Gemini 3 Pro Image o GPT Image: con ${direccion.proveedor} las ilustraciones van sin él`);
       else {
         const ficha = await ctx.bd.fichaPersonaje.findFirst({ where: { clienteId: proyecto.clienteId, estado: 'APROBADA' }, orderBy: { aprobadaEn: 'desc' }, include: { tomas: true } });
         const tomaDe = (t: string) => ficha?.tomas.find((x) => x.toma === t && x.estado === 'LISTA')?.recursoId;
@@ -306,6 +306,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
           // HU-2003 · El tope de IA del plan, con el costo previsto según las tarifas vigentes.
           const previstoUsd = proveedor === 'gpt-image'
             ? PREVISTO_GPT_IMAGE_USD * (pedido.variantes ?? 1)
+            : proveedor === 'gemini-image' ? PREVISTO_GEMINI_IMAGE_USD[nivel.resolucion] * (pedido.variantes ?? 1)
             : previstoPeticion(MODELO_NANO_BANANA, { num_images: pedido.variantes ?? 1, resolution: nivel.resolucion }, tarifas);
           await vigilarLimitePlanIa(ctx.bd, { organizacionId: ctx.organizacionId, proyectoId: proyecto.id, previstoUsd });
         }
@@ -319,7 +320,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
           const cantidad = 1 + (imagen.extras?.length ?? 0);
           costo = imagen.fal
             ? (costoFal(imagen.fal.endpoint, imagen.fal.entrada, { images: Array.from({ length: cantidad }) }, tarifas) ?? 0)
-            : imagen.openai ? costoGptImage(imagen.openai.tokens) : costoImagen(pedido.formato, imagen.proveedor, cantidad);
+            : imagen.openai ? costoGptImage(imagen.openai.tokens) : imagen.google ? costoGeminiImage(imagen.google) : costoImagen(pedido.formato, imagen.proveedor, cantidad);
           if (imagen.simulada) costo = 0;
           trabajoId = randomUUID();
           await ctx.bd.trabajoIA.create({
@@ -379,7 +380,8 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
               prompt: pedido.prompt, pedidoId: p.pedidoId, formato: pedido.formato, relacionAspecto: pedido.relacionAspecto, ...(i ? { variante: i + 1 } : {}),
               ...(fal ? {
                 ...(imagen.fal ? { requestId: imagen.fal.requestId, resolucion: imagen.fal.entrada.resolution } : {}),
-                ...(imagen.openai ? { plataforma: 'openai', tamano: imagen.openai.tamano, tokens: imagen.openai.tokens } : { plataforma: 'fal' }),
+                ...(imagen.openai ? { plataforma: 'openai', tamano: imagen.openai.tamano, tokens: imagen.openai.tokens }
+                  : imagen.google ? { plataforma: 'google', resolucion: imagen.google.resolucion, tokens: imagen.google.tokens } : { plataforma: 'fal' }),
                 ...(motivoRespaldo !== undefined ? { respaldo: { de: direccion.proveedor, motivo: motivoRespaldo.slice(0, 500) } } : {}),
                 original, referencias: refsDe(pedido.conPersonaje).map((r) => r.recursoId), ...(pedido.conPersonaje ? { conPersonaje: true } : {}),
                 costoUsd: Math.round((costo / (1 + (imagen.extras?.length ?? 0))) * 10_000) / 10_000, ...medidas, ...(pedido.editarClave ? { editadaDe: pedido.editarClave } : {}),

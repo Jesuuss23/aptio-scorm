@@ -2,7 +2,7 @@
 // ilustraciones. Se propone desde el estilo del kit; guardada, la heredan los cursos siguientes del cliente. Cambiarla
 // no rehace las imágenes de un curso ya generado: ese curso rehace su muestra si quiere la nueva.
 import { useEffect, useState } from 'react';
-import { type DireccionArte, esProveedorRico, LIMITES_DIRECCION, type ModoTonosSvg, NOMBRE_PROVEEDOR_IMAGEN, PROVEEDORES_IMAGEN, type ProveedorImagen } from '@aptio/schema/ilustraciones';
+import { type DireccionArte, esProveedorRico, LIMITES_DIRECCION, type ModoTonosSvg, NOMBRE_PROVEEDOR_IMAGEN, PROVEEDORES_IMAGEN, type ProveedorImagen, respaldoDe } from '@aptio/schema/ilustraciones';
 import { api, ErrorApi, type Kit } from '../api';
 
 export function DireccionArteKit({ clienteId, kit, alGuardar, alConflicto }: { clienteId: string; kit: Kit | null; alGuardar: (k: Kit) => void; alConflicto: () => void }) {
@@ -98,7 +98,7 @@ export function DireccionArteKit({ clienteId, kit, alGuardar, alConflicto }: { c
             Suelo de la serie (opcional)
             <input value={d.suelo ?? ''} maxLength={60} placeholder="soil, floor, table surface" onChange={(e) => cambiar({ suelo: e.target.value })} />
           </label>
-          <p className="sec">La ilustración deja libre la izquierda con este fondo para el texto de la plantilla y repite el suelo en todas las imágenes. Necesita referencias de estilo activas. Si {d.proveedor === 'gpt-image' ? 'GPT Image' : 'Nano Banana Pro'} no responde, la imagen sale de {d.proveedor === 'gpt-image' ? 'Nano Banana Pro' : 'GPT Image'} con las mismas referencias.</p>
+          <p className="sec">La ilustración deja libre la izquierda con este fondo para el texto de la plantilla y repite el suelo en todas las imágenes. Necesita referencias de estilo activas. Si {NOMBRE_PROVEEDOR_IMAGEN[d.proveedor]} no responde, la imagen sale de {NOMBRE_PROVEEDOR_IMAGEN[respaldoDe(d.proveedor)!]} con las mismas referencias.</p>
         </>
       ) : null}
       {error ? <div className="nota error" role="alert">{error}</div> : null}
