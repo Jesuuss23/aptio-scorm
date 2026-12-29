@@ -1,7 +1,8 @@
-// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v4): por cada pantalla de la estructura, título, texto corto en pantalla,
+// HU-0404 · Etapa 3 «Storyboard y guion» (IA-05 v5): por cada pantalla de la estructura, título, texto corto en pantalla,
 // narración del personaje, visual, actividad y origen con su página. Más de 30 palabras en pantalla (o 45 de narración)
 // no rechaza el guion: queda con advertencia para el diseñador (CP-040).
 import { textoSeguro } from '@aptio/ai';
+import { actividadCoherente } from '@aptio/schema/calidad';
 import {
   advertenciasDeLongitud, contarPalabras, type EstructuraCurso, type GuionCurso, type PantallaGuion, type PantallaEstructura, type ResumenMaterial,
 } from '@aptio/schema/generacion';
@@ -9,10 +10,11 @@ import type { ContextoEtapa, EjecutorEtapa } from '../generar.js';
 import { variablesRevision } from './revision.js';
 
 /**
+ * v5 (SUP-475): el título, el texto y la consigna piden el gesto de la actividad.
  * v4 (ADR-033): si la generación lo pide, cada pantalla puede traer la información adicional que dice el personaje.
  * v3 (ADR-017): recibe la propuesta anterior de la cápsula y las indicaciones del diseñador al rehacer.
  */
-export const VERSION_PROMPT = 'v4';
+export const VERSION_PROMPT = 'v5';
 type SalidaIa = { capsulaId: string; pantallas: Omit<PantallaGuion, 'tipo' | 'palabras'>[] };
 type Documento = ResumenMaterial['documentos'][number];
 
@@ -119,10 +121,12 @@ export const escribirGuion: EjecutorEtapa = async (ctx: ContextoEtapa) => {
           const origen = d ? { ...x.origen, documentoId: d.materialId, archivo: d.nombre } : x.origen.tipo === 'documento' ? { tipo: 'ia' as const, revisado: false } : x.origen;
           const { adicional: propuesta, ...resto } = x;
           const adicional = conAdicional ? propuesta?.trim() : undefined;
+          const tipo = (c.pantallas.find((e) => e.id === x.id) ?? c.pantallas[i])?.tipo ?? 'contenido';
           return {
             ...resto,
             ...(adicional ? { adicional } : {}),
-            tipo: (c.pantallas.find((e) => e.id === x.id) ?? c.pantallas[i])?.tipo ?? 'contenido',
+            ...(x.actividad ? { actividad: { ...x.actividad, tipo: actividadCoherente(x.actividad.tipo, tipo, [x.titulo, x.actividad.consigna]) } } : {}),
+            tipo,
             origen,
             palabras: { textoPantalla: contarPalabras(x.textoPantalla), narracion: contarPalabras(x.narracion) },
           };

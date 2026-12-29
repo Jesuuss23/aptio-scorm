@@ -2,7 +2,7 @@
 // sobre copias del caso LOTO (que no rompe ninguna regla).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { observacionesRegla } from '../src/calidad.js';
+import { actividadCoherente, observacionesRegla } from '../src/calidad.js';
 import type { CursoDoc, PantallaDoc } from '../src/revision.js';
 
 const original = JSON.parse(readFileSync(new URL('../../ai/casos/loto/curso-esperado-es.json', import.meta.url), 'utf8')) as CursoDoc;
@@ -141,5 +141,24 @@ describe('control de calidad: título y actividad (SUP-453)', () => {
     expect(observacionesRegla(doc).filter((o) => o.categoria === 'coherencia').map((o) => o.mensaje)).toEqual(['El título pide «clasificar» pero la actividad es «Ordenar pasos»: cambia el título para que diga qué hay que hacer.']);
     p15.titulo = { es: 'Los pasos del bloqueo' };
     expect(observacionesRegla(doc).filter((o) => o.categoria === 'coherencia')).toEqual([]);
+  });
+});
+
+describe('SUP-475 · CP-393 · la actividad que pide el texto', () => {
+  it.each([
+    ['INT-04', 'actividad', ['Ordena el recorrido de una operación'], 'INT-03'],
+    ['INT-04', 'actividad', ['Ordenar las 8 etapas de la operación'], 'INT-03'],
+    ['INT-03', 'actividad', ['Clasifica cada fuente'], 'INT-02'],
+    ['INT-04', 'contenido', ['¿Qué va primero?', 'Empareja cada término'], 'INT-01'],
+    // El título manda sobre la consigna.
+    ['INT-04', 'actividad', ['Ordena los pasos', 'Clasifica las tarjetas'], 'INT-03'],
+    // Sustantivos, dos gestos a la vez, sin gesto y evaluaciones: se queda como está.
+    ['INT-04', 'actividad', ['La clasificación arancelaria y la orden de compra'], 'INT-04'],
+    ['INT-04', 'actividad', ['Pon en orden tu escritorio'], 'INT-04'],
+    ['INT-08', 'actividad', ['Clasifica y ordena los pedidos'], 'INT-08'],
+    ['INT-05', 'evaluacion', ['Ordena lo aprendido'], 'INT-05'],
+    ['INT-04', undefined, [undefined], 'INT-04'],
+  ] as const)('%s en %s con %j → %s', (tipo, pantalla, textos, esperado) => {
+    expect(actividadCoherente(tipo, pantalla, textos)).toBe(esperado);
   });
 });

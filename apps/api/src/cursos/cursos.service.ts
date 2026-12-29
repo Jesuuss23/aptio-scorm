@@ -442,6 +442,19 @@ export class CursosService {
         if ((interaccion as { modo?: string }).modo !== 'formativa') throw new UnprocessableEntityException({ codigo: 'SOPA_SOLO_FORMATIVA', mensaje: 'La sopa de letras es solo práctica: una evaluación con nota no se cambia por ella' });
         tipo = dto.tipo;
         interaccion.tipo = tipo;
+      } else if (dto.tipo === 'INT-03' && dto.tipo !== tipo) {
+        // SUP-475 · Las tarjetas pasan a ordenar pasos: la pantalla queda con el título, el personaje y la actividad, como
+        // las compone la IA. Los demás textos hablaban de las tarjetas y no caben con la lista.
+        if (tipo !== 'INT-04') throw new UnprocessableEntityException({ codigo: 'CONVERSION_NO_PERMITIDA', mensaje: 'Solo unas tarjetas se cambian por ordenar pasos' });
+        tipo = dto.tipo;
+        interaccion.tipo = tipo;
+        const pd = p as PantallaDoc & { plantilla: string; ajustes?: Record<string, unknown> };
+        const fuera = new Set(pd.bloques.filter((x) => x.tipo === 'texto' && x.rol !== 'titulo').map((x) => x.id));
+        pd.bloques = pd.bloques.filter((x) => !fuera.has(x.id));
+        for (const id of fuera) delete pd.ajustes?.[id];
+        pd.disposicion = 'ordenar';
+        pd.plantilla = plantillaPara(pd.plantilla, 'ordenar');
+        purgarDisparadores(pd);
       } else if (dto.tipo && dto.tipo !== tipo) {
         if (!(tipo === 'INT-08' && dto.tipo === 'INT-09')) throw new UnprocessableEntityException({ codigo: 'CONVERSION_NO_PERMITIDA', mensaje: 'Solo una decisión con consecuencias se convierte en diálogo' });
         if (!(p.bloques as Bloque[]).some((x) => x.tipo === 'personaje')) throw new UnprocessableEntityException({ codigo: 'SIN_PERSONAJE', mensaje: 'Para convertirla en diálogo, la pantalla necesita un personaje' });

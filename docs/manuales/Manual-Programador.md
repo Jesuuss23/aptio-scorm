@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.86 · 28 de diciembre de 2026**
+**Versión 1.87 · 28 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -743,6 +743,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.87 | 28-12-2026 | SUP-475: IA-04 v5 e IA-05 v5; `actividadCoherente` (`@aptio/schema/calidad`) corrige el código de la actividad en las etapas 2 a 4; INT-03 e INT-04 en `TIPOS_ACTIVIDAD_EDITABLES`, `tarjetasAPasos` y `tipo: INT-03` en `PUT …/actividad`; opción `entero` de `arrastrable` en el reproductor. |
 | 1.86 | 28-12-2026 | SUP-474: `completarKit(bd, almacen, { organizacion, cliente, carpeta })` en `packages/db/src/kit-listo.ts`; `KIT_LISTO` suma `narradora` y `referenciasEstilo`; la narradora pasa por `sanearSvg` y `revisarPersonaje` como un SVG subido. |
 | 1.85 | 28-12-2026 | SUP-473: `claude-opus-5-6` en `MODELOS_CLAUDE` (`@aptio/schema/conexiones`) y en `TARIFAS` (`packages/ai/src/texto.ts`, tarifa supuesta igual a la de Opus 5.5); el kit listo usa la voz de Google de `KIT_INICIAL`. |
 | 1.84 | 28-12-2026 | Rechazo de fal legible (SUP-472): `errorLegibleFal` en `packages/ai/src/fal/cliente.ts` envuelve el `ApiError` del SDK al enviar; con 401 o 403 arma el mensaje con el detalle del cuerpo y qué revisar, y conserva `status` para `clasificarErrorFal`. |

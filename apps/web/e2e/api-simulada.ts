@@ -271,6 +271,8 @@ export interface OpcionesSimulacion {
   revisorEditaActividad?: boolean;
   /** HU-1829 · Ana está en la pantalla de la decisión (p17), para convertirla en diálogo. */
   anaEnDecision?: boolean;
+  /** SUP-475 · Los pasos de p15 llegan como tarjetas (INT-04), desordenadas y con su lugar en el reverso. */
+  tarjetasEnP15?: boolean;
   /** HU-0703 · Narraciones «Por regenerar» (p. ej. las 4 con «pasos», SUP-36) hasta que se regeneran. */
   porRegenerar?: string[];
   /** HU-0503 · Cómo termina la cascada tras corregir una narración: avanza una etapa por consulta, o la voz falla. */
@@ -588,7 +590,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, clipsAvatar, escenasKit = false, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, tarjetasEnP15 = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, clipsAvatar, escenasKit = false, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -875,6 +877,11 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     const pantallas = pantallasDe(revision.documento as unknown as CursoDoc);
     const ana = pantallas.find((x) => x.id === 'p09')!.bloques.find((b) => b.tipo === 'personaje')!;
     pantallas.find((x) => x.id === 'p17')!.bloques.push({ ...structuredClone(ana), id: 'p17-ana' });
+  }
+  if (tarjetasEnP15) {
+    const p15 = pantallasDe(revision.documento as unknown as CursoDoc).find((x) => x.id === 'p15')!;
+    const tarjeta = (frente: string, lugar: number) => ({ id: `p15-t${lugar}`, frente: { texto: { es: frente } }, reverso: { texto: { es: `Paso ${lugar}` } } });
+    Object.assign(p15.bloques.find((b) => b.tipo === 'interaccion')!.interaccion!, { tipo: 'INT-04', modo: 'formativa', datos: { tarjetas: [tarjeta('Cierre', 3), tarjeta('Registro', 1), tarjeta('Compra', 2)] } });
   }
   if (retoquesP05) {
     const p05 = pantallasDe(revision.documento as unknown as CursoDoc).find((x) => x.id === 'p05')!;
@@ -2533,6 +2540,9 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       // ADR-029 · Una actividad formativa se cambia por una sopa de letras; una evaluación con nota, no.
       if (datos.tipo === 'INT-10' && datos.tipo !== b.interaccion.tipo) {
         if ((b.interaccion as { modo?: string }).modo !== 'formativa') return responder(422, { codigo: 'SOPA_SOLO_FORMATIVA', mensaje: 'La sopa de letras es solo práctica: una evaluación con nota no se cambia por ella' });
+      } else if (datos.tipo === 'INT-03' && datos.tipo !== b.interaccion.tipo) {
+        // SUP-475 · Unas tarjetas se cambian por ordenar pasos: quedan el título, el personaje y la actividad.
+        if (b.interaccion.tipo !== 'INT-04') return responder(422, { codigo: 'CONVERSION_NO_PERMITIDA', mensaje: 'Solo unas tarjetas se cambian por ordenar pasos' });
       } else if (datos.tipo && datos.tipo !== b.interaccion.tipo) {
         if (b.interaccion.tipo !== 'INT-08' || datos.tipo !== 'INT-09') return responder(422, { codigo: 'CONVERSION_NO_PERMITIDA', mensaje: 'Solo una decisión con consecuencias se convierte en diálogo' });
         if (!p.bloques.some((x) => x.tipo === 'personaje')) return responder(422, { codigo: 'SIN_PERSONAJE', mensaje: 'Para convertirla en diálogo, la pantalla necesita un personaje' });
@@ -2541,6 +2551,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       if (errores.length) return responder(422, { codigo: 'ACTIVIDAD_NO_VALIDA', mensaje: errores[0], detalles: errores.map((m) => ({ mensaje: m })) });
       historial.set(revision.version, structuredClone(revision.documento));
       b.interaccion.datos = datos.datos;
+      if (datos.tipo === 'INT-03') Object.assign(p, { disposicion: 'ordenar', bloques: p.bloques.filter((x) => x.tipo !== 'texto' || (x as { rol?: string }).rol === 'titulo') });
       if (datos.tipo) b.interaccion.tipo = datos.tipo;
       if (datos.instruccion) b.interaccion.instruccion = datos.instruccion;
       p.estado = 'borrador';

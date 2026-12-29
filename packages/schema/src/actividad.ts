@@ -8,15 +8,34 @@ import { erroresSopa, type DatosSopa } from './sopa.js';
 export type { DatosSopa } from './sopa.js';
 
 /** Actividades con formulario de edición: las que tienen enunciado, opciones o afirmaciones con su retroalimentación. */
-export const TIPOS_ACTIVIDAD_EDITABLES = ['INT-05', 'INT-07', 'INT-08', 'INT-09', 'INT-10'] as const;
+export const TIPOS_ACTIVIDAD_EDITABLES = ['INT-03', 'INT-04', 'INT-05', 'INT-07', 'INT-08', 'INT-09', 'INT-10'] as const;
 export type TipoActividadEditable = (typeof TIPOS_ACTIVIDAD_EDITABLES)[number];
 export const esActividadEditable = (tipo: unknown): tipo is TipoActividadEditable => TIPOS_ACTIVIDAD_EDITABLES.includes(tipo as TipoActividadEditable);
 
-export const NOMBRE_ACTIVIDAD: Record<TipoActividadEditable, string> = { 'INT-05': 'Quiz', 'INT-07': 'Verdadero o falso', 'INT-08': 'Decisión con consecuencias', 'INT-09': 'Diálogo con el personaje', 'INT-10': 'Sopa de letras' };
+export const NOMBRE_ACTIVIDAD: Record<TipoActividadEditable, string> = { 'INT-03': 'Ordenar pasos', 'INT-04': 'Tarjetas', 'INT-05': 'Quiz', 'INT-07': 'Verdadero o falso', 'INT-08': 'Decisión con consecuencias', 'INT-09': 'Diálogo con el personaje', 'INT-10': 'Sopa de letras' };
 
 /** ADR-029 · Una sopa de letras nueva, para escribir sus palabras (se parte de una actividad formativa). */
 export function sopaNueva(prefijo: string): DatosSopa {
   return { palabras: [1, 2, 3].map((n) => ({ id: `${prefijo}-w${n}`, texto: { es: '' } })) };
+}
+
+type Contenido = { texto?: Texto; recursoId?: string; alt?: Texto };
+export interface DatosOrdenarPasos { pasos: { id: string; contenido: Contenido }[] }
+export interface DatosTarjetas { tarjetas: { id: string; frente: Contenido; reverso: Contenido }[] }
+/** Cuántos pasos o tarjetas admite el esquema del curso (docs/05-interacciones.md). */
+export const CANTIDAD_PASOS = { minimo: 3, maximo: 8 } as const;
+export const CANTIDAD_TARJETAS = { minimo: 2, maximo: 8 } as const;
+
+/**
+ * SUP-475 · Las tarjetas (INT-04) como pasos por ordenar (INT-03): cada frente es un paso. Si todos los reversos dicen su
+ * lugar («Paso 3», «3.º»: 1 a n, sin repetir), quedan en ese orden; si no, en el que estaban y la persona los acomoda.
+ */
+export function tarjetasAPasos(d: DatosTarjetas): DatosOrdenarPasos {
+  const todas = d.tarjetas ?? [];
+  const lugares = todas.map((t) => Number(/\d+/.exec(t.reverso.texto?.es ?? '')?.[0]));
+  const dicen = new Set(lugares).size === todas.length && lugares.every((n) => Number.isInteger(n) && n >= 1 && n <= todas.length);
+  const orden = dicen ? todas.map((_, i) => todas[lugares.indexOf(i + 1)]!) : todas;
+  return { pasos: orden.map((t) => ({ id: t.id, contenido: t.frente })) };
 }
 
 /** Largo máximo de cada texto de la actividad (enunciado, opción, retroalimentación, situación). */
@@ -79,7 +98,18 @@ export function erroresActividad(tipo: string, datos: unknown, instruccion?: Tex
   };
   if (instruccion !== undefined) texto(instruccion, 'la instrucción');
   if (!datos || typeof datos !== 'object') return [...errores, 'La actividad no tiene datos'];
-  if (tipo === 'INT-05') {
+  if (tipo === 'INT-03') {
+    const pasos = (datos as DatosOrdenarPasos).pasos ?? [];
+    if (pasos.length < CANTIDAD_PASOS.minimo || pasos.length > CANTIDAD_PASOS.maximo) errores.push(`Ordenar lleva de ${CANTIDAD_PASOS.minimo} a ${CANTIDAD_PASOS.maximo} pasos`);
+    pasos.forEach((p, i) => { if (!p.contenido?.recursoId) texto(p.contenido?.texto, `el paso ${i + 1}`); });
+  } else if (tipo === 'INT-04') {
+    const tarjetas = (datos as DatosTarjetas).tarjetas ?? [];
+    if (tarjetas.length < CANTIDAD_TARJETAS.minimo || tarjetas.length > CANTIDAD_TARJETAS.maximo) errores.push(`Van de ${CANTIDAD_TARJETAS.minimo} a ${CANTIDAD_TARJETAS.maximo} tarjetas`);
+    tarjetas.forEach((t, i) => {
+      if (!t.frente?.recursoId) texto(t.frente?.texto, `el frente de la tarjeta ${i + 1}`);
+      if (!t.reverso?.recursoId) texto(t.reverso?.texto, `el reverso de la tarjeta ${i + 1}`);
+    });
+  } else if (tipo === 'INT-05') {
     const preguntas = (datos as DatosQuiz).preguntas ?? [];
     preguntas.forEach((p, i) => {
       const n = `la pregunta ${i + 1}`;
