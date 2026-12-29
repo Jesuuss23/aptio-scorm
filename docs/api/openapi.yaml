@@ -536,7 +536,7 @@ paths:
       - Sitio web
       summary: Ocultar todos los datos ficticios visibles (HU-1505, CP-116)
       operationId: post_sitio_ficticios_ocultar
-      description: Solo SUPERADMIN. Pone `visible` en false a todos los ficticios visibles de una vez; conservan sus datos y su marca. Auditoría SITIO_FICTICIOS_OCULTADOS con sus ids.
+      description: Solo SUPERADMIN. Pone `visible` en false a todos los ficticios visibles de una vez, también a los planes ficticios (CP-408); conservan sus datos y su marca. Auditoría SITIO_FICTICIOS_OCULTADOS con sus ids.
       responses:
         '200':
           description: OK

@@ -98,15 +98,21 @@ export class ElementosService {
     return { entorno: entornoActual(), ficticios: ficticiosVisibles(filas).map(aDto) };
   }
 
-  /** HU-1505 · «Ocultar todos los ficticios»: los oculta de una vez y deja una fila en la auditoría con sus ids. */
+  /**
+   * HU-1505 · «Ocultar todos los ficticios»: los oculta de una vez y deja una fila en la auditoría con sus ids.
+   * CP-408 · Incluye los planes ficticios (HU-1702): también bloquean publicar.
+   */
   async ocultarFicticios(u: UsuarioSesion): Promise<FicticiosOcultadosDto> {
-    const ids = await this.bd.$transaction(async (tx) => {
+    const { ids, planes } = await this.bd.$transaction(async (tx) => {
       const visibles = await tx.sitioElemento.findMany({ where: { ficticio: true, visible: true }, select: { id: true, coleccion: true } });
       if (visibles.length) await tx.sitioElemento.updateMany({ where: { id: { in: visibles.map((v) => v.id) } }, data: { visible: false } });
-      return visibles;
+      const planesVisibles = (await tx.plan.findMany({ where: { ficticio: true, visible: true }, orderBy: { orden: 'asc' }, select: { slug: true } })).map((p) => p.slug);
+      if (planesVisibles.length) await tx.plan.updateMany({ where: { slug: { in: planesVisibles } }, data: { visible: false } });
+      return { ids: visibles, planes: planesVisibles };
     });
-    if (ids.length) await this.auditar(u, 'SITIO_FICTICIOS_OCULTADOS', null, { ocultados: ids.length, elementos: ids });
-    return { ...(await this.ficticios()), ocultados: ids.length };
+    const ocultados = ids.length + planes.length;
+    if (ocultados) await this.auditar(u, 'SITIO_FICTICIOS_OCULTADOS', null, { ocultados, elementos: ids, ...(planes.length ? { planes } : {}) });
+    return { ...(await this.ficticios()), ocultados };
   }
 
   private validos(coleccion: Coleccion, entrada: unknown, parcial: boolean): DatosContenido {

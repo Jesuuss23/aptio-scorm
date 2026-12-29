@@ -124,7 +124,7 @@ El panel superadmin no cambia: sigue `DESIGN.md` y la auditoría de `22-auditori
 **Reglas**
 - **RN-16-1:** todo elemento tiene `visible` y `orden`. Ocultar quita el elemento del sitio en la siguiente publicación y lo conserva en el panel con sus datos.
 - **RN-16-2:** un elemento nuevo se crea oculto. Se muestra cuando el superadmin lo activa.
-- **RN-16-3:** un elemento puede marcarse `ficticio`. Publicar en producción con algún ficticio visible devuelve 409 con la lista; en pruebas se publica con aviso. El panel ofrece «Ocultar todos los ficticios».
+- **RN-16-3:** un elemento puede marcarse `ficticio`. Publicar en producción con algún ficticio visible devuelve 409 con la lista; en pruebas se publica con aviso. El panel ofrece «Ocultar todos los ficticios», que incluye los planes ficticios.
 - **RN-16-4:** la visibilidad se aplica en cascada: página → bloque → elemento. Un testimonio visible dentro de un bloque oculto no se muestra.
 - **RN-16-5:** publicar crea una versión inmutable. El sitio sirve solo la última versión publicada y se puede restaurar cualquier versión anterior.
 - **RN-16-6:** una página en borrador responde 404 y no entra al sitemap ni a hreflang. Una programada se publica en su fecha.
