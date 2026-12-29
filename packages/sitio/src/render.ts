@@ -17,7 +17,8 @@ import { robotsDeRastreadores } from '@aptio/schema/sitio-seo-ia';
 import { alternasDe, BLOQUES_DE_PLANES, type Instantanea, navegacionDe, type PaginaServida, paginaServida, type PlanesInstantanea } from '@aptio/schema/sitio-versiones';
 import { CSS_SITIO, fuentesCss } from './estilos.js';
 import { CARPETA_FUENTES, fuentes } from './fuentes.js';
-import { type Idioma, INTERFAZ, TEXTOS } from './textos.js';
+import { type Idioma, INTERFAZ, MUESTRAS, TEXTOS } from './textos.js';
+import { CHECK, Muestra, MuestraPortada, temaDeCapacidad } from './muestras.js';
 import { CAMPO_TRAMPA, LIMITES_LEAD, PARAMETROS_UTM } from '@aptio/schema/leads';
 import { ARCHIVO_CAPTACION, RUTA_GRACIAS, RUTA_LEAD, SCRIPT_CAPTACION, TIPO_FORMULARIO } from './captacion.js';
 import { ARCHIVO_POPUPS, SCRIPT_POPUPS } from './popups.js';
@@ -88,9 +89,12 @@ function Enlace({ e, base, actual }: { e: EnlacePublico; base: string; actual?: 
     : h('a', { href: hrefDe(e.ruta, base), ...(actual && e.ruta === actual ? { 'aria-current': 'page' } : {}) }, e.texto);
 }
 
+/** El emblema de la marca: la pantalla y las capas del curso con el botón de reproducir (`docs/diseno/marca`). */
 const LOGO = h('span', { className: 'logo', 'aria-hidden': 'true' },
-  h('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: '#fff', strokeWidth: 2.4, strokeLinecap: 'round' },
-    h('path', { d: 'M6 6l12 12M18 6L6 18' }), h('circle', { cx: 6, cy: 6, r: 2.2, fill: '#fff' }), h('circle', { cx: 18, cy: 18, r: 2.2, fill: '#fff' })));
+  h('svg', { width: 36, height: 36, viewBox: '0 0 100 100' },
+    h('path', { d: 'M15 69V31L80 17v24', fill: 'none', stroke: '#fff', strokeWidth: 4.4, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+    h('path', { d: 'M52.4 35.6 84 50.6 52.4 65.3 21.5 50.6zM21.5 62l6-2.6 24.9 11.2 24.9-11.2 6.7 2.6-31.6 17.4zM21.5 74l6-3 24.9 11.5L77.3 71l6.7 3-31.6 14.7z', fill: '#fff' }),
+    h('path', { d: 'M46 43.7l16 3.2-11.2 10.9z', fill: '#FF6B35' })));
 
 function Marcador({ marca, base }: { marca: Marca; base: string }) {
   const logo = marca.logo ? h('img', { className: 'logo-img', src: `${base}/${CARPETA_MARCA}/${marca.logo.archivo}`, alt: '', width: 32, height: 32 }) : LOGO;
@@ -158,13 +162,13 @@ export function landingsDe(inst: Pick<Instantanea, 'paginas'>, idioma: string): 
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-function Pie({ pie, base, idioma, anio, nombre, landings, ultimos, cookies = false }: { pie: NavegacionPublica['pie']; base: string; idioma: Idioma; anio: number; nombre: string; landings: LandingPublica[]; ultimos: ArticuloPublico[]; cookies?: boolean }) {
+function Pie({ pie, base, idioma, anio, marca, landings, ultimos, cookies = false }: { pie: NavegacionPublica['pie']; base: string; idioma: Idioma; anio: number; marca: Marca; landings: LandingPublica[]; ultimos: ArticuloPublico[]; cookies?: boolean }) {
   const t = INTERFAZ[idioma];
   const T = TEXTOS[idioma];
   return h('footer', { className: 'sfoot', 'aria-label': t.pie },
     h('div', { className: 'in' },
       h('div', { className: 'cols' },
-        h('div', null, h('p', { className: 'flogo' }, nombre), h('p', { style: { marginTop: 12 } }, T.PIE.marca)),
+        h('div', null, h('p', { className: 'flogo' }, h(Marcador, { marca, base })), h('p', { style: { marginTop: 12 } }, T.PIE.marca)),
         pie.map((c) => h('div', { key: c.titulo },
           h('h2', null, c.ruta ? h(Enlace, { e: { texto: c.titulo, ruta: c.ruta, externo: c.externo ?? false }, base }) : c.titulo),
           h('ul', null, c.enlaces.map((e) => h('li', { key: e.ruta + e.texto }, h(Enlace, { e, base })))))),
@@ -173,21 +177,12 @@ function Pie({ pie, base, idioma, anio, nombre, landings, ultimos, cookies = fal
         // HU-1511 · CP-155: solo artículos visibles de categorías visibles.
         ultimos.length ? h('div', null, h('h2', null, T.SECCIONES.blog.ultimos),
           h('ul', null, ultimos.map((a) => h('li', { key: a.id }, h('a', { href: a.enlace }, a.titulo))))) : null),
-      h('p', { className: 'bottom' }, `© ${anio} ${nombre}. ${t.derechos}`,
+      h('p', { className: 'bottom' }, `© ${anio} ${marca.nombre}. ${t.derechos}`,
         // HU-1606 · Reabre las preferencias de cookies (lo atiende `_cookies.js`); solo si la versión tiene etiquetas.
         cookies ? h(Fragment, null, ' · ', h('a', { href: ANCLA_COOKIES }, TEXTOS_COOKIES[idioma].pie)) : null)));
 }
 
-const ANA = h('svg', { viewBox: '0 0 72 96', role: 'img', 'aria-label': 'Ana, la presentadora' },
-  h('rect', { x: 16, y: 52, width: 40, height: 44, rx: 12, fill: '#004ECC' }), h('rect', { x: 31, y: 52, width: 10, height: 16, fill: '#FF6B35' }),
-  h('path', { d: 'M18 58L12 82', stroke: '#004ECC', strokeWidth: 7, strokeLinecap: 'round' }), h('circle', { cx: 12, cy: 82, r: 3.6, fill: '#C68B62' }),
-  h('path', { d: 'M54 58L66 46', stroke: '#004ECC', strokeWidth: 7, strokeLinecap: 'round' }), h('circle', { cx: 66, cy: 46, r: 3.6, fill: '#C68B62' }),
-  h('circle', { cx: 36, cy: 38, r: 17, fill: '#C68B62' }), h('path', { d: 'M18 30a18 16 0 0 1 36 0z', fill: '#FF6B35' }),
-  h('rect', { x: 15, y: 28, width: 42, height: 5, rx: 2.5, fill: '#FF6B35' }),
-  h('circle', { cx: 29, cy: 37, r: 2, fill: '#102033' }), h('circle', { cx: 43, cy: 37, r: 2, fill: '#102033' }),
-  h('ellipse', { cx: 36, cy: 46.5, rx: 6, ry: 4.8, fill: '#7A2E1F' }));
-
-/** Encabezado de sección (etiqueta, título h2 y bajada), como `sh()` del prototipo. */
+/** Encabezado de sección a la izquierda: rótulo (el CSS lo numera: 01, 02…), título h2 y bajada. */
 function Encabezado({ etiqueta, titulo, bajada, id }: { etiqueta?: string; titulo: string; bajada?: string; id: string }) {
   return h('div', { className: 'sh' }, etiqueta ? h('span', { className: 'tagp' }, etiqueta) : null, h('h2', { id }, titulo), bajada ? h('p', null, bajada) : null);
 }
@@ -260,73 +255,77 @@ function bloque(tipo: string, elementos: Elemento[] | undefined, c: Contexto): R
       const portada = c.sector ? { etiqueta: c.sector.nombre, titulo: c.sector.portada.titulo, texto: c.sector.portada.texto } : T.HERO;
       const titulo = h(c.nivelPortada, null, portada.titulo);
       return h('section', { className: 'hero', 'aria-label': portada.titulo },
-        h('div', { className: 'in' },
-          h('span', { className: 'tagp' }, portada.etiqueta), titulo, h('p', { className: 'lead' }, portada.texto),
-          h('p', { className: 'facts' }, `${T.HERO.vinetas.join(', ')}.`),
-          h('div', { className: 'cta-fila' },
-            h('a', { className: 'btn primary', href: ruta(T.HERO.cta1.ruta) }, T.HERO.cta1.texto),
-            h('a', { className: 'btn', href: ruta(T.HERO.cta2.ruta) }, T.HERO.cta2.texto)),
-          h('figure', { className: 'shot' },
-            h('div', { className: 'stage' },
-              h('div', { className: 'bar5' }, h('b', null, T.HERO.captura.archivo), h('span', null, T.HERO.captura.formato), h('span', null, T.HERO.captura.etiqueta)),
-              h('div', { className: 'scene' }, h('div', null, ANA), h('div', { className: 'slide' }, h('b', null, T.HERO.captura.titulo), h('p', null, T.HERO.captura.texto))),
-              h('p', { className: 'subs' }, T.HERO.captura.subtitulo)),
-            h('figcaption', null, T.HERO.captura.pie))));
+        h('div', { className: 'in cols' },
+          h('div', null,
+            h('span', { className: 'tagp' }, portada.etiqueta), titulo, h('p', { className: 'lead' }, portada.texto),
+            h('ul', { className: 'facts' }, T.HERO.vinetas.map((v) => h('li', { key: v }, CHECK, v.charAt(0).toUpperCase() + v.slice(1)))),
+            h('div', { className: 'cta-fila' },
+              h('a', { className: 'btn primary', href: ruta(T.HERO.cta1.ruta) }, T.HERO.cta1.texto),
+              h('a', { className: 'btn', href: ruta(T.HERO.cta2.ruta) }, T.HERO.cta2.texto))),
+          h(MuestraPortada, { base: c.base, idioma: c.idioma })));
     }
     case 'fhero':
       return h('section', { className: 'hero fhero', 'aria-label': T.FHERO.titulo },
-        h('div', { className: 'in' },
+        h('div', { className: 'in cols' }, h('div', null,
           h('p', { className: 'crumb-s' }, h('a', { href: `${c.base}${c.idioma === 'en' ? '/en' : '/'}` }, INTERFAZ[c.idioma].inicio), ` / ${c.titulo}`),
           h('span', { className: 'tagp' }, T.FHERO.etiqueta), h(c.nivelPortada, null, T.FHERO.titulo), h('p', { className: 'lead' }, T.FHERO.texto),
-          h('div', { className: 'cta-fila', style: { justifyContent: 'flex-start' } }, h('a', { className: 'btn primary', href: ruta(T.HERO.cta1.ruta) }, T.HERO.cta1.texto))));
+          h('div', { className: 'cta-fila' }, h('a', { className: 'btn primary', href: ruta(T.HERO.cta1.ruta) }, T.HERO.cta1.texto))),
+          h(Muestra, { tema: 'personaje', base: c.base, idioma: c.idioma })));
     case 'confianza':
       if (c.entorno === 'produccion') return null;
-      return h('section', { style: { padding: '0 0 32px' } }, h('div', { className: 'in' },
+      return h('section', { className: 'franja' }, h('div', { className: 'in' },
         h('p', { className: 'proof' }, h('b', null, T.CONFIANZA.puntaje), ` ${T.CONFIANZA.texto}`, h('span', { className: 'fic' }, INTERFAZ[c.idioma].ficticio))));
     case 'metricas':
-      return h('section', { style: { padding: '0 0 40px' }, 'aria-label': c.idioma === 'en' ? 'Key figures' : 'Cifras' }, h('div', { className: 'in' },
+      return h('section', { className: 'cifras', 'aria-label': c.idioma === 'en' ? 'Key figures' : 'Cifras' }, h('div', { className: 'in' },
         h('ul', { className: 'statrow' }, els.map((e, i) => h('li', { key: i, className: 'stat' }, h('b', null, texto(e, 'valor')), h('span', null, texto(e, 'etiqueta'), h(Fic, { e, idioma: c.idioma })))))));
     case 'logos':
-      return h('section', { style: { padding: '32px 0 64px' }, 'aria-label': T.SECCIONES.logos }, h('div', { className: 'in' },
+      return h('section', { className: 'franja', 'aria-label': T.SECCIONES.logos }, h('div', { className: 'in' },
         h('p', { className: 'logos-t' }, T.SECCIONES.logos),
         h('ul', { className: 'logos' }, els.map((e, i) => h('li', { key: i }, texto(e, 'nombre'), h(Fic, { e, idioma: c.idioma }))))));
     case 'pasos':
-      return h('section', { className: 'bg-ice', 'aria-labelledby': id }, h('div', { className: 'in' },
+      return h('section', { className: 'bg-ice', id: 'pasos', 'aria-labelledby': id }, h('div', { className: 'in par' },
         h(Encabezado, { id, etiqueta: T.SECCIONES.pasos.etiqueta, titulo: T.SECCIONES.pasos.titulo, bajada: T.SECCIONES.pasos.texto }),
-        h('ol', { className: 'cards3' }, els.map((e, i) => h('li', { key: i, className: `pcard${i === 1 ? ' ia' : ''}` },
+        h('ol', { className: 'lista-pasos' }, els.map((e, i) => h('li', { key: i },
           h('span', { className: 'n', 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')),
-          h('h3', null, texto(e, 'titulo'), h(Fic, { e, idioma: c.idioma })), h('p', null, texto(e, 'texto')))))));
+          h('div', null, h('h3', null, texto(e, 'titulo'), h(Fic, { e, idioma: c.idioma })), h('p', null, texto(e, 'texto'))))))));
     case 'funcionalidades':
       return h('section', { 'aria-labelledby': id }, h('div', { className: 'in' },
         h(Encabezado, { id, etiqueta: T.SECCIONES.funcionalidades.etiqueta, titulo: T.SECCIONES.funcionalidades.titulo }),
-        h('ul', { className: 'fcards' }, els.map((e, i) => {
+        h('ul', { className: 'capacidades' }, els.map((e, i) => {
           const vinetas = texto(e, 'vinetas').split('\n').map((v) => v.trim()).filter(Boolean);
-          return h('li', { key: i, className: 'fcard' },
-            h('span', { className: 'ic' }, texto(e, 'etiqueta')), h('h3', null, texto(e, 'titulo'), h(Fic, { e, idioma: c.idioma })), h('p', null, texto(e, 'texto')),
-            vinetas.length ? h('ul', null, vinetas.map((v, j) => h('li', { key: j }, v))) : null);
+          const tema = temaDeCapacidad(texto(e, 'etiqueta'), texto(e, 'titulo'));
+          return h('li', { key: i, className: tema ? undefined : 'sola' },
+            h('div', { className: 'texto' },
+              h('span', { className: 'ic' }, h('span', { 'aria-hidden': 'true' }, `${String(i + 1).padStart(2, '0')} / `), texto(e, 'etiqueta')),
+              h('h3', null, texto(e, 'titulo'), h(Fic, { e, idioma: c.idioma })), h('p', null, texto(e, 'texto')),
+              vinetas.length ? h('ul', { className: 'specs' }, vinetas.map((v, j) => h('li', { key: j }, CHECK, h('span', null, v)))) : null),
+            tema ? h(Muestra, { tema, base: c.base, idioma: c.idioma }) : null);
         }))));
     case 'lms':
       return h('section', { className: 'bg-ice2', 'aria-labelledby': id }, h('div', { className: 'in' },
         h(Encabezado, { id, etiqueta: T.SECCIONES.lms.etiqueta, titulo: T.SECCIONES.lms.titulo, bajada: T.SECCIONES.lms.texto }),
-        h('ul', { className: 'lmscards' }, els.map((e, i) => h('li', { key: i }, h('b', null, texto(e, 'nombre'), h(Fic, { e, idioma: c.idioma })), texto(e, 'nota') ? h('span', null, texto(e, 'nota')) : null)))));
+        h('table', { className: 'tabla', 'aria-labelledby': id },
+          h('thead', null, h('tr', null, h('th', { scope: 'col' }, MUESTRAS[c.idioma].plataforma), h('th', { scope: 'col' }, MUESTRAS[c.idioma].nota))),
+          h('tbody', null, els.map((e, i) => h('tr', { key: i }, h('th', { scope: 'row' }, texto(e, 'nombre'), h(Fic, { e, idioma: c.idioma })), h('td', null, texto(e, 'nota') || '—')))))));
     case 'testimonios':
-      return h('section', { className: 'bg-ice', id: 'testimonios', 'aria-labelledby': id }, h('div', { className: 'in' },
+      return h('section', { className: 'bg-calida', id: 'testimonios', 'aria-labelledby': id }, h('div', { className: 'in' },
         h(Encabezado, { id, etiqueta: T.SECCIONES.testimonios.etiqueta, titulo: T.SECCIONES.testimonios.titulo }),
         h('ul', { className: 'tcards' }, els.map((e, i) => h('li', { key: i }, h('figure', { className: 'tcard' },
           h('blockquote', null, h('p', null, texto(e, 'texto'))),
           h('figcaption', null, h('b', null, texto(e, 'nombre'), h(Fic, { e, idioma: c.idioma })), `${texto(e, 'cargo')}, ${texto(e, 'empresa')}`)))))));
     case 'faq':
-      return h('section', { id: 'faq', 'aria-labelledby': id }, h('div', { className: 'in' },
+      return h('section', { id: 'faq', 'aria-labelledby': id }, h('div', { className: 'in par' },
         h(Encabezado, { id, titulo: T.SECCIONES.faq.titulo, bajada: T.SECCIONES.faq.texto }),
-        h('div', { className: 'faq' }, els.map((e, i) => h('details', { key: i },
+        h('div', { className: 'faq' }, els.map((e, i) => h('details', { key: i, name: id, open: i === 0 },
           h('summary', null, texto(e, 'pregunta'), h(Fic, { e, idioma: c.idioma })), h('p', null, texto(e, 'respuesta')))))));
     case 'cta':
-      return h('section', { style: { paddingTop: 24 }, 'aria-labelledby': id }, h('div', { className: 'in' },
-        h('div', { className: 'ctabox' },
+      return h('section', { className: 'cierre', 'aria-labelledby': id }, h('div', { className: 'in' },
+        h('div', null,
           h('span', { className: 'tagp' }, T.CTA.etiqueta), h('h2', { id }, T.CTA.titulo), h('p', null, T.CTA.texto),
           h('div', { className: 'cta-fila' },
             h('a', { className: 'btn primary', href: ruta(T.HERO.cta1.ruta) }, T.HERO.cta1.texto),
-            h('a', { className: 'btn', href: ruta(T.HERO.cta2.ruta) }, T.HERO.cta2.texto)))));
+            h('a', { className: 'btn', href: ruta(T.HERO.cta2.ruta) }, T.HERO.cta2.texto))),
+        h('div', { className: 'capas', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
     case 'comparacion':
       return h('section', { className: 'bg-ice', 'aria-labelledby': id }, h('div', { className: 'in' },
         h(Encabezado, { id, etiqueta: T.COMPARACION.etiqueta, titulo: T.COMPARACION.titulo }),
@@ -417,10 +416,10 @@ function Agendador({ c, id }: { c: Contexto; id: string }) {
 
 /** HU-1601 · Estilos del formulario; solo van en las páginas que lo tienen. */
 export const CSS_FORMULARIO = [
-  '.fcontacto{max-width:640px;margin:32px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;display:grid;gap:16px}',
+  '.fcontacto{max-width:680px;margin:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;display:grid;gap:16px}',
   '.fcontacto p{margin:0}',
   '.fc-dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}',
-  '.fcontacto label{display:block;font-family:var(--f-ui);font-size:14px;font-weight:700;margin-bottom:6px}',
+  '.fcontacto label{display:block;font-family:var(--f-ui);font-size:14px;font-weight:600;margin-bottom:6px}',
   '.fcontacto input[type=text],.fcontacto input[type=email],.fcontacto textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #64748B;border-radius:8px;padding:10px 12px}',
   '.fcontacto textarea{resize:vertical;min-height:112px}',
   '.fcontacto input:focus-visible,.fcontacto textarea:focus-visible,.fcontacto button:focus-visible{outline:3px solid var(--b700);outline-offset:2px}',
@@ -429,7 +428,7 @@ export const CSS_FORMULARIO = [
   '.fc-acepto label{font-family:var(--f-body);font-weight:400;font-size:14px;color:var(--muted);margin:0}',
   '.fc-trampa{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}',
   '.fcontacto button{cursor:pointer;min-height:48px}',
-  '.errores-formulario{display:inline-block;text-align:left;margin:16px auto 0;color:var(--ink)}',
+  '.errores-formulario{display:inline-block;text-align:left;margin:16px 0 0;color:var(--ink)}',
   '@media (max-width:640px){.fc-dos{grid-template-columns:minmax(0,1fr)}.fcontacto{padding:16px}}',
 ].join('');
 
@@ -516,7 +515,7 @@ function Marco({ nav, op, idioma, actual, marca, landings, selector = null, cook
     op.entorno === 'pruebas' ? h('p', { className: 'aviso-pruebas' }, t.pruebas) : null,
     h(Cabecera, { menu: nav.menu, base: op.base, idioma, actual, marca, selector, demo: demo ? RUTA_DEMO : null }),
     h('main', { id: 'contenido', tabIndex: -1 }, children),
-    h(Pie, { pie: nav.pie, base: op.base, idioma, anio: op.anio ?? new Date().getFullYear(), nombre: marca.nombre, landings, ultimos: (op.blog?.articulos ?? []).slice(0, ULTIMOS_BLOG), cookies }),
+    h(Pie, { pie: nav.pie, base: op.base, idioma, anio: op.anio ?? new Date().getFullYear(), marca, landings, ultimos: (op.blog?.articulos ?? []).slice(0, ULTIMOS_BLOG), cookies }),
     marca.whatsapp ? h('a', { className: 'whatsapp', href: enlaceWhatsapp(marca.whatsapp), target: '_blank', rel: 'noopener', 'aria-label': `${t.whatsapp} ${t.pestanaNueva}` }, WHATSAPP) : null);
 }
 
@@ -724,7 +723,7 @@ export function renderizarCita(inst: Pick<Instantanea, 'sitio'> | null, op: Opci
         h('p', { role: 'status' }, h('strong', null, d.tipo), h('br'), d.texto, h('br'), T.canceladaTexto),
         h('a', { className: 'btn primary', href: agendar }, T.agendar))
       : h(Fragment, null, h('p', { role: d.estado === 'no_encontrada' ? 'alert' : 'status' }, T[`${d.estado}Texto`]), h('a', { className: 'btn primary', href: agendar }, T.agendar));
-  return documento(h(Documento, { titulo: `${titulo} · ${marca.nombre}`, descripcion: titulo, canonical: null, idioma: i, entorno: op.entorno, base: op.base, favicon: marca.favicon, robots: 'noindex, nofollow', cssExtra: '.cita-form{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:24px}.cita-form .btn{min-height:48px;cursor:pointer}' },
+  return documento(h(Documento, { titulo: `${titulo} · ${marca.nombre}`, descripcion: titulo, canonical: null, idioma: i, entorno: op.entorno, base: op.base, favicon: marca.favicon, robots: 'noindex, nofollow', cssExtra: '.cita-form{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}.cita-form .btn{min-height:48px;cursor:pointer}' },
     h(Fragment, null,
       h('header', { className: 'shead' }, h('div', { className: 'in' }, h('span', { className: 'wm' }, h(Marcador, { marca, base: op.base })))),
       h('main', { id: 'contenido' },

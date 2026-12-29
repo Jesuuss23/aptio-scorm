@@ -4977,6 +4977,30 @@ Entonces ningún modelo queda sin tarifa y el costo de una llamada conocida da e
 
 Pruebas: `apps/worker/test/tarifas-modelos.test.ts`, `packages/ai/test/voz.test.ts` y `packages/ai/test/transcripcion.test.ts`. Falta la medición: generar de 10 a 15 cápsulas reales y corregir con su promedio el costo estimado por tarea.
 
+### HU-2021 · Rediseño del sitio público
+
+Como responsable comercial, quiero que el sitio público tenga el diseño editorial aprobado, para presentar el producto con claridad sin cambiar su contenido ni perder la administración por bloques.
+
+```gherkin
+# CP-404 · El contenido no cambia
+Dado el inicio publicado
+Entonces las secciones siguen el orden de sus bloques, con sus textos de siempre, y no se afirma que un LMS está validado
+
+# CP-405 · Muestra por funcionalidad
+Dada una funcionalidad con etiqueta «Idiomas»
+Entonces sale la muestra de idiomas; con una etiqueta de otro tema sale solo el texto
+
+# CP-406 · Imágenes propias
+Dadas las imágenes fijas del sitio
+Entonces se sirven con su hash en el nombre, tamaño declarado y caché de un año
+
+# CP-407 · Sin JavaScript
+Dado el inicio sin JavaScript
+Entonces las preguntas se abren de a una y el diseño no usa degradados ni sombras
+```
+
+Pruebas: `packages/sitio/test/rediseno.test.ts`, `apps/api/test/sitio-publico.casos.ts`, `apps/worker/test/sitio-prerender.test.ts` y Lighthouse (CP-120).
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |
@@ -5073,5 +5097,5 @@ Pruebas: `apps/worker/test/tarifas-modelos.test.ts`, `packages/ai/test/voz.test.
 | REQ-090 | HU-1710 |
 | REQ-091 | HU-1711 |
 | REQ-092 | HU-1514 |
-| REQ-109 | HU-1508 |
+| REQ-109 | HU-1508, HU-2021 |
 | REQ-110 | HU-1704 |

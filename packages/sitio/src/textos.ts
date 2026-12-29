@@ -129,6 +129,48 @@ const HERO_EN = {
   },
 } as const;
 
+/**
+ * HU-2021 · Textos de las muestras del producto (portada y capacidades), dibujadas en HTML. Salen del prototipo del
+ * rediseño (`docs/diseno/sitio-comercial-rediseno.html`); el inglés es su traducción, pendiente de revisión de producto.
+ */
+const MUESTRAS_ES = {
+  temario: 'Temario',
+  pantallas: ['Alcance del procedimiento', 'Fuentes de energía', 'Verificación de energía cero', 'Colocación de candado', 'Caso práctico', 'Evaluación'],
+  opcionBien: 'Aislar la fuente y colocar candado personal', opcionOtra: 'Comprobar tensión con multímetro', correcto: 'Correcto', siguiente: 'Siguiente',
+  ana: 'Ana, la supervisora del curso',
+  pantallaN: 'Pantalla 05 / 08', narracion: 'Narración en español', sincronizado: 'Sincronizado', subtituloEnPantalla: 'Subtítulo en pantalla', cita: '«Antes de intervenir el tablero, verifica siempre la energía residual.»',
+  ilustracion: 'Ilustración producida por el generador, sin retoque',
+  filas: [['Alcance del reglamento interno', '00:55'], ['Equipos de protección obligatorios', '01:20'], ['Evaluación de caso práctico', '02:10']],
+  aprobado: 'Aprobado', revisar: 'Por revisar',
+  ejercicio: 'Ejercicio de decisión', pregunta: 'Detectas una fuga menor en válvula de retorno antes del turno. ¿Cuál es el primer paso?',
+  opcionA: 'Opción A', textoA: 'Continuar y reportar al cierre del turno.', opcionB: 'Opción B · Correcta', textoB: 'Cerrar línea, señalizar y notificar a mantenimiento.',
+  tiempo: 'Tiempo', espanol: 'Español (ES)', ingles: 'Inglés (EN)',
+  manifiesto: 'Manifiesto', formatos: 'Formatos', idiomas: 'Idiomas',
+  plataforma: 'Plataforma', nota: 'Nota técnica',
+} as const;
+const MUESTRAS_EN = {
+  temario: 'Outline',
+  pantallas: ['Scope of the procedure', 'Energy sources', 'Zero energy check', 'Placing the lock', 'Case study', 'Assessment'],
+  opcionBien: 'Isolate the source and place a personal lock', opcionOtra: 'Check voltage with a multimeter', correcto: 'Correct', siguiente: 'Next',
+  ana: 'Ana, the course supervisor',
+  pantallaN: 'Screen 05 / 08', narracion: 'Narration in English', sincronizado: 'In sync', subtituloEnPantalla: 'On-screen subtitle', cita: '“Before working on the panel, always check for residual energy.”',
+  ilustracion: 'Illustration made by the generator, untouched',
+  filas: [['Scope of the internal rules', '00:55'], ['Mandatory protective equipment', '01:20'], ['Case study assessment', '02:10']],
+  aprobado: 'Approved', revisar: 'To review',
+  ejercicio: 'Decision exercise', pregunta: 'You notice a minor leak in a return valve before the shift. What is the first step?',
+  opcionA: 'Option A', textoA: 'Carry on and report it at the end of the shift.', opcionB: 'Option B · Correct', textoB: 'Close the line, put up signs and notify maintenance.',
+  tiempo: 'Time', espanol: 'Spanish (ES)', ingles: 'English (EN)',
+  manifiesto: 'Manifest', formatos: 'Formats', idiomas: 'Languages',
+  plataforma: 'Platform', nota: 'Technical note',
+} as const;
+/** Los mismos tres subtítulos en los dos idiomas: la muestra de «Idiomas» los enseña juntos. */
+export const SUBTITULOS_MUESTRA = [
+  ['00:08', 'Verifica el bloqueo antes de abrir.', 'Verify lockout before opening.'],
+  ['00:15', 'Registra tu inspección en la bitácora.', 'Log your inspection in the register.'],
+  ['00:23', 'Notifica cualquier desviación al supervisor.', 'Report any deviation to the supervisor.'],
+] as const;
+export const MUESTRAS = { es: MUESTRAS_ES, en: MUESTRAS_EN } as const;
+
 /** Todos los textos fijos de un idioma. */
 export const TEXTOS = {
   es: { HERO, CONFIANZA, CTA, FHERO, COMPARACION, SECCIONES, PIE, DESCRIPCION, FORMULARIO },

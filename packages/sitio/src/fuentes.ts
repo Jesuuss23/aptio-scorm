@@ -1,6 +1,7 @@
 /**
- * HU-1508 · Fuentes del sitio público, alojadas por nosotros (licencia SIL OFL 1.1, paquetes `@fontsource`): Atkinson
- * Hyperlegible para el texto (400 y 700, la 400 se precarga) y Plus Jakarta Sans para los títulos (700 y 800). Solo el
+ * HU-1508 · Fuentes del sitio público, alojadas por nosotros (licencia SIL OFL 1.1, paquetes `@fontsource`). HU-2021:
+ * Commissioner para el texto y los controles (400, 500 y 600), Crimson Pro 600 para los títulos (se precargan las dos que se ven primero) y
+ * Spline Sans Mono para rótulos y cifras (500 y 600). Son solo del sitio: la herramienta sigue con las suyas. Solo el
  * subconjunto latino (cubre el español y el inglés). El nombre publicado lleva un trozo de su sha256: el archivo no
  * cambia nunca bajo ese nombre y se puede guardar en caché un año.
  */
@@ -11,9 +12,9 @@ import { createRequire } from 'node:module';
 const requerir = createRequire(import.meta.url);
 
 export interface Fuente {
-  familia: 'Atkinson Hyperlegible' | 'Plus Jakarta Sans';
-  peso: 400 | 700 | 800;
-  /** Nombre publicado, con el trozo del hash: `atkinson-hyperlegible-400-1a2b3c4d.woff2`. */
+  familia: 'Commissioner' | 'Crimson Pro' | 'Spline Sans Mono';
+  peso: 400 | 500 | 600;
+  /** Nombre publicado, con el trozo del hash: `commissioner-400-1a2b3c4d.woff2`. */
   archivo: string;
   /** Ruta del archivo en `node_modules`. */
   origen: string;
@@ -21,15 +22,17 @@ export interface Fuente {
 }
 
 const DEFINICION = [
-  { familia: 'Atkinson Hyperlegible', paquete: '@fontsource/atkinson-hyperlegible', base: 'atkinson-hyperlegible', peso: 400, precargar: true },
-  { familia: 'Atkinson Hyperlegible', paquete: '@fontsource/atkinson-hyperlegible', base: 'atkinson-hyperlegible', peso: 700, precargar: false },
-  { familia: 'Plus Jakarta Sans', paquete: '@fontsource/plus-jakarta-sans', base: 'plus-jakarta-sans', peso: 700, precargar: false },
-  { familia: 'Plus Jakarta Sans', paquete: '@fontsource/plus-jakarta-sans', base: 'plus-jakarta-sans', peso: 800, precargar: false },
+  { familia: 'Commissioner', paquete: '@fontsource/commissioner', base: 'commissioner', peso: 400, precargar: true },
+  { familia: 'Commissioner', paquete: '@fontsource/commissioner', base: 'commissioner', peso: 500, precargar: false },
+  { familia: 'Commissioner', paquete: '@fontsource/commissioner', base: 'commissioner', peso: 600, precargar: false },
+  { familia: 'Crimson Pro', paquete: '@fontsource/crimson-pro', base: 'crimson-pro', peso: 600, precargar: true },
+  { familia: 'Spline Sans Mono', paquete: '@fontsource/spline-sans-mono', base: 'spline-sans-mono', peso: 500, precargar: false },
+  { familia: 'Spline Sans Mono', paquete: '@fontsource/spline-sans-mono', base: 'spline-sans-mono', peso: 600, precargar: false },
 ] as const;
 
 let cache: Fuente[] | null = null;
 
-/** Las cuatro fuentes con su nombre publicado (se calcula una vez por proceso). */
+/** Las fuentes con su nombre publicado (se calcula una vez por proceso). */
 export function fuentes(): Fuente[] {
   cache ??= DEFINICION.map((d) => {
     const origen = requerir.resolve(`${d.paquete}/files/${d.base}-latin-${d.peso}-normal.woff2`);

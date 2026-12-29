@@ -3,7 +3,7 @@
 // y en la auditoría. En producción el HTML nunca trae un dato ficticio aunque la instantánea lo tenga (RN-16-3).
 import { Almacen, configDesdeEnv, prepararAlmacen } from '@aptio/almacen';
 import { crearVersion, prisma } from '@aptio/db';
-import { CLAVE_ACTUAL, claveFuente, claveVersion, fuentes, instantaneaDeEjemplo } from '@aptio/sitio';
+import { CLAVE_ACTUAL, claveFuente, claveImagen, claveVersion, fuentes, imagenes, instantaneaDeEjemplo } from '@aptio/sitio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leerPuntero, prerenderizarVersion, versionPendienteDePrerender } from '../src/sitio-prerender.js';
 
@@ -61,6 +61,7 @@ describe.skipIf((!hayS3 || !hayBase) && !process.env.CI)('pre-render del sitio (
     expect(await texto(claveVersion(v.numero, 'robots.txt'))).toContain('Sitemap: https://aptioscorm.com/sitemap.xml');
     expect(await texto(claveVersion(v.numero, '404.html'))).toContain('Página no encontrada');
     for (const f of fuentes()) expect((await almacen.info(claveFuente(f.archivo)))?.mime).toBe('font/woff2');
+    for (const i of imagenes()) expect((await almacen.info(claveImagen(i.archivo)))?.mime).toBe('image/webp');
     expect((await leerPuntero(almacen))?.version).toBe(v.numero);
 
     const fila = await prisma.sitioVersion.findUniqueOrThrow({ where: { numero: v.numero } });

@@ -13,7 +13,7 @@ import {
 import { CAMPOS_LEAD_CRM, DESCRIPCION_CRM, ETIQUETA_CAMPO_CRM, MAPEO_POR_DEFECTO, mapeoDe, NOMBRE_CRM, resumenCrm, tieneMapeo, TIPOS_CRM, type TipoCrm, validarMapeo, validarUrlWebhook, VARIABLES_CRM } from '@aptio/schema/crm';
 import { ETAPAS_LEAD, fusionarLead, leadNuevo, leadsACsv, leerHistorial, ORIGENES_LEAD, validarEnvioLead } from '@aptio/schema/leads';
 import { aPopupPublico, type DatosPopup, POPUP_NUEVO, tasaConversion, validarPopup } from '@aptio/schema/popups';
-import { blogDeEjemplo, cabecerasSitio, conDominio, robotsTxt, leerFuente, renderizar404, renderizarErrorFormulario, renderizarMantenimiento, renderizarSitio, resolverPedido, RUTA_GRACIAS } from '@aptio/sitio';
+import { blogDeEjemplo, cabecerasSitio, conDominio, robotsTxt, leerFuente, leerImagen, renderizar404, renderizarErrorFormulario, renderizarMantenimiento, renderizarSitio, resolverPedido, RUTA_GRACIAS } from '@aptio/sitio';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
@@ -955,7 +955,7 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     const pedido = resolverPedido(ruta);
     const op = { entorno: entornoSitio, sitioUrl: 'https://aptioscorm.com', base: '/s', blog: blogPublicoSim() } as const;
     // HU-1509 · CP-121 · En mantenimiento el visitante recibe el aviso (503); el superadmin con sesión ve el sitio con un aviso arriba.
-    const mantenimiento = Boolean(ajustesSim?.mantenimiento.activo) && pedido?.tipo !== 'fuente' && pedido?.tipo !== 'marca';
+    const mantenimiento = Boolean(ajustesSim?.mantenimiento.activo) && pedido?.tipo !== 'fuente' && pedido?.tipo !== 'imagen' && pedido?.tipo !== 'marca';
     const superadmin = sesion && usuario.rol === 'SUPERADMIN';
     const enviar = (status: number, tipo: Parameters<typeof cabecerasSitio>[0], cuerpo: string | Buffer, archivo?: string, cookies: CookiesPublicadas | null = null) => {
       const html = mantenimiento && superadmin && typeof cuerpo === 'string' ? cuerpo.replace('<body>', `<body><p class="aviso-pruebas" role="status">${AVISO_MANTENIMIENTO}</p>`) : cuerpo;
@@ -966,6 +966,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     if (pedido?.tipo === 'fuente') {
       const f = leerFuente(pedido.archivo);
       return f ? enviar(200, 'fuente', Buffer.from(f)) : enviar(404, '404', renderizar404(null, op));
+    }
+    if (pedido?.tipo === 'imagen') {
+      const i = leerImagen(pedido.archivo);
+      return i ? enviar(200, 'imagen', Buffer.from(i)) : enviar(404, '404', renderizar404(null, op));
     }
     if (pedido?.tipo === 'marca') {
       const m = marcaSim.get(pedido.archivo);

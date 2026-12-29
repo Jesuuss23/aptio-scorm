@@ -28,7 +28,7 @@ export class SitioPublicoController {
     // HU-1509 · CP-121 · En mantenimiento los visitantes ven el aviso (503) en cualquier ruta; las fuentes y la marca se
     // siguen sirviendo para dibujarlo. El superadmin con sesión ve el sitio, sin caché compartida y con un aviso arriba.
     const ajustes = await this.ajustes.paraSitio();
-    const enMantenimiento = ajustes.mantenimiento.activo && pedido?.tipo !== 'fuente' && pedido?.tipo !== 'marca';
+    const enMantenimiento = ajustes.mantenimiento.activo && pedido?.tipo !== 'fuente' && pedido?.tipo !== 'imagen' && pedido?.tipo !== 'marca';
     const superadmin = req.usuario?.rol === 'SUPERADMIN';
     if (enMantenimiento && !superadmin) {
       this.enviar(req, res, this.sitio.mantenimiento(ajustes));

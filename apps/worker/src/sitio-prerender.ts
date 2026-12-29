@@ -1,14 +1,14 @@
 /**
  * HU-1508 · Pre-render del sitio público (DA-08, REQ-109). Toma la instantánea de una versión, arma todas sus páginas
  * con `@aptio/sitio` y las sube al bucket bajo `sitio/v{n}/…`, con el sitemap, robots.txt y la 404; las fuentes van a
- * `sitio/fuentes/` (su nombre lleva el hash). Al final, y solo si no hay ya una versión más nueva servida, mueve el
+ * `sitio/fuentes/` y las imágenes fijas a `sitio/imagenes/` (su nombre lleva el hash). Al final, y solo si no hay ya una versión más nueva servida, mueve el
  * puntero `sitio/actual.json`: así el sitio cambia de una vez, nunca a medias. Deja el estado en la versión y en la
  * auditoría (SITIO_PRERENDER_LISTO o SITIO_PRERENDER_ERROR).
  */
 import type { Almacen } from '@aptio/almacen';
 import { leerBlogPublico, type Prisma, type PrismaClient } from '@aptio/db';
 import { leerInstantanea } from '@aptio/schema/sitio-versiones';
-import { CLAVE_ACTUAL, claveFuente, claveVersion, fuentes, leerFuente, opcionesRenderDesdeEnv, type PunteroSitio, renderizarSitio } from '@aptio/sitio';
+import { CLAVE_ACTUAL, claveFuente, claveImagen, claveVersion, fuentes, imagenes, leerFuente, leerImagen, opcionesRenderDesdeEnv, type PunteroSitio, renderizarSitio } from '@aptio/sitio';
 
 export async function leerPuntero(almacen: Almacen): Promise<PunteroSitio | null> {
   if (!(await almacen.info(CLAVE_ACTUAL))) return null;
@@ -36,6 +36,9 @@ export async function prerenderizarVersion(bd: PrismaClient, almacen: Almacen, n
     for (const a of archivos) await almacen.subir(claveVersion(numero, a.archivo), a.contenido, a.mime);
     for (const f of fuentes()) {
       if (!(await almacen.info(claveFuente(f.archivo)))) await almacen.subir(claveFuente(f.archivo), leerFuente(f.archivo)!, 'font/woff2');
+    }
+    for (const i of imagenes()) {
+      if (!(await almacen.info(claveImagen(i.archivo)))) await almacen.subir(claveImagen(i.archivo), leerImagen(i.archivo)!, 'image/webp');
     }
     // El puntero solo avanza: si otra versión más nueva ya se sirve, esta queda lista pero no se publica.
     const actual = await leerPuntero(almacen);
