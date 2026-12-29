@@ -6522,6 +6522,9 @@ paths:
         SIN_PERSONAJE si la pantalla no tiene personaje y CONVERSION_NO_PERMITIDA si la actividad no es una decisión.
         ADR-029 · Con `tipo` INT-10 una actividad formativa editable se cambia por una sopa de letras; 422
         SOPA_SOLO_FORMATIVA si es una evaluación con nota.
+        SUP-475 · También se editan ordenar pasos (INT-03) y tarjetas (INT-04). Con `tipo` INT-03 unas tarjetas se
+        cambian por ordenar pasos: la pantalla queda con el título, el personaje y la actividad, en la disposición
+        `ordenar`; 422 CONVERSION_NO_PERMITIDA desde otra actividad.
       parameters:
       - name: cursoId
         in: path
@@ -14792,17 +14795,19 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            Los datos completos de la actividad con la forma del esquema del curso según su tipo: INT-05 (preguntas con
-            enunciado, opciones, correcta y retroalimentación), INT-07 (afirmaciones), INT-08 (situaciones y opciones),
+            Los datos completos de la actividad con la forma del esquema del curso según su tipo: INT-03 (pasos en su
+            orden correcto), INT-04 (tarjetas con frente y reverso), INT-05 (preguntas con enunciado,
+            opciones, correcta y retroalimentación), INT-07 (afirmaciones), INT-08 (situaciones y opciones),
             INT-09 (turnos del personaje con respuestas, reacciones y gestos) o INT-10 (palabras de la sopa de letras,
             con pista opcional). El modo no cambia; el tipo, solo con `tipo`.
         tipo:
           type: string
           enum:
+          - INT-03
           - INT-09
           - INT-10
           description: >-
-            HU-1829 · Convierte la decisión con consecuencias (INT-08) en diálogo con el personaje (INT-09). Solo en
+            SUP-475 · INT-03 cambia unas tarjetas (INT-04) por ordenar pasos. HU-1829 · Convierte la decisión con consecuencias (INT-08) en diálogo con el personaje (INT-09). Solo en
             una pantalla con personaje; los datos ya vienen con la forma del diálogo. ADR-029 · INT-10 cambia una
             actividad formativa por una sopa de letras; una evaluación con nota no se cambia.
     ExtraerKitSolicitud:

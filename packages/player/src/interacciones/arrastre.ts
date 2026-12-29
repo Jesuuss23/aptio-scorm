@@ -9,6 +9,11 @@ export const UMBRAL_ARRASTRE = 6;
 export interface OpcionesArrastre {
   /** Lo que se dibuja bajo el puntero mientras se arrastra (se clona). */
   fantasma: () => HTMLElement;
+  /**
+   * SUP-475 · El elemento entero arrastra, además del asa: solo con ratón o lápiz (con el dedo, deslizar sobre él sigue
+   * moviendo la pantalla) y nunca desde sus botones ni desde el asa, que ya arrastra.
+   */
+  entero?: boolean;
   /** Si hoy se puede arrastrar (por ejemplo, no después de comprobar). */
   activo?: () => boolean;
   alEmpezar?: () => void;
@@ -58,6 +63,7 @@ export function arrastrable(asa: HTMLElement, op: OpcionesArrastre): () => void 
 
   const abajo = (ev: PointerEvent) => {
     if (estado || (ev.pointerType === 'mouse' && ev.button !== 0) || op.activo?.() === false) return;
+    if (op.entero && (ev.pointerType === 'touch' || (ev.target as Element | null)?.closest?.('button,select,a,.ap-asa'))) return;
     const r = asa.getBoundingClientRect();
     estado = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, dx: ev.clientX - r.left, dy: ev.clientY - r.top, bx: 0, by: 0, fantasma: null };
     try { asa.setPointerCapture?.(ev.pointerId); } catch { /* sin captura, los eventos siguen llegando al asa */ }

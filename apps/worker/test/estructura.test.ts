@@ -91,7 +91,7 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 2 en el generador', () => 
     expect(datos.objetivos.map((o) => o.nivelBloom)).toEqual(['recordar', 'comprender', 'aplicar']);
     // Cada pantalla con fragmentos lleva las páginas del material de donde salen.
     expect(pantallas.find((p) => p.id === 'p06')!.paginas).toEqual([13]);
-    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-04' } })).versionPrompt).toBe('IA-04.v4');
+    expect((await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-04' } })).versionPrompt).toBe('IA-04.v5');
     expect(await conteo(generacionId)).toMatchObject({ 'IA-04': 1 });
   });
 

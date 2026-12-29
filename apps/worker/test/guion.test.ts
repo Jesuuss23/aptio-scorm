@@ -119,7 +119,7 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 3 en el generador', () => 
     expect(datos.capsulas[0]).toMatchObject({ id: 'cap-loto', moduloId: 'mod-1' });
 
     const trabajo = await prisma.trabajoIA.findFirstOrThrow({ where: { generacionId, tarea: 'IA-05' } });
-    expect(trabajo).toMatchObject({ versionPrompt: 'IA-05.v4', intentos: 2 });
+    expect(trabajo).toMatchObject({ versionPrompt: 'IA-05.v5', intentos: 2 });
     // ADR-033 · Sin pedirla, el prompt dice «no» y ninguna pantalla guarda información adicional, aunque la IA la traiga.
     expect(pedido).toContain('(solo si «Información adicional» dice «sí»: no)');
     expect(lista.some((p) => 'adicional' in p)).toBe(false);

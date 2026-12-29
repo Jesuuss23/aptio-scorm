@@ -118,6 +118,30 @@ describe.skipIf(!hayBase && !process.env.CI)('editar la evaluación (HU-1814)', 
     expect((await put('revisor-otro', ruta, { version: c.version + 1, bloqueId: 'p26-actividad', datos })).status).toBe(404);
   });
 
+  it('SUP-475 · CP-393 · unas tarjetas se cambian por ordenar pasos y la pantalla queda sin los textos de las tarjetas', async () => {
+    const ruta = `/cursos/${cursoId}/pantallas/p15/actividad`;
+    const doc = structuredClone((await curso()).documento) as unknown as Doc;
+    const p = pantalla(doc, 'p15') as Doc['modulos'][0]['capsulas'][0]['pantallas'][0] & { disposicion: string; disparadores?: unknown[] };
+    const etapas = ['Registro', 'Compra', 'Cierre'].map((es, i) => ({ id: `p15-t${i}`, frente: { texto: { es } }, reverso: { texto: { es: `Paso ${i + 1}` } } }));
+    Object.assign(actividad(doc, 'p15').interaccion!, { tipo: 'INT-04', modo: 'formativa', datos: { tarjetas: etapas } });
+    p.disposicion = 'lista';
+    p.bloques.push({ id: 'p15-extra', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Observa las tarjetas' }, origen: { tipo: 'ia', revisado: false } } as unknown as Bloque);
+    p.disparadores = [{ id: 'd1', cuando: { evento: 'tiempo', segundo: 2 }, accion: { tipo: 'mostrar', elementoId: 'p15-extra' } }];
+    await prisma.curso.update({ where: { id: cursoId }, data: { documento: doc as object } });
+    const c = await curso();
+    const pasos = { pasos: etapas.map((e) => ({ id: e.id, contenido: e.frente })) };
+    // Solo desde tarjetas.
+    expect((await put('instruccional', `/cursos/${cursoId}/pantallas/p26/actividad`, { version: c.version, bloqueId: 'p26-actividad', tipo: 'INT-03', datos: pasos })).body.codigo).toBe('CONVERSION_NO_PERMITIDA');
+    const r = await put('instruccional', ruta, { version: c.version, bloqueId: 'p15-actividad', tipo: 'INT-03', instruccion: { es: 'Arrastra los pasos' }, datos: pasos });
+    expect(r.body).toMatchObject({ version: c.version + 1, estado: 'borrador' });
+    const nueva = pantalla((await curso()).documento as unknown as Doc, 'p15') as typeof p & { plantilla: string };
+    expect(nueva.disposicion).toBe('ordenar');
+    expect(nueva.plantilla).toMatch(/-ordenar$/);
+    expect(nueva.disparadores).toBeUndefined();
+    expect(nueva.bloques.filter((b) => b.tipo === 'texto').map((b) => (b as unknown as { rol: string }).rol)).toEqual(['titulo']);
+    expect(nueva.bloques.find((b) => b.tipo === 'interaccion')!.interaccion).toMatchObject({ tipo: 'INT-03', instruccion: { es: 'Arrastra los pasos' }, datos: pasos });
+  });
+
   it('HU-1829 · la decisión se convierte en diálogo solo en una pantalla con personaje', async () => {
     let c = await curso();
     const ruta = `/cursos/${cursoId}/pantallas/p17/actividad`;

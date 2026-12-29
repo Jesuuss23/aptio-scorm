@@ -4915,6 +4915,15 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Y no cambian los colores, la técnica de las ilustraciones, la voz en inglés ni el personaje del cliente; otra corrida no toca nada.
 - Prueba: `packages/db/src/kit-listo.test.ts`.
 
+**CP-393 · La actividad hace lo que dice la pantalla (SUP-475)**
+- Dado que la IA titula una pantalla «Ordena el recorrido…» y le pone tarjetas (INT-04).
+- Entonces las etapas 2, 3 y 4 la dejan como ordenar pasos (INT-03); con dos gestos, sin gesto o en una evaluación no cambian nada.
+- Dado un curso ya generado con unas tarjetas de 3 a 8.
+- Cuando en **Editar la actividad** se pulsa **Cambiar por ordenar pasos** y se guarda.
+- Entonces la pantalla queda en borrador con el título, el personaje y los pasos, en el orden que dicen los reversos si todos lo dicen; desde otra actividad responde 422 CONVERSION_NO_PERMITIDA.
+- Y con el ratón cada paso se arrastra desde toda su fila; con el dedo, desde su asa; en celular la fila cabe en la lista.
+- Prueba: `packages/schema/test/calidad.test.ts`, `packages/schema/test/actividad.test.ts`, `packages/player/test/arrastre.test.ts`, `apps/api/test/actividad.e2e.test.ts`, `apps/web/e2e/actividad.spec.ts` y `apps/web/e2e/arrastre.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

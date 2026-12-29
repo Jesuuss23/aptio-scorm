@@ -88,6 +88,35 @@ test('ADR-029 · CP-328 · en Revisión, el verdadero o falso se cambia por una 
   await expect(page.getByRole('button', { name: 'Cambiar por una sopa de letras' })).toHaveCount(0);
 });
 
+test('SUP-475 · CP-393 · unas tarjetas se cambian por ordenar pasos, con sus mismos textos en el orden que dicen los reversos', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true, rol: 'DISENADOR_INSTRUCCIONAL', tarjetasEnP15: true });
+  const guardados: { tipo?: string; datos: { pasos: { contenido: { texto: { es: string } } }[] } }[] = [];
+  page.on('request', (r) => { if (r.method() === 'PUT' && r.url().endsWith('/pantallas/p15/actividad')) guardados.push(r.postDataJSON()); });
+  await page.goto(`/proyectos/${PROYECTO}/editor?pantalla=p15`);
+  await page.getByRole('button', { name: 'Editar la actividad' }).click();
+  const form = page.getByRole('form', { name: 'Actividad' });
+  await expect(form.getByRole('heading', { name: 'Actividad · Tarjetas' })).toBeVisible();
+  expect(await axe(page, '[aria-label="Actividad"]')).toEqual([]);
+  await form.getByRole('button', { name: 'Cambiar por ordenar pasos' }).click();
+  await expect(form.getByRole('heading', { name: 'Actividad · Ordenar pasos' })).toBeVisible();
+  await expect(form.getByRole('status')).toContainText('Cambiada por ordenar pasos');
+  await expect(form.getByLabel('Texto del paso 1')).toHaveValue('Registro');
+  await expect(form.getByLabel('Texto del paso 3')).toHaveValue('Cierre');
+  // Se acomodan con las flechas, se agregan y no se guarda uno vacío.
+  await form.getByRole('button', { name: 'Bajar el paso 1' }).click();
+  await expect(form.getByLabel('Texto del paso 2')).toHaveValue('Registro');
+  await form.getByRole('button', { name: 'Subir el paso 2' }).click();
+  await form.getByRole('button', { name: 'Agregar paso' }).click();
+  await form.getByRole('button', { name: 'Guardar la actividad' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Falta el paso 4');
+  await form.getByLabel('Texto del paso 4').fill('Encuesta');
+  expect(await axe(page, '[aria-label="Actividad"]')).toEqual([]);
+  await form.getByRole('button', { name: 'Guardar la actividad' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Actividad guardada' })).toBeVisible();
+  expect(guardados.at(-1)!.tipo).toBe('INT-03');
+  expect(guardados.at(-1)!.datos.pasos.map((p) => p.contenido.texto.es)).toEqual(['Registro', 'Compra', 'Cierre', 'Encuesta']);
+});
+
 test('ADR-020 · el revisor del cliente edita la evaluación solo si su cliente lo permite', async ({ page }) => {
   await simularApi(page, { conSesion: true, conProyectos: true, rol: 'REVISOR_CLIENTE' });
   await page.goto(`/proyectos/${PROYECTO}/revision?pantalla=p28`);

@@ -9,8 +9,8 @@ Todas empiezan con el bloque común `_comun.md` (reglas, idioma, datos no confia
 | [IA-01](IA-01.v1.md) | Mapa de temas de un documento | 1 · RESUMEN_MATERIAL | `ANTHROPIC_MODEL_TEXTO` | 0.2 |
 | [IA-02](IA-02.v2.md) (v2 con las indicaciones del diseñador, ADR-017; [v1](IA-02.v1.md)) | Propuesta conservar/complementario/omitir | 1 · RESUMEN_MATERIAL | `ANTHROPIC_MODEL_TEXTO` | 0.2 |
 | [IA-03](IA-03.v1.md) | Resumen fiel por tema | 1 · RESUMEN_MATERIAL | `ANTHROPIC_MODEL_RAPIDO` | 0.1 |
-| [IA-04](IA-04.v4.md) (v4 con las indicaciones del diseñador, ADR-017; [v3](IA-04.v3.md), [v2](IA-04.v2.md), [v1](IA-04.v1.md)) | Estructura del curso | 2 · OBJETIVOS_ESTRUCTURA | `ANTHROPIC_MODEL_TEXTO` | 0.3 |
-| [IA-05](IA-05.v4.md) (v4 con la información adicional que dice el personaje, ADR-033; [v3](IA-05.v3.md) con las indicaciones del diseñador, ADR-017; [v2](IA-05.v2.md), [v1](IA-05.v1.md)) | Storyboard de una cápsula | 3 · STORYBOARD_GUION | `ANTHROPIC_MODEL_TEXTO` | 0.5 |
+| [IA-04](IA-04.v5.md) (v5 con el código de cada actividad, SUP-475; [v4](IA-04.v4.md) con las indicaciones del diseñador, ADR-017; [v3](IA-04.v3.md), [v2](IA-04.v2.md), [v1](IA-04.v1.md)) | Estructura del curso | 2 · OBJETIVOS_ESTRUCTURA | `ANTHROPIC_MODEL_TEXTO` | 0.3 |
+| [IA-05](IA-05.v5.md) (v5 con el gesto de cada actividad, SUP-475; [v4](IA-05.v4.md) con la información adicional que dice el personaje, ADR-033; [v3](IA-05.v3.md) con las indicaciones del diseñador, ADR-017; [v2](IA-05.v2.md), [v1](IA-05.v1.md)) | Storyboard de una cápsula | 3 · STORYBOARD_GUION | `ANTHROPIC_MODEL_TEXTO` | 0.5 |
 | [IA-06](IA-06.v1.md) | Sugerir interacción | 4 · PANTALLAS (bajo pedido) | `ANTHROPIC_MODEL_RAPIDO` | 0.3 |
 | [IA-07](IA-07.v3.md) (v3 con las indicaciones del diseñador, ADR-017 fase 3; [v2](IA-07.v2.md), [v1](IA-07.v1.md)) | Datos de una interacción | 4 · PANTALLAS | `ANTHROPIC_MODEL_RAPIDO` | 0.4 |
 | [IA-08](IA-08.v1.md) | Banco de preguntas | 4 · PANTALLAS (reto final) | `ANTHROPIC_MODEL_TEXTO` | 0.4 |

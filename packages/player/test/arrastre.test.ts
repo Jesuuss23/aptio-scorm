@@ -75,4 +75,27 @@ describe('arrastrable (SUP-31)', () => {
     expect(alEmpezar).not.toHaveBeenCalled();
     expect(r.querySelector('.ap-fantasma')).toBeNull();
   });
+
+  it('SUP-475 · con `entero` la fila arrastra con el ratón, pero no con el dedo ni desde sus botones o su asa', () => {
+    const fila = document.createElement('li');
+    fila.innerHTML = '<span class="ap-asa">⠿</span><span class="texto">Etapa</span><button type="button">↑</button>';
+    document.body.append(fila);
+    const alSoltar = vi.fn<(x: number, y: number) => void>();
+    arrastrable(fila, { fantasma: () => fila, alSoltar, entero: true });
+    const llevar = (desde: string, tipo: string) => {
+      const el = fila.querySelector(desde)!;
+      for (const [nombre, y] of [['pointerdown', 10], ['pointermove', 60], ['pointerup', 60]] as const) {
+        const ev = evento(nombre, 10, y);
+        Object.defineProperty(ev, 'pointerType', { value: tipo });
+        el.dispatchEvent(ev);
+      }
+      document.querySelectorAll('.ap-fantasma').forEach((f) => f.remove());
+    };
+    llevar('.texto', 'touch');
+    llevar('button', 'mouse');
+    llevar('.ap-asa', 'mouse');
+    expect(alSoltar).not.toHaveBeenCalled();
+    llevar('.texto', 'mouse');
+    expect(alSoltar).toHaveBeenCalledWith(10, 60);
+  });
 });

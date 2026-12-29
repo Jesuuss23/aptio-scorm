@@ -5,9 +5,10 @@
 // cliente si su cliente lo permite). Guardar valida antes de enviar; la pantalla vuelve a borrador.
 // ADR-029 · La sopa de letras (INT-10): palabras con pista opcional. Una actividad formativa se cambia por una sopa (la IA
 // no la propone); una evaluación con nota, no.
+// SUP-475 · Ordenar pasos (INT-03) y tarjetas (INT-04); unas tarjetas se cambian por ordenar pasos con sus mismos textos.
 import {
-  type DatosDecision, type DatosDeslizar, type DatosDialogo, type DatosQuiz, type DatosSopa, decisionADialogo, erroresActividad, idNuevo, LARGO_MAX_TEXTO_ACTIVIDAD,
-  NOMBRE_ACTIVIDAD, type PreguntaActividad, sopaNueva, type TipoActividadEditable,
+  CANTIDAD_PASOS, CANTIDAD_TARJETAS, type DatosDecision, type DatosDeslizar, type DatosDialogo, type DatosOrdenarPasos, type DatosQuiz, type DatosSopa, type DatosTarjetas, decisionADialogo, erroresActividad, idNuevo, LARGO_MAX_TEXTO_ACTIVIDAD,
+  NOMBRE_ACTIVIDAD, type PreguntaActividad, sopaNueva, tarjetasAPasos, type TipoActividadEditable,
 } from '@aptio/schema/actividad';
 import { LETRAS_SOPA, PALABRAS_SOPA } from '@aptio/schema/sopa';
 import { GESTOS_CATALOGO, NOMBRE_GESTO } from '@aptio/schema/gestos';
@@ -30,7 +31,7 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   // HU-1829 · La decisión convertida en diálogo (o, ADR-029, la actividad cambiada por una sopa) se guarda con su tipo nuevo.
-  const [convertida, setConvertida] = useState<'INT-09' | 'INT-10' | null>(null);
+  const [convertida, setConvertida] = useState<'INT-03' | 'INT-09' | 'INT-10' | null>(null);
   if (!actividad) return null;
   const tipo: TipoActividadEditable = convertida ?? actividad.tipo;
   const sumativa = actividad.interaccion.modo === 'sumativa';
@@ -83,6 +84,60 @@ export function EditorActividad({ cursoId, version, pantalla, alGuardar }: {
         Instrucción
         <input maxLength={LARGO_MAX_TEXTO_ACTIVIDAD} value={instruccion} onChange={(e) => setInstruccion(e.target.value)} />
       </label>
+
+      {tipo === 'INT-03' ? (
+        <>
+          {convertida === 'INT-03' ? <p className="nota" role="status">Cambiada por ordenar pasos: revisa que estén en el orden correcto y guarda. La pantalla quedará con el título, el personaje y la actividad. Para volver a las tarjetas, descarta los cambios.</p> : null}
+          <p className="sec">Escribe los pasos en su orden correcto: el participante los ve mezclados y los arrastra a su lugar.</p>
+          {(datos as DatosOrdenarPasos).pasos.map((p, i, todos) => {
+            const mover = (a: number) => cambiar((d: DatosOrdenarPasos) => { d.pasos.splice(a, 0, ...d.pasos.splice(i, 1)); });
+            return (
+              <div key={p.id} role="group" aria-label={`Paso ${i + 1}`} className="fila-opcion">
+                <span aria-hidden="true">{i + 1}.</span>
+                {p.contenido.recursoId ? <span className="sec">Imagen: {p.contenido.alt?.es ?? 'sin descripción'}</span> : (
+                  <input aria-label={`Texto del paso ${i + 1}`} maxLength={LARGO_MAX_TEXTO_ACTIVIDAD} value={p.contenido.texto?.es ?? ''}
+                    onChange={(e) => cambiar((d: DatosOrdenarPasos) => { d.pasos[i]!.contenido.texto = { ...d.pasos[i]!.contenido.texto, es: e.target.value }; })} />
+                )}
+                <button type="button" className="boton" disabled={i === 0} aria-label={`Subir el paso ${i + 1}`} onClick={() => mover(i - 1)}>↑</button>
+                <button type="button" className="boton" disabled={i === todos.length - 1} aria-label={`Bajar el paso ${i + 1}`} onClick={() => mover(i + 1)}>↓</button>
+                <button type="button" className="boton" disabled={todos.length <= CANTIDAD_PASOS.minimo} aria-label={`Quitar el paso ${i + 1}`}
+                  onClick={() => cambiar((d: DatosOrdenarPasos) => { d.pasos.splice(i, 1); })}>Quitar</button>
+              </div>
+            );
+          })}
+          <button type="button" className="boton" disabled={(datos as DatosOrdenarPasos).pasos.length >= CANTIDAD_PASOS.maximo}
+            onClick={() => cambiar((d: DatosOrdenarPasos) => { d.pasos.push({ id: idNuevo(`${pantalla.id}-s`, d.pasos.map((x) => x.id)), contenido: { texto: { es: '' } } }); })}>
+            Agregar paso
+          </button>
+        </>
+      ) : null}
+
+      {tipo === 'INT-04' ? (
+        <>
+          {(datos as DatosTarjetas).tarjetas.length >= CANTIDAD_PASOS.minimo ? (
+            <div className="nota">
+              <p>Las tarjetas se voltean con un clic. Si el participante debe poner estos textos en orden, cámbialas por ordenar pasos.</p>
+              <button type="button" className="boton" onClick={() => { setDatos(tarjetasAPasos(datos as DatosTarjetas)); setConvertida('INT-03'); setInstruccion('Arrastra los pasos al orden correcto, del primero al último.'); setError(''); }}>
+                Cambiar por ordenar pasos
+              </button>
+            </div>
+          ) : null}
+          {(datos as DatosTarjetas).tarjetas.map((t, i) => (
+            <fieldset key={t.id} className="grupo-actividad">
+              <legend>Tarjeta {i + 1}</legend>
+              {(['frente', 'reverso'] as const).map((lado) => (t[lado].recursoId
+                ? <p key={lado} className="sec">Imagen: {t[lado].alt?.es ?? 'sin descripción'}</p>
+                : <div key={lado}>{texto(lado === 'frente' ? 'Frente' : 'Reverso', t[lado].texto?.es, (v) => cambiar((d: DatosTarjetas) => { d.tarjetas[i]![lado].texto = { ...d.tarjetas[i]![lado].texto, es: v }; }))}</div>))}
+              <button type="button" className="boton" disabled={(datos as DatosTarjetas).tarjetas.length <= CANTIDAD_TARJETAS.minimo}
+                onClick={() => cambiar((d: DatosTarjetas) => { d.tarjetas.splice(i, 1); })}>Quitar la tarjeta {i + 1}</button>
+            </fieldset>
+          ))}
+          <button type="button" className="boton" disabled={(datos as DatosTarjetas).tarjetas.length >= CANTIDAD_TARJETAS.maximo}
+            onClick={() => cambiar((d: DatosTarjetas) => { d.tarjetas.push({ id: idNuevo(`${pantalla.id}-t`, d.tarjetas.map((x) => x.id)), frente: { texto: { es: '' } }, reverso: { texto: { es: '' } } }); })}>
+            Agregar tarjeta
+          </button>
+        </>
+      ) : null}
 
       {tipo === 'INT-05' ? (
         <>

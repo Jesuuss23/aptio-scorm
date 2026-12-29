@@ -1,6 +1,6 @@
 // HU-1814 (ADR-020, SUP-384) · Reglas de la actividad editada a mano y marcado de lo revisado.
 import { describe, expect, it } from 'vitest';
-import { type DatosDecision, type DatosQuiz, decisionADialogo, erroresActividad, esActividadEditable, idNuevo, marcarRevisadas } from '../src/actividad.js';
+import { type DatosDecision, type DatosQuiz, decisionADialogo, erroresActividad, esActividadEditable, idNuevo, marcarRevisadas, tarjetasAPasos } from '../src/actividad.js';
 
 const pregunta = (id: string, extra: object = {}) => ({
   id, enunciado: { es: '¿Qué se hace primero?' }, opciones: [{ id: 'a', contenido: { texto: { es: 'Avisar' } }, correcta: true }, { id: 'b', contenido: { texto: { es: 'Cortar' } }, correcta: false }],
@@ -82,5 +82,26 @@ describe('actividad editable', () => {
     expect((marcarRevisadas('INT-05', antes, despues) as DatosQuiz).preguntas[2]!.origen).toEqual({ tipo: 'manual', revisado: true });
     expect(idNuevo('q', ['q1', 'q2', 'q3'])).toBe('q4');
     expect(idNuevo('q', ['q4'])).toBe('q2');
+  });
+});
+
+describe('SUP-475 · CP-393 · ordenar pasos y tarjetas', () => {
+  const t = (n: number, reverso: string) => ({ id: `t${n}`, frente: { texto: { es: `Etapa ${n}` } }, reverso: { texto: { es: reverso } } });
+
+  it('las tarjetas pasan a pasos: en el orden que dicen sus reversos o, si no lo dicen todos, en el que estaban', () => {
+    expect(tarjetasAPasos({ tarjetas: [t(5, 'Paso 3: anticipo'), t(1, 'Paso 1'), t(7, 'Es el paso 2 de 3')] }).pasos.map((p) => p.id)).toEqual(['t1', 't7', 't5']);
+    for (const reversos of [['Paso 1', 'Paso 1', 'Paso 2'], ['Paso 1', 'Paso 2', 'Sin número'], ['Paso 1', 'Paso 2', 'Paso 9']]) {
+      expect(tarjetasAPasos({ tarjetas: reversos.map((r, i) => t(i + 1, r)) }).pasos.map((p) => p.id)).toEqual(['t1', 't2', 't3']);
+    }
+  });
+
+  it('avisa lo que falta y la cantidad, también con datos incompletos', () => {
+    const datos = tarjetasAPasos({ tarjetas: [t(1, 'a'), t(2, 'b'), t(3, 'c')] });
+    expect(erroresActividad('INT-03', datos)).toEqual([]);
+    datos.pasos[1]!.contenido.texto = { es: ' ' };
+    expect(erroresActividad('INT-03', datos)).toEqual(['Falta el paso 2']);
+    expect(erroresActividad('INT-03', { pasos: datos.pasos.slice(0, 1) })[0]).toBe('Ordenar lleva de 3 a 8 pasos');
+    expect(erroresActividad('INT-04', { tarjetas: [t(1, 'a'), t(2, '')] })).toEqual(['Falta el reverso de la tarjeta 2']);
+    expect(erroresActividad('INT-04', { tarjetas: [{}, {}] })).toHaveLength(4);
   });
 });

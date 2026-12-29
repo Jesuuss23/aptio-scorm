@@ -77,6 +77,27 @@ export function actividadDelTitulo(titulo: string | undefined): { verbo: string;
   return v ? { verbo: v.verbo, tipos: v.tipos } : null;
 }
 
+/** SUP-475 · El verbo de lo que hace el participante, sin los sustantivos («la clasificación», «en orden»). */
+const GESTOS_ACTIVIDAD: { patron: RegExp; tipo: string }[] = [
+  { patron: /\bclasif(?:ica|icar|ícal[oa]s)(?![a-záéíóúñ])/i, tipo: 'INT-02' },
+  { patron: /\bord[eé]n(?:a|ar|al[oa]s)(?![a-záéíóúñ])/i, tipo: 'INT-03' },
+  { patron: /\bempar[eé]ja(?:r|l[oa]s)?(?![a-záéíóúñ])/i, tipo: 'INT-01' },
+];
+/**
+ * SUP-475 · La actividad que corresponde a lo que dice la pantalla. Si el primer texto que nombra un gesto pide solo uno
+ * (clasificar, ordenar o emparejar) y el código es otro, manda el texto: «Ordena el recorrido…» con tarjetas pasa a
+ * ordenar pasos. Las evaluaciones conservan la suya.
+ */
+export function actividadCoherente(tipo: string, tipoPantalla: string | undefined, textos: readonly (string | undefined)[]): string {
+  if (tipoPantalla === 'evaluacion') return tipo;
+  for (const t of textos) {
+    const pedidos = GESTOS_ACTIVIDAD.filter((g) => g.patron.test(t ?? ''));
+    if (pedidos.length === 1) return pedidos[0]!.tipo;
+    if (pedidos.length) return tipo;
+  }
+  return tipo;
+}
+
 /** Ruta JSON Pointer de cada pantalla, por id. */
 function rutasPantallas(doc: CursoDoc): Map<string, string> {
   const rutas = new Map<string, string>();

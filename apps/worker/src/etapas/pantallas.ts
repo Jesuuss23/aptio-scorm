@@ -4,6 +4,7 @@
 // se arma el documento del curso con los bloques y se valida (CP-042). Al continuar una etapa 4 cancelada o
 // interrumpida, las pantallas ya compuestas cuya huella no cambió se reutilizan: no se piden de nuevo ni se pagan.
 import { createHash } from 'node:crypto';
+import { actividadCoherente } from '@aptio/schema/calidad';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import { conservarRetoques } from '@aptio/schema/retoques';
 import { hashNarracion, neutralizar, textoSeguro } from '@aptio/ai';
@@ -165,7 +166,10 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
   const objetivos = new Map(estructura.objetivos.map((o) => [o.id, o]));
   const deEstructura = new Map(estructura.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas.map((p) => [p.id, p]))));
   const ideas = new Map(resumen.ideas.map((x) => [x.id, x]));
-  const lista = guion.capsulas.flatMap((c) => c.pantallas.map((p) => ({ capsulaId: c.id, p })));
+  // SUP-475 · También al rehacer sobre un guion anterior: «Ordena…» con tarjetas se compone como ordenar pasos.
+  const coherente = (p: PantallaGuion): PantallaGuion => (p.actividad
+    ? { ...p, actividad: { ...p.actividad, tipo: actividadCoherente(p.actividad.tipo, deEstructura.get(p.id)?.tipo ?? p.tipo, [p.titulo, p.actividad.consigna]) } } : p);
+  const lista = guion.capsulas.flatMap((c) => c.pantallas.map((p) => ({ capsulaId: c.id, p: coherente(p) })));
   const listas: (PantallaCompuesta | undefined)[] = new Array(lista.length);
   const glosario = proyecto.cliente.glosario.map((t) => ({ termino: t.termino, traduccion: t.traduccion, noTraducir: t.noTraducir }));
   const huellas: Record<string, string> = {};

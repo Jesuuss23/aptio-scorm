@@ -1,6 +1,6 @@
 // INT-03 · Ordenar pasos: se muestran desordenados y se mueven con Subir y Bajar. Puntaje = % en su posición; al
 // comprobar se muestra el orden correcto. SUP-31 · También se arrastra cada paso desde su asa (⠿), con ratón o con el
-// dedo; las flechas siguen para el teclado y el lector de pantalla.
+// dedo (con el ratón, desde cualquier parte de la fila; SUP-475); las flechas siguen para el teclado y el lector de pantalla.
 import { barajar, h, vaciar } from '../dom.ts';
 import type { Visual } from '../tipos.ts';
 import { arrastrable } from './arrastre.ts';
@@ -77,13 +77,16 @@ export const ordenar: Actividad = (datos, ctx) => {
           h('button', { type: 'button', class: 'ap-icono', 'data-mover': '1', disabled: i === orden.length - 1, 'aria-label': `${ctx.tx.bajar}: ${textoVisual(p.contenido, ctx.idioma)}`, onclick: () => mover(i, 1) }, '↓')),
         );
         if (asa) {
-          arrastrable(asa, {
+          const op = {
             fantasma: () => li,
             activo: () => !fin,
-            alMover: (_x, y) => marcarDestino(lugarEn(y, i), i),
-            alSoltar: (_x, y) => llevar(i, lugarEn(y, i)),
+            alMover: (_x: number, y: number) => marcarDestino(lugarEn(y, i), i),
+            alSoltar: (_x: number, y: number) => llevar(i, lugarEn(y, i)),
             alTerminar: () => marcarDestino(null, i),
-          });
+          };
+          arrastrable(asa, op);
+          arrastrable(li, { ...op, entero: true });
+          li.classList.add('ap-paso-suelto');
         }
         return li;
       }));

@@ -132,6 +132,11 @@ test('SUP-31 · con el ratón se clasifica arrastrando a la etiqueta del grupo y
   await expect(page.locator('[data-interaccion="INT-03"]')).toBeVisible();
   await quieto(page);
   expect(await orden(page)).not.toEqual(pasos);
+  // SUP-475 · Con el ratón, la fila se mueve desde su texto y no solo desde el asa; el texto no se selecciona.
+  const [arriba, abajo] = (await orden(page)) as [string, string];
+  const fila = (await page.locator('.ap-paso').nth(1).boundingBox())!;
+  await conRaton(page, page.locator('.ap-paso-texto').first(), fila.x + 40, fila.y + fila.height - 2);
+  expect((await orden(page)).slice(0, 2)).toEqual([abajo, arriba]);
   await ordenarArrastrando(page, (desde, x, y) => conRaton(page, desde, x, y));
   expect(await orden(page)).toEqual(pasos);
   await page.getByRole('button', { name: 'Comprobar' }).click();
@@ -164,6 +169,8 @@ test('SUP-31 · con el dedo se clasifica y se ordena igual, en un celular', asyn
   await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(page.locator('[data-interaccion="INT-03"]')).toBeVisible();
   await quieto(page);
+  // SUP-475 · En el celular cada fila cabe en su lista, con sus flechas dentro.
+  expect(await page.locator('.ap-pasos').evaluate((ol) => ol.scrollWidth - ol.clientWidth)).toBeLessThanOrEqual(0);
   await ordenarArrastrando(page, (desde, x, y) => conDedo(desde, x, y));
   await expect(page.locator('.ap-fantasma')).toHaveCount(0);
   expect(await orden(page)).toEqual(pasos);

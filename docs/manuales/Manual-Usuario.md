@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.82 · 28 de diciembre de 2026**
+**Versión 1.83 · 28 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -938,7 +938,9 @@ El disparador nuevo propone «a los 3 s → mostrar» el primer elemento oculto.
 
 En el editor quieto ves todos los elementos; con **▶ Reproducir** los disparadores actúan como en la cápsula, y un «ir a» no te saca del editor: aparece el aviso «◆ Aquí la cápsula iría a la pantalla N». En la vista previa y en el paquete funcionan igual. «Ir a» respeta la regla de avance de Navegación: si la regla no deja ir a esa pantalla, no salta y muestra el motivo. Al volver a la pantalla, todo empieza de nuevo. Si quitas un elemento agregado, se borran los disparadores que lo usaban. La IA no cambia los disparadores al regenerar la pantalla.
 
-**Editar la actividad.** En una pantalla con quiz, verdadero o falso, decisión con consecuencias o diálogo con el personaje, pulsa **Editar la actividad** en la barra de arriba. Debajo de la pantalla se abre el formulario **Actividad** (también aparece en Revisión, debajo de **Textos**):
+**Editar la actividad.** En una pantalla con quiz, verdadero o falso, decisión con consecuencias, diálogo con el personaje, ordenar pasos o tarjetas, pulsa **Editar la actividad** en la barra de arriba. Debajo de la pantalla se abre el formulario **Actividad** (también aparece en Revisión, debajo de **Textos**):
+- **Ordenar pasos:** escribe los pasos en su orden correcto (de 3 a 8) y acomódalos con **↑** y **↓**. El participante los ve mezclados y los arrastra a su lugar: con el ratón, desde cualquier parte de la fila; con el dedo, desde los puntos de la izquierda. También puede usar las flechas.
+- **Tarjetas:** el **Frente** y el **Reverso** de cada una (de 2 a 8). Las tarjetas se voltean con un clic: no se arrastran. Si la pantalla pide ordenar, pulsa **Cambiar por ordenar pasos**, revisa el orden y guarda; la pantalla queda con el título, el personaje y la actividad.
 - **Quiz** (también la evaluación con nota): por cada pregunta, el **Enunciado**, las opciones (marca la correcta con el círculo; con **Varias respuestas correctas** puedes marcar más de una), la **Retroalimentación al acertar** y **al fallar**. Puedes agregar o quitar opciones (de 2 a 6) y preguntas (de 3 a 15).
 - **Verdadero o falso:** cada **Afirmación**, si es **Verdadera** o **Falsa**, y su **Retroalimentación**; de 4 a 12 afirmaciones.
 - **Decisión:** cada **Situación**, lo que elige el participante, su **Consecuencia** y el **Puntaje** (0 a 100). Si la pantalla tiene un personaje (como Ana), aparece **Convertir en diálogo**: la decisión pasa a ser una conversación con él. Cada situación queda como lo que dice el personaje y cada consecuencia, como su reacción. Guarda para aplicarlo o pulsa **Descartar cambios** para volver a la decisión.
@@ -949,7 +951,7 @@ En el editor quieto ves todos los elementos; con **▶ Reproducir** los disparad
 
 **Cómo lo vive el participante.** El personaje le habla en una burbuja y el participante elige qué responderle. Su respuesta aparece como «Tú» y el personaje reacciona: la reacción se marca como buena o floja, con texto y con su gesto. Al terminar ve el resultado (el promedio de sus respuestas): si le fue bien, el personaje celebra; si no, se encoge de hombros, y puede intentarlo de nuevo. Funciona con el dedo, el ratón y el teclado, y con un lector de pantalla.
 
-Pulsa **Guardar la actividad**. Si falta un texto o una pregunta no tiene respuesta correcta, verás qué falta y no se guarda. Al guardar, la pantalla vuelve a **Borrador** para que alguien la revise y apruebe, y el cambio queda registrado. **Descartar cambios** vuelve a lo guardado. Las demás actividades (memoria, clasificar, ordenar, tarjetas y exploración) se cambian todavía en Revisión con **Ajustar con IA**. La narración se cambia en Revisión.
+Pulsa **Guardar la actividad**. Si falta un texto o una pregunta no tiene respuesta correcta, verás qué falta y no se guarda. Al guardar, la pantalla vuelve a **Borrador** para que alguien la revise y apruebe, y el cambio queda registrado. **Descartar cambios** vuelve a lo guardado. Las demás actividades (memoria, clasificar y exploración) se cambian todavía en Revisión con **Ajustar con IA**. La narración se cambia en Revisión.
 
 **El revisor del cliente** no entra al editor, pero puede corregir la evaluación en Revisión si su cliente lo permite: en el detalle del cliente, marca **Su revisor puede editar la evaluación y las actividades** y pulsa **Guardar**.
 
@@ -2295,6 +2297,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.83 | 28-12-2026 | Editar ordenar pasos y tarjetas, y cambiar unas tarjetas por ordenar pasos (15.3). |
 | 1.82 | 28-12-2026 | El kit listo trae narradora animada y no necesita el proveedor de video (12.8). |
 | 1.81 | 28-12-2026 | El kit listo narra con la voz de Google (12.8). |
 | 1.80 | 28-12-2026 | Qué hacer si una generación dice «fal rechazó la petición» (12.8). |
