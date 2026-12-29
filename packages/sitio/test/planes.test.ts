@@ -82,7 +82,9 @@ describe('bloque «Planes y precios»', () => {
     expect(html).toContain('Planes para equipos de capacitación y productoras');
     expect(html).toContain('<a class="more" href="/s/precios">Ver los planes en detalle</a>');
     expect(html).not.toContain('Cápsula adicional');
-    expect(html).not.toMatch(/comparativa|<table/);
+    // HU-2021 · La única tabla es la de los LMS.
+    expect(html).not.toContain('comparativa');
+    expect(html.match(/<table/g)).toHaveLength(1);
   });
 
   it('en inglés usa sus textos y el mismo enlace por plan', () => {

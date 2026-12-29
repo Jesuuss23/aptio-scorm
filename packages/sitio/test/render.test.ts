@@ -18,9 +18,9 @@ describe('sitio público pre-renderizado (HU-1508)', () => {
     expect(html).toContain('<link rel="canonical" href="https://aptioscorm.com/"/>');
     expect(html).toContain('<meta name="robots" content="index, follow"/>');
     const precarga = [...html.matchAll(/rel="preload" href="([^"]+)"/g)].map((m) => m[1]);
-    expect(precarga).toEqual([`/s/_fuentes/${fuentes()[0]!.archivo}`]);
-    expect(fuentes().map((f) => `${f.familia} ${f.peso}`)).toEqual(['Atkinson Hyperlegible 400', 'Atkinson Hyperlegible 700', 'Plus Jakarta Sans 700', 'Plus Jakarta Sans 800']);
-    expect(html.match(/font-display:swap/g)).toHaveLength(4);
+    expect(precarga).toEqual(['commissioner-400', 'crimson-pro-600'].map((n) => expect.stringMatching(new RegExp(`^/s/_fuentes/${n}-[0-9a-f]{8}\\.woff2$`))));
+    expect(fuentes().map((f) => `${f.familia} ${f.peso}`)).toEqual(['Commissioner 400', 'Commissioner 500', 'Commissioner 600', 'Crimson Pro 600', 'Spline Sans Mono 500', 'Spline Sans Mono 600']);
+    expect(html.match(/font-display:swap/g)).toHaveLength(6);
     expect(html).not.toContain('fonts.googleapis');
   });
 

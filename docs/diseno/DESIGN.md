@@ -45,6 +45,10 @@ Reglas:
 - El `h1` de cada vista es su nombre en el menú (Revisión, Entrega…); la frase explicativa va debajo como subtítulo de 14 px.
 - Números con punto decimal y coma de miles (formato `es-PE`): 3.4 días, S/ 1,500, US$ 58.20.
 
+### Excepción: el sitio comercial (HU-2021)
+
+El sitio público (`packages/sitio`) tiene tipografías propias, aprobadas el 28-12-2026: **Crimson Pro** 600 en los títulos, **Commissioner** (400, 500 y 600) en textos y controles y **Spline Sans Mono** (500 y 600) en rótulos y cifras. Tampoco sigue la escala de 6 tamaños: portada 60/64 px, secciones 36/40, funcionalidades 32/36, texto 16/26 y ayudas 14 y 12. El naranja se usa en el emblema, en acentos finos y en la acción de la banda de cierre, con letra oscura. Referencia: `sitio-comercial-rediseno.html`. La herramienta, incluido el panel superadmin, no cambia.
+
 ## Forma y elevación
 
 - Radios: tarjetas 16 px, botones y campos 8 px, chips en píldora.

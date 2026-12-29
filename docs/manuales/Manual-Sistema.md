@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.43 · 29 de diciembre de 2026**
+**Versión 1.44 · 29 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -901,6 +901,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 - **Caché y CDN:** páginas, sitemap y robots con `public, max-age=0, s-maxage=60, must-revalidate`; la 404 con `s-maxage=30`; las fuentes, con su hash en el nombre, con `public, max-age=31536000, immutable`. Todo lleva `ETag` y responde 304 si coincide. En producción la CDN atiende el dominio, reenvía cada ruta a `/s/*`, respeta esas cabeceras, reenvía `If-None-Match` y no reenvía cookies ni la cadena de consulta (SUP-196, SUP-197); el worker usa `SITIO_BASE` vacío.
 - **Seguridad:** la ruta pedida solo admite segmentos con minúsculas, números y guiones (máximo 8) o una fuente con su hash; cualquier otra cosa es la 404. Las páginas llevan una CSP sin scripts, `nosniff` y `Referrer-Policy`. En producción el HTML nunca trae un dato ficticio (RN-16-3) y todo texto va escapado (RN-16-7).
 - **Estado y errores:** `SitioVersion.prerenderEstado` (`en_curso`, `listo`, `error`), con la fecha y el motivo; `GET /sitio/versiones` lo devuelve y el panel lo muestra en «Versiones». Auditoría SITIO_PRERENDER_LISTO y SITIO_PRERENDER_ERROR. Si falla, el sitio sigue con la versión anterior y se reintenta al arrancar el worker (si es la última) o con la próxima versión (SUP-198).
+- **Imágenes fijas (HU-2021):** el pre-render sube también las imágenes del sitio a `sitio/imagenes/` y la API las sirve en `/s/_imagenes/*`, con caché de un año. Tras actualizar el servidor hay que **publicar de nuevo el sitio**: las páginas ya generadas piden las tipografías anteriores, que la nueva versión ya no sirve, y se verían con la letra del sistema.
 - **Medición:** `pnpm sitio:lighthouse` y el trabajo «Sitio público (Lighthouse)» del CI miden la portada en celular con 4G simulado: LCP < 2,5 s, SEO ≥ 90 y accesibilidad ≥ 90 (SUP-199).
 
 ### B.19 Ajustes del sitio y modo mantenimiento (HU-1509)
@@ -1173,6 +1174,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.44 | 29-12-2026 | Rediseño del sitio público (HU-2021): imágenes en `sitio/imagenes/` y publicar de nuevo el sitio tras actualizar. |
 | 1.43 | 29-12-2026 | Ilustraciones directo en Google (HU-2019): el worker necesita `GEMINI_API_KEY`, un proyecto con facturación activa y salida HTTPS a `generativelanguage.googleapis.com`; la API también lleva `GOOGLE_STT_API_KEY` para informar si la transcripción está configurada. |
 | 1.42 | 28-12-2026 | `KIT_COMPLETAR=1` y `KIT_CLIENTE` en `pnpm kit:listo` (A.6, SUP-474). |
 | 1.41 | 28-12-2026 | Kit listo (SUP-471): `pnpm kit:listo` en los datos iniciales del VPS (A.6), después de migrar. |

@@ -5,6 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { CARPETA_FUENTES } from './fuentes.js';
+import { CARPETA_IMAGENES } from './imagenes.js';
 import { entornoSitio } from '@aptio/schema/sitio-ficticios';
 import { esArchivoMarca } from '@aptio/schema/sitio-ajustes';
 import { esArchivoBlog } from '@aptio/schema/sitio-blog';
@@ -21,12 +22,14 @@ import { ARCHIVO_LLMS, archivoDeRuta, CARPETA_BLOG, CARPETA_MARCA, type Opciones
 export type Pedido =
   | { tipo: 'pagina'; archivo: string; ruta: string }
   | { tipo: 'fuente'; archivo: string }
+  | { tipo: 'imagen'; archivo: string }
   | { tipo: 'marca'; archivo: string }
   | { tipo: 'blog'; archivo: string }
   | { tipo: 'sitemap' | 'robots' | 'llms' | 'script'; archivo: string };
 
 const SEGMENTO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FUENTE = /^[a-z0-9-]+-[0-9a-f]{8}\.woff2$/;
+const IMAGEN = /^[a-z0-9-]+-[0-9a-f]{8}\.webp$/;
 
 /** La ruta pedida bajo la base (`/`, `/precios`, `/en/precios`, `/_fuentes/x.woff2`) o `null` si no es válida. */
 export function resolverPedido(ruta: string): Pedido | null {
@@ -51,6 +54,8 @@ export function resolverPedido(ruta: string): Pedido | null {
   if (limpia === `/${RUTA_GRACIAS}` || limpia === `/en/${RUTA_GRACIAS}`) return { tipo: 'pagina', archivo: `${limpia.slice(1)}.html`, ruta: limpia };
   const partes = limpia.split('/').slice(1).filter((p) => p !== '');
   if (partes.length === 2 && partes[0] === CARPETA_FUENTES) return FUENTE.test(partes[1]!) ? { tipo: 'fuente', archivo: partes[1]! } : null;
+  // HU-2021 · Las imágenes fijas de las muestras del producto.
+  if (partes.length === 2 && partes[0] === CARPETA_IMAGENES) return IMAGEN.test(partes[1]!) ? { tipo: 'imagen', archivo: partes[1]! } : null;
   if (partes.length === 2 && partes[0] === CARPETA_MARCA) return esArchivoMarca(partes[1]!) ? { tipo: 'marca', archivo: partes[1]! } : null;
   if (partes.length === 2 && partes[0] === CARPETA_BLOG) return esArchivoBlog(partes[1]!) ? { tipo: 'blog', archivo: partes[1]! } : null;
   if (partes.length > 8 || !partes.every((p) => SEGMENTO.test(p))) return null;
@@ -60,6 +65,7 @@ export function resolverPedido(ruta: string): Pedido | null {
 export const TIPOS_MIME = {
   pagina: 'text/html; charset=utf-8',
   fuente: 'font/woff2',
+  imagen: 'image/webp',
   marca: 'image/svg+xml',
   blog: 'image/jpeg',
   sitemap: 'application/xml; charset=utf-8',
@@ -112,7 +118,7 @@ export function cabecerasSitio(tipo: Pedido['tipo'] | '404' | '503', cuerpo: Uin
   const etag = `"${createHash('sha1').update(cuerpo).digest('base64url')}"`;
   const tipoContenido = tipo === '404' || tipo === '503' ? TIPOS_MIME.pagina : tipo === 'marca' ? mimeMarca(opciones.archivo ?? '') : tipo === 'blog' ? mimeBlog(opciones.archivo ?? '') : TIPOS_MIME[tipo];
   const base = { 'Content-Type': tipoContenido, ETag: etag, 'X-Content-Type-Options': 'nosniff' };
-  if (tipo === 'fuente' || tipo === 'marca' || tipo === 'blog') {
+  if (tipo === 'fuente' || tipo === 'imagen' || tipo === 'marca' || tipo === 'blog') {
     return { ...base, 'Cache-Control': 'public, max-age=31536000, immutable', ...(tipo === 'fuente' ? { 'Access-Control-Allow-Origin': '*' } : { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" }) };
   }
   const cache = opciones.privada || tipo === '503' ? 'private, no-store' : tipo === '404' ? 'public, max-age=0, s-maxage=30' : 'public, max-age=0, s-maxage=60, must-revalidate';
@@ -137,6 +143,8 @@ export function noModificado(siNoCoincide: string | undefined, etag: string): bo
 export const CLAVE_ACTUAL = 'sitio/actual.json';
 export const claveVersion = (numero: number, archivo: string) => `sitio/v${numero}/${archivo}`;
 export const claveFuente = (archivo: string) => `sitio/fuentes/${archivo}`;
+/** HU-2021 · Las imágenes fijas del sitio, con su hash en el nombre. */
+export const claveImagen = (archivo: string) => `sitio/imagenes/${archivo}`;
 /** HU-1509 · El logo y el favicon, con su hash en el nombre: no dependen de la versión. */
 export const claveMarca = (archivo: string) => `sitio/marca/${archivo}`;
 /** HU-1511 · Las imágenes destacadas copiadas del blog, con su hash en el nombre. */

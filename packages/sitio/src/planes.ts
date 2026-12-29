@@ -29,16 +29,16 @@ export const TEXTOS_PLANES = {
 export const CSS_PLANES = [
   '.plans{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;align-items:stretch}',
   '.plan{position:relative;height:100%;background:var(--panel);border:1px solid var(--b200);border-radius:16px;padding:32px;display:flex;flex-direction:column;gap:20px}',
-  '.plan.star{border:2px solid var(--b700);box-shadow:0 24px 48px -28px rgba(0,78,204,.45)}',
+  '.plan.star{border:2px solid var(--b700)}',
   '.plan .desc{color:var(--muted);margin-top:8px}',
-  '.badge5{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--b700);color:#fff;font-family:var(--f-ui);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:4px 12px;white-space:nowrap}',
-  '.price{font-family:var(--f-ui);font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;color:var(--b700)}',
+  '.badge5{position:absolute;top:-13px;left:30px;background:var(--b700);color:#fff;font-family:var(--f-ui);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:4px 12px;white-space:nowrap}',
+  '.price{font-family:var(--f-mono);font-size:36px;font-weight:600;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;color:var(--b700)}',
   '.price small{display:block;margin-top:8px;font-size:14px;line-height:20px;color:var(--muted);font-family:var(--f-body);letter-spacing:0;font-weight:400}',
   '.fine{font-size:14px;color:var(--muted)}',
   '.plan ul{padding-left:20px;margin:0;display:flex;flex-direction:column;gap:8px;flex:1}',
   '.plan li::marker{color:var(--muted)}',
   '.plan .btn{text-align:center}',
-  '.plans-mas{text-align:center;margin-top:32px}',
+  '.plans-mas{margin-top:32px}',
   '@media (max-width:640px){.plan{padding:24px}.price{font-size:26px}}',
 ].join('');
 

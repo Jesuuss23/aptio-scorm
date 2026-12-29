@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ARCHIVO_COOKIES_JSON, ARCHIVO_REDIRECCIONES, CLAVE_ACTUAL, claveBlog, claveMarca, claveVersion, leerFuente, opcionesRenderDesdeEnv, type Pedido, type PunteroSitio, renderizar404, renderizarMantenimiento } from '@aptio/sitio';
+import { ARCHIVO_COOKIES_JSON, ARCHIVO_REDIRECCIONES, CLAVE_ACTUAL, claveBlog, claveMarca, claveVersion, leerFuente, leerImagen, opcionesRenderDesdeEnv, type Pedido, type PunteroSitio, renderizar404, renderizarMantenimiento } from '@aptio/sitio';
 import type { CookiesPublicadas } from '@aptio/schema/cookies';
 import { ajustesPublicados, type AjustesSitio } from '@aptio/schema/sitio-ajustes';
 import { redireccionDe } from '@aptio/schema/sitio-seo';
@@ -80,6 +80,10 @@ export class SitioPublicoService {
     if (pedido?.tipo === 'fuente') {
       const f = leerFuente(pedido.archivo);
       return f ? { estado: 200, tipo: 'fuente', cuerpo: f } : this.noEncontrada(null);
+    }
+    if (pedido?.tipo === 'imagen') {
+      const i = leerImagen(pedido.archivo);
+      return i ? { estado: 200, tipo: 'imagen', cuerpo: i } : this.noEncontrada(null);
     }
     if (pedido?.tipo === 'marca') {
       const m = await this.leer(claveMarca(pedido.archivo), true);

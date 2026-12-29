@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.84 · 29 de diciembre de 2026**
+**Versión 1.85 · 29 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1570,6 +1570,8 @@ Para volver atrás, pulsa **Restaurar** en una versión anterior y confirma con 
 - **Sitio listo:** el público ya ve la versión que dice **En el sitio**.
 - **Error al preparar el sitio:** el público sigue viendo la versión anterior. La tarjeta muestra el motivo; se vuelve a intentar con la próxima publicación.
 
+El sitio público tiene un diseño editorial: secciones numeradas, textos a la izquierda y muestras del curso dibujadas en la propia página. **Cada funcionalidad lleva una muestra según su etiqueta** en **Sitio web › Contenido › Funcionalidades**: si la etiqueta (o, si no, el título) habla de revisión, personaje o voz, idiomas, interacciones o accesibilidad, navegación, entregas o generación con IA, sale la muestra de ese tema; con cualquier otra etiqueta, la funcionalidad sale solo con su texto. El primer elemento de Preguntas aparece abierto. Después de una actualización del diseño, publica de nuevo el sitio para que los visitantes lo vean.
+
 El sitio público carga rápido en el celular y se puede recorrer con el teclado. En el celular el menú se abre con el botón **Menú**. Los enlaces a otros sitios se abren en otra pestaña. Una dirección que no existe muestra **Página no encontrada** con el botón **Ir al inicio**. Los cambios pueden tardar hasta un minuto en verse. En el sitio de pruebas, arriba aparece un aviso y cada dato ficticio lleva la marca «Dato de ejemplo».
 
 Si otra persona escribe la dirección del sitio web en el navegador, ve «Página no encontrada».
@@ -2297,6 +2299,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.85 | 29-12-2026 | Diseño nuevo del sitio público y muestras por funcionalidad. |
 | 1.84 | 29-12-2026 | Gemini 3 Pro Image (Google) como proveedor de las ilustraciones y su respaldo (12.2). |
 | 1.83 | 28-12-2026 | Editar ordenar pasos y tarjetas, y cambiar unas tarjetas por ordenar pasos (15.3). |
 | 1.82 | 28-12-2026 | El kit listo trae narradora animada y no necesita el proveedor de video (12.8). |

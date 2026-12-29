@@ -91,7 +91,7 @@ test('dominio, nombre y logo se validan, se comprueban y llegan al sitio al publ
   await expect(page.getByRole('status').filter({ hasText: 'Se publicó la versión 2' })).toBeVisible();
   await page.goto('/s/');
   await expect(page).toHaveTitle('Aulas Demo · Inicio');
-  await expect(page.locator('img.logo-img')).toHaveAttribute('src', /^\/s\/_marca\/logo-[0-9a-f]{8}\.svg$/);
+  await expect(page.locator('header img.logo-img')).toHaveAttribute('src', /^\/s\/_marca\/logo-[0-9a-f]{8}\.svg$/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://aptioscorm.com/');
 });
 

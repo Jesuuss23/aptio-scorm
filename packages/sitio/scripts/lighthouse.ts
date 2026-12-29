@@ -25,7 +25,7 @@ import type { AddressInfo } from 'node:net';
 import * as chromeLauncher from 'chrome-launcher';
 import lighthouse from 'lighthouse';
 import { planesServidos } from '@aptio/schema/sitio-versiones';
-import { agendaDeEjemplo, ARCHIVO_AGENDA_JSON, ARCHIVO_CHATBOT_JSON, ARCHIVO_POPUPS_JSON, chatbotDeEjemplo, cabecerasSitio, instantaneaDeEjemplo, leerFuente, noModificado, popupsDeEjemplo, renderizar404, renderizarSitio, resolverPedido, RUTA_EVENTO_POPUP, RUTA_VISITA } from '../src/index.js';
+import { agendaDeEjemplo, ARCHIVO_AGENDA_JSON, ARCHIVO_CHATBOT_JSON, ARCHIVO_POPUPS_JSON, chatbotDeEjemplo, cabecerasSitio, instantaneaDeEjemplo, leerFuente, leerImagen, noModificado, popupsDeEjemplo, renderizar404, renderizarSitio, resolverPedido, RUTA_EVENTO_POPUP, RUTA_VISITA } from '../src/index.js';
 
 export const UMBRALES = { lcpMs: 2500, seo: 0.9, accesibilidad: 0.9, cls: 0.1 };
 
@@ -66,7 +66,7 @@ async function servirEjemplo(): Promise<{ url: string; cerrar: () => void }> {
     if (url.split('?')[0] === `/s/${ARCHIVO_AGENDA_JSON}`) return void res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=15' }).end(JSON.stringify(agendaDeEjemplo(new Date())));
     // robots.txt va en la raíz del dominio, como lo sirve la API.
     const pedido = url === '/robots.txt' ? resolverPedido(url) : url === '/s' || url.startsWith('/s/') ? resolverPedido(url.slice(2) || '/') : null;
-    const cuerpo = pedido ? (pedido.tipo === 'fuente' ? leerFuente(pedido.archivo) : archivos.get(pedido.archivo) ?? null) : null;
+    const cuerpo = pedido ? (pedido.tipo === 'fuente' ? leerFuente(pedido.archivo) : pedido.tipo === 'imagen' ? leerImagen(pedido.archivo) : archivos.get(pedido.archivo) ?? null) : null;
     if (!pedido || cuerpo === null) {
       const html = archivos.get('404.html') ?? renderizar404(inst, op);
       res.writeHead(404, cabecerasSitio('404', html)).end(html);

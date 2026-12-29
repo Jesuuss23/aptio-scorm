@@ -64,7 +64,7 @@ export const CSS_COOKIES = [
   '.ck-aviso{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:67;max-width:760px;margin:0 auto;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 50px rgba(15,23,42,.25);padding:16px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;font-family:var(--f-body);font-size:16px;line-height:1.5}',
   '.ck-aviso p{flex:1 1 320px;margin:0}.ck-aviso a{color:var(--b700)}',
   '.ck-botones{display:flex;flex-wrap:wrap;gap:8px}',
-  '.ck-b{min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid var(--b700);background:#fff;color:var(--b700);font-family:var(--f-ui);font-size:16px;font-weight:700;cursor:pointer}',
+  '.ck-b{min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid var(--b700);background:#fff;color:var(--b700);font-family:var(--f-ui);font-size:16px;font-weight:600;cursor:pointer}',
   '.ck-b.ck-p{background:var(--b700);color:#fff}',
   '.ck-ovl{position:fixed;inset:0;z-index:72;background:rgba(15,23,42,.45)}',
   '.ck-dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:73;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:#fff;color:var(--ink);border-radius:16px;box-shadow:0 20px 50px rgba(15,23,42,.3);padding:24px;font-family:var(--f-body);font-size:16px;line-height:1.5}',

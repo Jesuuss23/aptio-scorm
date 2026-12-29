@@ -9,7 +9,7 @@ import { Test } from '@nestjs/testing';
 import { Almacen, configDesdeEnv, prepararAlmacen } from '@aptio/almacen';
 import { COLA_MANTENIMIENTO, idPrerender, opcionesRedis, prefijoColas, TAREA_PRERENDER } from '@aptio/colas';
 import { hashearClave, prisma, Rol } from '@aptio/db';
-import { CLAVE_ACTUAL, claveVersion, fuentes, instantaneaDeEjemplo, renderizarSitio } from '@aptio/sitio';
+import { CLAVE_ACTUAL, claveVersion, fuentes, imagenes, instantaneaDeEjemplo, renderizarSitio } from '@aptio/sitio';
 import { Queue } from 'bullmq';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -132,6 +132,11 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('sitio público pre-ren
     expect(r.status).toBe(200);
     expect(r.headers).toMatchObject({ 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' });
     expect((await request(servidor).get('/s/_fuentes/no-existe-0123abcd.woff2')).status).toBe(404);
+    // CP-406 · Las imágenes fijas del sitio, igual que las fuentes.
+    const img = await request(servidor).get(`/s/_imagenes/${imagenes()[0]!.archivo}`).buffer(true);
+    expect(img.status).toBe(200);
+    expect(img.headers).toMatchObject({ 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable' });
+    expect((await request(servidor).get('/s/_imagenes/no-existe-0123abcd.webp')).status).toBe(404);
     const robots = await request(servidor).get('/s/robots.txt');
     expect(robots.headers['content-type']).toBe('text/plain; charset=utf-8');
     expect(robots.text).toBe('User-agent: *\nAllow: /\n\nSitemap: https://aptioscorm.com/sitemap.xml\n');
