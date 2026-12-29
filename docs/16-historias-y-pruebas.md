@@ -4965,6 +4965,18 @@ Entonces no hay red ni costo
 
 Pruebas: `packages/ai/test/gemini-image.test.ts`, `packages/schema/test/ilustraciones.test.ts`, `apps/worker/test/respaldo-imagen.test.ts`, `apps/api/test/conexiones.e2e.test.ts` y `apps/web/e2e/respaldo-imagen.spec.ts`.
 
+### HU-2020 · Tarifas reales y costo medido por cápsula
+
+Como administración, quiero que el sistema calcule con las tarifas publicadas de cada proveedor, para que Rentabilidad y las cotizaciones no partan de supuestos.
+
+```gherkin
+# CP-403 · Tarifas de los modelos
+Dado el catálogo de Conexiones IA
+Entonces ningún modelo queda sin tarifa y el costo de una llamada conocida da el valor esperado
+```
+
+Pruebas: `apps/worker/test/tarifas-modelos.test.ts`, `packages/ai/test/voz.test.ts` y `packages/ai/test/transcripcion.test.ts`. Falta la medición: generar de 10 a 15 cápsulas reales y corregir con su promedio el costo estimado por tarea.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

@@ -56,6 +56,9 @@ describe('voz', () => {
   it('SUP-34: el costo sale de los caracteres y la familia de la voz; el simulado no cuesta', () => {
     expect(costoVoz(1_000_000, 'es-US-Neural2-A', 'google')).toBe(16);
     expect(costoVoz(2000, 'es-US-Chirp3-HD-Aoede', 'google')).toBe(0.06);
+    expect(costoVoz(1_000_000, 'es-US-Wavenet-A', 'google')).toBe(4);
+    expect(costoVoz(1_000_000, 'es-US-Standard-A', 'google')).toBe(4);
+    expect(costoVoz(1_000_000, 'x', 'elevenlabs')).toBe(80);
     expect(costoVoz(2000, 'es-US-Neural2-A', 'simulado')).toBe(0);
   });
 

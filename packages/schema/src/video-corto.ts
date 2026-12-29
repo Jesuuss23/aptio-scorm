@@ -44,7 +44,7 @@ export const CARACTERES_POR_SEGUNDO = 15;
  * Lo que cuesta cada millón de caracteres de voz, por proveedor (las mismas tarifas que `costoVoz` de `@aptio/ai`; una
  * prueba las compara). Es un estimado: el costo real queda en el registro de consumo.
  */
-export const TARIFA_VOZ_USD_MILLON = { 'eleven-v4': 80, elevenlabs: 200, google: { 'Chirp3-HD': 30, Neural2: 16, otra: 16 } } as const;
+export const TARIFA_VOZ_USD_MILLON = { 'eleven-v4': 80, elevenlabs: 80, google: { 'Chirp3-HD': 30, Neural2: 16, Wavenet: 4, Standard: 4, Studio: 160, otra: 16 } } as const;
 
 /** ADR-027 (fase 4) · Dónde va la tarjeta del llamado a la acción: después del gancho, en medio de las pantallas o al final. */
 export const POSICIONES_LLAMADO = ['inicio', 'medio', 'final'] as const;
@@ -289,9 +289,9 @@ type VozPantalla = { proveedor?: string; voz?: string };
 export function costoVozUsd(caracteres: number, voz: VozPantalla | undefined): number {
   const proveedor = voz?.proveedor ?? 'google';
   if (proveedor === 'simulado') return 0;
-  const g = TARIFA_VOZ_USD_MILLON.google;
+  const familia = (['Chirp3-HD', 'Neural2', 'Wavenet', 'Standard', 'Studio'] as const).find((f) => voz?.voz?.includes(f)) ?? 'otra';
   const tarifa = proveedor === 'eleven-v4' ? TARIFA_VOZ_USD_MILLON['eleven-v4'] : proveedor === 'elevenlabs' ? TARIFA_VOZ_USD_MILLON.elevenlabs
-    : (voz?.voz ?? '').includes('Chirp3-HD') ? g['Chirp3-HD'] : (voz?.voz ?? '').includes('Neural2') ? g.Neural2 : g.otra;
+    : TARIFA_VOZ_USD_MILLON.google[familia];
   return Math.round(caracteres * tarifa) / 1_000_000;
 }
 

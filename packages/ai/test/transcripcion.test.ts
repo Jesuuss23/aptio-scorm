@@ -56,7 +56,7 @@ describe('transcripción', () => {
   });
 
   it('cuesta por minuto de audio según el proveedor; el simulado no cuesta', () => {
-    expect(costoTranscripcion('google', 150)).toBe(0.04);
+    expect(costoTranscripcion('google', 150)).toBe(0.06);
     expect(costoTranscripcion('simulado', 150)).toBe(0);
   });
 });

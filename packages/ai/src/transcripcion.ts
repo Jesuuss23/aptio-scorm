@@ -30,10 +30,11 @@ export class TranscripcionNoDisponible extends Error {}
 export const SEGUNDOS_POR_TRAMO = 55;
 
 /**
- * USD por minuto de audio. Supuesto SUP-28: tarifa de lista de Google Speech-to-Text v1 que no se ha verificado contra la
- * cuenta del cliente; se corrige aquí cuando el responsable la confirme.
+ * USD por minuto de audio de Google Speech-to-Text v1, sin registro de datos (HU-2020, consultado el 29-12-2026 en
+ * https://cloud.google.com/speech-to-text/pricing). La tarifa de 0,016 exige aceptar en la consola que Google guarde el
+ * audio, algo que no se hace con material de clientes. No descuenta los 60 minutos gratuitos del mes.
  */
-export const TARIFA_TRANSCRIPCION_USD_MINUTO: Record<string, number> = { google: 0.016, simulado: 0 };
+export const TARIFA_TRANSCRIPCION_USD_MINUTO: Record<string, number> = { google: 0.024, simulado: 0 };
 
 export function costoTranscripcion(proveedor: string, segundos: number): number {
   return Math.round(((TARIFA_TRANSCRIPCION_USD_MINUTO[proveedor] ?? 0) * segundos / 60) * 10_000) / 10_000;
