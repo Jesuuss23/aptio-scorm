@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.42 · 28 de diciembre de 2026**
+**Versión 1.43 · 29 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -1173,6 +1173,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.43 | 29-12-2026 | Ilustraciones directo en Google (HU-2019): el worker necesita `GEMINI_API_KEY`, un proyecto con facturación activa y salida HTTPS a `generativelanguage.googleapis.com`; la API también lleva `GOOGLE_STT_API_KEY` para informar si la transcripción está configurada. |
 | 1.42 | 28-12-2026 | `KIT_COMPLETAR=1` y `KIT_CLIENTE` en `pnpm kit:listo` (A.6, SUP-474). |
 | 1.41 | 28-12-2026 | Kit listo (SUP-471): `pnpm kit:listo` en los datos iniciales del VPS (A.6), después de migrar. |
 | 1.40 | 21-12-2026 | Costo del personaje hablado (SUP-468): migración `20261221120000_tarea_avatar` (valor `AVATAR` en `TareaProveedor`); tras desplegar, cargar el límite mensual de «Personaje hablado» en Empresa › Conexiones IA. Copias: una `S3_BUCKET_RESPALDOS` vacía ya no deja el bucket sin nombre (SUP-467). |

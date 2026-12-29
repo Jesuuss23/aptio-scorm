@@ -27,7 +27,7 @@ export {
 export { costoScribe, TARIFA_SCRIBE_V2_USD_MINUTO, type Transcripcion, transcribirScribe } from './narracion/scribe.js';
 export { aSubtitulosVtt, aWebVtt, REGLAS_HORIZONTAL, REGLAS_VERTICAL, type ReglasSubtitulos, segmentarSubtitulos, type TramoSubtitulo } from './narracion/subtitulos-palabras.js';
 export {
-  costoImagen, type GeneradorImagen, generadorImagenDesdeEntorno, costoGptImage, generarGptImage, generarNanoBanana, generarRecraft, gptImageSimulado, MODELO_GPT_IMAGE, PREVISTO_GPT_IMAGE_USD, TAMANO_GPT_IMAGE, TARIFA_GPT_IMAGE_USD_MILLON, MODELO_NANO_BANANA, type ImagenGenerada, ImagenNoDisponible, imagenSimulada, licenciaImagen,
+  costoImagen, type GeneradorImagen, generadorImagenDesdeEntorno, costoGeminiImage, costoGptImage, geminiImageSimulado, generarGeminiImage, generarGptImage, generarNanoBanana, generarRecraft, gptImageSimulado, MODELO_GPT_IMAGE, MODELO_GEMINI_IMAGE, PREVISTO_GEMINI_IMAGE_USD, PREVISTO_GPT_IMAGE_USD, TARIFA_GEMINI_IMAGE_USD_MILLON, TOKENS_GEMINI_IMAGE, TAMANO_GPT_IMAGE, TARIFA_GPT_IMAGE_USD_MILLON, MODELO_NANO_BANANA, type ImagenGenerada, ImagenNoDisponible, imagenSimulada, licenciaImagen,
   MODELO_RECRAFT, type PedidoImagenProveedor, type RelacionAspecto, TARIFA_RECRAFT_USD,
 } from './imagen.js';
 // HU-2002 y HU-2003 (ADR-025) · Conexión con fal: cola, webhook firmado, archivos y tarifas.

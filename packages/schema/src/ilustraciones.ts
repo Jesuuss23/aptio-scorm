@@ -5,18 +5,19 @@
 import type { EstiloKit, Paleta } from './marca.js';
 
 // HU-2004 (ADR-025) · Nano Banana Pro en fal: mapa de bits con el estilo fijado por las referencias del kit.
-export const PROVEEDORES_IMAGEN = ['nano-banana', 'gpt-image', 'recraft', 'firefly'] as const;
+export const PROVEEDORES_IMAGEN = ['nano-banana', 'gemini-image', 'gpt-image', 'recraft', 'firefly'] as const;
 export type ProveedorImagen = (typeof PROVEEDORES_IMAGEN)[number];
-export const NOMBRE_PROVEEDOR_IMAGEN: Record<ProveedorImagen, string> = { 'nano-banana': 'Nano Banana Pro (fal)', 'gpt-image': 'GPT Image (OpenAI)', recraft: 'Recraft', firefly: 'Adobe Firefly' };
+export const NOMBRE_PROVEEDOR_IMAGEN: Record<ProveedorImagen, string> = { 'nano-banana': 'Nano Banana Pro (fal)', 'gemini-image': 'Gemini 3 Pro Image (Google)', 'gpt-image': 'GPT Image (OpenAI)', recraft: 'Recraft', firefly: 'Adobe Firefly' };
 /** HU-2005 · Proveedores de ilustración rica: mapa de bits con las referencias de estilo del kit y el prompt base del anexo. */
-export const PROVEEDORES_RICOS = ['nano-banana', 'gpt-image'] as const;
+export const PROVEEDORES_RICOS = ['nano-banana', 'gemini-image', 'gpt-image'] as const;
 export const esProveedorRico = (p: string): p is (typeof PROVEEDORES_RICOS)[number] => (PROVEEDORES_RICOS as readonly string[]).includes(p);
 /**
  * HU-2005 (ADR-025) · El respaldo automático de cada proveedor rico: si el principal sigue fallando tras los reintentos,
  * la imagen sale del otro con las mismas referencias y el mismo prompt. Recraft y Firefly no tienen respaldo.
+ * HU-2019 (ADR-035) · Gemini directo en Google y GPT Image se respaldan entre sí; Nano Banana Pro por fal cae en GPT Image.
  */
 export function respaldoDe(p: string): ProveedorImagen | null {
-  return p === 'nano-banana' ? 'gpt-image' : p === 'gpt-image' ? 'nano-banana' : null;
+  return p === 'nano-banana' || p === 'gemini-image' ? 'gpt-image' : p === 'gpt-image' ? 'gemini-image' : null;
 }
 
 export interface DireccionArte {
@@ -30,7 +31,7 @@ export interface DireccionArte {
   reglas: string[];
   proveedor: ProveedorImagen;
   /**
-   * HU-2004 · Solo Nano Banana Pro: el espacio libre que deja para el texto («white», «light beige») y la franja de suelo
+   * HU-2004 · Los proveedores con referencias (Nano Banana Pro, Gemini 3 Pro Image y GPT Image): el espacio libre que deja para el texto («white», «light beige») y la franja de suelo
    * que se repite en la serie («soil», «floor», «table surface»; vacío si no hay). Sin ellos: el color de fondo del kit y sin suelo.
    */
   fondo?: string;
@@ -135,7 +136,7 @@ export function erroresDireccion(d: unknown): string[] {
     if (reglas.length > LIMITES_DIRECCION.reglas) errores.push(`Hay más de ${LIMITES_DIRECCION.reglas} reglas`);
     if (reglas.some((r) => r.length > LIMITES_DIRECCION.regla)) errores.push(`Una regla pasa de ${LIMITES_DIRECCION.regla} caracteres`);
   }
-  if (!PROVEEDORES_IMAGEN.includes(x.proveedor as ProveedorImagen)) errores.push('El proveedor de imágenes debe ser Nano Banana Pro, GPT Image, Recraft o Adobe Firefly');
+  if (!PROVEEDORES_IMAGEN.includes(x.proveedor as ProveedorImagen)) errores.push('El proveedor de imágenes debe ser Nano Banana Pro, Gemini 3 Pro Image, GPT Image, Recraft o Adobe Firefly');
   const y = d as { fondo?: unknown; suelo?: unknown; tonos?: unknown };
   if (y.tonos !== undefined && !MODOS_TONOS_SVG.includes(y.tonos as ModoTonosSvg)) errores.push('Los tonos del SVG deben ser «aplanar» o «derivar»');
   for (const [campo, nombre] of [['fondo', 'El fondo libre'], ['suelo', 'El suelo']] as const) {

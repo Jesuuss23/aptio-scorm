@@ -145,6 +145,6 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 5 con el personaje del cli
     await prisma.kitMarca.update({ where: { clienteId: e.ids.clienteId }, data: { personajeCliente: personaje(true), direccionArte: { ...DIRECCION_BASE, proveedor: 'recraft' } } });
     const otra = await e.preparar();
     await e.correr(otra.generacionId, proveedorSimulado(), { ...hasta4, ILUSTRACIONES: crearEtapaIlustraciones({ generar: async () => { throw new Error('no se dibuja'); }, subir, urlFirmada, esperaMs: 0 }) });
-    expect(JSON.stringify((await etapaDe(otra.generacionId, 'ILUSTRACIONES')).detalle)).toContain('El personaje del cliente solo se dibuja con Nano Banana Pro o GPT Image: con recraft las ilustraciones van sin él');
+    expect(JSON.stringify((await etapaDe(otra.generacionId, 'ILUSTRACIONES')).detalle)).toContain('El personaje del cliente solo se dibuja con Nano Banana Pro, Gemini 3 Pro Image o GPT Image: con recraft las ilustraciones van sin él');
   });
 });

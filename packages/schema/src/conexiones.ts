@@ -75,7 +75,9 @@ export const CONEXIONES: DefinicionConexion[] = [
     tarea: 'IMAGEN', nombre: 'Ilustraciones', fijo: true, proveedorPorDefecto: 'nano-banana', modeloPorDefecto: 'fal-ai/nano-banana-pro', modelos: [], costoEstimadoScorm: 1.8,
     opciones: [
       { proveedor: 'nano-banana', nombre: 'Nano Banana Pro (fal.ai)', variableClave: 'FAL_KEY' },
-      { proveedor: 'gpt-image', nombre: 'GPT Image (OpenAI, respaldo)', variableClave: 'OPENAI_API_KEY' },
+      // HU-2019 (ADR-035) · El mismo modelo que Nano Banana Pro, comprado directo en Google con la llave de Gemini.
+      { proveedor: 'gemini-image', nombre: 'Gemini 3 Pro Image (Google)', variableClave: 'GEMINI_API_KEY', modeloPorDefecto: 'gemini-3-pro-image' },
+      { proveedor: 'gpt-image', nombre: 'GPT Image (OpenAI, respaldo)', variableClave: 'OPENAI_API_KEY', modeloPorDefecto: 'gpt-image-2.6-sunburst' },
       { proveedor: 'recraft', nombre: 'Recraft', variableClave: 'RECRAFT_API_KEY' },
       { proveedor: 'firefly', nombre: 'Adobe Firefly', proximamente: true },
     ],
@@ -86,7 +88,7 @@ export const CONEXIONES: DefinicionConexion[] = [
   },
   {
     tarea: 'TRANSCRIPCION', nombre: 'Transcripción de video y audio', fijo: true, proveedorPorDefecto: 'google', modeloPorDefecto: 'speech-v1', modelos: [], costoEstimadoScorm: 0.1,
-    opciones: [{ proveedor: 'google', nombre: 'Google Speech-to-Text', variableClave: 'GOOGLE_TTS_API_KEY' }],
+    opciones: [{ proveedor: 'google', nombre: 'Google Speech-to-Text', variableClave: 'GOOGLE_STT_API_KEY' }],
   },
   {
     // SUP-468 · Opcional y aparte del SCORM base (US$ 0,115 por segundo con Pro): por eso su costo estimado por SCORM es 0.

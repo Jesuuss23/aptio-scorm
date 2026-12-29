@@ -17,9 +17,13 @@ test('CP-231 · GPT Image se elige como principal y la ilustración que salió d
   const direccion = page.getByRole('group', { name: 'Dirección de arte' });
   await direccion.getByLabel('Proveedor').selectOption('gpt-image');
   await expect(direccion.getByLabel('Fondo libre para el texto')).toBeVisible();
-  await expect(direccion).toContainText('Si GPT Image no responde, la imagen sale de Nano Banana Pro con las mismas referencias.');
+  await expect(direccion).toContainText('Si GPT Image (OpenAI) no responde, la imagen sale de Gemini 3 Pro Image (Google) con las mismas referencias.');
+  // HU-2019 · CP-401 · Gemini directo en Google también tiene fondo y suelo, y su respaldo es GPT Image.
+  await direccion.getByLabel('Proveedor').selectOption('gemini-image');
+  await expect(direccion.getByLabel('Suelo de la serie (opcional)')).toBeVisible();
+  await expect(direccion).toContainText('Si Gemini 3 Pro Image (Google) no responde, la imagen sale de GPT Image (OpenAI) con las mismas referencias.');
   await direccion.getByLabel('Proveedor').selectOption('nano-banana');
-  await expect(direccion).toContainText('Si Nano Banana Pro no responde, la imagen sale de GPT Image con las mismas referencias.');
+  await expect(direccion).toContainText('Si Nano Banana Pro (fal) no responde, la imagen sale de GPT Image (OpenAI) con las mismas referencias.');
   await direccion.getByRole('button', { name: 'Guardar dirección de arte' }).click();
   await expect(direccion.getByRole('status')).toHaveText('Dirección de arte guardada: la usan los cursos que se generen desde ahora');
   expect((await new AxeBuilder({ page }).include('[aria-label="Dirección de arte"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);

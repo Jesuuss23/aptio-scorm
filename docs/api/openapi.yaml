@@ -15232,17 +15232,19 @@ components:
           type: string
           description: >-
             HU-2004 · nano-banana es Nano Banana Pro en fal.ai y necesita referencias de estilo activas en el kit.
-            HU-2005 · gpt-image es GPT Image directo en OpenAI, con las mismas referencias. Cada uno es el respaldo
-            automático del otro.
+            HU-2005 · gpt-image es GPT Image directo en OpenAI, con las mismas referencias.
+            HU-2019 · gemini-image es el mismo modelo de Nano Banana Pro directo en Google. Respaldo automático: nano-banana y
+            gemini-image caen en gpt-image; gpt-image cae en gemini-image.
           enum:
           - nano-banana
+          - gemini-image
           - gpt-image
           - recraft
           - firefly
         fondo:
           type: string
           maxLength: 60
-          description: HU-2004 · Solo Nano Banana Pro. Fondo del espacio libre para el texto (por defecto «white»).
+          description: HU-2004 · Proveedores con referencias (nano-banana, gemini-image y gpt-image). Fondo del espacio libre para el texto (por defecto «white»).
           example: light beige
         suelo:
           type: string

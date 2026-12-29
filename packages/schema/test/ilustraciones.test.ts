@@ -1,13 +1,25 @@
 // HU-1805 y HU-1808 (ADR-018, SUP-379, SUP-380) · Dirección de arte y muestra de ilustraciones.
 import { describe, expect, it } from 'vitest';
 import {
-  COSTO_IMAGEN_ESTIMADO_USD, DIRECCION_BASE, direccionDelCurso, erroresDecisiones, gastoPrevistoUsd, type ImagenIlustracion, imagenesPrevistas, MAX_REHECHOS_IMAGEN, direccionDesdeKit, elegirMuestra, erroresDireccion, estiloComun, mismaDireccion, pedidosDelCurso, REGLAS_BASE,
+  COSTO_IMAGEN_ESTIMADO_USD, DIRECCION_BASE, direccionDelCurso, erroresDecisiones, gastoPrevistoUsd, type ImagenIlustracion, imagenesPrevistas, MAX_REHECHOS_IMAGEN, direccionDesdeKit, elegirMuestra, erroresDireccion, estiloComun, mismaDireccion, pedidosDelCurso, REGLAS_BASE, respaldoDe, normalizarDireccion, promptNanoBanana,
   textoIlustraciones, type PedidoIlustracion,
 } from '../src/ilustraciones.js';
 
 const PALETA = { primario: '#12355B', secundario: '#2E7D6B', acento: '#F2A900', fondo: '#F5F7FA', texto: '#102033' };
 
 describe('dirección de arte', () => {
+  it('CP-400 · el fondo libre y el suelo de la dirección de arte se conservan con gemini-image y llegan al prompt', () => {
+    const d = normalizarDireccion({ ...DIRECCION_BASE, proveedor: 'gemini-image', fondo: 'light beige', suelo: 'soil' });
+    expect(d).toMatchObject({ proveedor: 'gemini-image', fondo: 'light beige', suelo: 'soil' });
+    const prompt = promptNanoBanana({ asunto: 'a valve', fondo: d.fondo!, suelo: d.suelo, notas: [] });
+    expect(prompt).toContain('light beige');
+    expect(prompt).toContain('soil');
+  });
+
+  it.each([['nano-banana', 'gpt-image'], ['gemini-image', 'gpt-image'], ['gpt-image', 'gemini-image'], ['recraft', null], ['firefly', null]])('HU-2019 · CP-396 · el respaldo de %s es %s', (p, r) => {
+    expect(respaldoDe(p)).toBe(r);
+  });
+
   it('se deriva del estilo del kit con las reglas de siempre y Nano Banana Pro (SUP-431)', () => {
     const d = direccionDesdeKit({ estilo: 'Industrial' });
     expect(d.escenario).toMatch(/Planta industrial/);
@@ -34,7 +46,7 @@ describe('dirección de arte', () => {
     expect(erroresDireccion({ ...DIRECCION_BASE, tecnica: ' ', escenario: '' })).toEqual(['La técnica no puede quedar vacía', 'El escenario recurrente no puede quedar vacío']);
     expect(erroresDireccion({ ...DIRECCION_BASE, luz: 'x'.repeat(301) })).toEqual(['La luz pasa de 300 caracteres']);
     expect(erroresDireccion({ ...DIRECCION_BASE, reglas: Array.from({ length: 9 }, (_, i) => `r${i}`) })).toEqual(['Hay más de 8 reglas']);
-    expect(erroresDireccion({ ...DIRECCION_BASE, proveedor: 'midjourney' })).toEqual(['El proveedor de imágenes debe ser Nano Banana Pro, GPT Image, Recraft o Adobe Firefly']);
+    expect(erroresDireccion({ ...DIRECCION_BASE, proveedor: 'midjourney' })).toEqual(['El proveedor de imágenes debe ser Nano Banana Pro, Gemini 3 Pro Image, GPT Image, Recraft o Adobe Firefly']);
     expect(erroresDireccion(null)).toHaveLength(1);
   });
 
