@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.09 · 29 de diciembre de 2026**
+**Versión 1.10 · 29 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -53,7 +53,7 @@ Las pasarelas de pago tienen dos juegos de llaves, `*_PRUEBAS` y `*_PRODUCCION`.
 | OpenAI (ChatGPT) | Alternativa de IA de texto, por tarea (ADR-014) | `OPENAI_API_KEY` | Opcional | gpt-6.2-astra: $8 entrada / $40 salida por millón de tokens (02-12-2026) |
 | Google Gemini | Ilustraciones con Gemini 3 Pro Image (ADR-035; US$ 0,134 por imagen en 2K y 0,24 en 4K, 29-12-2026) y alternativa de IA de texto (ADR-015) | `GEMINI_API_KEY` | Recomendada, con facturación activa | gemini-4-carbon: $4 entrada / $20 salida por millón de tokens (15-12-2026) |
 | Google Text-to-Speech | Voz por defecto | `GOOGLE_TTS_API_KEY` | Sí | Neural2 $16 por millón de caracteres (1 millón gratis al mes) |
-| Google Speech-to-Text | Transcribir audio y video del cliente | `GOOGLE_STT_API_KEY` | Recomendada | V2 estándar $0,016 por minuto |
+| Google Speech-to-Text | Transcribir audio y video del cliente | `GOOGLE_STT_API_KEY` | Recomendada | V1 $0,024 por minuto, 60 minutos gratis al mes |
 | ElevenLabs | Voz alternativa | `ELEVENLABS_API_KEY` | Opcional | Planes desde $6 al mes |
 | Recraft | Ilustraciones con la dirección de arte (HU-1805) | `RECRAFT_API_KEY` | Sí, para dibujar ilustraciones | $0,08 por imagen vectorial y $0,04 por raster |
 | Mifact | Comprobantes electrónicos SUNAT | `MIFACT_TOKEN` (+ `MIFACT_URL`) | Sí, en producción | Desde S/ 45 al mes; la API se cotiza |
@@ -178,7 +178,7 @@ Una cápsula de 5 minutos tiene unos 4.000 a 6.000 caracteres de narración por 
 
 **Cómo obtener la credencial.** En el mismo proyecto de Google Cloud, activa **Cloud Speech-to-Text API** y crea otra clave restringida a esa API (o agrega la API a la clave anterior).
 
-**Costos referenciales** ([precios](https://cloud.google.com/speech-to-text/pricing), consultado el 19-11-2026, referencial): la API V2 estándar cuesta $0,016 por minuto (de 0 a 500.000 minutos al mes) y el lote dinámico $0,003 por minuto. La V1 incluye 60 minutos gratis al mes; la V2 no tiene capa gratuita. **Ojo:** el código usa hoy el método V1 `speech:recognize` y estima el costo con la tarifa de $0,016 por minuto; revisa en el enlace la tarifa V1 vigente.
+**Costos referenciales** ([precios](https://cloud.google.com/speech-to-text/pricing), consultado el 19-11-2026, referencial): la API V2 estándar cuesta $0,016 por minuto (de 0 a 500.000 minutos al mes) y el lote dinámico $0,003 por minuto. La V1 incluye 60 minutos gratis al mes; la V2 no tiene capa gratuita. El código usa el método V1 `speech:recognize`, que cuesta $0,024 por minuto sin registro de datos (consultado el 29-12-2026), y con esa tarifa calcula. La V1 baja a $0,016 solo si aceptas que Google guarde el audio: no lo actives con material de clientes.
 
 **Límites de uso** ([cuotas](https://docs.cloud.google.com/speech-to-text/quotas)): 900 solicitudes por minuto por proyecto, 480 horas de audio por día, unos 60 segundos de audio por solicitud síncrona y 10 MB por solicitud. El worker corta el audio en tramos de 55 segundos.
 
@@ -204,7 +204,7 @@ Una cápsula de 5 minutos tiene unos 4.000 a 6.000 caracteres de narración por 
 
 El excedente de Multilingual v2 cuesta $0,08 por cada 1.000 caracteres ($80 por millón); el de Flash, $0,04.
 
-> **Diferencia a revisar:** el sistema estima ElevenLabs con $200 por millón de caracteres (supuesto de `docs/ESTADO.md`, sin verificar contra una factura). La tarifa publicada de excedente es menor. Conviene ajustar `TARIFA_ELEVENLABS_USD_MILLON` cuando llegue la primera factura real.
+> El sistema calcula ElevenLabs con $80 por millón de caracteres, la tarifa publicada para Multilingual v2 (consultada el 29-12-2026).
 
 **Límites de uso:** los marca la concurrencia del plan (tabla anterior). Si se pasa, ElevenLabs responde 429 y la etapa de voz queda en error con su motivo.
 
@@ -394,15 +394,17 @@ Estos servicios están evaluados en los documentos, pero **no hay código que lo
 
 Cada llamada a un proveedor guarda proveedor, modelo, consumo y costo (decisión 12 de `CLAUDE.md`), y **Rentabilidad** los suma por curso y por cliente. Las tarifas que usa el cálculo están en el código:
 
-| Servicio | Tarifa usada | Dónde | Comparada con la página (19-11-2026) |
+| Servicio | Tarifa usada | Dónde | Comparada con la página (29-12-2026) |
 | --- | --- | --- | --- |
-| Claude Opus 5.5 | $4 / $20 por MTok, caché $0,20 | `packages/ai/src/texto.ts` (`TARIFAS`) | Coincide |
+| Claude Opus 5.6 y 5.5 | $4 / $20 por MTok, caché $0,20 | `packages/ai/src/texto.ts` (`TARIFAS`) | Coincide |
 | Claude Sonnet 5.5 | $2 / $10 por MTok | `packages/ai/src/texto.ts` | Coincide |
 | Claude Haiku 5.5 | $0,10 / $0,50 por MTok | `packages/ai/src/texto.ts` | Coincide hasta 100k tokens por solicitud |
 | Google TTS Neural2 | $16 por millón de caracteres | `packages/ai/src/voz.ts` | Coincide (sin descontar la capa gratuita) |
 | Google TTS Chirp 3 HD | $30 por millón | `packages/ai/src/voz.ts` | Coincide |
-| Google STT | $0,016 por minuto | `packages/ai/src/transcripcion.ts` | Tarifa V2; el código llama a V1 |
-| ElevenLabs | $200 por millón de caracteres | `packages/ai/src/voz.ts` | Más alta que el excedente publicado ($80); supuesto sin factura |
+| Google TTS WaveNet y Standard | $4 por millón | `packages/ai/src/voz.ts` | Coincide |
+| Google STT v1 | $0,024 por minuto | `packages/ai/src/transcripcion.ts` | Coincide, sin registro de datos |
+| Gemini 3 Pro Image | $2 entrada, $12 texto y $120 imagen por MTok | `packages/ai/src/imagen.ts` | Coincide: $0,134 por imagen en 2K y $0,24 en 4K |
+| ElevenLabs | $80 por millón de caracteres | `packages/ai/src/voz.ts` | Coincide |
 
 Cuando cambie un precio, se actualiza la tabla del código y este manual, con la nueva fecha de consulta.
 
@@ -410,6 +412,7 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.10 | 29-12-2026 | Tarifas del cálculo revisadas (HU-2020): Speech-to-Text v1 a $0,024 por minuto y ElevenLabs a $80 por millón. |
 | 1.09 | 29-12-2026 | Gemini también dibuja las ilustraciones (Gemini 3 Pro Image, HU-2019), con su precio por imagen. |
 | 1.08 | 15-12-2026 | Gemini: `gemini-4-argon` quedó retirado (404 de Google); el modelo por defecto pasa a `gemini-4-carbon`, con la misma tarifa (SUP-433). |
 | 1.07 | 11-12-2026 | Recraft: variantes en una sola llamada (`n`, de 1 a 4) al rehacer una imagen (HU-1806, §6.1); solo las imágenes rehechas se cobran (HU-1807). |

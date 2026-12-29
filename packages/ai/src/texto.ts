@@ -160,14 +160,16 @@ export const SIN_CONSUMO: Consumo = { tokensEntrada: 0, tokensSalida: 0, tokensC
 // ---------- Costos (HU-1301) ----------
 
 /**
- * USD por millón de tokens (tarifa estándar). Anthropic, revisadas el 2026-11-03; OpenAI (ADR-014), revisadas el
- * 2026-12-02 en las páginas de cada modelo; Gemini (ADR-015), revisadas el 2026-12-02 en las páginas de novedades de
- * cada modelo (gemini-3.8-flash con su tarifa desde el 2027-01-01; la lectura de caché de los Flash es un supuesto: el
- * 10 % de la entrada, como en los modelos anteriores). Ver docs/19-proveedores-y-licencias.md.
+ * USD por millón de tokens (tarifa estándar). HU-2020 · Todas consultadas el 2026-12-29 en la página oficial:
+ * - Anthropic: https://platform.claude.com/docs/en/about-claude/pricing. claude-haiku-5-5 sube a 0,5 / 2,5 cuando el
+ *   pedido pasa de 100.000 tokens.
+ * - OpenAI: https://developers.openai.com/api/docs/pricing. Los tres suben (el doble la entrada) desde 272.000 tokens.
+ * - Google: https://aistudio.google.com/docs/pricing. gemini-3.8-flash va con su tarifa desde el 2027-01-01; hasta el
+ *   2026-12-31 cuesta la mitad.
+ * Esos tramos por pedidos largos no se calculan: el costo registrado de un pedido así queda por debajo del real.
  */
 export const TARIFAS: Record<string, { entrada: number; salida: number; cacheLectura: number }> = {
   'claude-opus-5-5': { entrada: 4, salida: 20, cacheLectura: 0.2 },
-  // SUP-473 · Supuesto: la misma tarifa que claude-opus-5-5, sin verificar en la página de Anthropic; corregir al confirmarla.
   'claude-opus-5-6': { entrada: 4, salida: 20, cacheLectura: 0.2 },
   'claude-opus-5': { entrada: 5, salida: 25, cacheLectura: 0.5 },
   'claude-opus-4-8': { entrada: 5, salida: 25, cacheLectura: 0.5 },
@@ -178,7 +180,7 @@ export const TARIFAS: Record<string, { entrada: number; salida: number; cacheLec
   'gpt-6.2-sol': { entrada: 2, salida: 10, cacheLectura: 0.1 },
   'gpt-6-luna': { entrada: 0.1, salida: 0.5, cacheLectura: 0.01 },
   'gemini-4-carbon': { entrada: 4, salida: 20, cacheLectura: 0.2 },
-  // Retirado por Google para usuarios nuevos (SUP-433); la tarifa queda para los costos ya registrados.
+  // Retirado por Google para usuarios nuevos (SUP-433) y ya sin verificar; la tarifa queda para los costos ya registrados.
   'gemini-4-argon': { entrada: 4, salida: 20, cacheLectura: 0.2 },
   'gemini-3.8-flash': { entrada: 1.5, salida: 7.5, cacheLectura: 0.15 },
   'gemini-3.5-flash-lite': { entrada: 0.3, salida: 2.5, cacheLectura: 0.03 },

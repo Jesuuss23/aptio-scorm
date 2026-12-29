@@ -173,13 +173,14 @@ export function duracionAudio(audio: Uint8Array, mime: string): number | null {
 // ---------- Costo (decisión 12) ----------
 
 /**
- * USD por millón de caracteres de Google Text-to-Speech por familia de voz. Supuesto SUP-34: tarifas de lista que no
- * se han verificado contra la facturación de Google; se confirman antes del piloto.
+ * USD por millón de caracteres de Google Text-to-Speech por familia de voz (HU-2020, consultado el 29-12-2026 en
+ * https://cloud.google.com/text-to-speech/pricing). No descuenta el tramo gratuito del mes. La misma tabla está en
+ * `@aptio/schema/video-corto`.
  */
-export const TARIFA_VOZ_USD_MILLON = { 'Chirp3-HD': 30, Neural2: 16, otra: 16 } as const;
+export const TARIFA_VOZ_USD_MILLON = { 'Chirp3-HD': 30, Neural2: 16, Wavenet: 4, Standard: 4, Studio: 160, otra: 16 } as const;
 
-/** USD por millón de caracteres de ElevenLabs. Supuesto del ESTADO: tarifa sin verificar contra una factura. */
-export const TARIFA_ELEVENLABS_USD_MILLON = 200;
+/** USD por millón de caracteres de ElevenLabs Multilingual v2 (HU-2020, consultado el 29-12-2026 en https://elevenlabs.io/pricing/api). */
+export const TARIFA_ELEVENLABS_USD_MILLON = 80;
 /** HU-2007 · Eleven v4 en fal: US$ 0,08 por cada 1.000 caracteres (medido en la prueba 3). */
 export const TARIFA_ELEVEN_V4_USD_MILLON = 80;
 
@@ -187,7 +188,8 @@ export function costoVoz(caracteres: number, voz: string, proveedor: string): nu
   if (proveedor === 'simulado') return 0;
   if (proveedor === 'elevenlabs') return Math.round((caracteres / 1_000_000) * TARIFA_ELEVENLABS_USD_MILLON * 1_000_000) / 1_000_000;
   if (proveedor === 'eleven-v4') return Math.round((caracteres / 1_000_000) * TARIFA_ELEVEN_V4_USD_MILLON * 1_000_000) / 1_000_000;
-  const tarifa = voz.includes('Chirp3-HD') ? TARIFA_VOZ_USD_MILLON['Chirp3-HD'] : voz.includes('Neural2') ? TARIFA_VOZ_USD_MILLON.Neural2 : TARIFA_VOZ_USD_MILLON.otra;
+  const familia = (['Chirp3-HD', 'Neural2', 'Wavenet', 'Standard', 'Studio'] as const).find((f) => voz.includes(f)) ?? 'otra';
+  const tarifa = TARIFA_VOZ_USD_MILLON[familia];
   return Math.round((caracteres / 1_000_000) * tarifa * 1_000_000) / 1_000_000;
 }
 

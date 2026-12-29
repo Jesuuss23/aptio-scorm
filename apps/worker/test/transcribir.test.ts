@@ -114,7 +114,7 @@ describe.skipIf(!baseLista && !process.env.CI)('transcripción en el worker', ()
     ]);
     expect(idiomas).toEqual(['es-US', 'es-US', 'es-US']);
     const registro = await prisma.trabajoIA.findFirstOrThrow({ where: { proyectoId, tarea: 'TRANSCRIPCION', proveedor: 'google' } });
-    expect(Number(registro.costoUsd)).toBe(0.04);
+    expect(Number(registro.costoUsd)).toBe(0.06);
   });
 
   it('si el proveedor falla, el material queda en error con el motivo y el trabajo se registra como error', async () => {
