@@ -1648,6 +1648,11 @@ Como superadmin, quiero marcar datos como ficticios y que la publicación en pro
 Dado 2 testimonios ficticios visibles
 Cuando publico en producción
 Entonces recibo 409 con la lista de los 2 elementos y un botón «Ocultar todos los ficticios»
+
+# CP-408 · Planes ficticios
+Dado un plan ficticio visible y una página publicada que muestra los planes
+Cuando toco «Ocultar todos los ficticios»
+Entonces el plan queda oculto, conserva su marca y la página se publica
 ```
 
 **CP-117 · Pruebas permitido**

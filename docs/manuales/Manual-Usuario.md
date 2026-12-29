@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.85 · 29 de diciembre de 2026**
+**Versión 1.86 · 29 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1550,7 +1550,7 @@ La línea **En el sitio** de cada tarjeta muestra lo que verá el visitante cuan
 - **En el sitio real (producción)** no se puede publicar: al pulsar **Publicar** o **Publicar cambios** aparece la lista de los datos ficticios y el botón **Ocultar todos los ficticios**, que los oculta y publica la página en un solo clic. Una página programada espera y se publica sola cuando ya no queda ninguno. El sitio real nunca muestra un dato ficticio.
 - **En el sitio de pruebas** la página se publica igual y aparece un aviso con la cantidad.
 
-El mismo botón **Ocultar todos los ficticios** está en Contenido. Ocultarlos no los borra ni les quita la marca.
+El mismo botón **Ocultar todos los ficticios** está en Contenido. También oculta los planes marcados como ficticios; para volver a mostrarlos, ve a **Ventas › Planes**. Ocultarlos no los borra ni les quita la marca.
 
 Las preguntas sin página salen en el bloque Preguntas de todas las páginas; si les pones una ruta (por ejemplo `/precios`), salen además solo en esa página. Los logos por ahora son solo el nombre. Un elemento se ve en el sitio solo si su página está publicada y su bloque está visible.
 
@@ -2299,6 +2299,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.86 | 29-12-2026 | «Ocultar todos los ficticios» también oculta los planes ficticios. |
 | 1.85 | 29-12-2026 | Diseño nuevo del sitio público y muestras por funcionalidad. |
 | 1.84 | 29-12-2026 | Gemini 3 Pro Image (Google) como proveedor de las ilustraciones y su respaldo (12.2). |
 | 1.83 | 28-12-2026 | Editar ordenar pasos y tarjetas, y cambiar unas tarjetas por ordenar pasos (15.3). |

@@ -206,6 +206,31 @@ describe.skipIf(!hayBase && !process.env.CI)('planes administrables (HU-1702)', 
     expect((await publico('no-existe')).status).toBe(404);
   });
 
+  it('CP-408 · «Ocultar todos los ficticios» también oculta los planes ficticios y deja publicar otra página', async () => {
+    await panel('patch', `/ventas/planes/${ids.empresa}`).send({ ficticio: true });
+    const otra = (await panel('post', '/sitio/paginas').send({ ruta: `/demo-${sufijo}`, titulo: 'Demo' })).body.id as string;
+    const publicarOtra = () => panel('patch', `/sitio/paginas/${otra}`).send({ accion: 'publicar' });
+    try {
+      const bloqueo = await publicarOtra();
+      expect(bloqueo.status).toBe(409);
+      expect(bloqueo.body.detalles).toEqual(expect.arrayContaining([{ id: 'empresa', coleccion: 'planes', nombre: 'Empresa' }]));
+
+      const o = await panel('post', '/sitio/ficticios/ocultar');
+      expect(o.status).toBe(200);
+      expect(o.body.ocultados).toBeGreaterThanOrEqual(1);
+      // Se oculta, no se borra ni pierde la marca; los planes reales siguen visibles.
+      expect(await prisma.plan.findUniqueOrThrow({ where: { slug: 'empresa' } })).toMatchObject({ visible: false, ficticio: true });
+      expect(await prisma.plan.count({ where: { visible: true, ficticio: false } })).toBeGreaterThanOrEqual(1);
+      expect((await auditoria('SITIO_FICTICIOS_OCULTADOS')).at(-1)!.datos).toMatchObject({ planes: ['empresa'] });
+
+      expect((await publicarOtra()).status).toBe(200);
+      expect((await publico('empresa')).status).toBe(404);
+    } finally {
+      await prisma.sitioPagina.deleteMany({ where: { id: otra } });
+      await prisma.plan.update({ where: { slug: 'empresa' }, data: { visible: true, ficticio: false } });
+    }
+  });
+
   it('en producción un plan ficticio visible bloquea publicar; en pruebas publica y el público de producción no lo ve', async () => {
     await panel('patch', `/ventas/planes/${ids.empresa}`).send({ ficticio: true });
     const bloqueo = await publicar();
