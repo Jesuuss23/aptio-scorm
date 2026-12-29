@@ -30,7 +30,7 @@ const T = {
       invitacion: 'Tu demo quedó confirmada.', recordatorio24h: 'Te recordamos que mañana es tu demo.', recordatorio1h: 'Tu demo empieza en 1 hora.',
       cancelacion: 'Tu demo se canceló. Si quieres, agenda otra fecha en el sitio.',
     },
-    cuando: 'Cuándo', duracion: (m: number) => `${m} minutos`, con: 'Con', enlace: 'Enlace de la videollamada', google: 'Añadir a Google Calendar', cancelar: 'Si no puedes asistir, cancela aquí',
+    cuando: 'Cuándo', duracion: (m: number) => `${m} minutos`, con: 'Con', enlace: 'Enlace de la videollamada', unirse: 'Entrar a la videollamada', cancelarCita: 'Cancelar la demo', google: 'Añadir a Google Calendar', cancelar: 'Si no puedes asistir, cancela aquí',
     reprogramar: 'Para cambiar la fecha, cancela y vuelve a agendar.', firma: (m: string) => `El equipo de ${m}`,
   },
   en: {
@@ -40,7 +40,7 @@ const T = {
       invitacion: 'Your demo is confirmed.', recordatorio24h: 'A reminder that your demo is tomorrow.', recordatorio1h: 'Your demo starts in 1 hour.',
       cancelacion: 'Your demo was cancelled. You can book another date on our site.',
     },
-    cuando: 'When', duracion: (m: number) => `${m} minutes`, con: 'With', enlace: 'Video call link', google: 'Add to Google Calendar', cancelar: "If you can't make it, cancel here",
+    cuando: 'When', duracion: (m: number) => `${m} minutes`, con: 'With', enlace: 'Video call link', unirse: 'Join the video call', cancelarCita: 'Cancel the demo', google: 'Add to Google Calendar', cancelar: "If you can't make it, cancel here",
     reprogramar: 'To change the date, cancel and book again.', firma: (m: string) => `The ${m} team`,
   },
 } as const;
@@ -59,11 +59,12 @@ export function calendarioDe(c: Cita, marca: string, cancelar: string | null): C
   };
 }
 
-/** El correo de un aviso: texto plano en el idioma de la cita, siempre con la hora de Lima. */
+/** El correo de un aviso: en el idioma de la cita, siempre con la hora de Lima. */
 export function correoDeAviso(c: Cita, aviso: AvisoAgenda, d: { marca: string; cancelar: string | null }): Correo {
   const i = c.idioma === 'en' ? 'en' : 'es';
   const t = T[i];
   const cal = calendarioDe(c, d.marca, d.cancelar);
+  const google = enlaceGoogleCalendar(cal);
   const minutos = Math.round((c.fin.getTime() - c.inicio.getTime()) / 60_000);
   const lineas = [
     t.hola(c.nombre), '', t.cuerpo[aviso], '',
@@ -72,14 +73,15 @@ export function correoDeAviso(c: Cita, aviso: AvisoAgenda, d: { marca: string; c
     `${t.con}: ${c.asesor.nombre}`,
     ...(aviso === 'cancelacion' ? [] : [
       `${t.enlace}: ${c.asesor.enlaceVideollamada}`, '',
-      `${t.google}: ${enlaceGoogleCalendar(cal)}`,
+      `${t.google}: ${google}`,
       ...(d.cancelar ? ['', `${t.cancelar}: ${d.cancelar}`, t.reprogramar] : []),
     ]),
     '', t.firma(d.marca),
   ];
   const conCalendario = aviso === 'invitacion' || aviso === 'cancelacion';
   return {
-    para: c.correo, asunto: `${t.asunto[aviso]} · ${nombreTipo(c)}`, texto: lineas.join('\n'),
+    para: c.correo, asunto: `${t.asunto[aviso]} · ${nombreTipo(c)}`, texto: lineas.join('\n'), idioma: i, marca: d.marca,
+    ...(aviso === 'cancelacion' ? {} : { enlaces: [{ texto: t.unirse, url: c.asesor.enlaceVideollamada }, { texto: t.google, url: google }, ...(d.cancelar ? [{ texto: t.cancelarCita, url: d.cancelar }] : [])] }),
     ...(conCalendario ? { copia: c.asesor.correo, calendario: { metodo: aviso === 'cancelacion' ? 'CANCEL' : 'REQUEST', contenido: invitacionIcs(cal, aviso === 'cancelacion' ? 'CANCEL' : 'REQUEST'), archivo: 'invitacion.ics' } as const } : {}),
   };
 }

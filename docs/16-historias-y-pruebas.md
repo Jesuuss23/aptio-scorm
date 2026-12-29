@@ -5006,6 +5006,30 @@ Entonces las preguntas se abren de a una y el diseño no usa degradados ni sombr
 
 Pruebas: `packages/sitio/test/rediseno.test.ts`, `apps/api/test/sitio-publico.casos.ts`, `apps/worker/test/sitio-prerender.test.ts` y Lighthouse (CP-120).
 
+### HU-2022 · Correos con diseño
+
+Como persona que recibe un correo de Aptio SCORM, quiero que se vea ordenado y con la marca, para reconocerlo y saber qué hacer.
+
+```gherkin
+# CP-409 · Botón
+Dado el correo para cambiar la clave
+Entonces el enlace sale como botón «Crear clave nueva» y, debajo, la dirección para copiarla
+
+# CP-410 · Datos de terceros
+Dado un correo con un texto escrito por un visitante o el cliente
+Entonces se muestra como texto y sus direcciones no se vuelven botón ni enlace
+
+# CP-411 · Cuadro de datos
+Dadas dos o más líneas seguidas «etiqueta: valor»
+Entonces salen en un cuadro
+
+# CP-412 · Dos versiones
+Cuando se envía un correo
+Entonces lleva el texto plano de siempre y la versión con diseño
+```
+
+Pruebas: `packages/schema/test/correo.test.ts` y `apps/worker/test/correo.test.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

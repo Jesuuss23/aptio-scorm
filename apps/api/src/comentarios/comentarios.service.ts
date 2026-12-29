@@ -78,6 +78,7 @@ export class ComentariosService {
       para: d.email,
       asunto: `Aptio SCORM · Nuevo comentario del cliente en «${proyecto.nombre}»`,
       texto: `Hola:\n\n${c.autor.nombre} (revisión del cliente) comentó la pantalla ${c.pantallaId} de «${proyecto.nombre}»:\n\n${c.texto}\n\nRevísalo y resuélvelo en Revisión:\n${enlace}`,
+      enlaces: [{ texto: 'Ver el comentario', url: enlace }],
     }).catch((e: unknown) => this.log.error(`No se pudo avisar el comentario ${c.id} a ${d.email}: ${e instanceof Error ? e.message : String(e)}`))));
   }
 

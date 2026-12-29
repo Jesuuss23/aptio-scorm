@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.86 · 29 de diciembre de 2026**
+**Versión 1.87 · 29 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -91,7 +91,7 @@ La dirección principal de Aptio SCORM muestra el sitio comercial a quien no ha 
 ### 3.1 Primera vez: crear tu clave
 
 1. Recibirás un correo de invitación de Aptio SCORM.
-2. Abre el enlace del correo. **El enlace vence en 60 minutos y se usa una sola vez.**
+2. Pulsa el botón **Crear mi clave** del correo. **El enlace vence en 60 minutos y se usa una sola vez.**
 3. Escribe la clave que quieras usar y confírmala.
 
 Si el enlace venció, pide a Administración que te invite de nuevo, o usa «¿Olvidaste tu clave?».
@@ -130,7 +130,7 @@ Si administras la plataforma (superadmin), la clave o Google no bastan: después
 ### 3.4 Olvidé mi clave
 
 1. En la pantalla de ingreso, pulsa **¿Olvidaste tu clave?**
-2. Escribe tu correo. Te llegará un enlace para crear una clave nueva (vence en 60 minutos).
+2. Escribe tu correo. Te llegará un correo con el botón **Crear clave nueva** (vence en 60 minutos).
 
 Puedes pedir el enlace hasta 3 veces por hora.
 
@@ -2299,6 +2299,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.87 | 29-12-2026 | Los correos llevan la marca y un botón. |
 | 1.86 | 29-12-2026 | «Ocultar todos los ficticios» también oculta los planes ficticios. |
 | 1.85 | 29-12-2026 | Diseño nuevo del sitio público y muestras por funcionalidad. |
 | 1.84 | 29-12-2026 | Gemini 3 Pro Image (Google) como proveedor de las ilustraciones y su respaldo (12.2). |

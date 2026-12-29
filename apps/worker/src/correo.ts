@@ -1,11 +1,11 @@
 // HU-1403 · Correo del worker (avisos que no esperan a nadie): SMTP_URL como la API (Mailpit en local). Sin SMTP_URL
 // se escribe en el registro, salvo en producción, donde falla para que se note. Un aviso nunca detiene el trabajo.
 import nodemailer from 'nodemailer';
+import { type ContenidoCorreo, correoHtml } from '@aptio/schema/correo';
 
-export interface Correo {
+/** HU-2022 · `enlaces`: los del sistema que van en el texto; el primero sale como botón. */
+export interface Correo extends ContenidoCorreo {
   para: string;
-  asunto: string;
-  texto: string;
   /** HU-1605 · Copia visible (el asesor de una cita). */
   copia?: string;
   /** HU-1605 · Una invitación iCalendar (RFC 5545): va como `text/calendar` con su método y como adjunto `.ics`. */
@@ -28,7 +28,7 @@ export function correoDesdeEntorno(env: NodeJS.ProcessEnv = process.env): Enviar
     }
     if (conexion?.url !== url) conexion = { url, transporte: nodemailer.createTransport(url) };
     await conexion.transporte.sendMail({
-      from: remitente, to: c.para, subject: c.asunto, text: c.texto, ...(c.copia ? { cc: c.copia } : {}),
+      from: remitente, to: c.para, subject: c.asunto, text: c.texto, html: correoHtml(c), ...(c.copia ? { cc: c.copia } : {}),
       ...(c.calendario ? { icalEvent: { method: c.calendario.metodo, filename: c.calendario.archivo, content: c.calendario.contenido } } : {}),
       ...(c.adjuntos?.length ? { attachments: c.adjuntos.map((a) => ({ filename: a.archivo, content: typeof a.contenido === 'string' ? a.contenido : Buffer.from(a.contenido), contentType: a.mime })) } : {}),
     });
