@@ -1,6 +1,6 @@
 # Llaves y servicios externos para producción
 
-Lista de todas las llaves (API keys, tokens y secretos) que Aptio SCORM necesita para funcionar en producción: qué servicio da cada una, dónde se obtiene y qué hace en el sistema. Las revisé contra el código el 18 de noviembre de 2026.
+Lista de todas las llaves (API keys, tokens y secretos) que Aptio SCORM necesita para funcionar en producción: qué servicio da cada una, dónde se obtiene y qué hace en el sistema. Las revisé contra el código el 18 de noviembre de 2026; las de ilustraciones y transcripción, el 30 de diciembre de 2026.
 
 > **Costos, límites y cómo verificar cada servicio:** están en el manual de APIs v1.00, [`docs/manuales/Manual-APIs.md`](docs/manuales/Manual-APIs.md) (también en [`.docx`](docs/manuales/Manual-APIs.docx)), con la fecha de consulta de cada precio. Los manuales de usuario, programador y sistema están en la misma carpeta.
 
@@ -18,7 +18,7 @@ Esto no se arregla con una llave. Conviene saberlo antes de comprar planes o con
 | --- | --- | --- |
 | **Facturación electrónica SUNAT** | Integrada con **Mifact** (HU-1712): emite facturas, boletas y notas de crédito reales, guarda el PDF oficial, el XML firmado y la constancia de SUNAT (CDR). El OSE simulado sigue solo en pruebas. | Contratar Mifact para el RUC del emisor y cargar su token (`MIFACT_TOKEN`, abajo). Probar primero en su demo desde el entorno de pruebas: desde este contenedor de desarrollo no se pudo llegar a su servidor (SUP-351). Los cobros en dólares quedan pendientes hasta definir el tipo de cambio (SUP-350). |
 | **Segundo factor del superadmin** | Hecho (HU-1515): el superadmin entra con su clave y un código de su aplicación autenticadora. Su clave de cifrado, `TOTP_CLAVE_CIFRADO`, la genera la infraestructura (no hay que cargarla). | En el primer ingreso a producción, el superadmin escanea el QR y guarda sus 10 códigos de recuperación. |
-| **Imágenes con IA** | No hay un proveedor de imágenes conectado (DA-03). Las ilustraciones salen de la biblioteca y del kit. | No hace falta ninguna llave por ahora. |
+| **Imágenes con IA** | Conectadas con cuatro proveedores, que se eligen por kit en su dirección de arte: **Nano Banana Pro** por fal.ai (`FAL_KEY`), el principal del catálogo; **Gemini 3 Pro Image** directo en Google (`GEMINI_API_KEY`), el del kit listo; **GPT Image** (`OPENAI_API_KEY`), que además es el respaldo de los dos anteriores; y **Recraft** (`RECRAFT_API_KEY`). Adobe Firefly todavía no está conectado. | Cargar la llave del proveedor que usen los kits y, para el respaldo, `OPENAI_API_KEY`. Falta probar Gemini 3 Pro Image con una llave real (SUP-476). |
 | **Pruebas con llaves reales** | Stripe, Culqi, Anthropic, Google, ElevenLabs y los CRM están integrados según su documentación, pero **no se han probado con llaves reales**. | Probarlos primero en el entorno de pruebas con sus llaves de prueba o sandbox. |
 
 ## 1. Generadas por el sistema (no tienes que conseguirlas)
@@ -41,24 +41,25 @@ Esto no se arregla con una llave. Conviene saberlo antes de comprar planes o con
 
 ### OpenAI (ChatGPT): `OPENAI_API_KEY` (opcional, ADR-014)
 - **Dónde:** [platform.openai.com/api-keys](https://platform.openai.com/api-keys) › Create new secret key. Necesita saldo en Billing (ADR-010: solo planes de pago con uso comercial).
-- **Para qué sirve:** es la alternativa a Claude para las tareas de texto. Cada organización la elige por tarea en Empresa › Conexiones IA; `IA_TEXTO_PROVEEDOR=openai` la vuelve el proveedor por defecto (también del chatbot y del SEO para IA).
+- **Para qué sirve:** es la alternativa a Claude para las tareas de texto. Cada organización la elige por tarea en Empresa › Conexiones IA; `IA_TEXTO_PROVEEDOR=openai` la vuelve el proveedor por defecto (también del chatbot y del SEO para IA). También genera las ilustraciones con GPT Image, como proveedor del kit o como respaldo de Nano Banana Pro y de Gemini 3 Pro Image.
 - **Opcionales:** `OPENAI_MODEL_TEXTO`, `OPENAI_MODEL_RAPIDO` y `OPENAI_MODEL_PANTALLAS` (por defecto `gpt-6.2-astra`; también `gpt-6.2-sol` y `gpt-6-luna`). `OPENAI_ESFUERZO` fija el esfuerzo.
-- **Sin ella:** solo se puede usar Claude.
+- **Sin ella:** no se puede elegir ChatGPT para el texto y las ilustraciones se quedan sin respaldo.
 
 ### Google Gemini: `GEMINI_API_KEY` (opcional, ADR-015)
 - **Dónde:** [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey) › Create API key, en un proyecto con la facturación activada (ADR-010: solo el nivel de pago; en el gratuito Google usa el contenido para mejorar sus productos). Es una llave distinta de la de Text-to-Speech.
-- **Para qué sirve:** es otra alternativa a Claude para las tareas de texto. Cada organización la elige por tarea en Empresa › Conexiones IA; `IA_TEXTO_PROVEEDOR=gemini` la vuelve el proveedor por defecto (también del chatbot y del SEO para IA).
-- **Opcionales:** `GEMINI_MODEL_TEXTO`, `GEMINI_MODEL_RAPIDO` y `GEMINI_MODEL_PANTALLAS` (por defecto `gemini-4-argon`; también `gemini-3.8-flash` y `gemini-3.5-flash-lite`). `GEMINI_ESFUERZO` fija el nivel de razonamiento (low, medium o high).
-- **Sin ella:** no se puede elegir Gemini.
+- **Para qué sirve:** es otra alternativa a Claude para las tareas de texto. Cada organización la elige por tarea en Empresa › Conexiones IA; `IA_TEXTO_PROVEEDOR=gemini` la vuelve el proveedor por defecto (también del chatbot y del SEO para IA). **Con esta misma llave se generan las ilustraciones con Gemini 3 Pro Image** cuando el kit elige ese proveedor, como el kit listo (HU-2019).
+- **Opcionales:** `GEMINI_MODEL_TEXTO`, `GEMINI_MODEL_RAPIDO` y `GEMINI_MODEL_PANTALLAS` (por defecto `gemini-4-carbon`; también `gemini-3.8-flash` y `gemini-3.5-flash-lite`). `GEMINI_ESFUERZO` fija el nivel de razonamiento (low, medium o high).
+- **Sin ella:** no se puede elegir Gemini para el texto y las ilustraciones de Gemini 3 Pro Image no se generan: salen de GPT Image, su respaldo, si está `OPENAI_API_KEY` y el kit tiene al menos una referencia de estilo activa.
 
 ### Google Cloud Text-to-Speech: `GOOGLE_TTS_API_KEY`
 - **Dónde:** [console.cloud.google.com](https://console.cloud.google.com). Crea un proyecto, activa **Cloud Text-to-Speech API** (APIs y servicios › Biblioteca) y crea una clave en APIs y servicios › Credenciales › Crear credenciales › Clave de API. Restríngela a esa API. Necesita la facturación activada.
 - **Para qué sirve:** es la voz por defecto del personaje (voces GA). Genera las narraciones de la etapa 6 y la muestra de voz en el kit de marca.
 
 ### Google Cloud Speech-to-Text: `GOOGLE_STT_API_KEY`
-- **Dónde:** en el mismo proyecto de Google Cloud, activa **Cloud Speech-to-Text API** y crea otra clave (o amplía la anterior) restringida a esa API.
+- **Dónde:** en el mismo proyecto de Google Cloud, activa **Cloud Speech-to-Text API** y crea otra clave (o amplía la anterior) restringida a esa API. El sistema la lee de su propia variable: aunque uses la misma clave que la voz, cárgala también aquí.
 - **Para qué sirve:** transcribe el audio y el video que sube el cliente en «Material del cliente», para resumirlos o volverlos interactivos.
 - **Opcional:** `GOOGLE_STT_MODELO` (por defecto `latest_long`).
+- **Sin ella:** el audio y el video del cliente no se transcriben y el material queda en error.
 
 ### ElevenLabs: `ELEVENLABS_API_KEY`
 - **Dónde:** [elevenlabs.io](https://elevenlabs.io) › Profile › API Keys. Usa un plan de pago con licencia comercial.
@@ -139,9 +140,9 @@ El blog lee la API REST pública de WordPress. Solo hay que guardar la URL del s
 
 | Prioridad | Llaves |
 | --- | --- |
-| **Imprescindibles** | `ANTHROPIC_API_KEY`, `GOOGLE_TTS_API_KEY`, `SMTP_URL` (+ `CORREO_REMITENTE`), `MIFACT_TOKEN` (con `mifactUrl` al desplegar) y al menos una pasarela en modo producción (Stripe o Culqi, con su llave secreta y su secreto de webhook) |
-| **Recomendadas** | `GOOGLE_STT_API_KEY` (audio y video del cliente), `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ingreso con Google) |
-| **Opcionales** | `ELEVENLABS_API_KEY`, la segunda pasarela y el token del CRM que use ventas |
+| **Imprescindibles** | `ANTHROPIC_API_KEY`, `GOOGLE_TTS_API_KEY`, la llave de ilustraciones que usen los kits (`GEMINI_API_KEY` en el kit listo, o `FAL_KEY` con Nano Banana Pro), `SMTP_URL` (+ `CORREO_REMITENTE`), `MIFACT_TOKEN` (con `mifactUrl` al desplegar) y al menos una pasarela en modo producción (Stripe o Culqi, con su llave secreta y su secreto de webhook) |
+| **Recomendadas** | `OPENAI_API_KEY` (respaldo de las ilustraciones), `GOOGLE_STT_API_KEY` (audio y video del cliente; imprescindible si tus clientes entregan ese material), `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ingreso con Google) |
+| **Opcionales** | `ELEVENLABS_API_KEY`, `RECRAFT_API_KEY`, `FAL_KEY` si ningún kit usa Nano Banana Pro, Eleven v4 ni el personaje en video, la segunda pasarela y el token del CRM que use ventas |
 | **No las consigues tú** | `SESSION_SECRET`, `TOTP_CLAVE_CIFRADO`, la base, Redis, KMS y los buckets (las crea la infraestructura) |
 | **Solo para pruebas** | Las variantes `_PRUEBAS`, `PAGO_PRUEBA_SECRETO` y `OSE_PRUEBAS_SECRETO_WEBHOOK` |
 
