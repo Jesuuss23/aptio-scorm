@@ -14,7 +14,7 @@ describe('kit listo de calidad alta con personaje propio', () => {
     expect(KIT_LISTO.nivelCalidad).toBe('alto');
     expect(CATALOGO_CALIDAD.alto.avatar.modelo).toBe('pro');
     expect(modoPersonajeDe(KIT_LISTO.modoPersonaje)).toEqual({ modo: 'narrador', zona: 'izquierda', fondo: 'recortado' });
-    expect(KIT_LISTO.direccionArte.proveedor).toBe('gpt-image');
+    expect(KIT_LISTO.direccionArte.proveedor).toBe('gemini-image');
     expect(KIT_LISTO.referenciasEstilo.length).toBeGreaterThan(0);
     expect(KIT_LISTO.voces.es.proveedor).toBe('google');
     expect(KIT_LISTO.direccionArte.fondo.trim()).not.toBe('');

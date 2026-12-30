@@ -4,7 +4,7 @@
 // personaje, las referencias y las escenas son arte propio de Aptio, de ejemplo: se cambian por los del cliente en el
 // mismo kit. El comando no gasta en IA.
 // SUP-474 · Nada de lo que un curso necesita pasa por fal: narradora animada (SVG con bocas y gestos), ilustraciones con
-// GPT Image de OpenAI y sus referencias de estilo, y voz de Google. El personaje en video queda preparado, pero es opcional.
+// Gemini 3 Pro Image directo en Google (SUP-480; si falla, GPT Image) y sus referencias de estilo, y voz de Google. El personaje en video queda preparado, pero es opcional.
 import { type EscenaKit, erroresEscenas } from './escenas-kit.js';
 import { type DireccionArte, erroresDireccion, erroresReferencias, type ReferenciaEstilo } from './ilustraciones.js';
 import { ESTILOS_KIT, type EstiloKit, FAMILIAS_KIT, KIT_INICIAL, type Paleta, revisarPaleta } from './marca.js';
@@ -50,13 +50,13 @@ export const KIT_LISTO = {
       'El tercio izquierdo queda libre y despejado para el texto',
       'Los colores del kit dominan; un solo color de acento por imagen',
     ],
-    proveedor: 'gpt-image',
+    proveedor: 'gemini-image',
     fondo: 'soft off-white',
     suelo: '',
   } satisfies DireccionArte,
   /** La narradora animada: SVG con las 9 bocas, el parpadeo, las poses y el esqueleto de gestos, en los colores del kit. */
   narradora: { archivo: 'narradora.svg', nombre: 'Valeria' },
-  /** Fijan el estilo de las ilustraciones. GPT Image exige al menos una. */
+  /** Fijan el estilo de las ilustraciones. Gemini 3 Pro Image dibuja sin ellas, pero su respaldo, GPT Image, exige al menos una. */
   referenciasEstilo: [
     { archivo: 'estilo-escritorio.png', nombre: 'Estilo · escritorio.png', ancho: 1536, alto: 1024 },
     { archivo: 'estilo-seguridad.png', nombre: 'Estilo · lista y escudo.png', ancho: 1536, alto: 1024 },

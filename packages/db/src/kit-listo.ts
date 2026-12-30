@@ -138,7 +138,7 @@ export interface ResultadoCompletar {
 
 /**
  * SUP-474 · Le pone a un kit existente solo lo que le falta para generar sin fal: narradora (si no tiene), referencias de
- * estilo (si no hay ninguna activa), GPT Image en lugar de Nano Banana Pro, el fondo libre para el texto, la voz de
+ * estilo (si no hay ninguna activa), Gemini 3 Pro Image en lugar de Nano Banana Pro, el fondo libre para el texto, la voz de
  * Google en lugar de Eleven v4 y el modo narrador en lugar del personaje en video. Cambia además la imagen de las primeras
  * escenas del kit listo (`ESCENAS_RETIRADAS`), con su zona intacta. No toca los colores, las letras, el logo, las demás
  * escenas, el personaje del cliente ni lo que el equipo ya haya elegido fuera de fal.
@@ -170,10 +170,10 @@ export async function completarKit(bd: PrismaClient, almacen: AlmacenKitListo, o
   }
 
   const direccion = kit.direccionArte as unknown as DireccionArte | null;
-  const conGpt = !direccion || direccion.proveedor === 'nano-banana';
-  if (conGpt || !direccion.fondo?.trim()) {
-    data.direccionArte = json(direccion ? { ...direccion, ...(conGpt ? { proveedor: k.direccionArte.proveedor } : {}), fondo: direccion.fondo?.trim() || k.direccionArte.fondo } : k.direccionArte);
-    cambios.push(conGpt ? 'ilustraciones con GPT Image (OpenAI)' : 'fondo libre para el texto');
+  const conGemini = !direccion || direccion.proveedor === 'nano-banana';
+  if (conGemini || !direccion.fondo?.trim()) {
+    data.direccionArte = json(direccion ? { ...direccion, ...(conGemini ? { proveedor: k.direccionArte.proveedor } : {}), fondo: direccion.fondo?.trim() || k.direccionArte.fondo } : k.direccionArte);
+    cambios.push(conGemini ? 'ilustraciones con Gemini 3 Pro Image (Google)' : 'fondo libre para el texto');
   }
 
   const voces = (kit.voces ?? {}) as Partial<Record<'es' | 'en', VozKit>>;
