@@ -58,12 +58,14 @@ describe.skipIf(!hayBase && !process.env.CI)('operación y copias (HU-1403)', ()
         trabajo(otra, 'elevenlabs', 'ERROR', hace(1), '401 clave'),
       ],
     });
+    // Una sola lectura del reloj: con dos, la duración podía dar 60 001 ms.
+    const inicioResumen = hace(10);
     const gen = await prisma.generacion.create({
       data: {
         organizacionId: org, proyectoId: proyecto, iniciadoPorId: admin.id, parametros: {},
         etapas: {
           create: [
-            { etapa: 'RESUMEN_MATERIAL', orden: 1, estado: 'COMPLETADO', inicio: hace(10), fin: new Date(hace(10).getTime() + 60_000), costoUsd: 0.4 },
+            { etapa: 'RESUMEN_MATERIAL', orden: 1, estado: 'COMPLETADO', inicio: inicioResumen, fin: new Date(inicioResumen.getTime() + 60_000), costoUsd: 0.4 },
             { etapa: 'OBJETIVOS_ESTRUCTURA', orden: 2, estado: 'ERROR', inicio: hace(9), fin: hace(9), costoUsd: 0 },
           ],
         },

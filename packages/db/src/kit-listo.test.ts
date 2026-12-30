@@ -78,7 +78,7 @@ describe.skipIf(!URL_BASE)('cargar el kit listo (pnpm kit:listo)', () => {
     }
     const kit = await bd.kitMarca.findUniqueOrThrow({ where: { clienteId: r.clienteId } });
     expect(kit).toMatchObject({ estilo: 'Corporativo', nivelCalidad: 'alto', modoPersonaje: { modo: 'narrador', zona: 'izquierda', fondo: 'recortado' }, version: 1, personaje: { nombre: 'Valeria', articulado: true, bocasFaltantes: [], avisos: [] } });
-    expect(kit.direccionArte).toMatchObject({ proveedor: 'gpt-image', fondo: 'soft off-white' });
+    expect(kit.direccionArte).toMatchObject({ proveedor: 'gemini-image', fondo: 'soft off-white' });
     const ids = new Set(recursos.map((x) => x.id));
     const personaje = kit.personajeCliente as unknown as PersonajeKit;
     expect(erroresPersonajeKit(personaje)).toEqual([]);
@@ -126,10 +126,11 @@ describe.skipIf(!URL_BASE)('cargar el kit listo (pnpm kit:listo)', () => {
     await expect(completarKit(bd, almacen, { carpeta: CARPETA })).rejects.toThrow('KIT_CLIENTE');
     const r = await completarKit(bd, almacen, { carpeta: CARPETA, cliente: 'Clínica Sur' });
     expect(r.cambios).toHaveLength(6);
+    expect(r.cambios).toContain('ilustraciones con Gemini 3 Pro Image (Google)');
     const kit = await bd.kitMarca.findUniqueOrThrow({ where: { clienteId: cliente.id } });
     expect(kit).toMatchObject({
       paleta, version: antes.version + 1, personajeCliente: antes.personajeCliente, personaje: { nombre: 'Valeria', articulado: true },
-      direccionArte: { proveedor: 'gpt-image', tecnica: 'La del equipo' }, voces: { es: { proveedor: 'google' }, en: { voz: 'en-US-Neural2-C' } }, modoPersonaje: { modo: 'narrador' },
+      direccionArte: { proveedor: 'gemini-image', tecnica: 'La del equipo' }, voces: { es: { proveedor: 'google' }, en: { voz: 'en-US-Neural2-C' } }, modoPersonaje: { modo: 'narrador' },
     });
     const [oficina2, estudio2] = escenasDe(kit.escenas);
     expect(oficina2!.recursoId).not.toBe(oficina!.recursoId);

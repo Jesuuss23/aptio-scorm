@@ -47,6 +47,7 @@ Cada módulo de `14-modulos.md` es un módulo de NestJS en `apps/api/src/<modulo
 | Ramas | `main` protegida; ramas `feat/HU-0406-componer-pantallas`, `fix/...` |
 | Commits | Conventional Commits con el id de la historia: `feat(generador): componer pantallas HU-0406` |
 | Solicitudes de cambio | Una historia por PR cuando sea posible; enlazar el issue de Jira; captura o video si cambia la interfaz |
+| Versión | En cada entrega sube solo la del `package.json` de la raíz (SUP-482); la de los paquetes internos no se usa |
 | Migraciones | Una por PR; nunca editar una migración ya fusionada |
 | Esquema del curso | Cambios compatibles hacia atrás; si no, subir `versionEsquema` y escribir la migración del documento |
 | Prompts | Versionados en `packages/ai/prompts/IA-##.v{n}.md` (ver `06-ia.md`); cada TrabajoIA guarda la versión usada |
