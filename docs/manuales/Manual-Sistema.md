@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.46 · 30 de diciembre de 2026**
+**Versión 1.47 · 30 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -426,11 +426,13 @@ USUARIOS_PRUEBA_CLAVE='<clave-de-16+-caracteres>' NODE_ENV=production pnpm usuar
 # Opcional: un cliente con su kit completo de calidad alta y personaje propio (SUP-471)
 set -a; . apps/api/.env; set +a      # las variables del almacén de la API (S3_BUCKET_NAME, AWS_*, ALMACEN_CIFRADO…)
 KIT_ORGANIZACION=<slug-de-la-organización> pnpm kit:listo
+# El mismo kit en un cliente con otro nombre; si ya existe, repone los archivos del kit que falten en el almacén (SUP-484)
+KIT_ORGANIZACION=<slug-de-la-organización> KIT_CLIENTE="<nombre del cliente>" pnpm kit:listo
 # A un kit que ya existe, ponerle solo lo que le falta para generar sin fal (SUP-474)
 KIT_ORGANIZACION=<slug-de-la-organización> KIT_COMPLETAR=1 KIT_CLIENTE="<nombre del cliente>" pnpm kit:listo
 ```
 
-`pnpm kit:listo` crea el cliente «Kit listo · calidad alta con personaje propio», sube sus imágenes a la biblioteca del cliente y guarda el kit. Necesita la base ya migrada y las mismas variables del almacén con que corre la API; si esas variables están en otro archivo, cárgalas desde ahí. Con una sola organización no hace falta `KIT_ORGANIZACION`; con varias, el comando las lista y se detiene. No gasta en IA, no toca kits existentes y una segunda corrida no cambia nada. Sus ilustraciones se generan con `GEMINI_API_KEY` (cuenta de Google con facturación activa) y, si Google no responde, con `OPENAI_API_KEY`. `KIT_COMPLETAR=1` pasa a Gemini 3 Pro Image los kits con Nano Banana Pro; uno con GPT Image se queda así y se cambia en su dirección de arte. En una actualización (A.11) se corre una vez, después de `pnpm db:deploy`.
+`pnpm kit:listo` crea el cliente «Kit listo · calidad alta con personaje propio», sube sus imágenes a la biblioteca del cliente y guarda el kit. Necesita la base ya migrada y las mismas variables del almacén con que corre la API; si esas variables están en otro archivo, cárgalas desde ahí. Con una sola organización no hace falta `KIT_ORGANIZACION`; con varias, el comando las lista y se detiene. No gasta en IA, no cambia kits existentes. Una segunda corrida solo vuelve a subir los archivos del kit listo a su mismo lugar, por si el almacén los perdió; los archivos propios del cliente no se recuperan así. Sus ilustraciones se generan con `GEMINI_API_KEY` (cuenta de Google con facturación activa) y, si Google no responde, con `OPENAI_API_KEY`. `KIT_COMPLETAR=1` pasa a Gemini 3 Pro Image los kits con Nano Banana Pro; uno con GPT Image se queda así y se cambia en su dirección de arte. En una actualización (A.11) se corre una vez, después de `pnpm db:deploy`.
 
 ### A.7 Compilar la API, el worker y la web
 
@@ -1175,6 +1177,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.47 | 30-12-2026 | `KIT_CLIENTE` crea el kit listo con otro nombre y una segunda corrida repone sus archivos (A.6, SUP-484). |
 | 1.46 | 30-12-2026 | El kit listo ilustra con `GEMINI_API_KEY` y, si falla, con `OPENAI_API_KEY` (A.6, SUP-480). |
 | 1.45 | 29-12-2026 | Correos con diseño y seguimiento del proveedor SMTP (HU-2022). |
 | 1.44 | 29-12-2026 | Rediseño del sitio público (HU-2021): imágenes en `sitio/imagenes/` y publicar de nuevo el sitio tras actualizar. |

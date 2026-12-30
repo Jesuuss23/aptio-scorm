@@ -4920,6 +4920,12 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Y no cambian los colores, la técnica de las ilustraciones, la voz en inglés ni el personaje del cliente; otra corrida no toca nada.
 - Prueba: `packages/db/src/kit-listo.test.ts`.
 
+**CP-414 · Un kit listo por cliente y reponer sus archivos (SUP-484)**
+- Dado `KIT_CLIENTE="<nombre>"` con un cliente que no existe, cuando se corre `pnpm kit:listo`, entonces se crea ese cliente con el kit completo y sus 7 archivos.
+- Dado que ya existe y el almacén perdió sus archivos, cuando se corre otra vez, entonces se vuelven a subir los del kit listo en su mismo lugar y el kit y la biblioteca no cambian.
+- Y un archivo propio del equipo no se puede reponer.
+- Prueba: `packages/db/src/kit-listo.test.ts`.
+
 **CP-393 · La actividad hace lo que dice la pantalla (SUP-475)**
 - Dado que la IA titula una pantalla «Ordena el recorrido…» y le pone tarjetas (INT-04).
 - Entonces las etapas 2, 3 y 4 la dejan como ordenar pasos (INT-03); con dos gestos, sin gesto o en una evaluación no cambian nada.

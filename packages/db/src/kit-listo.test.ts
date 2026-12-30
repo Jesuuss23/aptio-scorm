@@ -93,7 +93,7 @@ describe.skipIf(!URL_BASE)('cargar el kit listo (pnpm kit:listo)', () => {
     expect(await bd.trabajoIA.count()).toBe(0);
   });
 
-  it('CP-389 · una segunda corrida no toca nada, y en otra organización carga otro', async () => {
+  it('CP-389 · una segunda corrida no toca el kit, y en otra organización carga otro', async () => {
     const antes = subidos.size;
     const r = await cargarKitListo(bd, almacen, { carpeta: CARPETA, organizacion: 'uno' });
     expect(r.cargado).toBe(false);
@@ -101,6 +101,27 @@ describe.skipIf(!URL_BASE)('cargar el kit listo (pnpm kit:listo)', () => {
     expect(await bd.cliente.count()).toBe(1);
     expect((await cargarKitListo(bd, almacen, { carpeta: CARPETA, organizacion: 'dos' })).cargado).toBe(true);
     expect(await bd.cliente.count()).toBe(2);
+  });
+
+  it('CP-414 · con KIT_CLIENTE crea otro cliente completo; si ya existe, vuelve a subir los archivos que el almacén perdió', async () => {
+    const r = await cargarKitListo(bd, almacen, { carpeta: CARPETA, organizacion: 'uno', cliente: '  Banco Azul ' });
+    expect(r).toMatchObject({ cargado: true, cliente: 'Banco Azul', imagenes: 7 });
+    if (!r.cargado) return;
+    const recursos = await bd.recurso.findMany({ where: { clienteId: r.clienteId } });
+    const huellas = () => Object.fromEntries([...subidos].filter(([c]) => c.includes(r.clienteId)).map(([c, x]) => [c, `${x.mime} ${createHash('sha256').update(x.bytes).digest('hex')}`]));
+    const antes = huellas();
+    expect(Object.keys(antes)).toHaveLength(7);
+    const kit = await bd.kitMarca.findUniqueOrThrow({ where: { clienteId: r.clienteId } });
+    // El almacén se reinició vacío. Un archivo propio del equipo no es del kit listo: ese no se puede reponer.
+    subidos.clear();
+    await bd.recurso.create({ data: { organizacionId: recursos[0]!.organizacionId, clienteId: r.clienteId, tipo: 'IMAGEN', origen: 'SUBIDO', claveS3: 'org/propia', mime: 'image/png', bytes: 1n, hash: 'propia', nombre: 'propia.png' } });
+    const otra = await cargarKitListo(bd, almacen, { carpeta: CARPETA, organizacion: 'uno', cliente: 'Banco Azul' });
+    expect(otra).toMatchObject({ cargado: false, repuestas: 7 });
+    expect(huellas()).toEqual(antes);
+    expect(subidos.size).toBe(7);
+    // El kit y la biblioteca quedan como estaban.
+    expect(await bd.kitMarca.findUniqueOrThrow({ where: { clienteId: r.clienteId } })).toEqual(kit);
+    expect(await bd.recurso.count({ where: { clienteId: r.clienteId } })).toBe(8);
   });
 
   it('CP-389 · con una sola organización no hace falta elegirla', async () => {

@@ -1,6 +1,7 @@
 // SUP-471 · `pnpm kit:listo`: deja en una organización un cliente con su kit completo de calidad alta y personaje propio
 // (los datos están en `@aptio/schema/kit-listo`). Sube las imágenes a la biblioteca del cliente y guarda el kit con las
-// mismas formas que la API. No gasta en IA. Si el cliente ya existe, no toca nada, salvo que se pida completarlo.
+// mismas formas que la API. No gasta en IA. Si el cliente ya existe, no toca su kit, salvo que se pida completarlo.
+// SUP-484 · Con otro nombre crea otro cliente; si ya existe, vuelve a subir los archivos del kit listo a su mismo lugar.
 // SUP-474 · `completarKit`: a un kit que ya existe le pone solo lo que le falta para generar sin fal.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -21,7 +22,7 @@ export interface AlmacenKitListo {
 
 export type ResultadoKitListo =
   | { cargado: true; organizacion: string; clienteId: string; cliente: string; imagenes: number }
-  | { cargado: false; motivo: string };
+  | { cargado: false; motivo: string; repuestas: number };
 
 export interface OpcionesKitListo {
   /** Slug de la organización. Sin él, vale solo si hay una única organización. */
@@ -98,12 +99,30 @@ const revisarDatos = () => {
   if (errores.length) throw new Error(`El kit listo no pasa sus reglas: ${errores.join('; ')}`);
 };
 
-export async function cargarKitListo(bd: PrismaClient, almacen: AlmacenKitListo, o: OpcionesKitListo): Promise<ResultadoKitListo> {
+/**
+ * SUP-484 · Vuelve a subir los archivos del kit listo que el cliente ya tiene en su biblioteca, reconocidos por su sha256 y
+ * en su misma clave: repone lo que un almacén reiniciado perdió sin cambiar la base. Los archivos propios no se tocan.
+ */
+async function reponerArchivos(bd: PrismaClient, almacen: AlmacenKitListo, carpeta: string, d: Duenio): Promise<number> {
+  const k = KIT_LISTO;
+  const [imagenes, narradora] = await Promise.all([leerImagenes(carpeta, d, [...k.personaje.referencias, ...k.escenas, ...k.referenciasEstilo]), leerNarradora(carpeta, d)]);
+  const porHash = new Map([...imagenes, narradora].map((x) => [x.fila.hash, x]));
+  const recursos = await bd.recurso.findMany({ where: { ...d, hash: { in: [...porHash.keys()] } }, select: { claveS3: true, mime: true, hash: true } });
+  await subirTodo(almacen, recursos.map((r) => ({ cuerpo: porHash.get(r.hash!)!.cuerpo, fila: { claveS3: r.claveS3, mime: r.mime } })));
+  return recursos.length;
+}
+
+export async function cargarKitListo(bd: PrismaClient, almacen: AlmacenKitListo, o: OpcionesKitListo & { cliente?: string | undefined }): Promise<ResultadoKitListo> {
   revisarDatos();
   const org = await organizacionElegida(bd, o.organizacion);
   const k = KIT_LISTO;
-  const ya = await bd.cliente.findFirst({ where: { organizacionId: org.id, nombre: k.cliente.nombre }, select: { id: true } });
-  if (ya) return { cargado: false, motivo: `«${k.cliente.nombre}» ya existe en ${org.nombre}: no se tocó. Para ponerle solo lo que le falta, corre de nuevo con KIT_COMPLETAR=1.` };
+  const nombre = o.cliente?.trim() || k.cliente.nombre;
+  const ya = await bd.cliente.findFirst({ where: { organizacionId: org.id, nombre }, select: { id: true } });
+  if (ya) {
+    const repuestas = await reponerArchivos(bd, almacen, o.carpeta, { organizacionId: org.id, clienteId: ya.id });
+    const hecho = repuestas ? `se volvieron a subir sus ${repuestas} archivos del kit listo y el kit quedó igual` : 'no se tocó';
+    return { cargado: false, repuestas, motivo: `«${nombre}» ya existe en ${org.nombre}: ${hecho}. Para ponerle solo lo que le falta, corre de nuevo con KIT_COMPLETAR=1.` };
+  }
 
   const clienteId = randomUUID();
   const d = { organizacionId: org.id, clienteId };
@@ -114,7 +133,7 @@ export async function cargarKitListo(bd: PrismaClient, almacen: AlmacenKitListo,
   await subirTodo(almacen, [...imagenes, narradora]);
   const ids = (xs: typeof imagenes) => xs.map((x) => x.fila.id);
   await bd.$transaction(async (tx) => {
-    await tx.cliente.create({ data: { id: clienteId, organizacionId: org.id, nombre: k.cliente.nombre, idiomas: [...k.cliente.idiomas], notas: k.cliente.notas } });
+    await tx.cliente.create({ data: { id: clienteId, organizacionId: org.id, nombre, idiomas: [...k.cliente.idiomas], notas: k.cliente.notas } });
     await tx.recurso.createMany({ data: imagenes.map((x) => x.fila) });
     await tx.recurso.create({ data: narradora.fila });
     await tx.kitMarca.create({
@@ -126,7 +145,7 @@ export async function cargarKitListo(bd: PrismaClient, almacen: AlmacenKitListo,
       },
     });
   });
-  return { cargado: true, organizacion: org.nombre, clienteId, cliente: k.cliente.nombre, imagenes: imagenes.length + 1 };
+  return { cargado: true, organizacion: org.nombre, clienteId, cliente: nombre, imagenes: imagenes.length + 1 };
 }
 
 export interface ResultadoCompletar {
