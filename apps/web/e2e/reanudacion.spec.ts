@@ -41,11 +41,13 @@ async function resolverMemoria(sco: FrameLocator) {
 
 /** INT-02 · Clasificar: cada elemento a su grupo correcto (100 %). */
 async function clasificarBien(sco: FrameLocator) {
-  for (const e of datosDe('p10').elementos as Elemento[]) {
-    await sco.locator(`.ap-elemento[data-elemento="${e.id}"] [data-grupo="${e.grupoCorrecto}"]`).click();
+  const elementos = datosDe('p10').elementos as Elemento[];
+  for (let i = 0; i < elementos.length; i++) {
+    const id = await sco.locator('.ap-elemento').getAttribute('data-elemento');
+    await sco.locator(`[data-grupo="${elementos.find((e) => e.id === id)!.grupoCorrecto}"]`).click();
   }
   await sco.getByRole('button', { name: 'Comprobar' }).click();
-  await expect(sco.locator('.ap-resultado-texto')).toHaveText('★ Resultado: 100 %');
+  await expect(sco.locator('.ap-resultado-texto')).toHaveText('★ ¡Excelente trabajo! Resultado: 100 %');
 }
 
 type Estado = { pantallaId: string; puntos: number; progreso: number; resultados: Record<string, { completada: boolean; puntaje: number | null; intentos?: number }> };

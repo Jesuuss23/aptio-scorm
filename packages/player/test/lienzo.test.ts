@@ -16,13 +16,26 @@ describe('escenario 16:9 (ADR-030)', () => {
     expect(usaEscenario(800, 1200)).toBe(false);
   });
 
-  it('el lienzo se escala entero y se centra con franjas', () => {
-    expect(colocarLienzo(1280, 720)).toEqual({ escala: 1, x: 0, y: 0 });
-    expect(colocarLienzo(1920, 1080)).toEqual({ escala: 1.5, x: 0, y: 0 });
+  it('CP-415 · ADR-036 · el lienzo crece a lo ancho o a lo alto para llenar la ventana, sin franjas', () => {
+    expect(colocarLienzo(1280, 720)).toEqual({ ancho: 1280, alto: 720, escala: 1, x: 0, y: 0 });
+    expect(colocarLienzo(1600, 720)).toEqual({ ancho: 1600, alto: 720, escala: 1, x: 0, y: 0 });
+    expect(colocarLienzo(640, 480)).toEqual({ ancho: 1280, alto: 960, escala: 0.5, x: 0, y: 0 });
+    // La ventana de SCORM Cloud donde se vieron las franjas: llena los 1920 × 842 que quedan.
+    const l = colocarLienzo(1920, 842);
+    expect(l.ancho * l.escala).toBeCloseTo(1920, -0.5);
+    expect(l.alto * l.escala).toBeCloseTo(842, -0.5);
+    // Un monitor ultra ancho no estira la lectura sin fin.
+    expect(colocarLienzo(3440, 900).ancho).toBe(2016);
+  });
+
+  it('lo puesto a mano en el editor conserva 16:9 exacto, centrado', () => {
+    const colocarLienzo16 = (w: number, a: number) => { const { escala, x, y } = colocarLienzo(w, a, true); return { escala, x, y }; };
+    expect(colocarLienzo16(1280, 720)).toEqual({ escala: 1, x: 0, y: 0 });
+    expect(colocarLienzo16(1920, 1080)).toEqual({ escala: 1.5, x: 0, y: 0 });
     // Más ancho que 16:9: franjas a los lados.
-    expect(colocarLienzo(1600, 720)).toEqual({ escala: 1, x: 160, y: 0 });
+    expect(colocarLienzo16(1600, 720)).toEqual({ escala: 1, x: 160, y: 0 });
     // Más alto: franjas arriba y abajo.
-    const c = colocarLienzo(640, 600);
+    const c = colocarLienzo16(640, 600);
     expect(c.escala).toBe(0.5);
     expect(c).toMatchObject({ x: 0, y: 120 });
   });
@@ -37,7 +50,7 @@ describe('escenario 16:9 (ADR-030)', () => {
     expect(escenaPara(pantalla('contenido'), 0, [])).toBeNull();
   });
 
-  it('reduce la letra de la zona desde 1,2 hasta que cabe y, si no cabe ni al 70 %, la deja desplazable', () => {
+  it('reduce la letra de la zona desde 1,2 hasta que cabe y, si no cabe ni al 80 %, la deja desplazable', () => {
     const zona = document.createElement('div');
     zona.className = 'ap-escenario-zona';
     const pant = document.createElement('section');

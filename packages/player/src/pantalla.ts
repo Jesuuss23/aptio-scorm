@@ -177,6 +177,19 @@ function dibujarExtra(e: ElementoExtra, p: Pantalla, ctx: ContextoPantalla): HTM
   return aplicarAjuste(el, p.ajustes?.[e.id], e.tipo);
 }
 
+/** SUP-485 · La imagen de la pantalla que hace de escena de su exploración (INT-06) si la suya no tiene archivo. */
+function imagenDeExploracion(p: Pantalla, url: ContextoPantalla['urlRecurso']): BloqueImagen | null {
+  const x = p.bloques.find((b) => b.tipo === 'interaccion' && b.interaccion.tipo === 'INT-06');
+  if (x?.tipo !== 'interaccion') return null;
+  const propia = x.interaccion.datos.imagenId;
+  if (typeof propia === 'string' && url(propia)) return null;
+  return p.bloques.find((b): b is BloqueImagen => b.tipo === 'imagen' && Boolean(url(b.recursoId))) ?? null;
+}
+
+const conImagen = (b: BloqueInteraccion, imagen: BloqueImagen): BloqueInteraccion => ({
+  ...b, interaccion: { ...b.interaccion, datos: { ...b.interaccion.datos, imagenId: imagen.recursoId, ...(imagen.alt ? { alt: imagen.alt } : {}) } },
+});
+
 export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement {
   const disposicion = p.disposicion ?? 'idea';
   const fondo = p.fondo ?? 'fondo';
@@ -210,6 +223,10 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
     : ctx.escena && admiteEscena(p) ? (ctx.escena.url ?? (ctx.escena.recursoId ? ctx.urlRecurso(ctx.escena.recursoId) : undefined)) : undefined;
   const escena: EscenaReproductor | null = ilustracion ? { zona: ZONA_ILUSTRACION, personaje: 'derecha' } : urlEscena ? ctx.escena! : null;
   const enEscena: Node[] = [];
+  // ADR-036 · Lo que dice el narrador va en un globo junto a él cuando está parado en la escena.
+  const globos: HTMLElement[] = [];
+  // SUP-485 · Exploración cuya escena no llegó a dibujarse: usa la ilustración de la pantalla, que muestra lo mismo.
+  const paraExplorar = imagenDeExploracion(p, ctx.urlRecurso);
 
   for (const b of p.bloques) {
     if (animado && b.tipo === 'personaje') { poseAnimado = b.pose; bloqueAnimado = b.id; }
@@ -232,7 +249,9 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
         const [cabeza, ...resto] = contenido.split(/:\s(.+)/s);
         items.append(aj(h('li', { 'data-bloque': b.id }, resto.length ? [h('b', {}, `${cabeza}:`), ` ${resto[0]}`] : contenido)));
       } else if (s === 'burbuja') {
-        texto.push(aj(h('p', { class: 'ap-burbuja', 'data-bloque': b.id }, contenido)));
+        const burbuja = aj(h('p', { class: 'ap-burbuja', 'data-bloque': b.id }, contenido));
+        if (escena && !fondoClip) globos.push(burbuja);
+        texto.push(burbuja);
       } else if (s === 'dato-grande') {
         texto.push(aj(h('p', { class: 'ap-dato-grande', 'data-bloque': b.id }, contenido)));
       } else if (b.rol === 'destacado') {
@@ -258,7 +277,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
       }
       (escena ? enEscena : medios).push(figura);
     } else if (b.tipo === 'imagen') {
-      if (b === ilustracion) continue;
+      if (b === ilustracion || b === paraExplorar) continue;
       const url = ctx.urlRecurso(b.recursoId);
       const alt = b.decorativa ? '' : t(b.alt, ctx.idioma);
       medios.push(aj(h('figure', { class: 'ap-imagen', 'data-bloque': b.id },
@@ -279,7 +298,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
       actividades.push(h('div', { class: 'ap-actividad', 'data-bloque': b.id, 'data-interaccion': b.interaccion.tipo },
         ctx.revision ? h('span', { class: 'ap-id' }, `${b.interaccion.tipo} · ${b.interaccion.modo}`) : null,
         b.interaccion.instruccion ? h('p', { class: 'ap-instruccion' }, t(b.interaccion.instruccion, ctx.idioma)) : null,
-        ctx.actividad(b, p)));
+        ctx.actividad(paraExplorar && b.interaccion.tipo === 'INT-06' ? conImagen(b, paraExplorar) : b, p)));
     }
   }
   // ADR-032 · El personaje animado acompaña a toda pantalla narrada (o con el narrador puesto), salvo las de video.
@@ -310,12 +329,18 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   ctx.revision ? h('span', { class: 'ap-id ap-id-pantalla' }, p.id) : null,
   fondoClip,
   ...(() => {
-    const contenido = h('div', { class: 'ap-contenido' }, h('div', { class: 'ap-texto' }, texto), medios.length ? h('div', { class: 'ap-medios' }, medios) : null);
+    // Con presentador, las burbujas salen del texto y van en el globo; sin él, se quedan donde estaban.
+    const globo = enEscena.length && globos.length ? h('div', { class: 'ap-escenario-globo' }, globos) : null;
+    const cajaMedios = medios.length ? h('div', { class: 'ap-medios' }, medios) : null;
+    // ADR-036 · Con actividad en la escena, la imagen es una columna propia al lado de la actividad, no una miniatura.
+    const aparte = Boolean(escena) && !fondoClip && actividades.length > 0;
+    const contenido = h('div', { class: 'ap-contenido' }, h('div', { class: 'ap-texto' }, globo ? texto.filter((n) => !globos.includes(n as HTMLElement)) : texto), aparte ? null : cajaMedios);
     if (fondoClip) return [h('div', { class: 'ap-capa-contenido' }, contenido, actividades)];
     if (escena) {
       return [
         h('div', { class: 'ap-escenario', 'aria-hidden': conPresentadorClip || altFondo ? null : 'true' }, h('img', { class: 'ap-escenario-img', src: urlEscena!, alt: altFondo }), enEscena.length ? h('div', { class: `ap-escenario-personaje ap-lado-${escena.personaje}` }, enEscena) : null),
-        h('div', { class: 'ap-escenario-zona' }, contenido, actividades),
+        globo,
+        h('div', { class: 'ap-escenario-zona' }, contenido, aparte ? cajaMedios : null, actividades),
       ];
     }
     return [contenido, ...actividades];

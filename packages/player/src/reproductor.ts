@@ -520,7 +520,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     };
     pintarSaludo(false);
   }
-  const pie = conPie ? h('footer', { class: marco.avance === 'desplazar' ? 'ap-pie ap-pie-vertical' : 'ap-pie' }, anterior, h('span', { class: 'ap-centro' }, mostrar.has('contador') ? contador : null, motivo), siguiente) : null;
+  const pie = conPie ? h('footer', { class: marco.avance === 'desplazar' ? 'ap-pie ap-pie-vertical' : 'ap-pie' }, anterior, barraNarracion, h('span', { class: 'ap-centro' }, mostrar.has('contador') ? contador : null, motivo), siguiente) : null;
   const cuerpo = h('div', { class: 'ap-cuerpo' }, temario, marcoEscena, ...flotantes);
   const raiz = h('div', {
     class: conMarco ? 'ap-r' : 'ap-r ap-sin-marco', lang: idioma, style: variables, 'data-patron': patron, 'data-modo': modo,
@@ -529,7 +529,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     barra,
     saludo,
     cuerpo,
-    barraNarracion,
+    // ADR-036 · Con pie, «Escuchar narración» va en él: no le quita una fila a la pantalla.
+    pie ? null : barraNarracion,
     audio,
     subtitulos,
     pie);
@@ -628,11 +629,16 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       modoEscenario = usar;
       marcoEscena.classList.toggle('ap-modo-escenario', usar);
       raiz.toggleAttribute('data-escenario', usar);
-      if (!usar) escena.style.removeProperty('transform');
+      if (!usar) for (const x of ['transform', 'width', 'height']) escena.style.removeProperty(x);
     }
     if (usar) {
-      const { escala, x, y } = colocarLienzo(ancho, alto);
-      escena.style.transform = `translate(${pl + x}px, ${pt + y}px) scale(${escala})`;
+      // ADR-036 · Lo que se puso a mano en el editor (elementos sueltos o corridos) se ve en 16:9 exacto.
+      const p = pantallas[actual]?.pantalla;
+      const fijo = Boolean(p?.extras?.length) || Object.values(p?.ajustes ?? {}).some((a) => Boolean((a as { desplazamiento?: unknown }).desplazamiento));
+      const l = colocarLienzo(ancho, alto, fijo);
+      escena.style.width = `${l.ancho}px`;
+      escena.style.height = `${l.alto}px`;
+      escena.style.transform = `translate(${pl + l.x}px, ${pt + l.y}px) scale(${l.escala})`;
     }
     encajar();
   };
@@ -644,7 +650,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   const ponerPantalla = (el: HTMLElement) => {
     anotarNombre(el);
     vaciar(escena, el);
-    if (modoEscenario) requestAnimationFrame(encajar);
+    if (modoEscenario) requestAnimationFrame(medir);
   };
   if (conEscenario) {
     // Las imágenes, las letras y las respuestas de una actividad cambian el alto: se vuelve a encajar.

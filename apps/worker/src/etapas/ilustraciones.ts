@@ -15,7 +15,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { costoFal, costoGeminiImage, costoGptImage, costoImagen, type GeneradorImagen, type ImagenGenerada, ImagenNoDisponible, licenciaImagen, MODELO_NANO_BANANA, neutralizar, PREVISTO_GEMINI_IMAGE_USD, PREVISTO_GPT_IMAGE_USD, type RelacionAspecto } from '@aptio/ai';
 import type { Prisma } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
-import { numerarIndicaciones, type PantallasCurso } from '@aptio/schema/generacion';
+import { numerarIndicaciones, type PantallaCompuesta, type PantallasCurso } from '@aptio/schema/generacion';
 import {
   type DecisionesImagenes, type DireccionArte, direccionDelCurso, elegirMuestra, estiloComun, type IlustracionesCurso, type ImagenIlustracion, MAX_REHECHOS_IMAGEN, type OrigenDireccion,
   type PedidoIlustracion, pedidosDelCurso, type RepartoColor, textoIlustraciones,
@@ -153,6 +153,17 @@ export function notasDeIndicaciones(ctx: Pick<ContextoEtapa, 'indicaciones'>): s
 
 /** Prompt cuando IA-11 no devolvió el pedido: sujeto y escena desde la descripción de IA-15 (en español; el estilo va aparte). */
 export const promptLocal = (p: PedidoIlustracion) => `${p.uso === 'icono' ? 'Simple icon of' : 'Illustration of'}: ${p.descripcion.replace(/[\r\n]+/g, ' ')}`;
+
+/**
+ * SUP-485 · En una exploración, los puntos se ubican antes de dibujar: el dibujo recibe dónde va cada cosa (en % desde la
+ * izquierda y desde arriba) para que el punto caiga sobre lo que nombra.
+ */
+export function composicionDePuntos(pantalla: Pick<PantallaCompuesta, 'actividad'> | undefined): string {
+  if (pantalla?.actividad?.tipo !== 'INT-06') return '';
+  const puntos = (pantalla.actividad.interaccion?.datos as { puntos?: { x: number; y: number; titulo?: { es?: string } }[] } | undefined)?.puntos ?? [];
+  const lugares = puntos.filter((x) => x.titulo?.es).map((x) => `"${neutralizar(x.titulo!.es!).replace(/[\r\n"]+/g, ' ')}" centered at ${Math.round(x.x)}% from the left and ${Math.round(x.y)}% from the top`);
+  return lugares.length ? ` Composition, fill the whole frame edge to edge and place each element exactly here (do not write any text or labels): ${lugares.join('; ')}.` : '';
+}
 
 export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs = 1000, respaldo: conRespaldo = true }: DependenciasIlustraciones): EjecutorEtapa {
   return async (ctx: ContextoEtapa) => {
@@ -508,7 +519,7 @@ export function crearEtapaIlustraciones({ generar, subir, urlFirmada, esperaMs =
         await avisar();
         return;
       }
-      const sujeto = ia && ia.prompt.trim() !== 'reutilizar' ? ia.prompt.trim() : promptLocal(p);
+      const sujeto = `${ia && ia.prompt.trim() !== 'reutilizar' ? ia.prompt.trim() : promptLocal(p)}${p.uso === 'escena' ? composicionDePuntos(pantallasEtapa.pantallas.find((x) => x.id === p.pantallaId)) : ''}`;
       // HU-2004 · Nano Banana Pro: el prompt base del anexo, 16:9 (1:1 en íconos), PNG y las propuestas que da el nivel.
       // HU-2014 · El personaje solo en escenas y principales que IA-11 marcó, con la ficha aprobada.
       const conPersonaje = Boolean(fal && refsPersonaje.length && ia?.conPersonaje && (p.uso === 'principal' || p.uso === 'escena'));

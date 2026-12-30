@@ -108,7 +108,7 @@ describe('microinteracciones (HU-1820)', () => {
     expect(con.querySelector('.ap-cifra')?.getAttribute('aria-hidden')).toBe('true');
     expect(con.querySelector('.ap-cifra')?.textContent).toBe('80 %');
     expect(con.querySelector('.ap-cifra')?.classList.contains('ap-cifra-alta')).toBe(true);
-    expect(con.querySelector('.ap-resultado-texto')?.textContent).toBe('★ Resultado: 80 %');
+    expect(con.querySelector('.ap-resultado-texto')?.textContent).toBe('★ ¡Bien! Ya casi lo tienes. Resultado: 80 %');
     expect(pieResultado(ctx(), 40, true, () => undefined, false).querySelector('.ap-cifra-alta')).toBeNull();
     expect(pieResultado(ctx(), null, false, () => undefined, false).querySelector('.ap-cifra')).toBeNull();
   });

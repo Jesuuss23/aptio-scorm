@@ -38,8 +38,8 @@ Cada interacción es un componente de `packages/interactions` que recibe datos v
 ## INT-02 Clasificar arrastrando
 
 - **Datos:** `grupos[]` (2–4) con `id` y `etiqueta`; `elementos[]` (4–12) con `id`, contenido (texto o imagen) y `grupoCorrecto`; `retroalimentacion` por elemento opcional.
-- **Reglas:** se arrastra cada elemento a un grupo; al confirmar se marcan aciertos y errores. Puntaje = % de elementos bien clasificados.
-- **Teclado:** seleccionar elemento y elegir grupo de una lista.
+- **Reglas:** los elementos salen de a uno (ADR-036); cada uno se arrastra a un grupo o se toca el grupo; una ficha ya puesta vuelve al tocarla; al confirmar se marcan aciertos y errores. Puntaje = % de elementos bien clasificados.
+- **Teclado:** los grupos son botones para el elemento que se ve; las fichas puestas también.
 - **Estado:** `grupo` asignado por cada elemento.
 - **La IA genera:** grupos y elementos equilibrados (diferencia máxima de 1 entre grupos), con al menos un elemento que exija discriminar.
 

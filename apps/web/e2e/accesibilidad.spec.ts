@@ -146,7 +146,11 @@ async function memoria(page: Page, d: Datos) {
 }
 
 async function clasificar(page: Page, d: Datos) {
-  for (const e of d.elementos as { id: string; grupoCorrecto: string }[]) await usar(page, `.ap-elemento[data-elemento="${e.id}"] [data-grupo="${e.grupoCorrecto}"]`, 'Space');
+  const elementos = d.elementos as { id: string; grupoCorrecto: string }[];
+  for (let i = 0; i < elementos.length; i++) {
+    const id = await leer(page, '.ap-elemento', 'data-elemento');
+    await usar(page, `[data-grupo="${elementos.find((e) => e.id === id)!.grupoCorrecto}"]`, 'Space');
+  }
   await usar(page, '.ap-clasificar .ap-acciones .ap-primario');
 }
 

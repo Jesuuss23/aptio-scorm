@@ -79,8 +79,8 @@ test('CP-086 · con actividades obligatorias, Siguiente se deshabilita en la act
 
   await resolverMemoria(r.locator('[data-interaccion="INT-01"]'), paresDe('p07'));
   // Al mirar las cartas de dos en dos se cometen errores: el puntaje baja de 100 (100 × pares / (pares + errores × 0,5)).
-  const resultado = r.getByText(/^Resultado: \d+ %$/);
-  await expect(resultado).toBeVisible();
+  const resultado = r.locator('.ap-resultado-texto');
+  await expect(resultado).toContainText(/Resultado: \d+ %$/);
   const puntaje = Number((await resultado.textContent())!.match(/\d+/)![0]);
   expect(puntaje).toBeGreaterThan(0);
   await expect(siguiente).toBeEnabled();
@@ -103,11 +103,10 @@ test('en revisión se salta a cualquier pantalla y se ven los ids; clasificar se
   await expect(r.getByText('INT-02 · formativa')).toBeVisible();
   const comprobar = r.getByRole('button', { name: 'Comprobar' });
   await expect(comprobar).toBeDisabled();
-  const grupos = r.locator('.ap-grupos');
-  for (let i = 0; i < (await grupos.count()); i++) await grupos.nth(i).getByRole('button').first().click();
+  while (await r.locator('.ap-elemento').count()) await r.locator('.ap-grupo').first().click();
   await comprobar.click();
-  await expect(r.getByText(/^Resultado: \d+ %$/)).toBeVisible();
-  await expect(r.locator('.ap-elemento .ap-marca')).toHaveCount(7);
+  await expect(r.locator('.ap-resultado-texto')).toContainText(/Resultado: \d+ %$/);
+  await expect(r.locator('.ap-ficha .ap-marca')).toHaveCount(7);
 });
 
 test('HU-0804 · sin inglés en el curso, la vista previa no muestra el botón de idioma', async ({ page }) => {

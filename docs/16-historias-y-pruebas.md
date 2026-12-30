@@ -4926,6 +4926,18 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 - Y un archivo propio del equipo no se puede reponer.
 - Prueba: `packages/db/src/kit-listo.test.ts`.
 
+**CP-415 · El lienzo llena la ventana (ADR-036)**
+- Dado un curso exportado, cuando se abre en una ventana más ancha o más alta que 16:9, entonces la pantalla llega a los cuatro bordes del espacio, sin franjas y sin scroll. Una pantalla con elementos puestos a mano conserva 16:9. Pruebas: `packages/player/test/lienzo.test.ts` y `apps/web/e2e/escenas-kit.spec.ts` (CP-334).
+
+**CP-416 · Clasificar de a un elemento (ADR-036)**
+- Dada una actividad con 8 elementos y 4 grupos, entonces se ve un elemento a la vez y «Comprobar» siempre está a la vista; una ficha ya puesta se devuelve al tocarla; al comprobar, tocar cada ficha explica por qué estaba bien o mal. Pruebas: `packages/player/test/actividades-visibles.test.ts`, `foco.test.ts` y `apps/web/e2e/arrastre.spec.ts`.
+
+**CP-417 · Exploración sin su escena (SUP-485)**
+- Dado un curso cuya exploración no tiene archivo de imagen, cuando la pantalla tiene una ilustración, entonces la actividad la usa con su descripción y no se repite aparte. Prueba: `packages/player/test/actividades-visibles.test.ts`.
+
+**CP-418 · La exploración siempre pide su escena (SUP-485)**
+- Dado que la IA pidió la imagen con otro uso, o ninguna, entonces la etapa de pantallas la convierte en la escena de la actividad y el dibujo recibe la posición de cada punto. Prueba: `apps/worker/test/pantallas.test.ts`.
+
 **CP-393 · La actividad hace lo que dice la pantalla (SUP-475)**
 - Dado que la IA titula una pantalla «Ordena el recorrido…» y le pone tarjetas (INT-04).
 - Entonces las etapas 2, 3 y 4 la dejan como ordenar pasos (INT-03); con dos gestos, sin gesto o en una evaluación no cambian nada.

@@ -11,7 +11,7 @@ import { hashNarracion, neutralizar, textoSeguro } from '@aptio/ai';
 import { type Prisma, recalcularReglas } from '@aptio/db';
 import { validarCurso, VERSION_ESQUEMA } from '@aptio/schema';
 import {
-  type CamposPantalla, DISPOSICION_DE_ACTIVIDAD, DISPOSICIONES_DE_JUEGO, type EstructuraCurso, type GuionCurso, type PantallaCompuesta,
+  type CamposPantalla, DISPOSICION_DE_ACTIVIDAD, DISPOSICIONES_DE_JUEGO, type EstructuraCurso, type GuionCurso, type PantallaCompuesta, type PedidoImagen,
   indicacionesDePantalla, indicacionesParaPrompt, type PantallaGuion, type PantallasCurso, lineaItemPantalla, pantallasARehacer, pantallasCitadas, repeticionesSeguidas,
   narracionCompleta, type ResumenMaterial,
 } from '@aptio/schema/generacion';
@@ -125,6 +125,19 @@ async function enParalelo<T>(lista: T[], n: number, trabajo: (x: T, i: number) =
     }
   };
   await Promise.all(Array.from({ length: Math.min(n, lista.length) }, hilo));
+}
+
+/**
+ * SUP-485 · Una exploración (INT-06) siempre tiene una escena que dibujar: la que IA-15 pidió como «escena», su imagen
+ * principal si la llamó de otro modo o, si no pidió ninguna, el texto alternativo de la actividad. Sin esto la imagen se
+ * dibujaba suelta y la actividad quedaba con el marco vacío.
+ */
+export function pedidosDeExploracion(pantallaId: string, pedidos: readonly PedidoImagen[], datos?: Record<string, unknown>): PedidoImagen[] {
+  const id = `${pantallaId}-escena`;
+  const elegido = pedidos.find((x) => x.uso === 'escena') ?? pedidos.find((x) => x.uso === 'principal') ?? pedidos.find((x) => x.uso === 'fondo');
+  if (elegido) return pedidos.map((x) => (x === elegido ? { ...x, id, uso: 'escena' } : x));
+  const alt = (datos?.alt as { es?: string } | undefined)?.es?.trim();
+  return alt ? [...pedidos, { id, uso: 'escena', descripcion: alt.slice(0, 240) }] : [...pedidos];
 }
 
 export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
@@ -285,7 +298,7 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
     const actividad = p.actividad ? { ...p.actividad, interaccion: await datosActividad(p) } : undefined;
     // En exploración, la escena que pidió IA-15 es la imagen de la actividad: lleva su id para la etapa de ilustraciones.
     const pedidosImagen = actividad?.tipo === 'INT-06'
-      ? salida.pedidosImagen.map((x) => (x.uso === 'escena' ? { ...x, id: `${p.id}-escena` } : x))
+      ? pedidosDeExploracion(p.id, salida.pedidosImagen, actividad.interaccion?.datos as Record<string, unknown> | undefined)
       : salida.pedidosImagen;
     // El personaje solo si el kit tiene uno.
     listas[i] = {

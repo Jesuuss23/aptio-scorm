@@ -8,7 +8,8 @@ import { ETAPAS, type PantallaCompuesta, type PantallasCurso, repeticionesSeguid
 import { DISPOSICIONES } from '@aptio/schema/marca';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EJECUTORES } from '../src/etapas/index.js';
-import { bloquesDe, revisarPantalla, textoPantallas } from '../src/etapas/pantallas.js';
+import { composicionDePuntos } from '../src/etapas/ilustraciones.js';
+import { bloquesDe, pedidosDeExploracion, revisarPantalla, textoPantallas } from '../src/etapas/pantallas.js';
 import { baseLista, comoReal, conteo, escenario, etapaDe, leerCaso } from './apoyo-generacion.js';
 
 type Salida = Omit<PantallaCompuesta, 'id' | 'orden' | 'capsulaId' | 'titulo'> & { pantallaId: string; actividad?: { tipo: string } };
@@ -31,6 +32,19 @@ describe('reglas de la etapa 4', () => {
     expect(bloquesDe({ ...p04, id: 'p04' }, { tipo: 'ia', revisado: false }, { personajeRecursoId: 'svg-ana', videoRecursoId: null }).at(-1))
       .toEqual({ id: 'p04-personaje', tipo: 'personaje', recursoId: 'svg-ana', pose: 'advirtiendo', lado: 'derecha' });
     expect(bloquesDe({ ...p04, id: 'p04' }, { tipo: 'ia', revisado: false }, { personajeRecursoId: null, videoRecursoId: null }).some((b) => b.tipo === 'personaje')).toBe(false);
+  });
+
+  it('CP-418 · la exploración siempre pide su escena y el dibujo recibe dónde va cada punto (SUP-485)', () => {
+    const principal = { id: 'p04-faja3', uso: 'principal' as const, descripcion: 'La faja 3' };
+    const icono = { id: 'p04-icono', uso: 'icono' as const, descripcion: 'Un candado' };
+    // El caso del curso V5: la IA la llamó «principal» y la actividad quedó sin imagen.
+    expect(pedidosDeExploracion('p04', [icono, principal])).toEqual([icono, { ...principal, id: 'p04-escena', uso: 'escena' }]);
+    expect(pedidosDeExploracion('p04', [principal, { ...icono, uso: 'escena' }])).toEqual([principal, { ...icono, id: 'p04-escena', uso: 'escena' }]);
+    expect(pedidosDeExploracion('p04', [], { alt: { es: 'Faja con motor' } })).toEqual([{ id: 'p04-escena', uso: 'escena', descripcion: 'Faja con motor' }]);
+    const puntos = [{ x: 82, y: 62, titulo: { es: 'Motor' } }, { x: 18, y: 28, titulo: { es: 'Tolva' } }];
+    const texto = composicionDePuntos({ actividad: { tipo: 'INT-06', consigna: '', interaccion: { datos: { puntos } } } } as never);
+    expect(texto).toContain('"Motor" centered at 82% from the left and 62% from the top; "Tolva" centered at 18%');
+    expect(composicionDePuntos({ actividad: { tipo: 'INT-05', consigna: '' } })).toBe('');
   });
 
   it('acepta las 30 pantallas LOTO y rechaza otra pantalla, la disposición sin actividad o fuera del kit y tres iguales seguidas', () => {

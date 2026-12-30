@@ -72,7 +72,7 @@ export const ordenar: Actividad = (datos, ctx) => {
         asa,
         h('span', { class: 'ap-numero', 'aria-hidden': 'true' }, String(i + 1)),
         h('span', { class: 'ap-paso-texto' }, visual(p.contenido, ctx)),
-        fin ? marca(p === pasos[i], ctx.tx) : h('span', { class: 'ap-mover' },
+        fin ? h('span', { class: 'ap-paso-marca' }, marca(p === pasos[i], ctx.tx), p === pasos[i] ? null : h('b', {}, ctx.tx.vaEnLugar(pasos.indexOf(p) + 1))) : h('span', { class: 'ap-mover' },
           h('button', { type: 'button', class: 'ap-icono', 'data-mover': '-1', disabled: i === 0, 'aria-label': `${ctx.tx.subir}: ${textoVisual(p.contenido, ctx.idioma)}`, onclick: () => mover(i, -1) }, '↑'),
           h('button', { type: 'button', class: 'ap-icono', 'data-mover': '1', disabled: i === orden.length - 1, 'aria-label': `${ctx.tx.bajar}: ${textoVisual(p.contenido, ctx.idioma)}`, onclick: () => mover(i, 1) }, '↓')),
         );
@@ -99,7 +99,8 @@ export const ordenar: Actividad = (datos, ctx) => {
       const puntaje = porcentaje(orden.filter((p, i) => p === pasos[i]).length, pasos.length);
       ctx.terminar({ completada: true, puntaje });
       vaciar(pie,
-        h('p', { class: 'ap-nota' }, `${ctx.tx.ordenCorrecto} ${pasos.map((p, i) => `${i + 1}. ${textoVisual(p.contenido, ctx.idioma)}`).join(' · ')}`),
+        // Cada paso ya dice su lugar: la lista completa queda para el lector de pantalla.
+        h('p', { class: 'ap-oculto' }, `${ctx.tx.ordenCorrecto} ${pasos.map((p, i) => `${i + 1}. ${textoVisual(p.contenido, ctx.idioma)}`).join(' · ')}`),
         pieResultado(ctx, puntaje, control.quedan(), () => empezar(vuelta + 1)));
     });
     dibujar();

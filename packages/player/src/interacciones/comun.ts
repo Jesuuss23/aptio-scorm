@@ -118,10 +118,13 @@ export const inicioDe = (raiz: Element | null | undefined): HTMLElement | null =
 export function pieResultado(ctx: ContextoActividad, puntaje: number | null, puedeRepetir: boolean, repetir: () => void, enfocarlo = true): HTMLElement {
   const texto = puntaje === null ? ctx.tx.completada : ctx.tx.resultado(puntaje);
   ctx.anunciar(texto);
-  const resultado = h('p', { class: 'ap-resultado-texto', tabindex: -1 }, h('span', { class: 'ap-estrella', 'aria-hidden': 'true' }, '★ '), texto);
+  const resultado = h('p', { class: 'ap-resultado-texto', tabindex: -1 }, h('span', { class: 'ap-estrella', 'aria-hidden': 'true' }, '★ '),
+    // La cifra ya se ve grande al lado: aquí se ve la frase y el lector de pantalla oye también el resultado.
+    puntaje === null ? texto : [`${puntaje >= 90 ? ctx.tx.fraseAlta : puntaje >= 60 ? ctx.tx.fraseMedia : ctx.tx.fraseBaja} `, h('span', { class: 'ap-oculto' }, texto)]);
   if (enfocarlo) enfocar(resultado);
   // HU-1820 · La cifra grande cuenta hasta el puntaje; es decorativa (aria-hidden): el texto de arriba ya lo dice.
   const cifra = puntaje === null ? null : h('p', { class: puntaje >= 70 ? 'ap-cifra ap-cifra-alta' : 'ap-cifra', 'aria-hidden': 'true' });
+  cifra?.style.setProperty('--ap-puntaje', String(puntaje));
   if (cifra && puntaje !== null) contarHasta(cifra, puntaje, (n) => `${n} %`);
   return h('div', { class: puntaje === null ? 'ap-resultado' : 'ap-resultado ap-con-cifra' },
     cifra,

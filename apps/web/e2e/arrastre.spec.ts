@@ -75,7 +75,13 @@ const quieto = (page: Page) => page.evaluate(async () => {
   await Promise.all([...todas].filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime))).map((a) => a.finished.catch(() => undefined)));
 });
 
-const asaDe = (page: Page, id: string) => page.locator(`.ap-elemento[data-elemento="${id}"] .ap-asa`);
+/** El elemento que está arriba del mazo (ADR-036: se clasifica de a uno). */
+const enMazo = async (page: Page) => {
+  const id = await page.locator('[data-elemento]').getAttribute('data-elemento');
+  return elementos.find((e) => e.id === id)!;
+};
+const asa = (page: Page) => page.locator('[data-elemento] .ap-asa');
+const fichaEn = (page: Page, e: { id: string; grupoCorrecto: string }) => page.locator(`[data-zona="${e.grupoCorrecto}"] [data-ficha="${e.id}"]`);
 const zona = (page: Page, grupo: string) => page.locator(`.ap-soltar[data-zona="${grupo}"]`);
 const orden = (page: Page) => page.locator('.ap-paso').evaluateAll((li) => li.map((x) => x.getAttribute('data-paso')!));
 
@@ -99,8 +105,8 @@ test('SUP-31 · con el ratón se clasifica arrastrando a la etiqueta del grupo y
   await quieto(page);
 
   // Escape cancela el arrastre: soltar después no elige grupo.
-  const primero = elementos[0]!;
-  const a = await centro(asaDe(page, primero.id));
+  const primero = await enMazo(page);
+  const a = await centro(asa(page));
   const z = await centro(zona(page, primero.grupoCorrecto));
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
@@ -110,23 +116,21 @@ test('SUP-31 · con el ratón se clasifica arrastrando a la etiqueta del grupo y
   await page.keyboard.press('Escape');
   await expect(page.locator('.ap-fantasma')).toHaveCount(0);
   await page.mouse.up();
-  await expect(page.locator(`.ap-elemento[data-elemento="${primero.id}"] [aria-pressed="true"]`)).toHaveCount(0);
+  await expect(page.locator('.ap-ficha')).toHaveCount(0);
 
-  for (const e of elementos) {
-    // La leyenda queda fija arriba al desplazar: el elemento y su grupo se ven a la vez.
-    await asaDe(page, e.id).scrollIntoViewIfNeeded();
+  for (let i = 0; i < elementos.length; i++) {
+    const e = await enMazo(page);
+    await asa(page).scrollIntoViewIfNeeded();
     await quieto(page);
     const destino = await centro(zona(page, e.grupoCorrecto));
-    await conRaton(page, asaDe(page, e.id), destino.x, destino.y);
-    await expect(page.locator(`.ap-elemento[data-elemento="${e.id}"] [data-grupo="${e.grupoCorrecto}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await conRaton(page, asa(page), destino.x, destino.y);
+    await expect(fichaEn(page, e)).toHaveCount(1);
   }
   await expect(page.locator('.ap-fantasma')).toHaveCount(0);
   await page.getByRole('button', { name: 'Comprobar' }).click();
-  await expect(page.locator('.ap-elemento.ap-acierto')).toHaveCount(elementos.length);
-  // Después de comprobar ya no se arrastra.
-  const despues = await centro(zona(page, elementos[0]!.grupoCorrecto === 'x' ? 'y' : elementos[0]!.grupoCorrecto));
-  await conRaton(page, asaDe(page, elementos[0]!.id), despues.x, despues.y);
-  await expect(page.locator('.ap-fantasma')).toHaveCount(0);
+  await expect(page.locator('.ap-ficha.ap-acierto')).toHaveCount(elementos.length);
+  // Después de comprobar ya no queda carta que arrastrar.
+  await expect(page.locator('.ap-elemento')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(page.locator('[data-interaccion="INT-03"]')).toBeVisible();
@@ -151,20 +155,21 @@ test('SUP-31 · con el dedo se clasifica y se ordena igual, en un celular', asyn
   await expect(page.locator('[data-interaccion="INT-02"]')).toBeVisible();
   await quieto(page);
   // El asa no deja que el navegador desplace la pantalla mientras se arrastra.
-  expect(await asaDe(page, elementos[0]!.id).evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
+  expect(await asa(page).evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
 
-  for (const e of elementos) {
-    await asaDe(page, e.id).scrollIntoViewIfNeeded();
+  for (let i = 0; i < elementos.length; i++) {
+    const e = await enMazo(page);
+    await asa(page).scrollIntoViewIfNeeded();
     const z = zona(page, e.grupoCorrecto);
     await quieto(page);
     const destino = await centro(z);
-    await conDedo(asaDe(page, e.id), destino.x, destino.y);
-    await expect(page.locator(`.ap-elemento[data-elemento="${e.id}"] [data-grupo="${e.grupoCorrecto}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await conDedo(asa(page), destino.x, destino.y);
+    await expect(fichaEn(page, e)).toHaveCount(1);
   }
   // En el celular el aviso flotante tapa el pie: Comprobar se usa con el teclado (el mismo botón).
   await page.getByRole('button', { name: 'Comprobar' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.ap-elemento.ap-acierto')).toHaveCount(elementos.length);
+  await expect(page.locator('.ap-ficha.ap-acierto')).toHaveCount(elementos.length);
 
   await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(page.locator('[data-interaccion="INT-03"]')).toBeVisible();

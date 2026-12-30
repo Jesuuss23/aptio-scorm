@@ -70,11 +70,17 @@ describe('foco en las interacciones (HU-1401)', () => {
 
   it('INT-02 · al comprobar, «Comprobar» desaparece y el foco pasa al resultado, que también se anuncia', async () => {
     const { juego, datos, anuncios } = montar('INT-02');
-    for (const e of datos.elementos as { id: string; grupoCorrecto: string }[]) await pulsar(juego.querySelector(`[data-elemento="${e.id}"] [data-grupo="${e.grupoCorrecto}"]`));
+    const elementos = datos.elementos as { id: string; grupoCorrecto: string }[];
+    for (let i = 0; i < elementos.length; i++) {
+      const e = elementos.find((x) => x.id === juego.querySelector<HTMLElement>('.ap-elemento')!.dataset.elemento)!;
+      await pulsar(juego.querySelector(`[data-grupo="${e.grupoCorrecto}"]`));
+    }
+    // Al poner el último, los grupos se desactivan y el foco pasa a «Comprobar».
+    expect(activo()).toBe(boton(juego, 'Comprobar'));
     await pulsar(boton(juego, 'Comprobar'));
     expect(boton(juego, 'Comprobar')).toBeNull();
     expect(activo()?.classList.contains('ap-resultado-texto')).toBe(true);
-    expect(anuncios.at(-1)).toBe(activo()?.textContent?.replace('★ ', ''));
+    expect(activo()?.textContent).toContain(anuncios.at(-1)!);
   });
 
   it('INT-03 · al llegar al primer lugar, la flecha ↑ se desactiva y el foco pasa a la ↓ del mismo paso', async () => {

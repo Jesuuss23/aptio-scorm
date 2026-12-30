@@ -15,7 +15,7 @@ export const exploracion: Actividad = (datos, ctx) => {
   const alt = t(datos.alt as TextoI18n | undefined, ctx.idioma);
   const url = typeof datos.imagenId === 'string' ? ctx.urlRecurso(datos.imagenId) : undefined;
   const contador = h('p', { class: 'ap-marcador' }, ctx.tx.abiertos(0, puntos.length));
-  const panel = h('div', { class: 'ap-panel-punto', 'aria-live': 'polite' });
+  const panel = h('div', { class: 'ap-panel-punto ap-panel-vacio', 'aria-live': 'polite' }, h('p', {}, ctx.tx.tocaPunto));
 
   const revisar = () => {
     if (!fin && obligatorios.every((p) => abiertos.has(p.id))) {
@@ -29,7 +29,9 @@ export const exploracion: Actividad = (datos, ctx) => {
       'aria-label': `${ctx.tx.puntoDe(i + 1, puntos.length)}: ${t(p.titulo, ctx.idioma)}`,
       onclick: (ev: Event) => {
         abiertos.add(p.id);
+        for (const b of botones) b.classList.toggle('ap-punto-actual', b === ev.currentTarget);
         (ev.currentTarget as HTMLElement).classList.add('ap-visto');
+        panel.classList.remove('ap-panel-vacio');
         vaciar(panel, h('p', { class: 'ap-punto-titulo' }, t(p.titulo, ctx.idioma)), h('p', {}, t(p.contenido, ctx.idioma)));
         contador.textContent = ctx.tx.abiertos(abiertos.size, puntos.length);
         latir(contador);
@@ -43,5 +45,5 @@ export const exploracion: Actividad = (datos, ctx) => {
     h('div', { class: 'ap-escena-img' },
       url ? h('img', { src: url, alt }) : h('span', { class: 'ap-sin-imagen', role: 'img', 'aria-label': alt }, alt || ctx.tx.imagenPendiente),
       botones),
-    contador, panel);
+    h('div', { class: 'ap-exploracion-lado' }, contador, panel));
 };

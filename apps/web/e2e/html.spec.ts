@@ -56,7 +56,11 @@ async function memoria(page: Page, d: Datos) {
 }
 
 async function clasificar(page: Page, d: Datos) {
-  for (const e of d.elementos as { id: string; grupoCorrecto: string }[]) await page.locator(`.ap-elemento[data-elemento="${e.id}"] [data-grupo="${e.grupoCorrecto}"]`).click();
+  const elementos = d.elementos as { id: string; grupoCorrecto: string }[];
+  for (let i = 0; i < elementos.length; i++) {
+    const id = await page.locator('.ap-elemento').getAttribute('data-elemento');
+    await page.locator(`[data-grupo="${elementos.find((e) => e.id === id)!.grupoCorrecto}"]`).click();
+  }
   await page.getByRole('button', { name: 'Comprobar' }).click();
 }
 

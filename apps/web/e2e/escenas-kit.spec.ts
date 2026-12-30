@@ -47,10 +47,8 @@ test('CP-299 · la vista previa pone la escena de fondo y el contenido en su zon
   await expect(p01).toHaveClass(/ap-con-escenario/);
   await expect(p01.locator('.ap-escenario-img')).toHaveAttribute('src', /^data:image\/svg\+xml/);
   await expect(p01.locator('.ap-escenario-zona .ap-titulo-pantalla')).toBeVisible();
-  // Escritorio: la zona del contenido está a la derecha de la escena. SUP-456 · El panel de 52 % de ancho crece hasta
-  // el mínimo útil (60 %) sin salirse por la derecha, así que empieza en el 37 % del ancho y no en el 44 %.
+  // Escritorio (ADR-036): la zona llena la escena de lado a lado menos los márgenes o el lugar del narrador.
   const [escena, zona] = await Promise.all([p01.locator('.ap-escenario').boundingBox(), p01.locator('.ap-escenario-zona').boundingBox()]);
-  expect((zona!.x - escena!.x) / escena!.width).toBeGreaterThan(0.35);
   expect(zona!.width / escena!.width).toBeGreaterThanOrEqual(0.59);
   const axe = await new AxeBuilder({ page }).include('.vista-previa-reproductor').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
@@ -88,7 +86,7 @@ test('CP-304 · se genera una escena con IA, con el costo a la vista, y se usa e
   await expect(ia.getByRole('img')).toHaveCount(0);
 });
 
-test('CP-334 · ADR-030 · en escritorio la pantalla es un lienzo 16:9 escalado, sin scroll y con el narrador sin tapar la zona; en celular se apila', async ({ page }) => {
+test('CP-334 · ADR-030 · en escritorio la pantalla es un lienzo escalado que llena el espacio, sin scroll y con el narrador sin tapar la zona; en celular se apila', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await simularApi(page, { conSesion: true, conProyectos: true, rol: 'PRODUCTOR', escenasKit: true });
   await page.goto('/proyectos/00000000-0000-4000-8000-000000000701/vista-previa');
@@ -97,9 +95,14 @@ test('CP-334 · ADR-030 · en escritorio la pantalla es un lienzo 16:9 escalado,
   const marco = r.locator('.ap-escena');
   await expect(marco).toHaveClass(/ap-modo-escenario/);
   const lienzo = r.locator('.ap-lienzo');
-  // El lienzo mide 1280 × 720 y se ve escalado entero: su caja conserva 16:9.
-  const caja = await lienzo.boundingBox();
-  expect(Math.abs(caja!.width / caja!.height - 16 / 9)).toBeLessThan(0.02);
+  // ADR-036 · El lienzo se ve entero y llena el marco: no quedan franjas a los lados ni arriba y abajo.
+  const [caja, espacio] = await Promise.all([lienzo.boundingBox(), marco.evaluate((e) => {
+    // Los patrones sin pie reservan un margen para sus zonas ‹ ›: el lienzo llena lo de adentro.
+    const s = getComputedStyle(e);
+    return { width: e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), height: e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) };
+  })]);
+  expect(Math.abs(caja!.width - espacio.width)).toBeLessThan(3);
+  expect(Math.abs(caja!.height - espacio.height)).toBeLessThan(3);
   // Ninguna parte de la pantalla se desplaza.
   const desplazables = await r.locator('[data-pantalla]').first().evaluate((p) => [p, ...p.querySelectorAll('*')].filter((e) => {
     const s = getComputedStyle(e);
@@ -108,7 +111,7 @@ test('CP-334 · ADR-030 · en escritorio la pantalla es un lienzo 16:9 escalado,
   expect(desplazables).toBe(0);
   // Con texto normal, la letra de la zona empieza más grande y solo baja si hace falta.
   const ajuste = Number(await r.locator('[data-pantalla] .ap-escenario-zona').first().evaluate((z) => z.style.getPropertyValue('--ap-ajuste')));
-  expect(ajuste).toBeGreaterThanOrEqual(0.7);
+  expect(ajuste).toBeGreaterThanOrEqual(0.8);
   expect(ajuste).toBeLessThanOrEqual(1.2);
   // Si la pantalla lleva narrador, queda a un lado de la zona del contenido, sin taparla.
   const p01 = r.locator('[data-pantalla]').first();

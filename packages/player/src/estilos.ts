@@ -144,7 +144,7 @@ button:disabled{cursor:not-allowed}
 .ap-sin-movimiento .ap-personaje-animado .ap-pa-marco,.ap-capas-quietas .ap-personaje-animado .ap-pa-marco{animation:none}
 @media (prefers-reduced-motion:reduce){.ap-personaje-animado .ap-pa-marco{animation:none}}
 .ap-escenario-personaje .ap-personaje-animado .ap-pa-marco{height:100%;width:auto}
-.ap-modo-escenario .ap-escenario-personaje .ap-personaje-animado .ap-pa-marco{flex:0 0 auto;width:115%;height:auto;max-height:100%}
+.ap-modo-escenario .ap-escenario-personaje .ap-personaje-animado .ap-pa-marco{flex:0 0 auto;width:100%;height:auto;max-height:100%}
 .ap-personaje .ap-silueta{fill:color-mix(in srgb,var(--ap-primario) 30%,transparent)}
 .ap-narracion{display:flex;justify-content:center;padding:4px 12px 0}
 .ap-narracion[hidden]{display:none}
@@ -263,22 +263,17 @@ button:disabled{cursor:not-allowed}
 .ap-carta:disabled,.ap-carta[aria-disabled=true]{cursor:default}
 .ap-dorso{font-size:24px;font-weight:700}
 .ap-leyenda{display:flex;gap:6px;flex-wrap:wrap}
-.ap-clasificar .ap-leyenda{position:sticky;top:0;z-index:2;padding:6px 0;background:var(--ap-fondo)}
-.ap-clasificar .ap-etiqueta{padding:6px 14px;font-size:14px}
 .ap-etiqueta{background:var(--ap-primario);color:var(--ap-blanco);border-radius:999px;padding:2px 10px;font-size:12px}
-.ap-elementos,.ap-pasos{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.ap-elemento,.ap-paso{background:var(--ap-blanco);border:2px solid transparent;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.ap-pasos{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ap-paso{background:var(--ap-blanco);border:2px solid transparent;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .ap-pasos{grid-template-columns:minmax(0,1fr)}
 .ap-paso{flex-flow:row wrap;align-items:center}
 .ap-paso-suelto{cursor:grab;user-select:none;-webkit-user-select:none}
 .ap-acierto{border-color:var(--ap-secundario)}
 .ap-error{border-color:var(--ap-alerta)}
-.ap-grupos{display:flex;gap:6px;flex-wrap:wrap}
-.ap-grupo{flex:1 1 120px}
 .ap-numero{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ap-primario);color:var(--ap-blanco);font-weight:700;font-size:13px}
 .ap-paso-texto{flex:1 1 100px;min-width:0;overflow-wrap:anywhere}
 .ap-mover{display:flex;gap:4px;margin-left:auto}
-.ap-elemento-cabeza{display:flex;align-items:center;gap:8px}
 .ap-asa{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:32px;height:44px;border-radius:8px;color:var(--ap-primario);font-size:20px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .ap-asa:hover{background:color-mix(in srgb,var(--ap-primario) 10%,transparent)}
 .ap-arrastrando{cursor:grabbing}
@@ -309,8 +304,8 @@ button:disabled{cursor:not-allowed}
 .ap-punto-titulo{font-weight:700}
 .ap-afirmacion{background:var(--ap-blanco);border:2px solid var(--ap-primario);border-radius:14px;padding:18px;font-size:18px;text-align:center;touch-action:pan-y;user-select:none;transition:transform .25s}
 .ap-afirmacion p{margin:0}
-.ap-a-la-derecha{transform:translateX(6%) rotate(2deg)}
-.ap-a-la-izquierda{transform:translateX(-6%) rotate(-2deg)}
+.ap-a-la-derecha{transform:translateX(2%) rotate(1deg)}
+.ap-a-la-izquierda{transform:translateX(-2%) rotate(-1deg)}
 .ap-sopa-tablero{display:grid;gap:12px}
 .ap-sopa-grilla{display:grid;gap:2px;width:min(100%,520px);margin:0 auto;touch-action:manipulation;user-select:none}
 .ap-sopa-fila{display:grid;grid-template-columns:repeat(var(--ap-sopa-lado),minmax(24px,1fr));gap:2px}
@@ -341,10 +336,7 @@ button:disabled{cursor:not-allowed}
   .ap-d-personaje .ap-contenido{flex-direction:row-reverse}
   .ap-d-lista .ap-items{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
   .ap-opciones{grid-template-columns:1fr 1fr}
-  .ap-elemento{flex-direction:row;align-items:center}
-  .ap-elemento-contenido{flex:1}
   .ap-paso-texto{font-size:1.4em}
-  .ap-grupos{flex:0 0 55%}
   .ap-rejilla{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 /* HU-0606 · Elementos agregados en el editor: sobre la pantalla, en % de su ancho y alto. «oculto» los saca de la vista. */
@@ -480,39 +472,203 @@ button:disabled{cursor:not-allowed}
 .ap-temas .ap-estacion{flex-direction:column;align-items:flex-start;min-height:120px}
 @container (min-width:640px){.ap-estaciones{grid-template-columns:repeat(3,1fr)}.ap-estaciones .ap-estacion{flex-direction:column;text-align:center;min-height:140px;justify-content:center}.ap-estaciones .ap-estacion-texto{align-items:center}}
 
-/* ADR-030 · Escenario 16:9: el lienzo de 1280 × 720 se escala entero (el reproductor pone translate y scale) y nada se
-   desplaza; si el contenido no cabe, su letra baja con --ap-ajuste y solo al 70 % la zona puede desplazarse. */
+/* ADR-036 · Actividades con presencia: opciones amplias, botones macizos, y el botón de seguir a la vista
+   aunque la zona del escenario tenga que desplazarse. */
+.ap-modo-escenario .ap-desborda .ap-acciones:not(:empty){position:sticky;bottom:0;z-index:3;padding:10px 0;background:linear-gradient(transparent,var(--ap-blanco) 30%)}
+.ap-boton{border-radius:999px;padding:8px 22px}
+.ap-boton.ap-primario{box-shadow:0 4px 0 color-mix(in srgb,var(--ap-primario) 55%,#000)}
+.ap-boton.ap-primario:not(:disabled):active{translate:0 3px;box-shadow:0 1px 0 color-mix(in srgb,var(--ap-primario) 55%,#000)}
+.ap-boton.ap-primario:disabled{box-shadow:none}
+.ap-opcion{min-height:52px;border-radius:14px;padding:12px 16px;font-weight:600;transition:translate .15s,border-color .15s,box-shadow .15s}
+.ap-opcion:not(:disabled):hover{border-color:var(--ap-primario);translate:0 -2px;box-shadow:0 6px 0 -2px color-mix(in srgb,var(--ap-primario) 22%,transparent)}
+.ap-quiz .ap-opciones,.ap-decision .ap-opciones{counter-reset:op}
+.ap-quiz .ap-opcion,.ap-decision .ap-opcion{counter-increment:op;display:flex;align-items:center;gap:14px}
+.ap-quiz .ap-opcion::before,.ap-decision .ap-opcion::before{content:counter(op,upper-alpha);content:counter(op,upper-alpha) / "";flex:0 0 36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--ap-primario);color:var(--ap-blanco);font-weight:800}
+.ap-quiz .ap-opcion::after,.ap-decision .ap-opcion::after{margin-left:auto}
+.ap-afirmacion{display:grid;place-items:center;min-height:120px;border:0;border-radius:20px;background:var(--ap-primario);color:var(--ap-blanco);font-size:20px;font-weight:700;cursor:grab}
+.ap-deslizar{display:grid;gap:12px}
+.ap-deslizar .ap-opcion{text-align:center;font-size:18px;font-weight:800;border-width:3px}
+.ap-deslizar [data-respuesta=falso]{border-color:var(--ap-mal-texto,var(--ap-alerta));color:var(--ap-mal-texto,var(--ap-alerta))}
+.ap-deslizar [data-respuesta=verdadero]{border-color:var(--ap-bien-texto,var(--ap-secundario));color:var(--ap-bien-texto,var(--ap-secundario))}
+/* Clasificar: la carta del mazo arriba y los grupos como cubos de color donde se van juntando las fichas. */
+.ap-clasificar{display:flex;flex-direction:column;gap:12px}
+.ap-mazo{display:grid;justify-items:center;gap:8px}
+.ap-elemento{position:relative;display:flex;align-items:center;gap:8px;width:min(100%,560px);min-height:88px;padding:14px 20px 14px 10px;border-radius:18px;background:var(--ap-blanco);color:var(--ap-texto);border:3px solid var(--ap-acento);box-shadow:0 calc(var(--ap-quedan,0) * 6px) 0 -2px color-mix(in srgb,var(--ap-acento) 45%,var(--ap-blanco)),0 14px 28px -8px color-mix(in srgb,var(--ap-primario) 45%,transparent);font-size:19px;font-weight:700;line-height:1.25;cursor:grab;user-select:none;-webkit-user-select:none;animation:ap-carta .3s cubic-bezier(.2,.9,.3,1.2) both}
+.ap-elemento-contenido{flex:1;text-align:center;overflow-wrap:anywhere}
+.ap-elemento .ap-visual-img{max-height:120px;width:auto;max-width:100%;margin:0 auto;display:block}
+.ap-elemento.ap-levantada{opacity:.35}
+.ap-elemento.ap-fantasma{opacity:1;border:3px solid var(--ap-acento);border-radius:18px;padding:14px 20px 14px 10px;animation:none}
+@keyframes ap-carta{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
+.ap-mazo-listo{margin:0;padding:18px;font-size:18px;font-weight:700;text-align:center}
+.ap-grupos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ap-cubo{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:112px;padding:8px;border-radius:18px;background:color-mix(in srgb,var(--ap-primario) 12%,var(--ap-blanco))}
+.ap-cubo:nth-child(even){background:color-mix(in srgb,var(--ap-bien-texto,var(--ap-secundario)) 14%,var(--ap-blanco))}
+.ap-cubo .ap-grupo.ap-grupo{min-height:52px;border:0;border-radius:12px;text-align:center;font-weight:800;background:var(--ap-primario);color:var(--ap-blanco);opacity:1}
+.ap-cubo:nth-child(even) .ap-grupo.ap-grupo{background:var(--ap-bien-texto,var(--ap-secundario))}
+.ap-cubo.ap-sobre{transform:scale(1.03);box-shadow:0 0 0 4px var(--ap-acento)}
+.ap-fichas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ap-ficha{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;border:2px solid transparent;border-radius:10px;background:var(--ap-blanco);color:var(--ap-texto);font-size:14px;font-weight:600;line-height:1.2;text-align:left;overflow-wrap:anywhere}
+.ap-ficha .ap-visual-img{max-height:40px;width:auto;border-radius:6px}
+.ap-ficha:not(:disabled):hover{border-color:var(--ap-primario)}
+.ap-ficha.ap-acierto{border-color:var(--ap-bien-texto,var(--ap-secundario))}
+.ap-ficha.ap-error{border-color:var(--ap-mal-texto,var(--ap-alerta))}
+.ap-ficha[aria-pressed=true]{outline:3px solid var(--ap-acento);outline-offset:1px}
+.ap-retro-titulo{font-weight:700}
+.ap-mazo-final{align-items:center;gap:16px;justify-items:stretch}
+.ap-mazo-final .ap-retro,.ap-quiz .ap-retro:not(:empty),.ap-deslizar .ap-retro:not(:empty),.ap-decision .ap-retro:not(:empty){padding:12px 16px;border-radius:14px;background:color-mix(in srgb,var(--ap-acento) 16%,var(--ap-blanco));color:var(--ap-texto)}
+/* Resultado: la cifra dentro de un anillo que se llena, la frase y el botón al lado. */
+.ap-con-cifra{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 20px}
+.ap-con-cifra .ap-cifra{grid-row:1/3;display:grid;place-items:center;width:112px;height:112px;border-radius:50%;font-size:30px;background:radial-gradient(closest-side,var(--ap-blanco) 76%,transparent 78%),conic-gradient(currentColor calc(var(--ap-puntaje,0) * 1%),color-mix(in srgb,currentColor 18%,transparent) 0)}
+.ap-estrella{margin-right:.25em}
+.ap-con-cifra .ap-resultado-texto{font-size:24px;line-height:1.2;align-self:end}
+.ap-con-cifra>:is(.ap-boton,.ap-nota){justify-self:start;align-self:start;margin-top:6px}
+.ap-con-cifra .ap-nota:empty{display:block;visibility:hidden}
+/* Exploración: los puntos laten hasta que se abren; el que se está leyendo queda con aro. */
+.ap-punto{font-weight:800}
+.ap-modo-escenario .ap-punto{width:56px;height:56px;font-size:22px}
+.ap-punto::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--ap-acento);animation:ap-onda 1.8s ease-out infinite;pointer-events:none}
+.ap-punto.ap-visto::after{display:none}
+.ap-punto.ap-punto-actual{outline:4px solid var(--ap-acento);outline-offset:3px}
+@keyframes ap-onda{from{transform:scale(1);opacity:.9}to{transform:scale(1.7);opacity:0}}
+.ap-exploracion,.ap-exploracion-lado{display:grid;gap:10px;align-content:start}
+.ap-panel-punto{border-left:0;border-radius:16px;padding:16px 18px;box-shadow:0 0 0 2px color-mix(in srgb,var(--ap-primario) 18%,transparent)}
+.ap-punto-titulo{font-size:1.15em;color:var(--ap-primario)}
+.ap-panel-vacio{background:none;box-shadow:none;border:2px dashed color-mix(in srgb,var(--ap-primario) 45%,transparent)}
+.ap-paso{border-radius:14px;box-shadow:0 0 0 2px color-mix(in srgb,var(--ap-primario) 14%,transparent)}
+.ap-paso-marca{display:flex;gap:10px;align-items:center;margin-left:auto;font-size:14px}
+.ap-paso-marca b{padding:4px 10px;border-radius:999px;background:var(--ap-primario);color:var(--ap-blanco)}
+.ap-paso .ap-numero{border-radius:10px;font-weight:800}
+/* «Escuchar narración» en el pie, con su símbolo. */
+.ap-narracion .ap-boton::before{content:"▶";content:"▶" / "";margin-right:8px;font-size:.8em}
+.ap-narracion .ap-boton[aria-pressed=true]::before{content:"❚❚";content:"❚❚" / ""}
+.ap-pie{flex-wrap:wrap}
+.ap-pie .ap-narracion{flex:1 0 100%;order:-1;padding:0}
+@container (min-width:640px){
+  .ap-pie{flex-wrap:nowrap;padding:8px 20px}
+  .ap-centro{font-size:15px}
+  .ap-pie .ap-narracion{flex:0 0 auto;order:0;margin-left:8px}
+  .ap-grupos{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .ap-mazo-final{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+}
+.ap-sin-movimiento .ap-punto::after,.ap-sin-movimiento .ap-elemento{animation:none}
+
+/* ADR-030 y ADR-036 · Escenario: el lienzo (1280 × 720 o más ancho o más alto, según la ventana) se escala entero y nada
+   se desplaza; si el contenido no cabe, su letra baja con --ap-ajuste y solo al 80 % la zona puede desplazarse, con el
+   botón de seguir pegado abajo. Las medidas en px son del lienzo. */
 .ap-lienzo{display:contents}
 .ap-escena.ap-modo-escenario{overflow:hidden;position:relative;display:block}
-.ap-modo-escenario>.ap-lienzo{display:flex;position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;container-type:size;overflow:hidden;background:var(--ap-fondo)}
+.ap-modo-escenario>.ap-lienzo{display:flex;position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;container-type:size;overflow:hidden;background:var(--ap-fondo);--ap-np:clamp(300px,27cqi,440px)}
 .ap-modo-escenario>.ap-lienzo>*{flex:1 1 auto;min-width:0;min-height:0;width:100%;height:100%;max-height:none;overflow:hidden;margin:0}
+.ap-modo-escenario .ap-pantalla{font-size:21px;line-height:1.4}
 .ap-modo-escenario .ap-pantalla.ap-con-escenario{aspect-ratio:auto;padding:0}
 .ap-modo-escenario .ap-con-escenario>.ap-escenario{position:absolute;inset:0;aspect-ratio:auto}
-.ap-modo-escenario .ap-con-escenario>.ap-escenario-zona{position:absolute;z-index:1;left:var(--ap-ez-x);top:var(--ap-ez-y);width:var(--ap-ez-ancho);height:var(--ap-ez-alto);overflow:hidden;padding:28px 32px;border-radius:16px;background:color-mix(in srgb,var(--ap-bg) 92%,transparent);display:flex;flex-direction:column;gap:16px}
 .ap-modo-escenario .ap-escenario-zona>*,.ap-modo-escenario .ap-pantalla:not(.ap-con-escenario)>:is(.ap-contenido,.ap-actividad){zoom:var(--ap-ajuste,1)}
-/* SUP-470 · Ilustración de fondo: sin tarjeta; el texto en la franja izquierda sobre un velo del color de fondo que se desvanece hacia el dibujo. */
-.ap-modo-escenario .ap-fondo-ilustracion>.ap-escenario-zona{justify-content:center;padding:48px 32px 48px 56px;border-radius:0;box-shadow:none;background:linear-gradient(90deg,color-mix(in srgb,var(--ap-bg) 62%,transparent) 0%,color-mix(in srgb,var(--ap-bg) 40%,transparent) 55%,transparent 100%)}
-.ap-modo-escenario .ap-fondo-ilustracion .ap-titulo-pantalla{font-size:44px;line-height:1.1}
-.ap-modo-escenario .ap-fondo-ilustracion.ap-con-presentador>.ap-escenario-zona{left:0;width:46%}
-.ap-modo-escenario .ap-fondo-ilustracion .ap-escenario-personaje{height:58%;width:22%}
-/* Con presentador, la zona deja al menos el 30 % del lienzo para el personaje de cuerpo entero, sin taparlo. */
-.ap-modo-escenario .ap-con-presentador.ap-escenario-izquierda>.ap-escenario-zona{left:max(var(--ap-ez-x),30%);width:calc(var(--ap-ez-x) + var(--ap-ez-ancho) - max(var(--ap-ez-x),30%))}
-.ap-modo-escenario .ap-con-presentador.ap-escenario-derecha>.ap-escenario-zona{width:min(var(--ap-ez-ancho),calc(70% - var(--ap-ez-x)))}
-.ap-modo-escenario .ap-escenario-personaje{height:90%;justify-content:center}
-.ap-modo-escenario .ap-escenario-personaje.ap-lado-izquierda{left:2%;width:calc(max(var(--ap-ez-x),30%) - 4%)}
-.ap-modo-escenario .ap-escenario-personaje.ap-lado-derecha{right:2%;width:calc(max(100% - var(--ap-ez-x) - var(--ap-ez-ancho),30%) - 4%)}
+.ap-modo-escenario .ap-desborda.ap-desborda{overflow:auto}
+.ap-modo-escenario .ap-titulo-pantalla{font-size:46px;line-height:1.08;letter-spacing:-.01em}
+.ap-modo-escenario .ap-subtitulo{font-size:23px}
+.ap-modo-escenario .ap-escenario-zona .ap-texto{gap:16px}
+/* La zona llena lo que deja libre el narrador; el panel se ajusta a lo que lleva y queda centrado a lo alto. */
+.ap-modo-escenario .ap-con-escenario>.ap-escenario-zona{position:absolute;z-index:1;left:64px;right:64px;top:28px;bottom:28px;width:auto;height:auto;overflow:hidden;padding:0;border-radius:0;background:none;display:flex;flex-direction:column;gap:0}
+.ap-modo-escenario .ap-con-presentador.ap-escenario-izquierda>.ap-escenario-zona{left:calc(var(--ap-np) + 24px);right:48px}
+.ap-modo-escenario .ap-con-presentador.ap-escenario-derecha>.ap-escenario-zona{right:calc(var(--ap-np) + 24px);left:48px}
+.ap-modo-escenario .ap-escenario-zona>.ap-contenido.ap-contenido{flex:0 0 auto;margin:auto 0;padding:40px 44px;border-radius:28px;background:color-mix(in srgb,var(--ap-bg) 96%,transparent);display:flex;flex-direction:row;align-items:center;gap:32px}
+.ap-modo-escenario .ap-escenario-zona .ap-texto{flex:1 1 55%}
+.ap-modo-escenario .ap-escenario-zona .ap-medios{flex:0 1 42%;min-width:0;align-items:center}
+.ap-modo-escenario .ap-escenario-zona .ap-imagen img{max-height:420px;object-fit:contain;border-radius:20px}
+/* Las listas son fichas de color macizo que llenan el ancho; cuatro van de dos en dos, sin dejar una suelta. */
+.ap-modo-escenario .ap-items{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.ap-modo-escenario .ap-items li{display:block;padding:20px 22px;border-radius:20px;background:var(--ap-primario);color:var(--ap-blanco);box-shadow:none;line-height:1.35}
+.ap-modo-escenario .ap-items li:nth-child(even){background:var(--ap-bien-texto,var(--ap-secundario))}
+.ap-modo-escenario .ap-oscuro .ap-items li{background:var(--ap-blanco);color:var(--ap-texto)}
+.ap-modo-escenario .ap-items:has(>li:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.ap-modo-escenario .ap-items:has(>li:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.ap-modo-escenario .ap-items li b{display:block;margin-bottom:6px;font-family:var(--ap-f-titulos),system-ui,sans-serif;font-size:1.12em;line-height:1.2}
+.ap-modo-escenario .ap-d-objetivos .ap-items li::before{width:44px;height:44px;margin-bottom:12px;border-radius:14px;background:var(--ap-blanco);color:var(--ap-texto);font-size:24px;font-weight:800}
+.ap-modo-escenario .ap-d-resumen .ap-items li::before{color:inherit}
+.ap-modo-escenario .ap-dato{padding:18px 22px;border-left-width:10px;border-radius:16px;font-size:1.05em}
+/* El narrador de pie a un lado, y lo que dice en un globo sobre su cabeza. */
+.ap-modo-escenario .ap-escenario-personaje{height:calc(var(--ap-np) * 1.35);max-height:92%;width:var(--ap-np);justify-content:center}
+.ap-modo-escenario .ap-escenario-personaje.ap-lado-izquierda{left:12px}
+.ap-modo-escenario .ap-escenario-personaje.ap-lado-derecha{right:12px}
 .ap-modo-escenario .ap-escenario-personaje .ap-personaje{width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center}
 .ap-modo-escenario .ap-escenario-personaje .ap-personaje :is(svg,img){width:100%;height:auto;max-height:100%;object-fit:contain;object-position:bottom}
-.ap-modo-escenario .ap-desborda{overflow:auto}
-/* SUP-456 · En la zona, la ilustración va al lado del texto y nunca empuja la actividad fuera: con actividad es chica. */
-.ap-modo-escenario .ap-escenario-zona>.ap-contenido{flex:0 0 auto}
-.ap-modo-escenario .ap-con-medios .ap-escenario-zona>.ap-contenido{flex-direction:row;align-items:flex-start;gap:24px}
-.ap-modo-escenario .ap-con-medios .ap-escenario-zona .ap-texto{flex:1 1 55%}
-.ap-modo-escenario .ap-con-medios .ap-escenario-zona .ap-medios{flex:0 1 42%;min-width:0;align-items:flex-start}
-.ap-modo-escenario .ap-escenario-zona .ap-imagen img{max-height:340px;object-fit:contain}
-.ap-modo-escenario .ap-escena-actividad .ap-escenario-zona .ap-medios{flex-basis:26%}
-.ap-modo-escenario .ap-escena-actividad .ap-escenario-zona .ap-imagen img{max-height:130px}
-.ap-modo-escenario .ap-escenario-zona>.ap-actividad{flex:0 0 auto}
-.ap-modo-escenario .ap-escenario-zona .ap-escena-img{width:fit-content;max-width:100%;margin:0 auto}
-.ap-modo-escenario .ap-escenario-zona .ap-escena-img img{width:auto;max-width:100%;max-height:360px}
+.ap-escenario-globo{display:flex;flex-direction:column;gap:8px;padding:12px 16px 0}
+.ap-modo-escenario .ap-escenario-globo{position:absolute;z-index:2;top:28px;width:calc(var(--ap-np) - 12px);padding:0;font-size:20px}
+.ap-modo-escenario .ap-escenario-izquierda>.ap-escenario-globo{left:18px}
+.ap-modo-escenario .ap-escenario-derecha>.ap-escenario-globo{right:18px}
+.ap-escenario-globo .ap-burbuja{position:relative;max-width:none;border-radius:22px;padding:16px 18px;font-size:inherit;font-weight:600;line-height:1.3;box-shadow:0 10px 24px -8px color-mix(in srgb,var(--ap-primario) 55%,transparent)}
+.ap-modo-escenario .ap-escenario-globo .ap-burbuja::after{content:"";position:absolute;left:50%;bottom:-13px;width:28px;height:15px;background:var(--ap-blanco);clip-path:polygon(0 0,100% 0,35% 100%)}
+/* Actividad: ocupa todo el alto; arriba una franja del color principal con el título y la indicación, y debajo, la
+   actividad con su imagen al lado. El narrador se achica para dejarle el lugar. */
+.ap-modo-escenario .ap-escena-actividad{--ap-np:clamp(220px,17cqi,290px)}
+/* El personaje del cliente (por cuadros o en clip) es la marca: sigue ocupando buena parte del alto. */
+.ap-modo-escenario .ap-escena-actividad:has(.ap-personaje-clip,.ap-personaje-animado){--ap-np:clamp(340px,26cqi,400px)}
+.ap-modo-escenario .ap-escenario-personaje:has(.ap-personaje-clip,.ap-personaje-animado){height:calc(var(--ap-np) * 1.6)}
+.ap-modo-escenario .ap-con-escenario.ap-escena-actividad>.ap-escenario-zona{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-auto-rows:auto;border-radius:28px;background:var(--ap-blanco);color:var(--ap-texto);box-shadow:0 24px 48px -20px color-mix(in srgb,var(--ap-primario) 60%,transparent)}
+.ap-modo-escenario .ap-con-presentador.ap-escenario-izquierda.ap-escena-actividad>.ap-escenario-zona{right:28px;left:calc(var(--ap-np) + 24px)}
+.ap-modo-escenario .ap-con-presentador.ap-escenario-derecha.ap-escena-actividad>.ap-escenario-zona{left:28px;right:calc(var(--ap-np) + 24px)}
+.ap-modo-escenario .ap-escena-actividad .ap-escenario-zona>.ap-contenido.ap-contenido{grid-column:1/-1;margin:0;padding:22px 36px;border-radius:0;background:var(--ap-primario);color:var(--ap-blanco)}
+.ap-modo-escenario .ap-escena-actividad .ap-texto{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:4px 36px;text-align:left;font-size:19px}
+.ap-modo-escenario .ap-escena-actividad .ap-texto>*{grid-column:2;max-width:none;margin:0;font-size:inherit}
+.ap-modo-escenario .ap-escena-actividad .ap-texto>.ap-titulo-pantalla{grid-column:1;grid-row:1/span 6;font-size:34px;color:inherit}
+.ap-modo-escenario .ap-escena-actividad .ap-texto>.ap-titulo-pantalla:only-child{grid-column:1/-1}
+.ap-modo-escenario .ap-escena-actividad .ap-texto>:is(.ap-dato,.ap-burbuja){justify-self:start;padding:6px 14px;border:0;border-radius:10px;background:var(--ap-blanco);color:var(--ap-texto);box-shadow:none}
+.ap-modo-escenario .ap-escena-actividad.ap-con-medios>.ap-escenario-zona{grid-template-columns:minmax(0,1fr) 32%}
+.ap-modo-escenario .ap-escena-actividad .ap-escenario-zona>.ap-medios{grid-column:2;grid-row:2;position:relative;min-height:240px;align-items:stretch}
+.ap-modo-escenario .ap-escena-actividad .ap-medios>.ap-imagen{position:relative;flex:1}
+.ap-modo-escenario .ap-escena-actividad .ap-medios>.ap-imagen img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;object-position:72% 50%;border-radius:0}
+.ap-modo-escenario .ap-escena-actividad .ap-escenario-zona>.ap-actividad{grid-column:1;padding:20px 36px 22px;border-radius:0;background:none;gap:12px}
+.ap-modo-escenario .ap-actividad .ap-juego,.ap-modo-escenario .ap-actividad .ap-juego>:first-child{flex:1 1 auto}
+.ap-modo-escenario .ap-actividad .ap-instruccion{font-size:18px;color:var(--ap-primario)}
+.ap-modo-escenario .ap-actividad :is(.ap-retro,.ap-panel-punto,.ap-paso-texto){font-size:19px}
+.ap-modo-escenario .ap-actividad :is(.ap-marcador,.ap-nota,.ap-quiz-cabeza){font-size:16px;opacity:1}
+.ap-modo-escenario .ap-actividad .ap-opcion{min-height:64px;font-size:20px}
+.ap-modo-escenario .ap-actividad .ap-boton{min-height:52px;padding:10px 30px;font-size:20px}
+.ap-modo-escenario .ap-actividad .ap-quitar-tiempo{min-height:44px;padding:6px 18px;font-size:16px}
+.ap-modo-escenario :is(.ap-enunciado,.ap-situacion){font-size:27px;line-height:1.25;color:var(--ap-primario);text-wrap:balance}
+.ap-modo-escenario :is(.ap-quiz,.ap-decision,.ap-deslizar){display:flex;flex-direction:column;justify-content:center;gap:16px}
+.ap-modo-escenario .ap-opciones{gap:14px}
+.ap-modo-escenario .ap-con-medios :is(.ap-quiz,.ap-decision) .ap-opciones,.ap-modo-escenario :is(.ap-quiz,.ap-decision) .ap-opciones:has(>:nth-child(3):last-child){grid-template-columns:minmax(0,1fr)}
+.ap-modo-escenario .ap-afirmacion{min-height:190px;padding:28px 40px;font-size:31px;line-height:1.25;border-radius:28px}
+.ap-modo-escenario .ap-afirmacion.ap-a-la-derecha{transform:translateX(14px) rotate(.8deg)}
+.ap-modo-escenario .ap-afirmacion.ap-a-la-izquierda{transform:translateX(-14px) rotate(-.8deg)}
+.ap-modo-escenario .ap-deslizar .ap-opcion{min-height:80px;font-size:25px}
+.ap-modo-escenario .ap-elemento{min-height:116px;font-size:27px;width:min(100%,680px)}
+.ap-modo-escenario .ap-clasificar{gap:20px}
+.ap-modo-escenario .ap-grupos{flex:1 1 auto;gap:16px}
+.ap-modo-escenario .ap-cubo{min-height:200px;padding:10px;gap:10px}
+.ap-modo-escenario .ap-cubo .ap-grupo.ap-grupo{font-size:21px}
+.ap-modo-escenario .ap-ficha{font-size:17px;min-height:40px}
+.ap-modo-escenario .ap-carta{min-height:112px;border-radius:18px;font-size:19px;font-weight:700}
+.ap-modo-escenario .ap-carta .ap-dorso{font-size:38px}
+.ap-modo-escenario .ap-rejilla{gap:14px}
+.ap-modo-escenario .ap-tarjetas{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));grid-auto-rows:minmax(150px,1fr);gap:16px}
+.ap-modo-escenario .ap-tarjeta{border-radius:22px;padding:20px;font-size:22px}
+.ap-modo-escenario .ap-tarjeta.ap-volteada{font-size:19px}
+.ap-modo-escenario .ap-conversacion .ap-burbuja{font-size:22px;padding:16px 20px}
+.ap-modo-escenario .ap-dialogo{display:flex;flex-direction:column;justify-content:center;gap:12px}
+.ap-modo-escenario .ap-paso{padding:8px 14px}
+.ap-modo-escenario .ap-paso-marca{font-size:17px}
+.ap-modo-escenario .ap-paso .ap-numero{flex-basis:42px;height:42px;font-size:21px}
+.ap-modo-escenario .ap-con-cifra .ap-cifra{width:150px;height:150px;font-size:42px}
+.ap-modo-escenario .ap-con-cifra .ap-resultado-texto{font-size:32px}
+.ap-modo-escenario .ap-exploracion{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.ap-modo-escenario .ap-escenario-zona .ap-escena-img{width:fit-content;max-width:100%;margin:0 auto;border-radius:20px}
+.ap-modo-escenario .ap-escenario-zona .ap-escena-img img{width:auto;max-width:100%;max-height:480px}
+/* SUP-470 y ADR-036 · Ilustración de fondo: pegada a la derecha con su proporción entera y desvanecida hacia el color de
+   la pantalla, donde va el texto. En una ventana más ancha que 16:9, el texto gana todo ese lugar. */
+.ap-modo-escenario .ap-fondo-ilustracion .ap-escenario-img{position:absolute;right:0;top:0;height:100%;width:177.78cqb;max-width:none;object-fit:cover;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 40%);mask-image:linear-gradient(90deg,transparent 0,#000 40%)}
+.ap-modo-escenario .ap-con-escenario.ap-fondo-ilustracion.ap-fondo-ilustracion>.ap-escenario-zona{left:0;right:auto;top:0;bottom:0;width:58%;justify-content:center;background:linear-gradient(90deg,var(--ap-bg) 0,color-mix(in srgb,var(--ap-bg) 92%,transparent) 62%,transparent 100%)}
+.ap-modo-escenario .ap-fondo-ilustracion .ap-escenario-zona>.ap-contenido.ap-contenido{margin:auto 0;padding:40px 20% 40px 64px;border-radius:0;background:none}
+.ap-modo-escenario .ap-fondo-ilustracion .ap-texto{gap:18px;text-align:left;align-items:flex-start;font-size:23px}
+.ap-modo-escenario .ap-fondo-ilustracion .ap-titulo-pantalla{font-size:58px;line-height:1.04}
+.ap-modo-escenario .ap-fondo-ilustracion.ap-d-portada .ap-titulo-pantalla{font-size:66px}
+/* El narrador (dibujo) va en un retrato redondo abajo a la izquierda: no tapa la ilustración. */
+.ap-modo-escenario .ap-fondo-ilustracion.ap-con-presentador:not(:has(.ap-personaje-clip,.ap-personaje-animado))>.ap-escenario-zona{padding-bottom:180px}
+.ap-modo-escenario .ap-fondo-ilustracion:not(:has(.ap-personaje-clip,.ap-personaje-animado)) .ap-escenario-personaje{z-index:2;left:64px;right:auto;bottom:32px;width:152px;height:152px;border-radius:50%;overflow:hidden;border:6px solid var(--ap-acento);background:color-mix(in srgb,var(--ap-acento) 22%,var(--ap-blanco))}
+.ap-modo-escenario .ap-fondo-ilustracion:not(:has(.ap-personaje-clip,.ap-personaje-animado)) .ap-escenario-personaje .ap-personaje{display:block;height:auto}
+.ap-modo-escenario .ap-fondo-ilustracion:not(:has(.ap-personaje-clip,.ap-personaje-animado)) .ap-escenario-personaje .ap-personaje :is(svg,img){display:block;width:100%;height:auto;max-height:none}
+.ap-modo-escenario .ap-fondo-ilustracion:has(.ap-personaje-clip,.ap-personaje-animado) .ap-escenario-personaje{height:58%;width:22%}
+.ap-modo-escenario .ap-fondo-ilustracion>.ap-escenario-globo{left:236px;right:auto;top:auto;bottom:62px;width:min(420px,34cqi)}
+.ap-modo-escenario .ap-fondo-ilustracion>.ap-escenario-globo .ap-burbuja::after{left:-13px;bottom:auto;top:calc(50% - 12px);width:15px;height:26px;clip-path:polygon(100% 0,100% 100%,0 55%)}
 `;

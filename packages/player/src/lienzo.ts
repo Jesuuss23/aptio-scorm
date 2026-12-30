@@ -1,6 +1,7 @@
-// ADR-030 · Escenario 16:9 por defecto. Cada pantalla se arma en un lienzo fijo de 1280 × 720 que se escala entero al
-// espacio disponible (con franjas si la ventana no es 16:9), sin scroll. En vertical angosto (menos de 560 px o más
-// alto que ancho) se apila como siempre. Si el contenido no cabe, se reduce la letra de su zona hasta un 70 %; si aun
+// ADR-030 · Escenario por defecto. Cada pantalla se arma en un lienzo de 1280 × 720 que se escala entero, sin scroll.
+// ADR-036 · El lienzo es elástico: crece a lo ancho o a lo alto para llenar toda la ventana, sin franjas; solo la
+// pantalla con elementos puestos a mano (`fijo`) conserva 16:9 exacto, para que nada se mueva de su sitio. En vertical angosto (menos de 560 px o más
+// alto que ancho) se apila como siempre. Si el contenido no cabe, se reduce la letra de su zona hasta un 80 %; si aun
 // así no cabe, la zona se desplaza como último recurso (y lleva `ap-desborda` para que se note en la revisión).
 import type { EscenaReproductor, Pantalla } from './tipos.ts';
 
@@ -8,7 +9,7 @@ export const LIENZO = { ancho: 1280, alto: 720 } as const;
 /** Por debajo de este ancho, o en vertical, la pantalla se apila (un lienzo 16:9 sería ilegible). */
 export const ANCHO_MINIMO_ESCENARIO = 560;
 /** La letra de una zona baja hasta este factor antes de permitir el desplazamiento. */
-export const AJUSTE_MINIMO = 0.7;
+export const AJUSTE_MINIMO = 0.8;
 /** La letra empieza un 20 % más grande: el lienzo se ve escalado (≈ 0,8 en una laptop) y así se sigue leyendo bien. */
 export const AJUSTE_MAXIMO = 1.2;
 const PASO_AJUSTE = 0.05;
@@ -16,10 +17,17 @@ const PASO_AJUSTE = 0.05;
 /** Si el espacio admite el escenario: horizontal (o cuadrado) y de al menos 560 px de ancho. */
 export const usaEscenario = (ancho: number, alto: number) => ancho >= ANCHO_MINIMO_ESCENARIO && ancho >= alto;
 
-/** Dónde va el lienzo y a qué escala, centrado en el espacio (ancho × alto). */
-export function colocarLienzo(ancho: number, alto: number): { escala: number; x: number; y: number } {
-  const escala = Math.max(0.1, Math.min(ancho / LIENZO.ancho, alto / LIENZO.alto));
-  return { escala, x: Math.round((ancho - LIENZO.ancho * escala) / 2), y: Math.round((alto - LIENZO.alto * escala) / 2) };
+/** ADR-036 · Lo más ancho que se estira el lienzo (un monitor ultra ancho): más allá quedan franjas. */
+export const PROPORCION_MAXIMA = 2.8;
+
+/** Medidas del lienzo, su escala y dónde va, para llenar el espacio (ancho × alto). `fijo`: 16:9 exacto y centrado. */
+export function colocarLienzo(ancho: number, alto: number, fijo = false): { ancho: number; alto: number; escala: number; x: number; y: number } {
+  const natural = LIENZO.ancho / LIENZO.alto;
+  const proporcion = fijo ? natural : Math.min(Math.max(ancho / Math.max(alto, 1), 1), PROPORCION_MAXIMA);
+  const w = proporcion >= natural ? Math.round(LIENZO.alto * proporcion) : LIENZO.ancho;
+  const a = proporcion >= natural ? LIENZO.alto : Math.round(LIENZO.ancho / proporcion);
+  const escala = Math.max(0.1, Math.min(ancho / w, alto / a));
+  return { ancho: w, alto: a, escala, x: Math.round((ancho - w * escala) / 2), y: Math.round((alto - a * escala) / 2) };
 }
 
 /**
@@ -57,7 +65,7 @@ export const zonaAjustable = (pantalla: HTMLElement): HTMLElement => pantalla.qu
 const desborda = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
 
 /**
- * Reduce la letra de la zona (variable `--ap-ajuste`, de 1,2 a 0,7) hasta que el contenido cabe; si no cabe ni al 70 %,
+ * Reduce la letra de la zona (variable `--ap-ajuste`, de 1,2 a 0,8) hasta que el contenido cabe; si no cabe ni al 80 %,
  * la marca con `ap-desborda` para que se pueda desplazar. Devuelve el factor que quedó.
  */
 export function ajustarAlLienzo(pantalla: HTMLElement): number {

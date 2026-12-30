@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.89 · 30 de diciembre de 2026**
+**Versión 1.90 · 30 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -452,7 +452,7 @@ Cómo se usan en el curso:
 
 - La portada y el cierre usan la escena 1; las pantallas con actividad, la escena de zona más ancha; las demás se alternan entre todas.
 - Solo las pantallas con video no llevan escena.
-- En la computadora cada pantalla es un cuadro 16:9 que se ve entero, sin scroll, como una diapositiva: se agranda o se achica con la ventana. Si el texto no cabe en la zona, la letra baja un poco; si aun así no cabe, la zona se puede desplazar, y conviene recortar el texto.
+- En la computadora cada pantalla llena toda la ventana, sin franjas blancas ni scroll. Si agregaste o moviste elementos a mano en el editor, esa pantalla se ve en 16:9 exacto para que nada se corra. Si el texto no cabe en la zona, la letra baja un poco; si aun así no cabe, la zona se puede desplazar, y conviene recortar el texto.
 - El narrador va de cuerpo entero a un lado, sin tapar el contenido, y aparece desde el inicio de la pantalla.
 - En el celular vertical, o si el alumno agranda el texto en **Accesibilidad**, la escena va arriba y el contenido debajo.
 - Con el **personaje del cliente en video** y **solo el personaje**, el personaje del clip se para en la escena como el narrador, con un botón para escucharlo. Con **con su fondo**, las pantallas que tienen su clip lo muestran a pantalla completa en lugar de la escena.
@@ -817,7 +817,9 @@ Ten en cuenta:
 - El botón **CC** de la barra superior activa los subtítulos. Mientras suena la narración ves la frase que Ana está diciendo; en pausa, el texto completo. Si lo dejas activado, la próxima vez que abras la vista previa en ese navegador seguirá activado.
 - Si la cápsula está configurada para que **Siguiente** se habilite al terminar la narración, el botón espera a que termine el audio y explica «Escucha la narración para continuar».
 
-**Arrastrar y soltar.** En **clasificar** y **ordenar**, cada elemento tiene un asa ⠿: con el ratón, el dedo o un lápiz se arrastra hasta el grupo o hasta su lugar. **Escape** cancela el arrastre y un toque corto no arrastra. Los botones siguen ahí para quien usa teclado o lector de pantalla.
+**Clasificar de a uno.** Los elementos salen uno por uno, en grande: arrastra la carta a su grupo o toca el grupo. Si te equivocas, toca la ficha para devolverla. Después de **Comprobar**, toca cada ficha para leer por qué estaba bien o mal.
+
+**Arrastrar y soltar.** En **clasificar** y **ordenar**, cada elemento tiene un asa ⠿: con el dedo o un lápiz se arrastra desde ahí; con el ratón, desde cualquier parte. **Escape** cancela el arrastre y un toque corto no arrastra. Los botones siguen ahí para quien usa teclado o lector de pantalla.
 
 ### 15.2 Revisar y aprobar las pantallas
 
@@ -2299,6 +2301,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.90 | 30-12-2026 | Las pantallas llenan toda la ventana, las actividades tienen más lugar y clasificar va de a un elemento. |
 | 1.89 | 30-12-2026 | Conexiones IA muestra qué proveedor de ilustraciones usa cada kit (17.2). |
 | 1.88 | 30-12-2026 | El kit listo dibuja las ilustraciones con Gemini 3 Pro Image (12.8). |
 | 1.87 | 29-12-2026 | Los correos llevan la marca y un botón. |

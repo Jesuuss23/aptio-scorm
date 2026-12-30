@@ -1,5 +1,5 @@
 // HU-1820 · CP-171 y CP-172 · Microinteracciones en el navegador, con el reproductor real de la vista previa: al comprobar la clasificación
-// (INT-02, p10) cada fila responde con su animación de acierto o de error, el resultado cuenta hasta su cifra y la
+// (INT-02, p10) cada ficha responde con su animación de acierto o de error, el resultado cuenta hasta su cifra y la
 // actividad pasa axe con la respuesta ya mostrada. Con «reducir movimiento» del sistema no corre ninguna animación y la
 // cifra aparece de una vez.
 import AxeBuilder from '@axe-core/playwright';
@@ -15,9 +15,9 @@ async function comprobarClasificacion(page: Page) {
   await page.getByRole('button', { name: 'Revisión' }).click();
   await page.getByLabel('Ir a la pantalla').selectOption('p10');
   const r = page.locator('.vista-previa-reproductor');
-  const grupos = r.locator('.ap-grupos');
-  await expect(grupos.first()).toBeVisible();
-  for (let i = 0; i < (await grupos.count()); i++) await grupos.nth(i).getByRole('button').first().click();
+  const primerGrupo = r.locator('.ap-grupo').first();
+  await expect(primerGrupo).toBeVisible();
+  while (await r.locator('.ap-elemento').count()) await primerGrupo.click();
   await r.getByRole('button', { name: 'Comprobar' }).click();
   return r;
 }
@@ -32,8 +32,8 @@ const animaciones = (page: Page, selector: string) => page.locator('.vista-previ
 test('al comprobar, aciertos y errores se animan, la cifra cuenta hasta el resultado y pasa axe', async ({ page }) => {
   await simularApi(page, { conSesion: true, conProyectos: true });
   const r = await comprobarClasificacion(page);
-  const texto = r.getByText(/^Resultado: \d+ %$/);
-  await expect(texto).toBeVisible();
+  const texto = r.locator('.ap-resultado-texto');
+  await expect(texto).toContainText(/Resultado: \d+ %$/);
   const puntaje = Number((await texto.textContent())!.match(/\d+/)![0]);
   // Al dejar todo en el primer grupo hay aciertos y errores.
   expect(await animaciones(page, '.ap-acierto')).toContain('ap-pop');
@@ -54,8 +54,8 @@ test('con «reducir movimiento» no corre ninguna animación y la cifra aparece 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await simularApi(page, { conSesion: true, conProyectos: true });
   const r = await comprobarClasificacion(page);
-  const texto = r.getByText(/^Resultado: \d+ %$/);
-  await expect(texto).toBeVisible();
+  const texto = r.locator('.ap-resultado-texto');
+  await expect(texto).toContainText(/Resultado: \d+ %$/);
   const puntaje = Number((await texto.textContent())!.match(/\d+/)![0]);
   expect(await animaciones(page, '.ap-acierto, .ap-error, .ap-marca, .ap-resultado, .ap-estrella')).toEqual([]);
   await expect(r.locator('.ap-cifra')).toHaveText(`${puntaje} %`, { timeout: 100 });

@@ -135,9 +135,10 @@ test('CP-357 · el personaje animado va entero en la escena y la actividad se ve
   await expect(cartas.first()).toHaveAccessibleName(/oculta/);
   await cartas.first().click();
   await expect(cartas.first()).not.toHaveAccessibleName(/oculta/);
-  // La imagen acompaña sin empujar la actividad.
+  // ADR-036 · La imagen va en su columna, al lado de la actividad, sin empujarla.
   const img = (await pantalla.locator('.ap-escenario-zona .ap-imagen img').boundingBox())!;
-  expect(img.height).toBeLessThanOrEqual(140);
+  const actividad = (await pantalla.locator('.ap-actividad').boundingBox())!;
+  expect(img.x).toBeGreaterThanOrEqual(actividad.x + actividad.width - 2);
 
   // Terminada la entrada escalonada, las tarjetas quedan a la vista.
   await expect(pantalla.locator('.ap-actividad')).toHaveCSS('opacity', '1', { timeout: 8000 });
