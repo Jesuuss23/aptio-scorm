@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.90 · 30 de diciembre de 2026**
+**Versión 1.91 · 30 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1352,6 +1352,8 @@ Ten en cuenta:
 
 **Qué es.** Un video de 30 a 90 segundos del curso para historias, reels o el muro de una red social, en vertical (9:16), cuadrado (1:1) u horizontal (16:9). Empieza con una frase que engancha, sigue con algunas pantallas del curso en movimiento, con su voz y sus subtítulos escritos en la imagen, y termina con una frase de cierre. Las dos frases van sobre los colores y las letras del kit del cliente.
 
+**Cómo se ve.** En los tres formatos la pantalla ocupa todo el cuadro: el rótulo arriba, el contenido completo a todo el ancho y, abajo, el narrador con los subtítulos a su lado. La letra se ajusta sola para que nada se corte; con listas largas (seis o más puntos) queda más chica, así que para un celular conviene elegir pantallas con pocos puntos.
+
 **Por qué.** Para que el tema del curso circule fuera del LMS sin producir otra pieza. La IA elige las pantallas que mejor lo cuentan y escribe las frases; tú decides qué sale. No se genera voz nueva: cada pantalla lleva la narración que ya tiene.
 
 **Cómo se usa.**
@@ -2301,6 +2303,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.91 | 30-12-2026 | El video corto llena el cuadro en 1:1, 9:16 y 16:9, sin contenido cortado (16.10). |
 | 1.90 | 30-12-2026 | Las pantallas llenan toda la ventana, las actividades tienen más lugar y clasificar va de a un elemento. |
 | 1.89 | 30-12-2026 | Conexiones IA muestra qué proveedor de ilustraciones usa cada kit (17.2). |
 | 1.88 | 30-12-2026 | El kit listo dibuja las ilustraciones con Gemini 3 Pro Image (12.8). |

@@ -4938,6 +4938,16 @@ Pruebas: `packages/player/test/clip-avatar.test.ts`.
 **CP-418 · La exploración siempre pide su escena (SUP-485)**
 - Dado que la IA pidió la imagen con otro uso, o ninguna, entonces la etapa de pantallas la convierte en la escena de la actividad y el dibujo recibe la posición de cada punto. Prueba: `apps/worker/test/pantallas.test.ts`.
 
+**CP-419 · El video corto llena el cuadro (SUP-486)**
+- Dado una pantalla con siete fichas, narrador, rótulo y subtítulos
+- Cuando se graba en 1:1, 9:16 o 16:9
+- Entonces la escena llega a los cuatro bordes, las siete fichas se ven enteras y ni el rótulo ni los subtítulos pisan el contenido o al narrador; una pantalla con elementos puestos a mano conserva 16:9 entre ambos
+
+**CP-420 · La letra se encaja sin desplazamiento (SUP-486)**
+- Dado un contenido que solo cabe con la letra al 60 %
+- Cuando se arma para un video
+- Entonces la letra baja hasta que cabe y nada queda para desplazar; sin escenas en el kit, el fondo sale de sus colores
+
 **CP-393 · La actividad hace lo que dice la pantalla (SUP-475)**
 - Dado que la IA titula una pantalla «Ordena el recorrido…» y le pone tarjetas (INT-04).
 - Entonces las etapas 2, 3 y 4 la dejan como ordenar pasos (INT-03); con dos gestos, sin gesto o en una evaluación no cambian nada.

@@ -49,8 +49,11 @@ describe('video corto para redes (HU-1901)', () => {
     expect(paginaCaptura('es')).not.toContain('fuentes.css');
     expect(paginaCaptura('es', 'fuentes/fuentes.css')).toContain('<link rel="stylesheet" href="fuentes/fuentes.css">');
     const pagina = paginaCaptura('es');
-    expect(pagina).toMatch(/#rotulo\{top:5vmin;/);
-    expect(pagina).toMatch(/#frase\{[^}]*bottom:6vmin/);
+    expect(pagina).toMatch(/#rotulo\{top:max\(32px,2\.4vh\);/);
+    expect(pagina).toMatch(/#frase\{[^}]*bottom:0;/);
+    // SUP-486 · El reproductor recibe el formato y vuelve a encajar cuando ya se sabe lo que mide el rótulo.
+    expect(CAPTURA_JS).toContain('cuadro: formato');
+    expect(CAPTURA_JS).toContain('actual.encajar()');
   });
 
   it('HU-1902 · el gancho nombra la plantilla en su pie; el cierre y «libre», solo el título', () => {

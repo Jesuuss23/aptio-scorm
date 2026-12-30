@@ -34,6 +34,8 @@ export interface ContextoPantalla {
   personajeAnimado?: PersonajeAnimadoReproductor | undefined;
   /** ADR-028 · La escena del kit que le toca a esta pantalla (se alternan); sin ella, la disposición de siempre. */
   escena?: EscenaReproductor | null | undefined;
+  /** SUP-486 · En el video corto lo que dice el narrador va en el panel: junto a él van los subtítulos. */
+  globoEnTexto?: boolean | undefined;
 }
 
 /**
@@ -250,7 +252,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
         items.append(aj(h('li', { 'data-bloque': b.id }, resto.length ? [h('b', {}, `${cabeza}:`), ` ${resto[0]}`] : contenido)));
       } else if (s === 'burbuja') {
         const burbuja = aj(h('p', { class: 'ap-burbuja', 'data-bloque': b.id }, contenido));
-        if (escena && !fondoClip) globos.push(burbuja);
+        if (escena && !fondoClip && !ctx.globoEnTexto) globos.push(burbuja);
         texto.push(burbuja);
       } else if (s === 'dato-grande') {
         texto.push(aj(h('p', { class: 'ap-dato-grande', 'data-bloque': b.id }, contenido)));

@@ -156,9 +156,10 @@ ${hojaFuentes ? `<link rel="stylesheet" href="${hojaFuentes}">\n` : ''}<style>ht
 #tarjeta p{margin:0;font-weight:800;line-height:1.15;font-size:8.5vmin;max-width:24ch;animation:cap-entra .6s ease-out both}
 #tarjeta small{font-size:3.6vmin;font-family:var(--cap-textos);opacity:.85;animation:cap-entra .6s .25s ease-out both}
 #tarjeta::before{content:'';width:14vmin;height:1.6vmin;border-radius:1vmin;background:var(--cap-acento);animation:cap-entra .6s ease-out both}
-#rotulo{top:5vmin;left:4vmin;max-width:calc(100% - 8vmin);padding:1.6vmin 3vmin;border-radius:1.6vmin;background:var(--cap-acento);color:var(--cap-texto);font-weight:800;font-size:4.6vmin;line-height:1.2;animation:cap-entra .5s .2s ease-out both}
-#frase{left:50%;bottom:6vmin;transform:translateX(-50%);max-width:calc(100% - 10vmin);padding:1.4vmin 2.6vmin;border-radius:1.4vmin;background:rgba(0,0,0,.72);color:#fff;font-family:var(--cap-textos);font-weight:700;font-size:4.2vmin;line-height:1.3;text-align:center}
-#rotulo.ver,#frase.ver{display:block}
+#rotulo{top:max(32px,2.4vh);left:36px;max-width:calc(100% - 72px);padding:14px 26px;border-radius:16px;background:var(--cap-acento);color:var(--cap-texto);font-weight:800;font-size:40px;line-height:1.15;text-wrap:balance;animation:cap-entra .5s .2s ease-out both}
+#frase{left:var(--frase-izq,36px);right:var(--frase-der,36px);bottom:0;height:var(--frase-alto,150px);display:none;align-items:center;justify-content:center;font-family:var(--cap-textos);font-weight:700;font-size:var(--frase-letra,34px);line-height:1.3;text-align:center;color:#fff}
+#frase span{padding:14px 24px;border-radius:18px;background:rgba(12,20,34,.86);text-wrap:balance}
+#rotulo.ver{display:block}#frase.ver{display:flex}
 #escena{position:fixed;inset:0;display:none;overflow:hidden;background:var(--cap-primario);z-index:5}
 #escena.ver{display:block}
 #escena img{display:block;width:100%;height:100%;object-fit:cover;transform-origin:50% 40%;animation:cap-acerca 6s linear both}
@@ -210,6 +211,10 @@ export const CAPTURA_JS = `(function () {
     document.documentElement.classList.remove('transparente');
   }
   var frases = [];
+  // SUP-486 · El cuadro del video corto: lo que ocupan abajo el narrador y los subtítulos, y su letra (en px de la ventana);
+  // el tercero es la franja de abajo cuando no hay narrador.
+  var ABAJO = { '16:9': [150, 34, 150], '1:1': [280, 36, 180], '9:16': [370, 36, 240] };
+  var formato = 'completo';
   var t0 = 0;
   var paleta = (datos.kit && datos.kit.paleta) || {};
   var letras = (datos.kit && datos.kit.tipografias) || {};
@@ -240,9 +245,29 @@ export const CAPTURA_JS = `(function () {
     tarjeta.style.display = 'none'; void tarjeta.offsetWidth; tarjeta.style.display = '';
     return Promise.resolve(document.fonts ? document.fonts.ready : null).then(function () { return 'tarjeta'; });
   };
+  // SUP-486 · El contenido empieza debajo del rótulo (mida una línea o dos) y los subtítulos van al lado del narrador.
+  function acomodar() {
+    var medida = ABAJO[formato] || ABAJO[innerWidth > innerHeight ? '16:9' : innerWidth === innerHeight ? '1:1' : '9:16'];
+    raiz.setProperty('--frase-letra', medida[1] + 'px');
+    raiz.setProperty('--frase-izq', '36px');
+    raiz.setProperty('--frase-der', '36px');
+    contenedor.style.setProperty('--ap-cuadro-arriba', (rotulo.classList.contains('ver') ? rotulo.offsetTop + rotulo.offsetHeight + 20 : 36) + 'px');
+    var sombra = contenedor.shadowRoot;
+    var narrador = actual && sombra && sombra.querySelector('.ap-escenario-personaje');
+    var abajo = medida[narrador ? 0 : 2] + 'px';
+    raiz.setProperty('--frase-alto', abajo);
+    contenedor.style.setProperty('--ap-cuadro-abajo', abajo);
+    if (!actual) return;
+    actual.encajar();
+    if (!narrador || sombra.querySelector('.ap-cuadro-fijo')) return;
+    var caja = narrador.getBoundingClientRect();
+    if (caja.left + caja.width / 2 < innerWidth / 2) raiz.setProperty('--frase-izq', Math.round(caja.right + 20) + 'px');
+    else raiz.setProperty('--frase-der', Math.round(innerWidth - caja.left + 20) + 'px');
+  }
   window.rotular = function (texto, lista) {
     capas(false, texto, lista);
     rotulo.style.display = 'none'; void rotulo.offsetWidth; rotulo.style.display = '';
+    acomodar();
   };
   function esperarImagenes(raiz) {
     var imgs = Array.prototype.slice.call(raiz.querySelectorAll('img'));
@@ -274,14 +299,15 @@ export const CAPTURA_JS = `(function () {
     img.src = ruta;
     return cargada.then(function () { return document.fonts ? document.fonts.ready : null; }).then(function () { return tipo; });
   };
-  window.preparar = function (id) {
+  window.preparar = function (id, cuadro) {
+    formato = ABAJO[cuadro] ? cuadro : 'completo';
     sinEscena();
     capas(false, null, null);
     if (actual) actual.destruir();
     observador.disconnect();
     inicios = new Map();
     actual = window.AptioReproductor.montar(contenedor, curso, {
-      idioma: datos.idioma, kit: datos.kit || {}, revision: true, marco: false, inicio: id, sinAcciones: true, sinTiempos: true,
+      idioma: datos.idioma, kit: datos.kit || {}, revision: true, marco: false, cuadro: formato, inicio: id, sinAcciones: true, sinTiempos: true,
       urlRecurso: function (r) { var ruta = datos.rutas[r]; return ruta && AUDIO.test(ruta) ? undefined : ruta; },
       cargarSvg: function (r) { return Promise.resolve(datos.svgs[r]); },
       cargarSubtitulos: function (r) { return Promise.resolve(datos.subtitulos[r]); }
@@ -320,7 +346,7 @@ export const CAPTURA_JS = `(function () {
       var s = (ahora - t0) / 1000;
       var texto = '';
       for (var i = 0; i < frases.length; i++) if (s >= frases[i].desdeS && s < frases[i].hastaS) { texto = frases[i].texto; break; }
-      if (frase.textContent !== texto) { frase.textContent = texto; frase.classList.toggle('ver', Boolean(texto)); cambio = true; }
+      if (frase.textContent !== texto) { frase.textContent = ''; var linea = document.createElement('span'); linea.textContent = texto; frase.append(linea); frase.classList.toggle('ver', Boolean(texto)); cambio = true; }
     }
     var hubo = cambio || activas;
     cambio = false;

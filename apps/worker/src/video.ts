@@ -108,7 +108,7 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
       await pagina.goto(pathToFileURL(join(carpeta, 'captura.html')).href, { waitUntil: 'load' });
       const msCuadro = 1000 / video.fps;
       type Captura = {
-        preparar: (id: string) => Promise<string>; tarjeta: (texto: string, pie: string) => Promise<string>; rotular: (texto: string | null, frases: unknown[]) => void;
+        preparar: (id: string, cuadro: string) => Promise<string>; tarjeta: (texto: string, pie: string) => Promise<string>; rotular: (texto: string | null, frases: unknown[]) => void;
         escena: (tipo: string, ruta: string, duracionS: number) => Promise<string>;
       };
       for (const s of plan.segmentos) {
@@ -123,7 +123,7 @@ export async function construirVideo(contenido: ContenidoPaquete, opciones: Opci
             .catch((e: unknown) => { throw conMotivo(`No se pudo dibujar la escena de la pantalla ${s.numero}`, e); });
           await pagina.evaluate((x) => (window as unknown as Captura).rotular(x.rotulo, x.frases), { rotulo: s.rotulo ?? null, frases: s.frases ?? [] });
         } else {
-          const vista = await pagina.evaluate((id) => (window as unknown as Captura).preparar(id), s.pantallaId)
+          const vista = await pagina.evaluate((x) => (window as unknown as Captura).preparar(x.id, x.cuadro), { id: s.pantallaId, cuadro: opciones.corto?.relacion ?? 'completo' })
             .catch((e: unknown) => { throw conMotivo(`No se pudo dibujar la pantalla ${s.numero}`, e); });
           if (vista !== s.pantallaId) throw new Error(`No se pudo dibujar la pantalla ${s.numero}: el reproductor mostró «${vista}»${errores.length ? ` (${errores[0]})` : ''}`);
           if (opciones.corto) await pagina.evaluate((x) => (window as unknown as Captura).rotular(x.rotulo, x.frases), { rotulo: s.rotulo ?? null, frases: s.frases ?? [] });

@@ -41,6 +41,12 @@ export function escenaPara(p: Pick<Pantalla, 'tipo' | 'bloques'>, indice: number
   return escenas[indice % escenas.length]!;
 }
 
+/** SUP-486 · Fondo del video corto para un kit sin escenas: el color principal y dos formas suaves de la paleta. */
+export function escenaDeColor(paleta: { primario: string; secundario: string; acento: string }): EscenaReproductor {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><rect width="1600" height="900" fill="${paleta.primario}"/><circle cx="1180" cy="120" r="420" fill="${paleta.secundario}" opacity=".35"/><circle cx="420" cy="900" r="380" fill="${paleta.acento}" opacity=".18"/></svg>`;
+  return { url: `data:image/svg+xml,${encodeURIComponent(svg)}`, zona: { x: 44, y: 10, ancho: 50, alto: 74 }, personaje: 'izquierda' };
+}
+
 /** SUP-456 · Lo mínimo que ocupa el contenido en la escena, en % del lienzo: una zona chica en la imagen deja letra ilegible. */
 export const ZONA_MINIMA = { contenido: { ancho: 60, alto: 74 }, actividad: { ancho: 66, alto: 84 } } as const;
 
@@ -62,18 +68,32 @@ export function zonaUtil(zona: EscenaReproductor['zona'], opciones: { presentado
 /** Lo que se mide y se reduce: la zona de la escena o, sin escena, la pantalla. */
 export const zonaAjustable = (pantalla: HTMLElement): HTMLElement => pantalla.querySelector<HTMLElement>(':scope > .ap-escenario-zona') ?? pantalla;
 
+/**
+ * SUP-486 · El cuadro de un video: «completo» (el video narrado, 16:9 sin nada encima) o el del video corto, con el
+ * rótulo arriba y, abajo, el narrador con sus subtítulos al lado. El lienzo tiene la medida del formato: se llena entero.
+ */
+export type CuadroVideo = 'completo' | '16:9' | '1:1' | '9:16';
+export const LIENZO_CUADRO: Record<CuadroVideo, { ancho: number; alto: number; clase: string }> = {
+  completo: { ancho: 1280, alto: 720, clase: 'ap-cuadro-completo' },
+  '16:9': { ancho: 1280, alto: 720, clase: 'ap-cuadro-corto ap-cuadro-horizontal' },
+  '1:1': { ancho: 900, alto: 900, clase: 'ap-cuadro-corto ap-cuadro-cuadrado' },
+  '9:16': { ancho: 720, alto: 1280, clase: 'ap-cuadro-corto ap-cuadro-vertical' },
+};
+/** En un video nadie puede desplazar la zona: la letra crece más si sobra lugar y baja más antes de cortarse. */
+export const AJUSTE_CUADRO = { corto: { maximo: 1.7, minimo: 0.5 }, completo: { maximo: AJUSTE_MAXIMO, minimo: 0.5 } } as const;
+
 const desborda = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
 
 /**
  * Reduce la letra de la zona (variable `--ap-ajuste`, de 1,2 a 0,8) hasta que el contenido cabe; si no cabe ni al 80 %,
  * la marca con `ap-desborda` para que se pueda desplazar. Devuelve el factor que quedó.
  */
-export function ajustarAlLienzo(pantalla: HTMLElement): number {
+export function ajustarAlLienzo(pantalla: HTMLElement, { maximo, minimo }: { maximo: number; minimo: number } = { maximo: AJUSTE_MAXIMO, minimo: AJUSTE_MINIMO }): number {
   const zona = zonaAjustable(pantalla);
   zona.classList.remove('ap-desborda');
-  let ajuste = AJUSTE_MAXIMO;
-  zona.style.setProperty('--ap-ajuste', String(AJUSTE_MAXIMO));
-  while (desborda(zona) && ajuste - PASO_AJUSTE >= AJUSTE_MINIMO - 1e-9) {
+  let ajuste = maximo;
+  zona.style.setProperty('--ap-ajuste', String(maximo));
+  while (desborda(zona) && ajuste - PASO_AJUSTE >= minimo - 1e-9) {
     ajuste = Math.round((ajuste - PASO_AJUSTE) * 100) / 100;
     zona.style.setProperty('--ap-ajuste', String(ajuste));
   }

@@ -26,7 +26,7 @@ import { h, vaciar } from './dom.ts';
 import { ACTIVIDADES, type ContextoActividad } from './interacciones/index.ts';
 import { pieResultado } from './interacciones/comun.ts';
 import { aplanar, type Motivo, modoDe, motivoBloqueo } from './navegacion.ts';
-import { ajustarAlLienzo, colocarLienzo, escenaPara, usaEscenario } from './lienzo.ts';
+import { AJUSTE_CUADRO, ajustarAlLienzo, colocarLienzo, type CuadroVideo, escenaDeColor, escenaPara, LIENZO_CUADRO, usaEscenario } from './lienzo.ts';
 import { conMapa, entradaEstacion, estaciones, estadoEstacion, type Marco, marcoDe, type PatronBase } from './patrones.ts';
 import { dibujarPantalla } from './pantalla.ts';
 import { animadoListo } from './personaje-animado.ts';
@@ -73,6 +73,11 @@ export interface OpcionesReproductor {
   inicio?: string;
   /** false: solo la pantalla, sin barra ni botones (la usa la revisión para mostrar una pantalla a la vez). */
   marco?: boolean;
+  /**
+   * SUP-486 · La pantalla se graba en un video de esta proporción: siempre en el lienzo, que llena el cuadro, con el
+   * contenido entre el rótulo y los subtítulos que pone quien graba (`--ap-cuadro-arriba`, en píxeles del lienzo).
+   */
+  cuadro?: CuadroVideo | undefined;
   /** HU-0606 · true en el editor: los botones agregados se eligen y se escriben, pero no navegan. */
   sinAcciones?: boolean;
   /**
@@ -137,6 +142,8 @@ export interface Reproductor {
   verTodo(): void;
   /** HU-0608 · Duración de la pantalla actual en segundos (RN-06-7). */
   duracion(): number;
+  /** SUP-486 · Vuelve a medir y encajar la pantalla en el lienzo (al grabar un video, cuando ya está el rótulo). */
+  encajar(): void;
   destruir(): void;
 }
 
@@ -172,6 +179,7 @@ export function montar(contenedor: HTMLElement, curso: CursoReproductor, opcione
     pausar: () => r.pausar(),
     verTodo: () => r.verTodo(),
     duracion: () => r.duracion(),
+    encajar: () => r.encajar(),
     destruir: () => r.destruir(),
   };
 }
@@ -611,11 +619,14 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   // ---------- Escenario 16:9 (ADR-030) ----------
   // Con marco y sin «adaptable» en el kit, el lienzo de 1280 × 720 se escala entero dentro del marco si el espacio es
   // horizontal y de al menos 560 px; si no, la pantalla se apila como siempre. Sin ResizeObserver (pruebas), se apila.
-  const conEscenario = conMarco && opciones.kit?.lienzo !== 'adaptable' && typeof ResizeObserver === 'function';
+  const cuadro = opciones.cuadro ? LIENZO_CUADRO[opciones.cuadro] : null;
+  const corto = Boolean(cuadro) && opciones.cuadro !== 'completo';
+  if (cuadro) marcoEscena.className = `ap-escena ap-cuadro ${cuadro.clase}`;
+  const conEscenario = (cuadro !== null || (conMarco && opciones.kit?.lienzo !== 'adaptable')) && typeof ResizeObserver === 'function';
   let modoEscenario = false;
   const encajar = () => {
     const actualEl = escena.querySelector<HTMLElement>(':scope > .ap-pantalla');
-    if (modoEscenario && actualEl) ajustarAlLienzo(actualEl);
+    if (modoEscenario && actualEl) ajustarAlLienzo(actualEl, cuadro ? AJUSTE_CUADRO[corto ? 'corto' : 'completo'] : undefined);
   };
   const medir = () => {
     const cs = getComputedStyle(marcoEscena);
@@ -624,7 +635,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     const alto = marcoEscena.clientHeight - pt - pb;
     // Con el texto agrandado (panel de accesibilidad) la pantalla se apila: el texto crece y fluye, el lienzo no lo encoge.
     const textoNormal = !raiz.dataset.texto || raiz.dataset.texto === 'normal';
-    const usar = conEscenario && textoNormal && usaEscenario(ancho, alto);
+    const usar = conEscenario && (cuadro ? ancho > 0 && alto > 0 : textoNormal && usaEscenario(ancho, alto));
     if (usar !== modoEscenario) {
       modoEscenario = usar;
       marcoEscena.classList.toggle('ap-modo-escenario', usar);
@@ -635,7 +646,12 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       // ADR-036 · Lo que se puso a mano en el editor (elementos sueltos o corridos) se ve en 16:9 exacto.
       const p = pantallas[actual]?.pantalla;
       const fijo = Boolean(p?.extras?.length) || Object.values(p?.ajustes ?? {}).some((a) => Boolean((a as { desplazamiento?: unknown }).desplazamiento));
-      const l = colocarLienzo(ancho, alto, fijo);
+      // En el video corto, lo puesto a mano va en 16:9 entre el rótulo y los subtítulos; lo demás llena el cuadro.
+      const escalaCuadro = cuadro ? ancho / cuadro.ancho : 1;
+      const [arriba, abajo] = corto && fijo ? ['--ap-cuadro-arriba', '--ap-cuadro-abajo'].map((v) => (parseFloat(cs.getPropertyValue(v)) || 0) * escalaCuadro) as [number, number] : [0, 0];
+      if (cuadro) marcoEscena.classList.toggle('ap-cuadro-fijo', corto && fijo);
+      const l = cuadro && !fijo ? { ancho: cuadro.ancho, alto: cuadro.alto, escala: escalaCuadro, x: 0, y: 0 } : colocarLienzo(ancho, alto - arriba - abajo, fijo);
+      l.y += arriba;
       escena.style.width = `${l.ancho}px`;
       escena.style.height = `${l.alto}px`;
       escena.style.transform = `translate(${pl + l.x}px, ${pt + l.y}px) scale(${l.escala})`;
@@ -650,7 +666,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   const ponerPantalla = (el: HTMLElement) => {
     anotarNombre(el);
     vaciar(escena, el);
-    if (modoEscenario) requestAnimationFrame(medir);
+    if (cuadro) medir();
+    else if (modoEscenario) requestAnimationFrame(medir);
   };
   if (conEscenario) {
     // Las imágenes, las letras y las respuestas de una actividad cambian el alto: se vuelve a encajar.
@@ -661,13 +678,14 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   }
 
   // ADR-028 y ADR-030 · Las escenas del kit según el tipo de pantalla.
-  const escenasKit = opciones.kit?.escenas ?? [];
+  // SUP-486 · El video corto siempre lleva fondo: si el kit no tiene escenas, uno con sus colores.
+  const escenasKit = opciones.kit?.escenas?.length ? opciones.kit.escenas : corto ? [escenaDeColor(paleta)] : [];
   const escenaDe = (i: number) => escenaPara(pantallas[i]!.pantalla, i, escenasKit);
   const pantallaDe = (i: number): HTMLElement => {
     const p = pantallas[i]!.pantalla;
     let el = dibujadas.get(p.id);
     if (!el) {
-      el = dibujarPantalla(p, { idioma, tx, paleta, urlRecurso, revision, actividad: crearActividad, video: crearVideo, cargarSvg, alSiguiente: opciones.sinAcciones ? undefined : () => irA(actual + 1, true), capasQuietas: opciones.sinTiempos === true, modoPersonaje: opciones.kit?.modoPersonaje ?? undefined, personajeAnimado: conAnimado ? opciones.kit!.personajeAnimado! : undefined, escena: escenaDe(i) });
+      el = dibujarPantalla(p, { idioma, tx, paleta, urlRecurso, revision, actividad: crearActividad, video: crearVideo, cargarSvg, alSiguiente: opciones.sinAcciones ? undefined : () => irA(actual + 1, true), capasQuietas: opciones.sinTiempos === true, modoPersonaje: opciones.kit?.modoPersonaje ?? undefined, personajeAnimado: conAnimado ? opciones.kit!.personajeAnimado! : undefined, escena: escenaDe(i), globoEnTexto: corto });
       if (!opciones.sinTiempos) escalonar(el, p);
       dibujadas.set(p.id, el);
     }
@@ -713,7 +731,13 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     const p = pantallas[actual]?.pantalla;
     if (!p) return;
     // SUP-456 · Con el reloj (no con la aguja del editor), la actividad nunca queda fuera.
-    for (const x of tiemposDe(p)) if (todos || (x.definido && !esActividad(p, x.id))) elementoDe(x.id)?.classList.toggle('ap-fuera', !activoEn(x, s));
+    for (const x of tiemposDe(p)) if (todos || (x.definido && !esActividad(p, x.id))) {
+      // SUP-486 · En el lienzo lo que falta por entrar guarda su lugar; fuera del lienzo, y lo que ya salió, no ocupa.
+      const el = elementoDe(x.id);
+      const espera = modoEscenario && s < x.inicioS && Boolean(el?.closest('.ap-escenario-zona, .ap-contenido'));
+      el?.classList.toggle('ap-fuera', !espera && !activoEn(x, s));
+      el?.classList.toggle('ap-espera', espera);
+    }
     // HU-1819 · El elemento se resalta un instante cuando la voz lo nombra.
     for (const r of resaltesDe(p)) elementoDe(r.id)?.classList.toggle('ap-resaltado', resaltadoEn(r, s));
     // HU-1824 · El personaje cambia de gesto según su línea; con la aguja quieta del editor, sin animar.
@@ -821,7 +845,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       if (!el) continue;
       const v = vista.get(id);
       el.classList.toggle('ap-oculto-el', v === undefined && p.ajustes?.[id]?.oculto === true);
-      if (v === 'mostrar') el.classList.remove('ap-fuera');
+      if (v === 'mostrar') el.classList.remove('ap-fuera', 'ap-espera');
       el.classList.toggle('ap-disparo-oculto', v === 'ocultar');
     }
   };
@@ -1104,7 +1128,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       cancelAnimationFrame(latido);
       audio.pause();
       fijo = null;
-      for (const el of escena.querySelectorAll('.ap-fuera')) el.classList.remove('ap-fuera');
+      for (const el of escena.querySelectorAll('.ap-fuera, .ap-espera')) el.classList.remove('ap-fuera', 'ap-espera');
       restablecerDisparadores();
       callar();
       refrescar();
@@ -1114,6 +1138,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       const p = pantallas[actual]?.pantalla;
       return p ? duracionDe(p, idioma) : 0;
     },
+    encajar: () => { if (conEscenario) medir(); },
     destruir: () => {
       vivo = false;
       observador?.disconnect();

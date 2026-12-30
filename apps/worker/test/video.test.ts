@@ -128,14 +128,15 @@ describe.skipIf(!hayFfmpeg && !process.env.CI)('video narrado del curso (HU-1816
       const [x, y] = [await cuadro(archivo, a), await cuadro(archivo, b)];
       return x.filter((v, i) => Math.abs(v - y[i]!) > 24).length;
     };
-    // Hasta el cuadro anterior a su segundo (1,96 s) el dato no está: casi nada cambia (la boca o la respiración de Ana).
+    // Hasta el cuadro anterior a su segundo (1,96 s) el dato no está: casi nada cambia (la boca o la respiración de
+    // Ana, que desde SUP-486 llena el alto del cuadro: su boca ocupa hasta 10 de esos puntos).
     const antes = await cambian(1.0, 1.96);
     const entrada = await cambian(1.96, 2.6);
     const antesDelGesto = await cambian(2.8, 3.46);
     const gesto = await cambian(3.46, 4.4);
     const detalle = `antes ${antes} · entrada ${entrada} · antes del gesto ${antesDelGesto} · gesto ${gesto} · ${tarda} ms`;
     // A los 2 s entra el dato y a los 3,5 s Ana pasa de explicar a celebrar: la imagen cambia de verdad en ese segundo.
-    expect({ quietoAntes: antes < 5 && antesDelGesto < 5, entra: entrada > 60, cambiaElGesto: gesto > 8, detalle })
+    expect({ quietoAntes: antes < 12 && antesDelGesto < 12, entra: entrada > 60, cambiaElGesto: gesto > 8, detalle })
       .toEqual({ quietoAntes: true, entra: true, cambiaElGesto: true, detalle });
   }, 180_000);
 

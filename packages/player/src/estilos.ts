@@ -356,6 +356,12 @@ button:disabled{cursor:not-allowed}
 .ap-extra-forma{aspect-ratio:3/1;border-radius:10px;background:var(--ap-acento)}
 .ap-oculto-el{display:none!important}
 .ap-fuera{display:none!important}
+/* SUP-486 · En el lienzo, lo que todavía no entra guarda su lugar: el panel se encaja una vez con todo y nada salta ni se
+   corta al aparecer. De una ficha pendiente se ve su silueta. Lo que ya salió no ocupa lugar. */
+.ap-modo-escenario .ap-espera{visibility:hidden!important}
+.ap-modo-escenario .ap-items>li{position:relative}
+.ap-modo-escenario .ap-items>li.ap-espera::after{content:"";visibility:visible;position:absolute;inset:0;border-radius:inherit;background:color-mix(in srgb,var(--ap-primario) 9%,transparent)}
+.ap-modo-escenario .ap-oscuro .ap-items>li.ap-espera::after{background:rgba(255,255,255,.14)}
 /* HU-0610 · «Ocultar» de un disparador: gana sobre la línea de tiempo y sobre el editor. */
 .ap-r .ap-disparo-oculto{display:none!important}
 .ap-entra{animation:ap-aparecer .4s ease-out both}
@@ -671,4 +677,38 @@ button:disabled{cursor:not-allowed}
 .ap-modo-escenario .ap-fondo-ilustracion:has(.ap-personaje-clip,.ap-personaje-animado) .ap-escenario-personaje{height:58%;width:22%}
 .ap-modo-escenario .ap-fondo-ilustracion>.ap-escenario-globo{left:236px;right:auto;top:auto;bottom:62px;width:min(420px,34cqi)}
 .ap-modo-escenario .ap-fondo-ilustracion>.ap-escenario-globo .ap-burbuja::after{left:-13px;bottom:auto;top:calc(50% - 12px);width:15px;height:26px;clip-path:polygon(100% 0,100% 100%,0 55%)}
+/* SUP-486 · El cuadro de un video corto (900 × 900, 720 × 1280 o 1280 × 720): la escena llega a los cuatro bordes, el
+   rótulo va arriba, el contenido usa todo el ancho y abajo queda el narrador con los subtítulos a su lado. */
+.ap-cuadro-corto{--ap-cuadro-margen:36px}
+.ap-cuadro-corto.ap-cuadro-fijo{background:var(--ap-primario)}
+.ap-cuadro-corto.ap-modo-escenario:not(.ap-cuadro-fijo) .ap-con-escenario.ap-con-escenario.ap-con-escenario>.ap-escenario-zona{top:var(--ap-cuadro-arriba,36px);bottom:var(--ap-cuadro-abajo,150px);padding:0}
+.ap-cuadro-horizontal.ap-modo-escenario:not(.ap-cuadro-fijo) .ap-con-escenario:not(.ap-con-presentador):not(.ap-fondo-ilustracion)>.ap-escenario-zona{left:var(--ap-cuadro-margen);right:var(--ap-cuadro-margen)}
+.ap-cuadro-corto .ap-escenario-zona>.ap-contenido.ap-contenido.ap-contenido{padding:26px 28px}
+.ap-cuadro-corto .ap-lienzo .ap-items{gap:12px}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-escenario-zona .ap-texto.ap-texto.ap-texto{font-size:26px}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-escenario-zona :is(.ap-subtitulo,.ap-numero-seccion,.ap-parrafo,.ap-burbuja){font-size:inherit;line-height:1.3;max-width:none}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-pantalla .ap-titulo-pantalla.ap-titulo-pantalla.ap-titulo-pantalla.ap-titulo-pantalla{font-size:44px}
+.ap-cuadro-corto .ap-lienzo .ap-items li{padding:12px 16px;line-height:1.28;border-radius:16px}
+.ap-cuadro-corto .ap-lienzo .ap-items li b{margin-bottom:2px;font-size:1.06em}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical).ap-modo-escenario:not(.ap-cuadro-fijo) .ap-con-escenario.ap-con-escenario.ap-con-escenario.ap-con-escenario>.ap-escenario-zona{left:var(--ap-cuadro-margen);right:var(--ap-cuadro-margen);width:auto;background:none}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-escenario-zona>.ap-contenido.ap-contenido.ap-contenido{flex-direction:column;align-items:stretch;gap:24px;box-shadow:none}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-escenario-zona .ap-contenido>:is(.ap-texto,.ap-medios){flex:0 0 auto}
+.ap-cuadro-cuadrado .ap-lienzo .ap-items.ap-items.ap-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ap-cuadro-cuadrado .ap-lienzo .ap-items.ap-items.ap-items>li:last-child:nth-child(odd){grid-column:1/-1}
+.ap-cuadro-vertical .ap-lienzo .ap-items.ap-items.ap-items{grid-template-columns:minmax(0,1fr)}
+.ap-cuadro-cuadrado.ap-modo-escenario>.ap-lienzo{--ap-np:250px}
+.ap-cuadro-vertical.ap-modo-escenario>.ap-lienzo{--ap-np:280px}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-pantalla:not(.ap-fondo-ilustracion) .ap-escenario-personaje.ap-escenario-personaje{height:calc(var(--ap-cuadro-abajo) - 10px)}
+/* Con ilustración: arriba y a todo el ancho; el texto, en un panel que se apoya sobre ella. */
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-fondo-ilustracion .ap-escenario-img{width:100%;height:66%;object-position:82% 50%;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.ap-cuadro-vertical:not(.ap-cuadro-fijo) .ap-fondo-ilustracion .ap-escenario-img{height:56%}
+/* El panel no sube hasta la parte de la ilustración que cuenta algo: la letra se encaja en lo que queda. */
+.ap-cuadro-cuadrado:not(.ap-cuadro-fijo) .ap-con-escenario.ap-con-escenario.ap-con-escenario.ap-con-escenario.ap-fondo-ilustracion>.ap-escenario-zona{top:330px}
+.ap-cuadro-vertical:not(.ap-cuadro-fijo) .ap-con-escenario.ap-con-escenario.ap-con-escenario.ap-con-escenario.ap-fondo-ilustracion>.ap-escenario-zona{top:470px}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-fondo-ilustracion .ap-escenario{background:var(--ap-bg)}
+:is(.ap-cuadro-cuadrado,.ap-cuadro-vertical):not(.ap-cuadro-fijo) .ap-fondo-ilustracion .ap-escenario-zona>.ap-contenido.ap-contenido.ap-contenido{margin:auto 0 0;background:color-mix(in srgb,var(--ap-bg) 95%,transparent);border-radius:28px}
+.ap-cuadro-corto .ap-fondo-ilustracion .ap-titulo-pantalla.ap-titulo-pantalla.ap-titulo-pantalla{font-size:50px}
+.ap-cuadro-cuadrado .ap-fondo-ilustracion .ap-escenario-personaje.ap-escenario-personaje.ap-escenario-personaje:not(:has(.ap-personaje-clip,.ap-personaje-animado)){left:36px;bottom:48px;width:190px;height:190px}
+.ap-cuadro-vertical .ap-fondo-ilustracion .ap-escenario-personaje.ap-escenario-personaje.ap-escenario-personaje:not(:has(.ap-personaje-clip,.ap-personaje-animado)){left:36px;bottom:110px;width:230px;height:230px}
+.ap-cuadro-horizontal .ap-fondo-ilustracion .ap-escenario-personaje.ap-escenario-personaje.ap-escenario-personaje:not(:has(.ap-personaje-clip,.ap-personaje-animado)){width:120px;height:120px;bottom:22px}
 `;

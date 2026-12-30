@@ -2,7 +2,7 @@
 // ADR-030 · Escenario 16:9: cuándo se usa, dónde va el lienzo, qué escena le toca a cada pantalla y cómo se encaja el
 // contenido sin scroll.
 import { describe, expect, it } from 'vitest';
-import { AJUSTE_MAXIMO, AJUSTE_MINIMO, ajustarAlLienzo, colocarLienzo, escenaPara, usaEscenario } from '../src/lienzo.ts';
+import { AJUSTE_CUADRO, AJUSTE_MAXIMO, AJUSTE_MINIMO, ajustarAlLienzo, colocarLienzo, escenaDeColor, escenaPara, LIENZO_CUADRO, usaEscenario } from '../src/lienzo.ts';
 import type { EscenaReproductor, Pantalla } from '../src/tipos.ts';
 
 const escena = (ancho: number, alto: number, nombre: string): EscenaReproductor => ({ url: `${nombre}.webp`, zona: { x: 0, y: 0, ancho, alto }, personaje: 'izquierda' });
@@ -70,5 +70,26 @@ describe('escenario 16:9 (ADR-030)', () => {
     alto = 300;
     expect(ajustarAlLienzo(pant)).toBe(AJUSTE_MAXIMO);
     expect(zona.classList.contains('ap-desborda')).toBe(false);
+  });
+});
+
+describe('cuadro de un video (SUP-486)', () => {
+  it('CP-420 · el lienzo tiene la proporción del formato; la letra puede crecer y bajar más que en el curso', () => {
+    expect(LIENZO_CUADRO['1:1'].ancho).toBe(LIENZO_CUADRO['1:1'].alto);
+    expect(LIENZO_CUADRO['9:16'].ancho / LIENZO_CUADRO['9:16'].alto).toBeCloseTo(9 / 16, 6);
+    for (const c of ['completo', '16:9'] as const) expect(LIENZO_CUADRO[c].ancho / LIENZO_CUADRO[c].alto).toBeCloseTo(16 / 9, 6);
+    const el = document.createElement('section');
+    // Cabe solo con la letra al 60 %.
+    Object.defineProperties(el, { clientHeight: { get: () => 100 }, clientWidth: { get: () => 100 }, scrollWidth: { get: () => 100 }, scrollHeight: { get: () => (Number(el.style.getPropertyValue('--ap-ajuste')) > 0.6 ? 200 : 100) } });
+    expect(ajustarAlLienzo(el, AJUSTE_CUADRO.corto)).toBe(0.6);
+    expect(el.classList.contains('ap-desborda')).toBe(false);
+    expect(ajustarAlLienzo(el)).toBe(AJUSTE_MINIMO);
+    expect(el.classList.contains('ap-desborda')).toBe(true);
+  });
+
+  it('CP-420 · sin escenas en el kit, el fondo del video corto sale de sus colores', () => {
+    const e = escenaDeColor({ primario: '#0B3D91', secundario: '#117755', acento: '#F28C28' });
+    expect(decodeURIComponent(e.url!)).toContain('fill="#0B3D91"');
+    expect(e.url).toMatch(/^data:image\/svg\+xml,/);
   });
 });

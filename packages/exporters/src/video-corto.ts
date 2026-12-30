@@ -7,10 +7,10 @@ import type { GuionCorto, Relacion } from '@aptio/schema/video-corto';
 import { NOMBRE_PLANTILLA, TARJETA_S } from '@aptio/schema/video-corto';
 import { aCuadros, type DatosVideo, type FraseVideo, type PlanVideo, type SegmentoVideo, TASA_ESTIMADA_BPS, VIDEO, vozDe } from './video.ts';
 
-/** El tamaño del video y la ventana donde se dibuja el reproductor (el celular primero: 9:16 usa la vista de teléfono). */
+/** El tamaño del video y la ventana donde se dibuja el reproductor (SUP-486: la medida del lienzo de cada formato). */
 export const FORMATOS_CORTO: Record<Relacion, { video: { ancho: number; alto: number; fps: number }; ventana: { ancho: number; alto: number } }> = {
-  '9:16': { video: { ancho: 1080, alto: 1920, fps: VIDEO.fps }, ventana: { ancho: 540, alto: 960 } },
-  '1:1': { video: { ancho: 1080, alto: 1080, fps: VIDEO.fps }, ventana: { ancho: 720, alto: 720 } },
+  '9:16': { video: { ancho: 1080, alto: 1920, fps: VIDEO.fps }, ventana: { ancho: 720, alto: 1280 } },
+  '1:1': { video: { ancho: 1080, alto: 1080, fps: VIDEO.fps }, ventana: { ancho: 900, alto: 900 } },
   '16:9': { video: { ancho: 1920, alto: 1080, fps: VIDEO.fps }, ventana: { ancho: 1280, alto: 720 } },
 };
 
