@@ -7,10 +7,11 @@ import {
 import {
   CONEXIONES, type DefinicionConexion, definicionConexion, inicioMesLima, modelosDe, type TareaConexion, tareaDeRuta, type VocesConexion,
 } from '@aptio/schema/conexiones';
+import { direccionDelCurso } from '@aptio/schema/ilustraciones';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
-import type { ConexionEntradaDto, ConexionesIADto, ConexionIADto, PruebaProveedorDto, UsoProveedorDto } from './conexiones.dto.js';
+import type { ConexionEntradaDto, ConexionesIADto, ConexionIADto, ProveedorPorKitDto, PruebaProveedorDto, UsoProveedorDto } from './conexiones.dto.js';
 
 const modo = () => ((process.env.PROVEEDORES_MODO ?? 'simulado') === 'simulado' ? 'simulado' : 'real');
 /** Variable de modelo del entorno por tarea de texto, como en los prompts. */
@@ -59,7 +60,24 @@ export class ConexionesService {
     return variable ? process.env[variable] || MODELO_POR_DEFECTO : (d.opciones.find((o) => o.proveedor === proveedor)?.modeloPorDefecto ?? d.modeloPorDefecto);
   }
 
-  private aDto(d: DefinicionConexion, fila: ConfigProveedor | undefined, gasto: number, usadoMes: UsoProveedorDto[] = []): ConexionIADto {
+  /**
+   * CP-413 · El proveedor de las ilustraciones lo decide la dirección de arte de cada kit (la misma regla que usa el
+   * worker), no esta tabla: los clientes activos por proveedor, del más usado al menos usado. Las demás tareas, null.
+   */
+  private async porKit(tarea: TareaConexion, organizacionId: string): Promise<ProveedorPorKitDto[] | null> {
+    if (tarea !== 'IMAGEN') return null;
+    const kits = await this.bd.kitMarca.findMany({
+      where: { cliente: { organizacionId, activo: true } }, select: { estilo: true, direccionArte: true, cliente: { select: { nombre: true } } }, orderBy: { cliente: { nombre: 'asc' } },
+    });
+    const grupos = new Map<string, string[]>();
+    for (const k of kits) {
+      const { proveedor } = direccionDelCurso(null, k).direccion;
+      grupos.set(proveedor, [...(grupos.get(proveedor) ?? []), k.cliente.nombre]);
+    }
+    return [...grupos].map(([proveedor, clientes]) => ({ proveedor, clientes })).sort((a, b) => b.clientes.length - a.clientes.length);
+  }
+
+  private aDto(d: DefinicionConexion, fila: ConfigProveedor | undefined, gasto: number, usadoMes: UsoProveedorDto[] = [], porKit: ProveedorPorKitDto[] | null = null): ConexionIADto {
     const proveedor = fila?.proveedor ?? d.proveedorPorDefecto;
     // SUP-433 · Un modelo retirado por el proveedor se muestra ya cambiado por su reemplazo.
     const modelo = fila?.modelo ? modeloVigente(fila.modelo) : this.modeloPorDefecto(d, proveedor);
@@ -68,22 +86,23 @@ export class ConexionesService {
     return {
       tarea: d.tarea, nombre: d.nombre, proveedor, modelo,
       opciones: d.opciones.map((o) => ({ proveedor: o.proveedor, nombre: o.nombre, ...(o.proximamente ? { proximamente: true } : {}), ...(o.modelos ? { modelos: o.modelos } : {}) })),
-      modelos: modelosDe(d, proveedor), fijo: d.fijo, voces, claveConfigurada: this.claveConfigurada(d, proveedor), costoEstimadoScormUsd: d.costoEstimadoScorm,
+      modelos: modelosDe(d, proveedor), fijo: d.fijo, voces, claveConfigurada: porKit?.length ? porKit.every((k) => this.claveConfigurada(d, k.proveedor)) : this.claveConfigurada(d, proveedor), costoEstimadoScormUsd: d.costoEstimadoScorm,
       gastoMesUsd: redondear(gasto), limiteGastoMensualUsd: limite, limiteAlcanzado: limite !== null && gasto >= limite,
-      configurada: Boolean(fila), actualizadoEn: fila?.actualizadoEn.toISOString() ?? null, usadoMes,
+      configurada: Boolean(fila), actualizadoEn: fila?.actualizadoEn.toISOString() ?? null, usadoMes, porKit,
     };
   }
 
   async listar(u: UsuarioSesion, ahora = new Date()): Promise<ConexionesIADto> {
     const organizacionId = organizacionDe(u);
     const desde = inicioMesLima(ahora);
-    const [filas, gastos] = await Promise.all([
+    const [filas, gastos, porKit] = await Promise.all([
       this.bd.configProveedor.findMany({ where: { organizacionId } }),
       // Cierre 4.4 · Por proveedor y modelo: la tabla dice con qué se trabajó de verdad, no solo lo que está elegido.
       this.bd.trabajoIA.groupBy({ by: ['tipo', 'proveedor', 'modelo'], where: { organizacionId, creadoEn: { gte: desde } }, _sum: { costoUsd: true }, _count: { _all: true } }),
+      this.porKit('IMAGEN', organizacionId),
     ]);
     const gastoDe = (t: TareaConexion) => gastos.filter((g) => g.tipo === t).reduce((n, g) => n + Number(g._sum.costoUsd ?? 0), 0);
-    const conexiones = CONEXIONES.map((d) => this.aDto(d, filas.find((f) => f.tarea === d.tarea), gastoDe(d.tarea), usoDe(gastos.filter((g) => g.tipo === d.tarea))));
+    const conexiones = CONEXIONES.map((d) => this.aDto(d, filas.find((f) => f.tarea === d.tarea), gastoDe(d.tarea), usoDe(gastos.filter((g) => g.tipo === d.tarea)), d.tarea === 'IMAGEN' ? porKit : null));
     const limites = conexiones.flatMap((c) => (c.limiteGastoMensualUsd === null ? [] : [c.limiteGastoMensualUsd]));
     const lima = new Date(desde.getTime());
     return {
@@ -135,7 +154,7 @@ export class ConexionesService {
       },
     });
     const usos = await this.bd.trabajoIA.groupBy({ by: ['proveedor', 'modelo'], where: { organizacionId, tipo: tarea, creadoEn: { gte: inicioMesLima(new Date()) } }, _sum: { costoUsd: true }, _count: { _all: true } });
-    return this.aDto(d, fila, usos.reduce((n, g) => n + Number(g._sum.costoUsd ?? 0), 0), usoDe(usos));
+    return this.aDto(d, fila, usos.reduce((n, g) => n + Number(g._sum.costoUsd ?? 0), 0), usoDe(usos), await this.porKit(tarea, organizacionId));
   }
 
   /** Llamada mínima al proveedor activo; no se registra en TrabajoIA ni cuesta en modo simulado. */
@@ -144,7 +163,21 @@ export class ConexionesService {
     const tarea = this.tarea(valor);
     const d = definicionConexion(tarea);
     const fila = await this.bd.configProveedor.findUnique({ where: { organizacionId_tarea: { organizacionId, tarea } } });
-    const c = this.aDto(d, fila ?? undefined, 0);
+    const conexion = this.aDto(d, fila ?? undefined, 0);
+    // CP-413 · En Ilustraciones se prueban los proveedores que usan los kits: el primero que falla es la respuesta.
+    const enKits = (await this.porKit(tarea, organizacionId)) ?? [];
+    if (enKits.length === 0) return this.probarConexion(tarea, d, conexion);
+    const pruebas: PruebaProveedorDto[] = [];
+    for (const { proveedor } of enKits) {
+      const modelo = this.modeloPorDefecto(d, proveedor);
+      const prueba = await this.probarConexion(tarea, d, { ...conexion, proveedor, modelo, claveConfigurada: this.claveConfigurada(d, proveedor) });
+      if (!prueba.ok) return prueba;
+      pruebas.push(prueba);
+    }
+    return { ...pruebas[0]!, mensaje: [...new Set(pruebas.map((p) => p.mensaje))].join('; '), latenciaMs: pruebas.reduce((n, p) => n + p.latenciaMs, 0) };
+  }
+
+  private async probarConexion(tarea: TareaConexion, d: DefinicionConexion, c: ConexionIADto): Promise<PruebaProveedorDto> {
     const inicio = Date.now();
     const fin = (ok: boolean, mensaje: string, m: 'simulado' | 'real' = 'real'): PruebaProveedorDto => ({ ok, modo: m, proveedor: c.proveedor, modelo: c.modelo, mensaje, latenciaMs: Date.now() - inicio });
     if (modo() === 'simulado') return fin(true, 'simulado, OK', 'simulado');

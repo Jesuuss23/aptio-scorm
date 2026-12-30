@@ -25,6 +25,12 @@ export class UsoProveedorDto {
   @ApiProperty({ description: 'USD de esos trabajos' }) costoUsd: number;
 }
 
+/** CP-413 · Clientes cuyo kit usa un mismo proveedor de ilustraciones. */
+export class ProveedorPorKitDto {
+  @ApiProperty() proveedor: string;
+  @ApiProperty({ type: [String], description: 'Nombres de los clientes activos con ese proveedor en su kit' }) clientes: string[];
+}
+
 /** HU-1304 · Una tarea de la lista cerrada con su conexión. Nunca lleva claves (RN-13-3). */
 export class ConexionIADto {
   @ApiProperty({ enum: TAREAS_CONEXION }) tarea: string;
@@ -43,6 +49,7 @@ export class ConexionIADto {
   @ApiProperty({ description: 'false mientras se usen los valores del entorno' }) configurada: boolean;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) actualizadoEn: string | null;
   @ApiProperty({ type: [UsoProveedorDto], description: 'Proveedores y modelos con que se trabajó en el mes; puede no coincidir con el elegido (la voz del kit manda sobre la de la conexión)' }) usadoMes: UsoProveedorDto[];
+  @ApiProperty({ type: [ProveedorPorKitDto], nullable: true, description: 'Solo en Ilustraciones: el proveedor lo elige cada kit; vacío si ningún cliente activo tiene kit' }) porKit: ProveedorPorKitDto[] | null;
 }
 
 export class ConexionesIADto {

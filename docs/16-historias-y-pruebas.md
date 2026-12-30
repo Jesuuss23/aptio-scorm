@@ -5030,6 +5030,18 @@ Entonces lleva el texto plano de siempre y la versión con diseño
 
 Pruebas: `packages/schema/test/correo.test.ts` y `apps/worker/test/correo.test.ts`.
 
+### HU-1304 · Ilustraciones por kit en Conexiones IA (corrección)
+
+```gherkin
+# CP-413 · La fila dice el proveedor de cada kit
+Dado que el proveedor de las ilustraciones lo elige la dirección de arte de cada kit
+Cuando administración abre Conexiones IA
+Entonces la fila Ilustraciones lista cada proveedor en uso con los clientes activos que lo usan
+Y la clave y «Probar» revisan esos proveedores, no el proveedor por defecto
+```
+
+Pruebas: `apps/api/test/conexiones.e2e.test.ts` y `apps/web/e2e/conexiones.spec.ts`.
+
 ## Trazabilidad requisito → historia
 
 | Requisito | Historias |

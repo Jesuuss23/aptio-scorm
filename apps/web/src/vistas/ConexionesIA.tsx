@@ -89,6 +89,9 @@ function nombreMes(mes: string): string {
   return new Date(Date.UTC(a!, m! - 1, 15)).toLocaleDateString('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
+/** Hasta tres clientes por proveedor; el resto se cuenta, para que la fila no crezca sin fin. */
+const nombresClientes = (n: string[]) => (n.length > 3 ? `${n.slice(0, 3).join(', ')} y ${n.length - 3} más` : n.join(', '));
+
 function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => void }) {
   const [proveedor, setProveedor] = useState(c.proveedor);
   const [modelo, setModelo] = useState(c.modelo);
@@ -143,7 +146,7 @@ function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => v
     }
   }
 
-  const nombreProveedor = c.opciones.find((o) => o.proveedor === proveedor)?.nombre ?? proveedor;
+  const nombreDe = (p: string) => c.opciones.find((o) => o.proveedor === p)?.nombre ?? p;
   return (
     <tr className={c.limiteAlcanzado ? 'al-tope' : undefined}>
       <th scope="row">
@@ -152,8 +155,15 @@ function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => v
       </th>
       <td>
         <div className="conexion-campos">
-          {c.fijo ? (
-            <span>{nombreProveedor}</span>
+          {c.porKit?.length ? (
+            <>
+              <span>Lo elige cada kit de marca:</span>
+              <ul className="conexion-kits">
+                {c.porKit.map((k) => <li key={k.proveedor} title={k.clientes.join(', ')}><b>{nombreDe(k.proveedor)}:</b> {nombresClientes(k.clientes)}</li>)}
+              </ul>
+            </>
+          ) : c.fijo ? (
+            <span>{nombreDe(proveedor)}</span>
           ) : (
             <select aria-label={`Proveedor para ${c.nombre}`} value={proveedor} onChange={(e) => elegirProveedor(e.target.value)}>
               {c.opciones.map((o) => (
@@ -174,8 +184,8 @@ function Fila({ c, alGuardar }: { c: ConexionIA; alGuardar: (c: ConexionIA) => v
         </div>
         {c.usadoMes?.length ? (
           <p className="sec conexion-usado">
-            Usado este mes: {c.usadoMes.map((u) => `${c.opciones.find((o) => o.proveedor === u.proveedor)?.nombre ?? u.proveedor} · ${u.modelo} (${usd(u.costoUsd)})`).join('; ')}
-            {c.usadoMes.some((u) => u.proveedor !== c.proveedor) ? <span className="chip aviso">Distinto del elegido</span> : null}
+            Usado este mes: {c.usadoMes.map((u) => `${nombreDe(u.proveedor)} · ${u.modelo} (${usd(u.costoUsd)})`).join('; ')}
+            {!c.porKit?.length && c.usadoMes.some((u) => u.proveedor !== c.proveedor) ? <span className="chip aviso">Distinto del elegido</span> : null}
           </p>
         ) : null}
       </td>

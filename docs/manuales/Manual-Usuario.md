@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.88 · 30 de diciembre de 2026**
+**Versión 1.89 · 30 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -1438,7 +1438,7 @@ Los montos están en dólares, como los cobra cada proveedor, y debajo del total
 **Cómo se usa.**
 
 En **Empresa → Conexiones IA** (solo administración) hay una fila por tarea: resumen, estructura y guion; pantallas animadas; traducción al inglés; control de calidad; voz; ilustraciones; boca del personaje; transcripción y **personaje hablado** (los clips del personaje del cliente en video).
-1. En **Proveedor y modelo** elige el proveedor y el modelo. En las tareas de texto puedes elegir **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)**: al cambiar de proveedor, la lista de modelos cambia a la de ese proveedor. Los tres siguen las mismas reglas y su resultado se revisa igual antes de usarse. En **Voz** puedes elegir Google Text-to-Speech, ElevenLabs o **Eleven v4 (fal.ai)** (Azure Speech no está conectado) y escribir la voz en español y en inglés: se usa cuando la voz del kit es de otro proveedor. Si el kit del cliente ya narra con Eleven v4, esa voz manda. Debajo de cada tarea, **Usado este mes** dice con qué proveedor y modelo se trabajó de verdad y cuánto costó; si no coincide con lo elegido aparece **Distinto del elegido**, que en Voz es normal cuando el kit trae su propia voz. Ilustraciones, boca y transcripción tienen un proveedor fijo: las ilustraciones van con **Nano Banana Pro (fal.ai)** y GPT Image de respaldo, salvo que la dirección de arte del cliente elija otro.
+1. En **Proveedor y modelo** elige el proveedor y el modelo. En las tareas de texto puedes elegir **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)**: al cambiar de proveedor, la lista de modelos cambia a la de ese proveedor. Los tres siguen las mismas reglas y su resultado se revisa igual antes de usarse. En **Voz** puedes elegir Google Text-to-Speech, ElevenLabs o **Eleven v4 (fal.ai)** (Azure Speech no está conectado) y escribir la voz en español y en inglés: se usa cuando la voz del kit es de otro proveedor. Si el kit del cliente ya narra con Eleven v4, esa voz manda. Debajo de cada tarea, **Usado este mes** dice con qué proveedor y modelo se trabajó de verdad y cuánto costó; si no coincide con lo elegido aparece **Distinto del elegido**, que en Voz es normal cuando el kit trae su propia voz. Boca y transcripción tienen un proveedor fijo. En **Ilustraciones** el proveedor lo elige cada kit de marca, en **Estilo de las ilustraciones**: la fila muestra cada proveedor en uso con sus clientes, y para cambiarlo se entra al kit. Su **Clave** y su botón **Probar** revisan los proveedores que usan los kits.
 2. **Clave** dice **Sí** o **No**: si el servidor tiene la clave de ese proveedor. La clave nunca se muestra ni se escribe aquí; la configura quien administra el servidor.
 3. Verás el **costo estimado por SCORM** y el **gasto del mes** (con la hora de Lima). En **Límite mensual (US$)** escribe el tope de esa tarea o déjalo vacío para no tener límite.
 4. Pulsa **Guardar** en la fila. El cambio vale para lo próximo que se genere: lo ya generado no se rehace.
@@ -2299,6 +2299,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.89 | 30-12-2026 | Conexiones IA muestra qué proveedor de ilustraciones usa cada kit (17.2). |
 | 1.88 | 30-12-2026 | El kit listo dibuja las ilustraciones con Gemini 3 Pro Image (12.8). |
 | 1.87 | 29-12-2026 | Los correos llevan la marca y un botón. |
 | 1.86 | 29-12-2026 | «Ocultar todos los ficticios» también oculta los planes ficticios. |

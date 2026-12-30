@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.91 · 30 de diciembre de 2026**
+**Versión 1.92 · 30 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -746,6 +746,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.92 | 30-12-2026 | CP-413: `ConexionIA.porKit` (`ConexionesService.porKit`) agrupa los clientes activos por el proveedor de su dirección de arte; `probar` recorre esos proveedores. |
 | 1.91 | 30-12-2026 | SUP-480: `KIT_LISTO.direccionArte.proveedor` y `completarKit` usan `gemini-image`. |
 | 1.90 | 29-12-2026 | HU-2022: diseño de los correos (`@aptio/schema/correo`). |
 | 1.89 | 29-12-2026 | HU-2021: rediseño del sitio público (`muestras.ts`, `imagenes.ts`, tipografías nuevas en `fuentes.ts`). |

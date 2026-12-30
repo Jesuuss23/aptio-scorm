@@ -208,6 +208,50 @@ describe.skipIf(!hayBase && !process.env.CI)('conexiones IA (HU-1304)', () => {
     }
   });
 
+  it('CP-413 · Ilustraciones dice qué proveedor usa cada kit, y su clave y su prueba son las de esos proveedores', async () => {
+    const [org, otra] = orgs as [string, string];
+    const direccion = (proveedor: string) => ({ tecnica: 'Plana', luz: 'Suave', escenario: 'Planta', reglas: [], proveedor });
+    const conKit = async (organizacionId: string, nombre: string, direccionArte: object | null, activo = true) =>
+      (await prisma.cliente.create({
+        data: { organizacionId, nombre, activo, kit: { create: { estilo: 'Industrial', paleta: {}, tipografias: {}, voces: {}, ...(direccionArte ? { direccionArte } : {}) } } },
+      })).id;
+    const imagen = async () => (await como('admin').get().expect(200)).body.conexiones.find((c: { tarea: string }) => c.tarea === 'IMAGEN');
+    const claves = ['FAL_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY'] as const;
+    const antesClaves = claves.map((v) => process.env[v]);
+    const creados: string[] = [];
+    try {
+      for (const v of claves) delete process.env[v];
+      // Sin ningún kit, el proveedor por defecto; las demás tareas no dependen del kit.
+      expect((await imagen()).porKit).toEqual([]);
+      expect((await como('admin').get().expect(200)).body.conexiones.find((c: { tarea: string }) => c.tarea === 'BOCA').porKit).toBeNull();
+
+      creados.push(await conKit(org, 'Zinc del Norte', direccion('gemini-image')), await conKit(org, 'Banco Azul', direccion('gemini-image')));
+      creados.push(await conKit(org, 'Archivado', direccion('recraft'), false), await conKit(otra, 'De otra organización', direccion('recraft')));
+      process.env.GEMINI_API_KEY = 'gemini-de-prueba';
+      expect(await imagen()).toMatchObject({ porKit: [{ proveedor: 'gemini-image', clientes: ['Banco Azul', 'Zinc del Norte'] }], claveConfigurada: true });
+
+      // Un kit sin dirección guardada dibuja con el proveedor por defecto: falta la clave de fal, y la prueba lo dice.
+      creados.push(await conKit(org, 'Sin dirección', null));
+      expect(await imagen()).toMatchObject({
+        porKit: [{ proveedor: 'gemini-image', clientes: ['Banco Azul', 'Zinc del Norte'] }, { proveedor: 'nano-banana', clientes: ['Sin dirección'] }], claveConfigurada: false,
+      });
+      expect((await como('admin').put('imagen', { limiteGastoMensualUsd: null }).expect(200)).body.porKit).toHaveLength(2);
+      process.env.PROVEEDORES_MODO = 'real';
+      // Primero el proveedor con más kits; las claves faltan, así que nunca se llama a nadie de verdad.
+      delete process.env.GEMINI_API_KEY;
+      process.env.FAL_KEY = 'fal-de-prueba';
+      expect((await como('admin').probar('imagen').expect(200)).body).toMatchObject({ ok: false, proveedor: 'gemini-image', mensaje: 'Falta la clave: define GEMINI_API_KEY en el entorno del servidor' });
+      await prisma.cliente.updateMany({ where: { id: { in: creados.slice(0, 2) } }, data: { activo: false } });
+      expect((await como('admin').probar('imagen').expect(200)).body).toMatchObject({ ok: true, proveedor: 'nano-banana' });
+      delete process.env.FAL_KEY;
+      expect((await como('admin').probar('imagen').expect(200)).body).toMatchObject({ ok: false, mensaje: 'Falta la clave: define FAL_KEY en el entorno del servidor' });
+    } finally {
+      process.env.PROVEEDORES_MODO = 'simulado';
+      claves.forEach((v, i) => { if (antesClaves[i] === undefined) delete process.env[v]; else process.env[v] = antesClaves[i]; });
+      await prisma.cliente.deleteMany({ where: { id: { in: creados } } });
+    }
+  });
+
   it('ADR-014 · una tarea de texto puede usar ChatGPT con sus propios modelos', async () => {
     const r = await como('admin').get().expect(200);
     const traduccion = r.body.conexiones.find((c: { tarea: string }) => c.tarea === 'TRADUCCION');

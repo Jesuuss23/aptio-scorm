@@ -48,8 +48,15 @@ test.describe('conexiones IA (HU-1304)', () => {
     await expect(texto.getByText('Usado este mes')).toHaveCount(0);
     await expect(fila(page, 'Boca del personaje').getByRole('combobox')).toHaveCount(0);
     await expect(fila(page, 'Ilustraciones').getByText('No', { exact: true })).toBeVisible();
-    // SUP-431 · Las ilustraciones van por defecto con Nano Banana Pro en fal.ai (Recraft queda como opción del kit).
-    await expect(fila(page, 'Ilustraciones')).toContainText('Nano Banana Pro (fal.ai)');
+    // CP-413 · Ilustraciones: lo elige cada kit, y la fila dice qué clientes van con cada proveedor.
+    const ilustraciones = fila(page, 'Ilustraciones');
+    await expect(ilustraciones).toContainText('Lo elige cada kit de marca');
+    await expect(ilustraciones.getByRole('listitem')).toHaveText([
+      'Gemini 3 Pro Image (Google): Banco Azul, Minera Andina del Sur, Salud Norte y 2 más', 'Nano Banana Pro (fal.ai): Colegio Sol',
+    ]);
+    // Lo ya gastado con otro proveedor es historial: no hay un «elegido» único con el cual compararlo.
+    await expect(ilustraciones).toContainText('Usado este mes: Nano Banana Pro (fal.ai)');
+    await expect(ilustraciones.getByText('Distinto del elegido')).toHaveCount(0);
     await expect(tabla(page).locator('tfoot')).toContainText('US$ 6.40');
     await expect(medidor(page)).toContainText('Sin límites de gasto');
 

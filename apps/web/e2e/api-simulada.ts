@@ -1043,7 +1043,12 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     limiteGastoMensualUsd: d.tarea === 'TEXTO' && generacion === 'limite' ? 40 : null as number | null, limiteAlcanzado: false, configurada: d.tarea === 'TEXTO' && generacion === 'limite',
     actualizadoEn: null as string | null,
     // Cierre 4.4 · La voz del kit (Eleven v4) manda sobre la de la conexión: lo usado no coincide con lo elegido.
-    usadoMes: d.tarea === 'VOZ' ? [{ proveedor: 'eleven-v4', modelo: 'elevenlabs/tts/eleven-v4', trabajos: 31, costoUsd: 6.2 }] : [],
+    usadoMes: d.tarea === 'VOZ' ? [{ proveedor: 'eleven-v4', modelo: 'elevenlabs/tts/eleven-v4', trabajos: 31, costoUsd: 6.2 }]
+      : d.tarea === 'IMAGEN' ? [{ proveedor: 'nano-banana', modelo: 'fal-ai/nano-banana-pro', trabajos: 0, costoUsd: 0 }] : [],
+    porKit: d.tarea === 'IMAGEN' ? [
+      { proveedor: 'gemini-image', clientes: ['Banco Azul', 'Minera Andina del Sur', 'Salud Norte', 'Transportes Lima', 'Universidad Andina'] },
+      { proveedor: 'nano-banana', clientes: ['Colegio Sol'] },
+    ] : null,
   }));
   const recalcularConexiones = () => {
     for (const c of conexionesSim) c.limiteAlcanzado = c.limiteGastoMensualUsd !== null && c.gastoMesUsd >= c.limiteGastoMensualUsd;

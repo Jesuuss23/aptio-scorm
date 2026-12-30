@@ -1,6 +1,6 @@
 # Manual de APIs y servicios externos · Aptio SCORM
 
-**Versión 1.11 · 29 de diciembre de 2026**
+**Versión 1.12 · 30 de diciembre de 2026**
 
 Este manual amplía `apiskey.md`: para cada servicio externo que usa Aptio SCORM explica para qué sirve, cómo se consigue la credencial, qué planes hay, cuánto cuesta como referencia, qué límites de uso tiene, dónde va la variable y cómo comprobar que funciona.
 
@@ -412,6 +412,7 @@ Cuando cambie un precio, se actualiza la tabla del código y este manual, con la
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.12 | 30-12-2026 | `GET /conexiones-ia` suma `porKit` en Ilustraciones. |
 | 1.11 | 29-12-2026 | `POST /sitio/ficticios/ocultar` oculta también los planes ficticios (CP-408). |
 | 1.10 | 29-12-2026 | Tarifas del cálculo revisadas (HU-2020): Speech-to-Text v1 a $0,024 por minuto y ElevenLabs a $80 por millón. |
 | 1.09 | 29-12-2026 | Gemini también dibuja las ilustraciones (Gemini 3 Pro Image, HU-2019), con su precio por imagen. |

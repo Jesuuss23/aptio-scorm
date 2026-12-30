@@ -20444,6 +20444,7 @@ components:
       - configurada
       - actualizadoEn
       - usadoMes
+      - porKit
       properties:
         tarea:
           type: string
@@ -20537,6 +20538,20 @@ components:
                 type: integer
               costoUsd:
                 type: number
+        porKit:
+          type: array
+          nullable: true
+          description: CP-413 · Solo en Ilustraciones; clientes activos por el proveedor que elige su kit (vacío si ninguno tiene kit). En las demás tareas, null
+          items:
+            type: object
+            required: [proveedor, clientes]
+            properties:
+              proveedor:
+                type: string
+              clientes:
+                type: array
+                items:
+                  type: string
     ConexionesIA:
       type: object
       required:

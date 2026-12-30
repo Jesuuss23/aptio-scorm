@@ -1274,6 +1274,8 @@ export interface ConexionIA {
   configurada: boolean; actualizadoEn: string | null;
   /** Cierre 4.4 · Con qué se trabajó en el mes (puede no ser lo elegido: la voz del kit manda). */
   usadoMes?: { proveedor: string; modelo: string; trabajos: number; costoUsd: number }[];
+  /** CP-413 · Solo en Ilustraciones: el proveedor lo elige cada kit. */
+  porKit?: { proveedor: string; clientes: string[] }[] | null;
 }
 export interface ConexionesIA { mes: string; modo: 'simulado' | 'real'; gastoMesUsd: number; limiteTotalUsd: number | null; conexiones: ConexionIA[] }
 export interface ConexionEntrada { proveedor?: string; modelo?: string; voces?: { es?: string; en?: string }; limiteGastoMensualUsd?: number | null }
