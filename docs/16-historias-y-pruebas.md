@@ -5139,6 +5139,18 @@ Y el editor y la vista previa dicen que el equipo tiene apagadas las animaciones
 
 Pruebas: `packages/ai/test/movimiento.test.ts`, `packages/schema/test/movimiento.test.ts`, `apps/worker/test/movimiento.test.ts`, `apps/api/test/movimiento.e2e.test.ts`, `packages/player/test/movimiento.test.ts`, `packages/exporters/test/movimiento.test.ts` y `apps/web/e2e/movimiento.spec.ts`. No se probó con una llave real de Google.
 
+### SUP-492 · El editor muestra la pantalla como el paquete
+
+```gherkin
+# CP-436 · Mismo lugar en el editor, en Revisión y en la vista previa
+Dado pantallas con ilustración de fondo, escena del kit, personaje y actividad
+Cuando se abren en la vista previa, en el editor y en Revisión
+Entonces cada elemento está en el mismo lugar y con el mismo tamaño, sin barras de desplazamiento
+Y un elemento arrastrado queda donde se soltó, sin cambiar la letra del resto
+```
+
+Pruebas: `apps/web/e2e/editor-fiel.spec.ts` y `apps/web/e2e/editor.spec.ts` (CP-058).
+
 ### HU-2026 · Narración automática
 
 Como responsable del producto, quiero que la narración empiece sola al llegar a cada pantalla, para que el alumno no tenga que pulsar «Escuchar narración» cada vez (ADR-038).

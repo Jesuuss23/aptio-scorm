@@ -66,10 +66,12 @@ test.describe('imágenes en el editor (HU-0609)', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Imagen «operario-con_casco.png» agregada. Revisa su texto alternativo en Propiedades.' })).toBeVisible();
 
     // La posición: centrada en el punto, en % de la pantalla (la imagen mide 20 % del ancho y es el doble de ancha que alta).
-    const alto = (20 * 0.5 * caja.width) / caja.height;
-    const r1 = (v: number) => Math.round(v * 10) / 10;
+    // Al agregarla, el lienzo pasa a 16:9 (SUP-492).
+    const alto = (20 * 0.5 * 16) / 9;
     const extra = ediciones.at(-1)!.extras!.at(-1)!;
-    expect(extra).toMatchObject({ id: 'p05-extra-imagen-1', tipo: 'imagen', texto: { es: 'Operario con casco' }, ancho: 20, x: 15, y: r1(50 - alto / 2) });
+    expect(extra).toMatchObject({ id: 'p05-extra-imagen-1', tipo: 'imagen', texto: { es: 'Operario con casco' }, ancho: 20, x: 15 });
+    // El punto del ratón va en píxeles enteros: a la escala del lienzo es hasta una décima.
+    expect(Math.abs((extra as unknown as { y: number }).y - (50 - alto / 2))).toBeLessThan(0.25);
     expect(extra.recursoId).toMatch(/^[0-9a-f-]{36}$/);
 
     // En el lienzo, la imagen se ve con su URL y su centro cae donde se soltó.
@@ -79,8 +81,8 @@ test.describe('imágenes en el editor (HU-0609)', () => {
     // Respecto de la pantalla: arriba aparecen el aviso y la barra del elemento, así que se mide contra la pantalla.
     const b = (await img.boundingBox())!;
     const ahora = (await pantalla.boundingBox())!;
-    expect(Math.abs(b.x + b.width / 2 - ahora.x - caja.width * 0.25)).toBeLessThan(3);
-    expect(Math.abs(b.y + b.height / 2 - ahora.y - caja.height * 0.5)).toBeLessThan(3);
+    expect(Math.abs(b.x + b.width / 2 - ahora.x - ahora.width * 0.25)).toBeLessThan(3);
+    expect(Math.abs(b.y + b.height / 2 - ahora.y - ahora.height * 0.5)).toBeLessThan(3);
     await expect(page.getByRole('group', { name: 'Modo de edición' }).getByRole('button', { name: 'Libre' })).toHaveAttribute('aria-pressed', 'true');
 
     // Queda en la biblioteca del proyecto y Propiedades pide revisar el texto alternativo.

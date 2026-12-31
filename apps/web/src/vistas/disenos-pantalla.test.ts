@@ -17,15 +17,16 @@ describe('panel Diseños', () => {
     expect(['idea', 'personaje', 'dato', 'lista', 'portada'].map(nombreDiseno)).toEqual(['Idea + ilustración', 'Personaje habla', 'Dato grande', 'Tarjetas con íconos', 'Portada']);
   });
 
-  it('la miniatura es el curso con esa sola pantalla; los ajustes solo valen en su disposición (RN-06-3)', () => {
+  it('la miniatura es el curso con esa pantalla en su lugar; los ajustes solo valen en su disposición (RN-06-3)', () => {
     const p = { ...texto('idea'), ajustes: { 'p05-titulo': { color: 'acento' } } };
-    const doc = { idiomas: ['es'], modulos: [{ id: 'm1', capsulas: [{ id: 'c1', pantallas: [p, texto('dato')] }] }] } as unknown as CursoDoc;
+    const vecina = { ...texto('dato'), id: 'p06' };
+    const doc = { idiomas: ['es'], modulos: [{ id: 'm1', capsulas: [{ id: 'c1', pantallas: [vecina, p] }] }] } as unknown as CursoDoc;
     const pantallas = (c: unknown) => (c as CursoDoc).modulos[0]!.capsulas[0]!.pantallas as (PantallaDoc & { disposicion: string; ajustes?: unknown })[];
-    expect(pantallas(cursoConDiseno(doc, p, 'idea'))).toEqual([p]);
+    expect(pantallas(cursoConDiseno(doc, p, 'idea'))).toEqual([vecina, p]);
     const otra = pantallas(cursoConDiseno(doc, p, 'lista'));
-    expect(otra).toHaveLength(1);
-    expect(otra[0]).toMatchObject({ id: 'p05', disposicion: 'lista' });
-    expect(otra[0]!.ajustes).toBeUndefined();
+    expect(otra[0]).toEqual(vecina);
+    expect(otra[1]).toMatchObject({ id: 'p05', disposicion: 'lista' });
+    expect(otra[1]!.ajustes).toBeUndefined();
     // El documento original no cambia.
     expect(p.disposicion).toBe('idea');
     expect(p.ajustes).toBeDefined();

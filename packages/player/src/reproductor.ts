@@ -629,12 +629,14 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   });
 
   // ---------- Escenario 16:9 (ADR-030) ----------
-  // Con marco y sin «adaptable» en el kit, el lienzo de 1280 × 720 se escala entero dentro del marco si el espacio es
+  // SUP-492 · También sin marco (editor, Revisión y miniaturas): la pantalla se ve ahí como en el paquete, a cualquier
+  // ancho, porque es una imagen a escala; si la caja es vertical (en un celular), se apila.
+  // Sin «adaptable» en el kit, el lienzo de 1280 × 720 se escala entero dentro del marco si el espacio es
   // horizontal y de al menos 560 px; si no, la pantalla se apila como siempre. Sin ResizeObserver (pruebas), se apila.
   const cuadro = opciones.cuadro ? LIENZO_CUADRO[opciones.cuadro] : null;
   const corto = Boolean(cuadro) && opciones.cuadro !== 'completo';
   if (cuadro) marcoEscena.className = `ap-escena ap-cuadro ${cuadro.clase}`;
-  const conEscenario = (cuadro !== null || (conMarco && opciones.kit?.lienzo !== 'adaptable')) && typeof ResizeObserver === 'function';
+  const conEscenario = (cuadro !== null || opciones.kit?.lienzo !== 'adaptable') && typeof ResizeObserver === 'function';
   let modoEscenario = false;
   const encajar = () => {
     const actualEl = escena.querySelector<HTMLElement>(':scope > .ap-pantalla');
@@ -647,7 +649,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     const alto = marcoEscena.clientHeight - pt - pb;
     // Con el texto agrandado (panel de accesibilidad) la pantalla se apila: el texto crece y fluye, el lienzo no lo encoge.
     const textoNormal = !raiz.dataset.texto || raiz.dataset.texto === 'normal';
-    const usar = conEscenario && (cuadro ? ancho > 0 && alto > 0 : textoNormal && usaEscenario(ancho, alto));
+    const usar = conEscenario && (cuadro ? ancho > 0 && alto > 0 : textoNormal && (conMarco ? usaEscenario(ancho, alto) : ancho > 0 && ancho >= alto));
     if (usar !== modoEscenario) {
       modoEscenario = usar;
       marcoEscena.classList.toggle('ap-modo-escenario', usar);

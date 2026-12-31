@@ -240,7 +240,7 @@ test.describe('HU-0603 · modo Libre', () => {
   /** Corrimiento horizontal y vertical del elemento como fracción del ancho del reproductor. */
   const corrimiento = (page: Page) => imagen(page).evaluate((el) => {
     // Mientras el lienzo se vuelve a montar, el elemento viejo ya no está en la sombra.
-    const ancho = (el.getRootNode() as ShadowRoot).querySelector?.<HTMLElement>('.ap-r')?.clientWidth ?? Number.NaN;
+    const ancho = (el.getRootNode() as ShadowRoot).querySelector?.<HTMLElement>('.ap-lienzo')?.clientWidth ?? Number.NaN;
     const t = getComputedStyle(el).translate;
     const [x = '0px', y = '0px'] = t === 'none' ? [] : t.split(' ');
     return { x: parseFloat(x) / ancho, y: parseFloat(y) / ancho, ancho };
@@ -263,19 +263,22 @@ test.describe('HU-0603 · modo Libre', () => {
     await page.goto(URL_P05);
     await expect(page.getByText('Modo Automático: la disposición acomoda los elementos. Cambia a Libre para moverlos.')).toBeVisible();
     await modo(page, 'Libre');
-    const { ancho } = await corrimiento(page);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    const antes = (await imagen(page).boundingBox())!;
     await arrastrar(page, 100, 0);
     await expect(page.getByRole('status').filter({ hasText: 'Posición guardada.' })).toBeVisible();
     const guardado = (ediciones[0] as { ajustes: Record<string, { desplazamiento: { x: number; y: number; dispositivo: string } }> }).ajustes['p05-imagen']!.desplazamiento;
-    // 100 px sobre el ancho del reproductor, en %, para todos los dispositivos.
-    expect(guardado.x).toBeCloseTo((100 / ancho) * 100, 1);
+    // SUP-492 · Se guarda en % del ancho y la imagen queda justo donde se soltó: 100 px a la derecha.
+    expect(guardado.x).toBeGreaterThan(5);
+    await expect.poll(async () => Math.abs((await imagen(page).boundingBox())!.x - antes.x - 100)).toBeLessThan(1.5);
     expect(guardado.y).toBeCloseTo(0, 1);
     expect(guardado.dispositivo).toBe('todos');
     const grande = await corrimiento(page);
     expect(grande.x).toBeCloseTo(guardado.x / 100, 3);
-    // En otra resolución (con el panel Diseños al lado) el reproductor es más angosto, pero el corrimiento sigue siendo la misma fracción del ancho.
+    // En otra resolución (con el panel Diseños al lado) la pantalla se ve más chica, pero el corrimiento sigue siendo la misma fracción del ancho.
     await page.setViewportSize({ width: 1180, height: 900 });
-    await expect.poll(async () => (await corrimiento(page)).ancho).toBeLessThan(ancho);
+    await expect.poll(async () => (await imagen(page).boundingBox())?.width ?? 9999).toBeLessThan(antes.width);
     const chico = await corrimiento(page);
     expect(chico.x).toBeCloseTo(grande.x, 3);
     await expect(propiedades(page).getByLabel('Desplazamiento')).toContainText('% del ancho');
@@ -323,7 +326,7 @@ test.describe('HU-0605 · cambiar diseño', () => {
   const PARRAFO = 'Es cualquier energía que puede mover, calentar o liberar algo de forma inesperada mientras trabajas en un equipo.';
   /** Corrimiento horizontal de la imagen en % del ancho del reproductor. */
   const corrimientoX = (page: Page) => lienzo(page).locator('[data-bloque="p05-imagen"]').evaluate((el) => {
-    const ancho = (el.getRootNode() as ShadowRoot).querySelector?.<HTMLElement>('.ap-r')?.clientWidth ?? Number.NaN;
+    const ancho = (el.getRootNode() as ShadowRoot).querySelector?.<HTMLElement>('.ap-lienzo')?.clientWidth ?? Number.NaN;
     const t = getComputedStyle(el).translate;
     return t === 'none' ? 0 : Math.round((parseFloat(t.split(' ')[0]!) / ancho) * 1000) / 10;
   });

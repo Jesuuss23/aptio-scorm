@@ -184,9 +184,13 @@ export function RevisionVista({ proyectoId, rol, alCargar, pantallaId = null }: 
       revision: true,
       marco: false,
       inicio: actualId,
+      // SUP-492 · Con sus imágenes, su personaje y su voz, como en el paquete.
+      urlRecurso: (id) => curso?.urlsRecursos?.[id],
+      cargarSvg: async (id) => curso?.svgPersonajes?.[id],
+      cargarSubtitulos: async (id) => curso?.subtitulos?.[id],
     });
     return () => r.destruir();
-  }, [enEscena, kit, actualId]);
+  }, [curso, enEscena, kit, actualId]);
 
   const volver = (
     <a className="boton" href={`/proyectos/${proyectoId}`} onClick={(e) => { e.preventDefault(); navegar(`/proyectos/${proyectoId}`); }}>Volver al proyecto</a>

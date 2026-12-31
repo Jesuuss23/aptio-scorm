@@ -584,6 +584,8 @@ button:disabled{cursor:not-allowed}
 .ap-modo-escenario .ap-con-escenario>.ap-escenario{position:absolute;inset:0;aspect-ratio:auto}
 .ap-modo-escenario .ap-escenario-zona>*,.ap-modo-escenario .ap-pantalla:not(.ap-con-escenario)>:is(.ap-contenido,.ap-actividad){zoom:var(--ap-ajuste,1)}
 .ap-modo-escenario .ap-desborda.ap-desborda{overflow:auto}
+.ap-midiendo :is(.ap-desp,.ap-desp-escritorio,.ap-desp-celular){translate:none!important;transition:none!important}
+.ap-modo-escenario .ap-con-escenario.ap-con-escenario>.ap-escenario-zona:has(.ap-desp,.ap-desp-escritorio):not(.ap-desborda){overflow:visible}
 .ap-modo-escenario .ap-titulo-pantalla{font-size:46px;line-height:1.08;letter-spacing:-.01em}
 .ap-modo-escenario .ap-subtitulo{font-size:23px}
 .ap-modo-escenario .ap-escenario-zona .ap-texto{gap:16px}

@@ -4,13 +4,13 @@ import { montar } from '@aptio/player';
 import type { Disposicion } from '@aptio/schema/marca';
 import type { CursoDoc } from '@aptio/schema/revision';
 import { useEffect, useRef } from 'react';
-import type { Kit } from '../api';
+import type { Curso, Kit } from '../api';
 import { type ConDisposicion, cursoConDiseno, nombreDiseno, opcionesDiseno } from './disenos-pantalla';
 import { kitReproductor } from './kit-reproductor';
 
 const ESTILO_MINIATURA = '.ap-id{display:none}';
 
-function Miniatura({ documento, pantalla, disposicion, kit }: { documento: CursoDoc; pantalla: ConDisposicion; disposicion: string; kit: Kit | null }) {
+function Miniatura({ curso, documento, pantalla, disposicion, kit }: { curso: Curso | null; documento: CursoDoc; pantalla: ConDisposicion; disposicion: string; kit: Kit | null }) {
   const ref = useRef<HTMLDivElement>(null);
   // Se dibuja de nuevo solo si cambia el curso (una versión nueva), la pantalla o el kit.
   useEffect(() => {
@@ -19,12 +19,17 @@ function Miniatura({ documento, pantalla, disposicion, kit }: { documento: Curso
       kit: kitReproductor(kit),
       revision: true,
       marco: false,
+      sinTiempos: true,
+      // SUP-492 · Con la ilustración y el personaje de la pantalla, como en el lienzo.
+      urlRecurso: (id) => curso?.urlsRecursos?.[id],
+      cargarSvg: async (id) => curso?.svgPersonajes?.[id],
+      inicio: pantalla.id,
     });
     const estilo = document.createElement('style');
     estilo.textContent = ESTILO_MINIATURA;
     ref.current.shadowRoot?.append(estilo);
     return () => r.destruir();
-  }, [documento, pantalla, disposicion, kit]);
+  }, [curso, documento, pantalla, disposicion, kit]);
   return (
     <span className="editor-diseno-mini" aria-hidden="true" inert>
       <span ref={ref} className="editor-diseno-lienzo" />
@@ -32,8 +37,9 @@ function Miniatura({ documento, pantalla, disposicion, kit }: { documento: Curso
   );
 }
 
-export function PanelDisenos({ documento, pantalla, kit, ocupado, alElegir }: {
-  documento: CursoDoc; pantalla: ConDisposicion; kit: Kit | null; ocupado: boolean; alElegir: (disposicion: Disposicion) => void;
+export function PanelDisenos({ curso, documento, pantalla, kit, ocupado, alElegir }: {
+  /** De dónde salen las imágenes y el personaje. */
+  curso: Curso | null; documento: CursoDoc; pantalla: ConDisposicion; kit: Kit | null; ocupado: boolean; alElegir: (disposicion: Disposicion) => void;
 }) {
   const opciones = opcionesDiseno(pantalla);
   const actual = pantalla.disposicion ?? 'idea';
@@ -48,7 +54,7 @@ export function PanelDisenos({ documento, pantalla, kit, ocupado, alElegir }: {
               <li key={d}>
                 <button type="button" className="editor-diseno" aria-current={d === actual} disabled={ocupado || d === actual}
                   onClick={() => alElegir(d as Disposicion)}>
-                  <Miniatura documento={documento} pantalla={pantalla} disposicion={d} kit={kit} />
+                  <Miniatura curso={curso} documento={documento} pantalla={pantalla} disposicion={d} kit={kit} />
                   <span className="editor-diseno-nombre">{nombreDiseno(d)}{d === actual ? ' · actual' : ''}</span>
                 </button>
               </li>

@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.95 · 31 de diciembre de 2026**
+**Versión 1.96 · 31 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -927,6 +927,8 @@ La posición se guarda en proporción al ancho de la pantalla, así que se ve en
 Cada cambio se guarda solo y se puede deshacer. La vista previa y el paquete muestran los elementos en los mismos segundos.
 
 **Agregar elementos.** El panel de la izquierda tiene tres pestañas: **Diseños**, **Agregar** y **Capas**. En **Agregar** eliges qué poner en la pantalla: título, texto, dato, botón, imagen, insignia, forma o personaje. El elemento aparece ya elegido y el editor pasa a **Libre**, así que lo arrastras de inmediato adonde quieras. Su texto se escribe con doble clic, como cualquier otro. En **Propiedades**, el botón tiene «Al hacer clic»: **Siguiente pantalla** o **Nada**; la imagen se elige entre las del curso y lleva su texto alternativo para quien no la ve. En la vista previa y en el paquete, el botón «Siguiente» lleva a la pantalla que sigue.
+
+**Lo que ves es lo que se entrega.** El editor, Revisión y las miniaturas de Diseños muestran la pantalla como sale en el paquete: la ilustración, la escena, el personaje y los textos en el mismo lugar. En una ventana más ancha o más alta el curso se estira para llenarla, así que los márgenes pueden variar un poco. En modo **Libre** la pantalla pasa a 16:9, que es como se verá cuando muevas algo.
 
 **Dar movimiento a una ilustración.** Debajo del lienzo, en **Movimiento de la ilustración**, la IA de Google anima la imagen de la pantalla: el vapor, las luces, las hojas. Se repite sin sonido mientras el alumno está en la pantalla.
 
@@ -2361,6 +2363,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.96 | 31-12-2026 | El editor, Revisión y las miniaturas de Diseños muestran la pantalla igual que el paquete (15.3). |
 | 1.95 | 31-12-2026 | La ilustración con movimiento se ve también en el lienzo, y qué hacer si se queda quieta (15.3). |
 | 1.94 | 31-12-2026 | La narración empieza sola en cada pantalla, con la opción de apagarla en Navegación (14 y 15.6). |
 | 1.93 | 31-12-2026 | **Dar movimiento** a la ilustración de una pantalla, con el costo antes de generar (15.3). |

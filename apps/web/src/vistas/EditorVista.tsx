@@ -84,6 +84,23 @@ const ESTILOS_EDICION = `
 .ap-r .ap-oculto-el { display: revert !important; opacity: 0.35; outline: 2px dashed currentColor; outline-offset: 3px; }
 `;
 
+/** SUP-492 · El ancho del que salen los porcentajes: el del lienzo escalado o, si la pantalla va apilada, el del reproductor. */
+const anchoPantalla = (sombra: ShadowRoot) =>
+  (sombra.querySelector<HTMLElement>('.ap-r[data-escenario] .ap-lienzo') ?? sombra.querySelector<HTMLElement>('.ap-r'))?.clientWidth ?? 0;
+/** Cuántos píxeles de la ventana es el 100 % del ancho para este elemento: se mide, porque el lienzo y su zona van escalados. */
+function anchoEnPantalla(el: HTMLElement): number {
+  const antes = el.style.translate;
+  const transicion = el.style.transition;
+  el.style.transition = 'none';
+  el.style.translate = '0cqw 0cqw';
+  const x0 = el.getBoundingClientRect().left;
+  el.style.translate = '100cqw 0cqw';
+  const ancho = el.getBoundingClientRect().left - x0;
+  el.style.translate = antes;
+  el.style.transition = transicion;
+  return ancho;
+}
+
 type PantallaConAjustes = PantallaDoc & { ajustes?: Record<string, AjusteElemento> };
 type CambioPantalla = CambioTexto | { ajustes: Record<string, AjusteElemento | null> } | { disposicion: string; ajustes?: Record<string, AjusteElemento | null> } | { disparadores: Disparador[] } | { imagenes: Record<string, string> };
 /** HU-0607 · Lo que se ve y falta guardar de una pantalla tras deshacer o rehacer. */
@@ -532,7 +549,7 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
     /** HU-0602 · Elegir: se mide el tamaño que se ve, en % del ancho de la pantalla, para que A−/A+ partan de ahí. */
     const elegir = (el: HTMLElement | null) => {
       if (!el) return setElegido(null);
-      const ancho = sombra.querySelector<HTMLElement>('.ap-r')?.clientWidth || 1;
+      const ancho = anchoPantalla(sombra) || 1;
       const tamanoVisto = Math.round((parseFloat(getComputedStyle(el).fontSize) / ancho) * 1000) / 10;
       setElegido({ pantallaId: actual.id, bloqueId: el.dataset.bloque!, tamanoVisto });
     };
@@ -586,17 +603,16 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
     };
 
     // HU-0603 · Arrastre en modo Libre: se ve en vivo con `translate` y se guarda al soltar, en % del ancho.
-    const anchoLienzo = () => sombra.querySelector<HTMLElement>('.ap-r')?.clientWidth ?? 0;
     const desplazamientoDe = (id: string) => (actual as PantallaConAjustes).ajustes?.[id]?.desplazamiento;
     const verEn = (el: HTMLElement, d: { x: number; y: number }) => {
       el.style.translate = `${d.x}cqw ${d.y}cqw`;
     };
-    let arrastre: { el: HTMLElement; id: string; sx: number; sy: number; movido: boolean; d: { x: number; y: number } } | null = null;
+    let arrastre: { el: HTMLElement; id: string; sx: number; sy: number; ancho: number; movido: boolean; d: { x: number; y: number } } | null = null;
     const alPresionar = (ev: Event) => {
       const p = ev as PointerEvent;
       const el = retocable(p.target);
       if (!el || edicion || modoRef.current !== 'libre' || p.button !== 0) return;
-      arrastre = { el, id: el.dataset.bloque!, sx: p.clientX, sy: p.clientY, movido: false, d: desplazado(desplazamientoDe(el.dataset.bloque!), 0, 0) };
+      arrastre = { el, id: el.dataset.bloque!, sx: p.clientX, sy: p.clientY, ancho: anchoEnPantalla(el), movido: false, d: desplazado(desplazamientoDe(el.dataset.bloque!), 0, 0) };
       el.setPointerCapture?.(p.pointerId);
     };
     const alMover = (ev: Event) => {
@@ -607,7 +623,7 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
       if (!arrastre.movido && Math.hypot(dxPx, dyPx) <= UMBRAL_ARRASTRE_PX) return;
       arrastre.movido = true;
       p.preventDefault();
-      const ancho = anchoLienzo();
+      const { ancho } = arrastre;
       const base = desplazamientoDe(arrastre.id);
       arrastre.d = desplazado(base, pxAPorcentaje(dxPx, ancho), pxAPorcentaje(dyPx, ancho));
       verEn(arrastre.el, arrastre.d);
@@ -884,7 +900,7 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
   const tamanoVistoDe = (id: string) => {
     const sombra = lienzo.current?.shadowRoot;
     const el = sombra?.querySelector<HTMLElement>(`[data-bloque="${CSS.escape(id)}"]`);
-    const ancho = sombra?.querySelector<HTMLElement>('.ap-r')?.clientWidth || 1;
+    const ancho = (sombra && anchoPantalla(sombra)) || 1;
     return el ? Math.round((parseFloat(getComputedStyle(el).fontSize) / ancho) * 1000) / 10 : 2;
   };
   const elegirCapa = (id: string) => setElegido({ pantallaId: actual.id, bloqueId: id, tamanoVisto: tamanoVistoDe(id) });
@@ -966,7 +982,9 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
     if (!archivo || ocupado || subiendo) return;
     const pantallaEl = lienzo.current?.shadowRoot?.querySelector<HTMLElement>(`[data-pantalla="${CSS.escape(actual.id)}"]`) ?? lienzo.current;
     const caja = pantallaEl?.getBoundingClientRect();
-    const punto = caja ? { x: ev.clientX - caja.left, y: ev.clientY - caja.top, caja: { ancho: caja.width, alto: caja.height } } : undefined;
+    // SUP-492 · Con un elemento agregado, el lienzo pasa a 16:9: la altura se lleva a esa proporción para que quede donde se soltó.
+    const alto = caja && pantallaEl?.closest('.ap-r[data-escenario]') ? (caja.width * 9) / 16 : caja?.height;
+    const punto = caja && alto ? { x: ev.clientX - caja.left, y: ((ev.clientY - caja.top) / caja.height) * alto, caja: { ancho: caja.width, alto } } : undefined;
     void subirImagen(archivo, punto);
   };
   const arrastrandoArchivo = (ev: DragEvent<HTMLDivElement>) => {
@@ -1080,7 +1098,7 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
               reemplazo={reemplazo ? { nombre: reemplazo.nombre, conPiezas: reemplazo.extra } : null} alCancelarReemplazo={() => setReemplazando(null)}
               alPieza={(p) => void (reemplazo ? reemplazarImagen({ pieza: p }) : agregarImagen({ pieza: p }))} alSubir={(a) => void subirImagen(a)}
               alUsar={(r) => void (reemplazo ? reemplazarImagen({ recursoId: r.id, nombre: r.nombre }) : agregarImagen({ recursoId: r.id, nombre: r.nombre }))} />}
-            disenos={<PanelDisenos documento={documento!} pantalla={actual} kit={kit ?? null} ocupado={ocupado} alElegir={cambiarDiseno} />} />
+            disenos={<PanelDisenos curso={curso} documento={documento!} pantalla={actual} kit={kit ?? null} ocupado={ocupado} alElegir={cambiarDiseno} />} />
         </div>
         <section className="editor-lienzo" aria-label={`Lienzo de la pantalla ${actual.id}`}>
           {datosElegido && !escribiendo ? (
@@ -1090,7 +1108,7 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
               {escribiendo ? 'Escribiendo… Enter para terminar · Esc para cancelar' : ocupado ? 'Guardando…' : 'Clic en un elemento para cambiarlo; doble clic en un texto para escribir (o Tab hasta él y Espacio o Enter).'}
             </p>
           )}
-          <div className={`revision-escenario${soltando ? ' soltando' : ''}`} onDragOver={arrastrandoArchivo} onDragEnter={arrastrandoArchivo}
+          <div className={`revision-escenario${modo === 'libre' ? ' libre' : ''}${soltando ? ' soltando' : ''}`} onDragOver={arrastrandoArchivo} onDragEnter={arrastrandoArchivo}
             onDragLeave={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setSoltando(false); }} onDrop={soltar}>
             <div ref={lienzo} className="revision-reproductor" />
             {soltando ? <p className="editor-soltar" aria-hidden="true">Suelta la imagen donde quieras ponerla</p> : null}

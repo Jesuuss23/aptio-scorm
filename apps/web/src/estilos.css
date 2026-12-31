@@ -1337,6 +1337,18 @@ ul.fila-chips {
   overflow: hidden;
   background: var(--color-superficie);
 }
+/* SUP-492 · La misma proporción que deja la vista previa de escritorio (960 × 600 menos la barra y el pie), para que la
+   pantalla se vea igual que en el paquete. En modo Libre, 16:9: es como se ve una pantalla con elementos movidos.
+   En un celular la caja es vertical y la pantalla se apila, como la ve el participante. */
+@media (min-width: 641px) {
+  .revision-reproductor {
+    height: auto;
+    aspect-ratio: 960 / 494;
+  }
+  .revision-escenario.libre > .revision-reproductor {
+    aspect-ratio: 16 / 9;
+  }
+}
 .revision-observaciones {
   list-style: none;
   margin: 0;
@@ -1779,7 +1791,7 @@ ul.fila-chips {
 .editor-diseno-mini {
   position: relative;
   display: block;
-  height: 104px;
+  height: 86px;
   overflow: hidden;
   border-radius: 6px;
   pointer-events: none;
@@ -1790,6 +1802,7 @@ ul.fila-chips {
   left: 0;
   display: block;
   width: 640px;
+  height: 329px;
   transform: scale(0.26);
   transform-origin: top left;
 }

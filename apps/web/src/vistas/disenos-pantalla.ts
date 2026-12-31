@@ -1,5 +1,5 @@
-// HU-0605 · Lógica del panel Diseños (sin DOM): qué diseños se ofrecen, cómo se llaman y el curso de una sola pantalla
-// que dibuja cada miniatura.
+// HU-0605 · Lógica del panel Diseños (sin DOM): qué diseños se ofrecen, cómo se llaman y el curso con la
+// pantalla en otro diseño, que dibuja cada miniatura.
 import type { CursoReproductor } from '@aptio/player';
 import { DISENOS_CONTENIDO, disenosPara, esDisenoContenido, NOMBRE_DISENO, NOMBRE_DISPOSICION, type Disposicion } from '@aptio/schema/marca';
 import type { CursoDoc, PantallaDoc } from '@aptio/schema/revision';
@@ -16,11 +16,11 @@ export function opcionesDiseno(p: ConDisposicion): string[] {
   return esDisenoContenido(actual) ? [...DISENOS_CONTENIDO] : [actual, ...DISENOS_CONTENIDO];
 }
 
-/** El curso con una sola pantalla, en la disposición pedida. Los ajustes solo valen para la disposición en que se hicieron (RN-06-3). */
+/** El curso con la pantalla en la disposición pedida. Los ajustes solo valen para la disposición en que se hicieron (RN-06-3). */
 export function cursoConDiseno(doc: CursoDoc, p: ConDisposicion, disposicion: string): CursoReproductor {
   const pantalla: ConDisposicion = { ...p, disposicion };
   if (disposicion !== (p.disposicion ?? 'idea')) delete pantalla.ajustes;
-  const [modulo] = doc.modulos;
-  const [capsula] = modulo!.capsulas;
-  return { ...doc, modulos: [{ ...modulo!, capsulas: [{ ...capsula!, pantallas: [pantalla] }] }] } as unknown as CursoReproductor;
+  // SUP-492 · En su lugar del curso: la escena del kit que le toca depende de su posición.
+  const modulos = doc.modulos.map((m) => ({ ...m, capsulas: m.capsulas.map((c) => ({ ...c, pantallas: c.pantallas.map((x) => (x.id === p.id ? pantalla : x)) })) }));
+  return { ...doc, modulos } as unknown as CursoReproductor;
 }

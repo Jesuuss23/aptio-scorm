@@ -91,12 +91,16 @@ const desborda = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1 || e
 export function ajustarAlLienzo(pantalla: HTMLElement, { maximo, minimo }: { maximo: number; minimo: number } = { maximo: AJUSTE_MAXIMO, minimo: AJUSTE_MINIMO }): number {
   const zona = zonaAjustable(pantalla);
   zona.classList.remove('ap-desborda');
+  // SUP-492 · Lo corrido a mano no cuenta: al mover una imagen hacia un borde se achicaba la letra de toda la pantalla.
+  zona.classList.add('ap-midiendo');
   let ajuste = maximo;
   zona.style.setProperty('--ap-ajuste', String(maximo));
   while (desborda(zona) && ajuste - PASO_AJUSTE >= minimo - 1e-9) {
     ajuste = Math.round((ajuste - PASO_AJUSTE) * 100) / 100;
     zona.style.setProperty('--ap-ajuste', String(ajuste));
   }
-  if (desborda(zona)) zona.classList.add('ap-desborda');
+  const sobra = desborda(zona);
+  zona.classList.remove('ap-midiendo');
+  if (sobra) zona.classList.add('ap-desborda');
   return ajuste;
 }

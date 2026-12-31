@@ -297,6 +297,8 @@ export interface OpcionesSimulacion {
   clipsAvatar?: 'sin-ficha' | 'con-ficha' | 'modo-cliente' | 'con-viejos';
   /** HU-2025 · La ilustración de p05 tiene archivo y se le puede dar movimiento; con 'falla', el pedido no sale. */
   movimiento?: 'listo' | 'falla' | 'sin-llave';
+  /** SUP-492 · La ilustración de p05 (con `movimiento`) va como fondo de la pantalla. */
+  fondoP05?: boolean;
   /** ADR-028 · El kit de Minera Andina ya trae una escena (una oficina con pizarra, el contenido a la derecha). */
   escenasKit?: boolean;
   /** HU-2016 · Voces diseñadas del kit: sin la opción, la tarjeta no aparece; «rechazada» hace que la prueba en Eleven v4 falle. */
@@ -592,7 +594,7 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, tarjetasEnP15 = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, movimiento, clipsAvatar, escenasKit = false, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, tarjetasEnP15 = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, movimiento, clipsAvatar, escenasKit = false, fondoP05 = false, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
   let movimientoSim: Record<string, unknown> | null = null;
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
@@ -885,6 +887,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
     const p15 = pantallasDe(revision.documento as unknown as CursoDoc).find((x) => x.id === 'p15')!;
     const tarjeta = (frente: string, lugar: number) => ({ id: `p15-t${lugar}`, frente: { texto: { es: frente } }, reverso: { texto: { es: `Paso ${lugar}` } } });
     Object.assign(p15.bloques.find((b) => b.tipo === 'interaccion')!.interaccion!, { tipo: 'INT-04', modo: 'formativa', datos: { tarjetas: [tarjeta('Cierre', 3), tarjeta('Registro', 1), tarjeta('Compra', 2)] } });
+  }
+  if (fondoP05) {
+    const p05 = pantallasDe(revision.documento as unknown as CursoDoc).find((x) => x.id === 'p05')!;
+    Object.assign(p05.bloques.find((b) => b.id === 'p05-imagen')!, { comoFondo: true });
   }
   if (retoquesP05) {
     const p05 = pantallasDe(revision.documento as unknown as CursoDoc).find((x) => x.id === 'p05')!;

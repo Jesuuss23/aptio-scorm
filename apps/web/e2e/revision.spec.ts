@@ -242,7 +242,7 @@ test.describe('HU-0604 · con p05 retocada en el editor', () => {
   const imagen = (page: Page) => page.locator('.revision-reproductor [data-bloque="p05-imagen"]');
   /** Corrimiento horizontal de la imagen como % del ancho del reproductor. */
   const corrimientoX = (page: Page) => imagen(page).evaluate((el) => {
-    const ancho = (el.getRootNode() as ShadowRoot).querySelector?.<HTMLElement>('.ap-r')?.clientWidth ?? Number.NaN;
+    const ancho = (el.getRootNode() as ShadowRoot).querySelector?.<HTMLElement>('.ap-lienzo')?.clientWidth ?? Number.NaN;
     const t = getComputedStyle(el).translate;
     return t === 'none' ? 0 : Math.round((parseFloat(t.split(' ')[0]!) / ancho) * 1000) / 10;
   });
