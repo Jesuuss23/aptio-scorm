@@ -5134,6 +5134,25 @@ Entonces ve que se está generando, mira el resultado y puede rehacerlo o quitar
 
 Pruebas: `packages/ai/test/movimiento.test.ts`, `packages/schema/test/movimiento.test.ts`, `apps/worker/test/movimiento.test.ts`, `apps/api/test/movimiento.e2e.test.ts`, `packages/player/test/movimiento.test.ts`, `packages/exporters/test/movimiento.test.ts` y `apps/web/e2e/movimiento.spec.ts`. No se probó con una llave real de Google.
 
+### HU-2026 · Narración automática
+
+Como responsable del producto, quiero que la narración empiece sola al llegar a cada pantalla, para que el alumno no tenga que pulsar «Escuchar narración» cada vez (ADR-038).
+
+```gherkin
+# CP-433 · El reproductor
+Dado un curso con narración
+Cuando el alumno llega a una pantalla
+Entonces la narración empieza sola; si la pausa, las siguientes esperan hasta que la inicie; un video con sonido la detiene
+Y no empieza sola en Revisión, en el editor, con la opción apagada ni mientras se pregunta si continuar
+
+# CP-434 · La opción
+Dado Navegación
+Cuando el equipo apaga «Empezar sola en cada pantalla»
+Entonces el curso lo guarda y el alumno la inicia con el botón
+```
+
+Pruebas: `packages/player/test/narracion-automatica.test.ts`, `apps/web/e2e/boca.spec.ts`, `apps/web/e2e/navegacion.spec.ts`, `apps/api/test/navegacion.e2e.test.ts` y `packages/exporters/test/lista-control.test.ts`.
+
 ### HU-1304 · Ilustraciones por kit en Conexiones IA (corrección)
 
 ```gherkin

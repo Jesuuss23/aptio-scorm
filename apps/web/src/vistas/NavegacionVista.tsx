@@ -48,9 +48,9 @@ const LIMITE_MS = 120_000;
 const vigenteDe = (l: Propuesta[]) => l.find((p) => p.tipo === 'patron' && p.patron && (p.estado === 'PENDIENTE' || p.estado === 'VENCIDA')) ?? null;
 const baseDe = (patron: PatronNavegacion, personalizado?: { base: PatronBase }): PatronBase => (patron === 'personalizado' ? personalizado?.base ?? 'clasico' : patron);
 const mensajeDe = (e: unknown, otro: string) => (e instanceof ErrorApi ? e.message : otro);
-interface Borrador { patron: PatronNavegacion; modo: ModoNavegacion; reanudar: Reanudar; saludar: boolean; pedirNombre: boolean; mostrar: string[]; preferido: boolean; glosario: TerminoGlosarioCurso[]; descargables: DescargableCurso[] }
+interface Borrador { patron: PatronNavegacion; modo: ModoNavegacion; reanudar: Reanudar; vozSola: boolean; saludar: boolean; pedirNombre: boolean; mostrar: string[]; preferido: boolean; glosario: TerminoGlosarioCurso[]; descargables: DescargableCurso[] }
 const borradorDe = (n: Navegacion): Borrador => ({
-  patron: n.patron, modo: n.modo ?? 'condiciones', reanudar: n.reanudar ?? 'preguntar', saludar: n.saludarConNombre === true, pedirNombre: n.pedirNombre === true,
+  patron: n.patron, modo: n.modo ?? 'condiciones', reanudar: n.reanudar ?? 'preguntar', vozSola: n.narracionAutomatica !== false, saludar: n.saludarConNombre === true, pedirNombre: n.pedirNombre === true,
   mostrar: n.mostrar ?? ['temario', 'progreso'], preferido: n.patronPreferidoDelCliente, glosario: n.glosario ?? [], descargables: n.descargables ?? [],
 });
 const igual = (a: Borrador, b: Borrador) => JSON.stringify({ ...a, mostrar: [...a.mostrar].sort() }) === JSON.stringify({ ...b, mostrar: [...b.mostrar].sort() });
@@ -202,6 +202,7 @@ export function NavegacionVista({ proyectoId, rol, alCargar }: { proyectoId: str
       const descargablesCambio = JSON.stringify(borrador.descargables) !== JSON.stringify(nav.descargables ?? []);
       const n = await api.guardarNavegacion(cursoId, {
         version: nav.version, patron: borrador.patron, modo: borrador.modo, reanudar: borrador.reanudar, mostrar: borrador.mostrar,
+        ...(borrador.vozSola !== (nav.narracionAutomatica !== false) ? { narracionAutomatica: borrador.vozSola } : {}),
         ...(borrador.saludar !== (nav.saludarConNombre === true) ? { saludarConNombre: borrador.saludar } : {}),
         ...(borrador.pedirNombre !== (nav.pedirNombre === true) ? { pedirNombre: borrador.pedirNombre } : {}),
         ...(borrador.preferido && nav.patronPreferido !== borrador.patron ? { patronPreferidoDelCliente: true } : {}),
@@ -329,6 +330,14 @@ export function NavegacionVista({ proyectoId, rol, alCargar }: { proyectoId: str
                   <span><b>{m.nombre}</b><small>{m.detalle}</small></span>
                 </label>
               ))}
+            </fieldset>
+            {/* ADR-038 · El navegador puede pedir un primer toque antes de dejar sonar la primera pantalla. */}
+            <fieldset className="opciones-tarjeta" disabled={!editan || ocupado}>
+              <legend>Narración</legend>
+              <label className={`opcion-tarjeta${borrador.vozSola ? ' activa' : ''}`}>
+                <input type="checkbox" checked={borrador.vozSola} onChange={(e) => cambiar({ vozSola: e.target.checked })} />
+                <span><b>Empezar sola en cada pantalla</b><small>El alumno la puede pausar, y entonces no vuelve a sonar sola. Si la apagas, la inicia con «Escuchar narración». En la primera pantalla el navegador puede pedir que toque algo antes.</small></span>
+              </label>
             </fieldset>
             {/* ADR-029 · El nombre lo da el LMS al abrir el curso; no se guarda ni se envía. */}
             <fieldset className="opciones-tarjeta" disabled={!editan || ocupado}>

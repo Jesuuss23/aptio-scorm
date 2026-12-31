@@ -8,7 +8,7 @@ const FRASE_1 = 'Soy Ana, supervisora de seguridad.';
 const FRASE_2 = 'Te voy a mostrar cómo protegerte cuando intervengas un equipo.';
 
 test('CP-075 · la narración tiene su VTT y la vista previa muestra cada frase al decirla', async ({ page }) => {
-  await simularApi(page, { conSesion: true, conProyectos: true, rol: 'DISENADOR_INSTRUCCIONAL' });
+  await simularApi(page, { conSesion: true, conProyectos: true, rol: 'DISENADOR_INSTRUCCIONAL', navegacionCurso: () => ({ patron: 'historias', modo: 'condiciones', narracionAutomatica: false }) });
   await page.goto(URL_VISTA);
   const siguiente = page.getByRole('button', { name: 'Siguiente', exact: true });
   await siguiente.click();

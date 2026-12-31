@@ -20079,6 +20079,11 @@ components:
           type: boolean
         atajosTeclado:
           type: boolean
+        narracionAutomatica:
+          type: boolean
+          description: >-
+            ADR-038 · La narración empieza sola al llegar a cada pantalla. Si falta, sí; con false, el alumno la inicia
+            con «Escuchar narración».
         saludarConNombre:
           type: boolean
           description: >-
@@ -20175,6 +20180,11 @@ components:
           type: boolean
         atajosTeclado:
           type: boolean
+        narracionAutomatica:
+          type: boolean
+          description: >-
+            ADR-038 · La narración empieza sola al llegar a cada pantalla. Si falta, sí; con false, el alumno la inicia
+            con «Escuchar narración».
         saludarConNombre:
           type: boolean
           description: >-

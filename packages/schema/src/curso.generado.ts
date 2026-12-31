@@ -171,6 +171,10 @@ export interface CursoDeCapsulasEsquemaV0 {
     objetivosAlInicio?: boolean;
     atajosTeclado?: boolean;
     /**
+     * ADR-038 · La narración empieza sola al llegar a cada pantalla. Si falta, sí. Con false, el alumno la inicia con «Escuchar narración»; las pantallas con personaje hablado (ADR-033) siguen arrancando solas
+     */
+    narracionAutomatica?: boolean;
+    /**
      * ADR-029 · En un LMS, el paquete lee el nombre del participante (cmi.core.student_name) solo para saludarlo en la primera pantalla. No se guarda ni se envía a ningún lado, y el modo diagnóstico lo oculta. Fuera de un LMS (vista previa, HTML) no hay saludo
      */
     saludarConNombre?: boolean;

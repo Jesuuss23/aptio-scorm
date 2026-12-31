@@ -313,9 +313,17 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   audio.addEventListener('ended', () => clip?.pause());
   audio.addEventListener('seeked', alinearClip);
   audio.addEventListener('timeupdate', alinearClip);
+  // ADR-038 · La narración empieza sola al llegar a una pantalla. Quien la pausa no la vuelve a oír sola hasta que pulse
+  // «Escuchar narración». Si el navegador no la deja sonar (antes del primer toque), queda el botón. No en revisión ni en
+  // el editor. El personaje hablado (ADR-033) arranca aunque el curso la tenga apagada.
+  let vozPausada = false;
+  const arrancarNarracion = () => {
+    if (revision || opciones.sinTiempos || vozPausada || enMapa || !audio.getAttribute('src')) return;
+    if (clip || curso.navegacion?.narracionAutomatica !== false) void audio.play()?.catch(() => undefined);
+  };
   // ADR-032 · El personaje del cliente animado (por cuadros) recibe las mismas bocas que el SVG del narrador.
   const personaje = () => escena.querySelector('.ap-personaje-animado, .ap-personaje svg:not(.ap-silueta)');
-  const botonNarracion = h('button', { type: 'button', class: 'ap-boton', 'aria-pressed': 'false', onclick: () => (audio.paused ? void audio.play().catch(() => undefined) : audio.pause()) }, tx.escuchar);
+  const botonNarracion = h('button', { type: 'button', class: 'ap-boton', 'aria-pressed': 'false', onclick: () => { vozPausada = !audio.paused; if (vozPausada) audio.pause(); else void audio.play().catch(() => undefined); } }, tx.escuchar);
   const barraNarracion = h('div', { class: 'ap-narracion', hidden: true }, botonNarracion);
   let detenerBoca: (() => void) | null = null;
   const callar = () => {
@@ -427,6 +435,8 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   const temario = h('nav', { class: 'ap-temario', 'aria-label': tx.temario, hidden: true });
   // ADR-030 · Las pantallas van dentro del lienzo (`escena`); el marco (`.ap-escena`) lo escala entero si hay espacio.
   const escena = h('div', { class: 'ap-lienzo' });
+  // ADR-038 · Un video con su propio sonido no compite con la narración: al darle reproducir, esta se detiene.
+  escena.addEventListener('play', (e) => { const v = e.target; if (v instanceof HTMLVideoElement && !v.muted && v !== clip) audio.pause(); }, true);
   const marcoEscena = h('div', { class: 'ap-escena' }, escena);
   const subtitulos = h('p', { class: 'ap-subtitulos', lang: idioma, hidden: true });
   // HU-1103 · Anterior y Siguiente cambian de forma con el patrón; el nombre accesible sigue siendo el mismo.
@@ -1006,9 +1016,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     ponerPantalla(el);
     transicionar(el, pantallas[destino]!.pantalla);
     cargarNarracion();
-    // ADR-033 · Con el personaje hablado, la narración arranca sola al llegar a la pantalla (el alumno acaba de pulsar
-    // para llegar, así que el navegador lo permite); si no puede, queda «Escuchar narración». En revisión y en el editor no.
-    if (clip && !revision && !opciones.sinTiempos) void audio.play()?.catch(() => undefined);
+    arrancarNarracion();
     empezarReloj();
     refrescar();
     if (enfocar) escena.querySelector<HTMLElement>('.ap-titulo-pantalla')?.focus();
@@ -1031,6 +1039,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
       ponerPantalla(pantallaDe(inicio));
     }
     cargarNarracion();
+    arrancarNarracion();
     empezarReloj();
     if (enMapa) barraNarracion.hidden = true;
     refrescar();
@@ -1042,6 +1051,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     enMapa = false;
     if (pantallas[actual]) ponerPantalla(pantallaDe(actual));
     cargarNarracion();
+    arrancarNarracion();
     empezarReloj();
     refrescar();
   };

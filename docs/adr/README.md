@@ -580,3 +580,10 @@
   - Nunca se genera solo: cada clip lo pide una persona que vio el costo. Cuenta en el límite mensual de Ilustraciones y se intenta una sola vez.
 - **Alternativas:** animar por código las capas de la ilustración (gratis, pero la ilustración es una sola imagen, sin capas); Kling o Veo por fal (exige saldo en fal, que se quiso evitar en la ADR-035); mover todas las ilustraciones al generar (encarece cada curso sin que alguien lo decida).
 - **Consecuencias:** la decisión 7 no cambia: el personaje sigue siendo SVG, cuadros o el clip de Kling; este modelo no se usa para que hable. Cada clip cuesta unos US$ 0,56 según la página de precios del 30-12-2026 y agrega peso al paquete. Está probado con respuestas simuladas: falta un clip con una llave real para juzgar la calidad y el bucle.
+
+## ADR-038 · La narración empieza sola
+
+- **Contexto:** la lista de control pedía que nada sonara solo (HU-2009), con la excepción del personaje hablado (ADR-033). El responsable del producto pidió el 2026-12-31 que la narración sea automática en vez de pulsar «Escuchar narración» en cada pantalla.
+- **Decisión:** la narración arranca al llegar a cada pantalla y el botón queda para pausarla (WCAG 1.4.2). Quien la pausa no la vuelve a oír sola hasta que la inicie. `navegacion.narracionAutomatica: false` la apaga por curso; si falta, está encendida, también en los cursos ya hechos. Los videos del cliente siguen sin arrancar solos y, al reproducirlos, detienen la narración.
+- **Alternativas:** dejarla apagada y encenderla curso por curso (contradice el pedido); poner una pantalla de «Empezar» para que también suene la primera (agrega un paso; se puede revisar si molesta).
+- **Consecuencias:** los navegadores suelen bloquear el sonido hasta el primer toque: en la primera pantalla puede quedar el botón. Quien usa lector de pantalla puede oír dos voces hasta pausar la narración una vez. Los paquetes ya exportados no cambian. No se probó en cada LMS.

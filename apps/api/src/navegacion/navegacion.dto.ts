@@ -48,6 +48,8 @@ class CamposNavegacion {
   @ApiPropertyOptional({ enum: ELEMENTOS, isArray: true }) @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(ELEMENTOS.length) @IsIn(ELEMENTOS, { each: true }) mostrar?: string[];
   @ApiPropertyOptional() @IsOptional() @IsBoolean() objetivosAlInicio?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() atajosTeclado?: boolean;
+  @ApiPropertyOptional({ description: 'ADR-038 · La narración empieza sola al llegar a cada pantalla. Si falta, sí; con false, el alumno la inicia' })
+  @IsOptional() @IsBoolean() narracionAutomatica?: boolean;
   @ApiPropertyOptional({ description: 'ADR-029 · En un LMS, saludar al participante con su nombre de pila (cmi.core.student_name) en la primera pantalla. El paquete no lo guarda ni lo envía; en la vista previa y en el HTML no hay saludo' })
   @IsOptional() @IsBoolean() saludarConNombre?: boolean;
   @ApiPropertyOptional({ description: 'SUP-469 · La pantalla de entrada pide «Ingresa tu nombre»: queda en el navegador del participante, vale también en el HTML y se reutiliza donde un texto diga {nombre}' })

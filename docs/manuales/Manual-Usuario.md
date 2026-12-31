@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.93 · 31 de diciembre de 2026**
+**Versión 1.94 · 31 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -814,7 +814,7 @@ Todas las actividades se juegan de verdad: memoria, clasificar, ordenar pasos, t
 Ten en cuenta:
 - La vista previa usa el patrón de navegación del curso (LOTO, Historias); se cambia en **Navegación** (15.6).
 - Las imágenes y el video sin archivo aparecen como un recuadro con su descripción. El personaje del kit sí aparece, con los colores del cliente.
-- En las pantallas con narración verás **Escuchar narración**: al pulsarlo, Ana habla con la boca sincronizada y parpadea. **Pausar narración** la detiene.
+- La narración empieza sola al llegar a cada pantalla, y Ana habla con la boca sincronizada y parpadea. **Pausar narración** la detiene, y desde ahí no vuelve a sonar sola hasta que pulses **Escuchar narración**. En la primera pantalla el navegador puede pedir que toques algo antes; ahí la inicias con el botón.
 - El botón **CC** de la barra superior activa los subtítulos. Mientras suena la narración ves la frase que Ana está diciendo; en pausa, el texto completo. Si lo dejas activado, la próxima vez que abras la vista previa en ese navegador seguirá activado.
 - Si la cápsula está configurada para que **Siguiente** se habilite al terminar la narración, el botón espera a que termine el audio y explica «Escucha la narración para continuar».
 
@@ -1051,6 +1051,8 @@ En el Mapa y en el Menú, cada parte del curso empieza en una pantalla de **secc
 
 **Reglas.** El avance puede ser **Libre** (va a cualquier pantalla), **Libre con actividades obligatorias** (no salta una actividad sin hacerla) o **Secuencial** (cada pantalla en orden). **Al volver** al curso se puede preguntar «¿Continuar donde lo dejaste?», continuar sin preguntar o empezar desde el inicio. En todos los patrones, si falta una actividad, Siguiente se apaga y dice «Completa la actividad para continuar».
 
+**Narración.** **Empezar sola en cada pantalla** viene encendida: el alumno oye la narración al llegar y la puede pausar. Apágala si el curso se usa en un lugar donde el sonido molesta; así, el alumno la inicia con **Escuchar narración**. En un curso ya exportado, el cambio se ve al exportarlo otra vez.
+
 **Saludo.** Con **Saludar con el nombre**, cuando el participante abre el curso en el LMS, la primera pantalla lo saluda con su nombre («¡Hola, Ana!») hasta que avanza. El nombre lo da el LMS: el curso no lo guarda ni lo envía a ningún lado. En la vista previa y en el HTML no hay saludo, y si el LMS no da el nombre, tampoco.
 
 Con **Pedir el nombre al participante**, la pantalla de entrada muestra el campo **Ingresa tu nombre**. Al escribirlo y pulsar **Listo**, el curso lo saluda y pone su nombre donde un texto de pantalla diga `{nombre}` (por ejemplo, «Buen trabajo, {nombre}»); si no lo escribe, esa marca no se ve. El nombre queda en el navegador del participante: no va al LMS, funciona también en el HTML y la próxima vez el curso lo recuerda (con **Cambiar nombre** se corrige). La narración no dice el nombre. Las dos opciones conviven: si el LMS ya dio el nombre, no se pregunta.
@@ -1184,7 +1186,7 @@ Desde el proyecto, **Exportar SCORM** abre **Entrega**. Primero eliges el **form
 **Lista de control del paquete.** Debajo de esas líneas, la verificación revisa 9 puntos que conviene cumplir antes de entregar:
 - **Nota reportada al LMS** y **Respuestas de la evaluación reportadas**: con una evaluación sumativa, el LMS recibe la nota, «aprobado» o «desaprobado», y lo que respondió bien o mal cada alumno.
 - **Avance guardado** dentro de lo que el LMS admite.
-- **Sonido al llegar a una pantalla**: la narración y los videos empiezan cuando el alumno los inicia. La excepción son las pantallas con personaje hablado, donde la narración arranca sola cuando el alumno llega; la lista dice cuántas son.
+- **Sonido al llegar a una pantalla**: dice en cuántas pantallas la narración arranca sola cuando el alumno llega, o que la inicia él si la apagaste en Navegación. Los videos siempre los inicia el alumno. Aquí solo se informa: no hay nada que corregir.
 - **Medios dentro de la meta de peso**: videos livianos, ilustraciones de hasta 120 KB y un total de unos 10 MB por cada 23 pantallas.
 - **Sin restos de otros cursos del cliente**: busca en los textos los nombres de sus otros proyectos.
 - **Tipografías del kit**, con licencia para ir dentro del paquete.
@@ -1203,7 +1205,7 @@ Cada línea muestra ✓ si está bien o ! si conviene revisarla. Al exportar, el
 
 **Las letras del kit van dentro del paquete.** El SCORM y el HTML llevan las dos familias tipográficas del kit con su licencia, así la cápsula se ve igual en cualquier computadora, aunque no tenga esas letras instaladas. Suman entre 40 y 100 KB, y la verificación ya las cuenta.
 
-**La narración va liviana y pareja.** Al exportar SCORM 1.2, SCORM dinámico o HTML, cada narración se guarda en MP3 mono a un volumen parejo: un minuto pesa unos 480 KB y ninguna pantalla suena más fuerte que otra, venga de la voz generada o de una grabación. La primera exportación tarda un poco más porque prepara esas copias; las siguientes las reutilizan. Si alguna no se pudo preparar, va la original y el informe del paquete lo dice. En la cápsula nada suena solo: el participante pulsa **Escuchar**.
+**La narración va liviana y pareja.** Al exportar SCORM 1.2, SCORM dinámico o HTML, cada narración se guarda en MP3 mono a un volumen parejo: un minuto pesa unos 480 KB y ninguna pantalla suena más fuerte que otra, venga de la voz generada o de una grabación. La primera exportación tarda un poco más porque prepara esas copias; las siguientes las reutilizan. Si alguna no se pudo preparar, va la original y el informe del paquete lo dice. La narración empieza sola al llegar a cada pantalla, salvo que la apagues en Navegación (15.6).
 
 ### 16.2 Español e inglés en el mismo paquete
 
@@ -2355,6 +2357,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.94 | 31-12-2026 | La narración empieza sola en cada pantalla, con la opción de apagarla en Navegación (14 y 15.6). |
 | 1.93 | 31-12-2026 | **Dar movimiento** a la ilustración de una pantalla, con el costo antes de generar (15.3). |
 | 1.92 | 30-12-2026 | **Probar SCORM**: abrir el zip exportado y ver lo que recibe el LMS (16.11). **Compartir** el material con un enlace público (16.12). |
 | 1.91 | 30-12-2026 | El video corto llena el cuadro en 1:1, 9:16 y 16:9, sin contenido cortado (16.10). |

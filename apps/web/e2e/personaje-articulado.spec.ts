@@ -21,6 +21,8 @@ const bocaEn = (ms: number) => MARCAS.reduce((r, [t, b]) => (t <= ms ? b : r), '
 async function conCurso(page: Page) {
   await page.route(`**/api/v1/proyectos/${PROYECTO}/curso`, async (route) => {
     const documento = cursoLoto();
+    // Aquí se prueba el botón: la narración no empieza sola (ADR-038).
+    Object.assign(documento.navegacion as object, { narracionAutomatica: false });
     const pantallas = (documento.modulos as { capsulas: { pantallas: PantallaDoc[] }[] }[]).flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
     const p03 = pantallas.find((p) => p.id === 'p03')!;
     Object.assign(p03.narracion!.porIdioma.es, { duracionMs: 4000, bocas: MARCAS });

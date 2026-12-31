@@ -140,6 +140,8 @@ export interface Navegacion {
   siguienteSeHabilita?: 'siempre' | 'narracion' | 'actividad';
   mostrar?: string[];
   atajosTeclado?: boolean;
+  /** ADR-038 · La narración empieza sola al llegar a cada pantalla; solo `false` lo apaga. */
+  narracionAutomatica?: boolean;
   /** ADR-029 · En un LMS, saludar al participante con su nombre en la primera pantalla (nunca se guarda ni se envía). */
   saludarConNombre?: boolean;
   /** SUP-469 · La pantalla de entrada pide «Ingresa tu nombre»: queda en el navegador y se reutiliza donde un texto diga {nombre}. */

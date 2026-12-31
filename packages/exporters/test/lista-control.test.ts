@@ -61,12 +61,15 @@ describe('lista de control del paquete (CP-270)', () => {
     const c = cursoLoto() as unknown as { modulos: { capsulas: { pantallas: { id: string; bloques: Record<string, unknown>[] }[] }[] }[] };
     c.modulos[0]!.capsulas[0]!.pantallas.find((p) => p.id === 'p02')!.bloques.unshift({ id: 'p02-avatar', tipo: 'video', recursoId: 'clip', narracionIncluida: true, marcadores: [] });
     const sonido = (items: ItemControl[]) => items.find((i) => i.id === 'sin-sonido-automatico')!;
-    expect(sonido(listaControl(cursoLoto(), ctx)).detalle).toMatch(/empiezan cuando el alumno los inicia\.$/);
-    expect(sonido(listaControl(cursoLoto(), ctx)).detalle).not.toMatch(/arranca sola/);
-    const hablado = sonido(listaControl(c, ctx));
+    // ADR-038 · Por defecto la narración arranca sola en todas; los puntos de abajo son con la opción apagada.
+    expect(sonido(listaControl(cursoLoto(), ctx)).detalle).toMatch(/^La narración \(\d+ pantallas\) arranca sola cuando el alumno llega/);
+    const manual = <T extends object>(x: T): T => ({ ...x, navegacion: { ...(x as { navegacion?: object }).navegacion, narracionAutomatica: false } });
+    expect(sonido(listaControl(manual(cursoLoto()), ctx)).detalle).toMatch(/empiezan cuando el alumno los inicia\.$/);
+    expect(sonido(listaControl(manual(cursoLoto()), ctx)).detalle).not.toMatch(/arranca sola/);
+    const hablado = sonido(listaControl(manual(c), ctx));
     expect(hablado.estado).toBe('ok');
     expect(hablado.detalle).toMatch(/^En 1 pantalla con personaje hablado la narración arranca sola cuando el alumno llega/);
-    expect(sonido(listaControl(c, { ...ctx, kit: { modoPersonaje: { modo: 'animado' } } })).detalle).not.toMatch(/arranca sola/);
+    expect(sonido(listaControl(manual(c), { ...ctx, kit: { modoPersonaje: { modo: 'animado' } } })).detalle).not.toMatch(/arranca sola/);
   });
 
   it('en HTML no aplican la nota, las respuestas ni suspend_data', () => {

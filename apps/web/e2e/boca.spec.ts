@@ -35,6 +35,8 @@ const bocaEn = (m: Marca[], ms: number) => {
 async function conCurso(page: Page, cambiar: (doc: Record<string, unknown>, pantallas: PantallaDoc[]) => void) {
   await page.route(`**/api/v1/proyectos/${PROYECTO}/curso`, async (route) => {
     const documento = cursoLoto();
+    // Aquí se prueba el botón: la narración no empieza sola (ADR-038).
+    Object.assign(documento.navegacion as object, { narracionAutomatica: false });
     const pantallas = (documento.modulos as { capsulas: { pantallas: PantallaDoc[] }[] }[]).flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
     cambiar(documento, pantallas);
     const urlsRecursos: Record<string, string> = {};
@@ -121,6 +123,23 @@ test.describe('vista previa', () => {
     await page.getByRole('button', { name: 'Escuchar narración' }).click();
     await expect(siguiente).toBeEnabled({ timeout: 5_000 });
     await expect(page.getByRole('button', { name: 'Escuchar narración' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('ADR-038 · CP-434 · al pasar de pantalla la narración suena sola y Ana habla; si se pausa, la siguiente espera', async ({ page }) => {
+    await conCurso(page, (doc) => { delete (doc.navegacion as Record<string, unknown>).narracionAutomatica; });
+    await page.goto(URL_VISTA);
+    const siguiente = page.getByRole('button', { name: 'Siguiente', exact: true });
+    await siguiente.click();
+    const pausar = page.getByRole('button', { name: 'Pausar narración' });
+    await expect(pausar).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const raiz = [...document.querySelectorAll('*')].map((el) => el.shadowRoot).find((s) => s?.querySelector('.ap-r'))!;
+      return raiz.querySelector('audio')!.currentTime;
+    })).toBeGreaterThan(0.3);
+    await pausar.click();
+    await siguiente.click();
+    await expect(page.locator('[data-pantalla="p03"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Escuchar narración' })).toBeVisible();
   });
 
   test('sin audio en la pantalla no aparece «Escuchar narración» ni se bloquea el avance', async ({ page }) => {

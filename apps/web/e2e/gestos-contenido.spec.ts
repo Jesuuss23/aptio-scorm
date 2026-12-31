@@ -85,6 +85,8 @@ test('CP-187 · la IA propone los gestos de Ana en p04; se ven en la pista, se a
 async function conGestos(page: Page) {
   await page.route(`**/api/v1/proyectos/${PROYECTO}/curso`, async (route) => {
     const documento = cursoLoto();
+    // Aquí se prueba el botón: la narración no empieza sola (ADR-038).
+    Object.assign(documento.navegacion as object, { narracionAutomatica: false });
     const pantallas = (documento.modulos as { capsulas: { pantallas: PantallaDoc[] }[] }[]).flatMap((m) => m.capsulas.flatMap((c) => c.pantallas));
     const p04 = pantallas.find((p) => p.id === 'p04')!;
     p04.ajustes = { ...p04.ajustes, 'p04-ana': { gestos: lineaGestos(SALIDA, marcasDePantalla(p04)) } };

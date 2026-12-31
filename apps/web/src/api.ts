@@ -800,6 +800,7 @@ export interface Navegacion {
   reanudar?: Reanudar;
   mostrar?: string[];
   /** ADR-029 · Saludar con el nombre que da el LMS. */
+  narracionAutomatica?: boolean;
   saludarConNombre?: boolean;
   /** SUP-469 · Pedir el nombre al participante en la pantalla de entrada. */
   pedirNombre?: boolean;
@@ -819,6 +820,7 @@ export interface NavegacionCambio {
   modo?: ModoNavegacion;
   reanudar?: Reanudar;
   mostrar?: string[];
+  narracionAutomatica?: boolean;
   saludarConNombre?: boolean;
   pedirNombre?: boolean;
   patronPreferidoDelCliente?: boolean;

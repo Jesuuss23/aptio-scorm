@@ -104,13 +104,16 @@ export function listaControl(curso: unknown, ctx: ContextoControl): ItemControl[
   else items.push(item('suspend-data', 'falla', `El avance completo ocuparía ${ctx.suspendDataCaracteres} caracteres y SCORM 1.2 admite ${LIMITE_SUSPEND}.`, 'Limita los intentos de las actividades en Seguimiento o divide el curso en cápsulas más cortas.'));
 
   // ---------- Sonido al llegar a una pantalla ----------
-  // El reproductor no inicia audio ni video sin que el alumno lo pida, con una excepción (ADR-033): en una pantalla con
-  // personaje hablado, la narración arranca cuando el alumno llega a ella, y se pausa con «Pausar narración».
+  // ADR-038 · La narración arranca cuando el alumno llega a la pantalla, salvo que el curso lo apague; aun así, arranca en
+  // las de personaje hablado (ADR-033). Siempre se pausa con «Pausar narración». Los videos no arrancan solos.
   const videos = pantallas.flatMap((x) => (x.pantalla.bloques ?? []).filter((b) => b.tipo === 'video'));
   const conVoz = (x: (typeof pantallas)[number]) => Boolean((x.pantalla as { narracion?: Narracion }).narracion?.porIdioma?.[ctx.idioma]?.recursoAudioId);
   const narradas = pantallas.filter(conVoz).length;
   const habladas = ctx.kit?.modoPersonaje?.modo === 'animado' ? 0 : pantallas.filter((x) => conVoz(x) && (x.pantalla.bloques ?? []).some((b) => b.tipo === 'video' && (b as { narracionIncluida?: boolean }).narracionIncluida === true)).length;
-  items.push(item('sin-sonido-automatico', 'ok', habladas
+  const sola = (c as { navegacion?: { narracionAutomatica?: boolean } }).navegacion?.narracionAutomatica !== false;
+  items.push(item('sin-sonido-automatico', 'ok', sola && narradas
+    ? `La narración (${narradas} ${narradas === 1 ? 'pantalla' : 'pantallas'}) arranca sola cuando el alumno llega, y se pausa con «Pausar narración». Los videos (${videos.length - habladas}) empiezan cuando el alumno los inicia.`
+    : habladas
     ? `En ${habladas} ${habladas === 1 ? 'pantalla' : 'pantallas'} con personaje hablado la narración arranca sola cuando el alumno llega, y se pausa con «Pausar narración». El resto de la narración (${narradas - habladas}) y los videos empiezan cuando el alumno los inicia.`
     : `La narración (${narradas} ${narradas === 1 ? 'pantalla' : 'pantallas'}) y los videos (${videos.length}) empiezan cuando el alumno los inicia.`));
 
