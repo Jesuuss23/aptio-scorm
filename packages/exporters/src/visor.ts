@@ -15,7 +15,8 @@ export const VISOR_JS = `(function () {
   var abierto = false;
   function avisar(m) { m.origen = 'visor-scorm'; vista.postMessage(m, '*'); }
   function anotar(metodo, elemento, valor) { avisar({ tipo: 'lms', metodo: metodo, elemento: elemento || '', valor: valor === undefined ? '' : String(valor) }); }
-  window.addEventListener('error', function (e) { if (e.message) avisar({ tipo: 'error', mensaje: String(e.message) }); });
+  // «ResizeObserver loop…» no es una falla: el navegador avisa que termina de acomodar la pantalla en el cuadro siguiente.
+  window.addEventListener('error', function (e) { if (e.message && e.message.indexOf('ResizeObserver loop') !== 0) avisar({ tipo: 'error', mensaje: String(e.message) }); });
   window.addEventListener('unhandledrejection', function (e) { avisar({ tipo: 'error', mensaje: String((e.reason && e.reason.message) || e.reason) }); });
 
   /** La API de SCORM 1.2: guarda en memoria y avisa a la vista, que es la que revisa los valores. */

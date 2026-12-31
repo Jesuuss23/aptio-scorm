@@ -93,6 +93,19 @@ test('CP-423 · las imágenes del zip se dibujan y el paquete no ve la sesión n
   expect(r).toEqual({ origen: 'null', blob: true, dibujada: 1, padre: 'no', galletas: 'no', red: 'no' });
 });
 
+test('CP-423 · el aviso inofensivo del navegador al cambiar de tamaño no se muestra como error; uno de verdad, sí', async ({ page }) => {
+  await simularApi(page, { conSesion: true, conProyectos: true });
+  await visor(page);
+  await page.goto('/probar-scorm');
+  await soltarZip(page, 'loto.zip', zip);
+  await expect(sco(page).locator('[data-pantalla="p01"]')).toBeVisible();
+  await sco(page).locator('body').evaluate(() => {
+    for (const message of ['ResizeObserver loop completed with undelivered notifications.', 'ResizeObserver loop limit exceeded', 'x is not defined']) window.dispatchEvent(new ErrorEvent('error', { message }));
+  });
+  await expect(page.getByText('El curso mostró un error: x is not defined')).toBeVisible();
+  await expect(page.getByText(/ResizeObserver/)).toHaveCount(0);
+});
+
 test('CP-423 · desde Entrega, «Probar» abre el paquete sin descargarlo', async ({ page }) => {
   const PROYECTO = '00000000-0000-4000-8000-0000000000a1';
   await simularApi(page, { conSesion: true, conProyectos: true });

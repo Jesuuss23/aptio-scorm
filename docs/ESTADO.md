@@ -503,6 +503,7 @@ Plan de evolución aprobado por el responsable del producto el 2026-12-11 («pla
 
 ## Cambios recientes
 
+- **Falsa alarma en Probar SCORM (2026-12-30, HU-2023, CP-423, v0.2.7):** el aviso del navegador «ResizeObserver loop…», que sale al cambiar de tamaño y no afecta al curso, ya no se muestra como error del paquete.
 - **Dar movimiento a las ilustraciones (2026-12-31, HU-2025, ADR-037, SUP-489, CP-427 a CP-432, v0.2.6):** en el editor, debajo del lienzo, cada ilustración puede ponerse en movimiento con Gemini Omni, con el costo antes de generar; se pausa en el curso y la imagen fija queda de respaldo. Migración `20261231040000_movimiento_imagen`. No se probó con una llave real.
 - **Enlace público del material (2026-12-30, HU-2024, SUP-488, CP-425 y CP-426, v0.2.5):** «Compartir» en Entrega y en Probar SCORM crea `/ver/{token}`, que abre el paquete a ventana completa sin cuenta; se puede desactivar. Migración `20261231030000_enlace_material`.
 - **Probar SCORM (2026-12-30, HU-2023, SUP-487, CP-421 a CP-424, v0.2.5):** módulo nuevo para abrir el zip exportado (SCORM 1.2 o HTML) y ver el material en computadora, tableta y celular, con lo que recibe el LMS y «Salir y volver a entrar»; botón **Probar** en el historial de Entrega. Si Nginx envía una CSP propia para la web, necesita `frame-src 'self'`.
