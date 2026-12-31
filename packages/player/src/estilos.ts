@@ -442,11 +442,10 @@ button:disabled{cursor:not-allowed}
 .ap-resaltado::after{content:'';position:absolute;inset:-6px;border-radius:12px;border:3px solid var(--ap-acento);pointer-events:none;animation:ap-resaltar 1s ease-out both}
 .ap-r.ap-sin-movimiento .ap-resaltado::after{animation:none!important}
 @keyframes ap-resaltar{0%{opacity:0;scale:.96}25%{opacity:1;scale:1.02}100%{opacity:0;scale:1}}
-/* QA 2026-12-31 · Escena viva: la escena se acerca, el presentador entra por su lado y el contenido sube, cada uno a su
+/* QA 2026-12-31 · Escena viva: la escena se acerca, el presentador aparece en su lugar (sin moverse: su caja no sale del lienzo ni pisa el contenido) y el contenido sube, cada uno a su
    ritmo (menos de 1,6 s); con el ratón, la escena se mueve menos que el presentador. «Reducir movimiento»: quietos. */
 .ap-escena-viva .ap-escenario-img{animation:ap-capa-fondo 1.6s ease-out both;translate:calc(var(--ap-px,0) * var(--ap-paralaje-fondo) * -1) calc(var(--ap-py,0) * var(--ap-paralaje-fondo) * -1);transition:translate .6s ease-out}
-.ap-escena-viva .ap-escenario-personaje{animation:ap-capa-personaje .8s .3s cubic-bezier(.2,.8,.3,1) both;translate:calc(var(--ap-px,0) * var(--ap-paralaje-medio)) 0;transition:translate .45s ease-out}
-.ap-escena-viva .ap-escenario-personaje.ap-lado-derecha{animation-name:ap-capa-personaje-der}
+.ap-escena-viva .ap-escenario-personaje{animation:ap-aparecer .6s .3s ease-out both;translate:calc(var(--ap-px,0) * var(--ap-paralaje-medio)) 0;transition:translate .45s ease-out}
 .ap-escena-viva .ap-escenario-zona>.ap-contenido{animation:ap-capa-objeto .7s .12s cubic-bezier(.2,.8,.3,1) both}
 .ap-escena-viva .ap-escenario-globo{animation:ap-burbuja .35s .9s ease-out both}
 .ap-sin-movimiento .ap-escena-viva .ap-escenario-img,.ap-sin-movimiento .ap-escena-viva .ap-escenario-personaje,.ap-sin-movimiento .ap-escena-viva .ap-escenario-zona>.ap-contenido,.ap-sin-movimiento .ap-escena-viva .ap-escenario-globo{animation:none;translate:none}

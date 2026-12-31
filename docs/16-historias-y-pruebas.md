@@ -5179,7 +5179,7 @@ Y una pantalla con tiempos, entradas o transición puestos por una persona o por
 # CP-439 · Escena viva
 Dado un kit con escenas
 Cuando el alumno llega a una pantalla
-Entonces la escena se acerca, el presentador entra por su lado y el contenido sube, en menos de 1,6 s
+Entonces la escena se acerca, el presentador aparece en su lugar y el contenido sube, en menos de 1,6 s
 Y con el ratón la escena se mueve menos que el presentador
 Y en el editor y con «reducir movimiento» todo queda quieto
 

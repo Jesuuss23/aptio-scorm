@@ -355,7 +355,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   const conCapas = TIPOS_CON_CAPAS.has(p.tipo) && !escena;
   const quietas = ctx.capasQuietas === true;
   // QA 2026-12-31 · Con escena, los planos de la escena entran y se mueven igual que las capas: la escena llega, el
-  // presentador entra por su lado y el contenido sube. Antes la escena quedaba fija y todo entraba con un fundido.
+  // presentador aparece en su lugar y el contenido sube. Antes la escena quedaba fija y todo entraba con un fundido.
   const escenaViva = Boolean(escena) && !fondoClip && !quietas;
   // SUP-456 · La zona del contenido crece hasta un mínimo útil: la de la imagen puede ser muy chica.
   const zona = ilustracion ? ZONA_ILUSTRACION : escena && !fondoClip ? zonaUtil(escena.zona, { presentador: enEscena.length ? escena.personaje : null, actividad: actividades.length > 0 }) : null;
