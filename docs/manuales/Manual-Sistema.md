@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.48 · 30 de diciembre de 2026**
+**Versión 1.49 · 31 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -842,6 +842,7 @@ Cada organización elige proveedor, modelo y límite mensual por tarea (`ConfigP
 - **Claves (RN-13-3):** en variables de entorno o en Configuración › Llaves (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_TTS_API_KEY`, `ELEVENLABS_API_KEY`, `RECRAFT_API_KEY` para las ilustraciones, HU-1805); nunca se devuelven (SUP-146 a SUP-150). La etapa de ilustraciones guarda cada imagen en el almacenamiento como cualquier recurso generado; un SVG de muestra pesa pocos KB y uno real de Recraft, decenas de KB.
 - **ChatGPT (ADR-014):** las tareas de texto ofrecen Claude (`anthropic`) u OpenAI (`openai`), cada uno con sus modelos con tarifa (`modelos` de cada opción). El worker usa el proveedor de la conexión de la organización (`proveedorDe`); sin conexión, el de `IA_TEXTO_PROVEEDOR` (`anthropic` por defecto), que también usa la API para el chatbot y el SEO para IA. OpenAI se llama por la API de Responses con `store: false` y salida `json_object`; `TrabajoIA.proveedor` queda en `openai`. Con un proveedor elegido pero sin llave, el trabajo falla con el motivo.
 - **Gemini (ADR-015):** tercera opción de las tareas de texto (`gemini`), con sus modelos con tarifa. Se llama por `generateContent` de la API de Gemini con la llave `GEMINI_API_KEY` y salida JSON (`responseMimeType`); el razonamiento se cobra como salida y la caché implícita se registra aparte. Solo el nivel de pago (ADR-010). Modelo por defecto: `gemini-4-carbon`; el retirado `gemini-4-argon` se cambia solo por él (SUP-433).
+- **Movimiento de las ilustraciones (HU-2025, ADR-037):** el worker llama a `gemini-omni-1.2-flash` con `GEMINI_API_KEY` (proyecto con facturación activa) y necesita `ffmpeg`. Cada pedido lo confirma una persona, cuenta en el límite mensual de Ilustraciones y no se reintenta solo. Un pedido que no termina a tiempo se ve como error y se puede volver a pedir.
 
 ### B.9 Comentarios del revisor del cliente (HU-0506)
 
@@ -1179,6 +1180,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.49 | 31-12-2026 | Movimiento de las ilustraciones con Gemini Omni: llave, `ffmpeg`, límite de gasto y migración `20261231040000_movimiento_imagen`. |
 | 1.48 | 30-12-2026 | Probar SCORM: `/api/v1/visor-scorm` con su propia CSP y `frame-src 'self'` en la web (5 y A). Enlace público del material (5). |
 | 1.47 | 30-12-2026 | `KIT_CLIENTE` crea el kit listo con otro nombre y una segunda corrida repone sus archivos (A.6, SUP-484). |
 | 1.46 | 30-12-2026 | El kit listo ilustra con `GEMINI_API_KEY` y, si falla, con `OPENAI_API_KEY` (A.6, SUP-480). |

@@ -569,3 +569,14 @@
 - **Decisión:** el lienzo conserva 720 de alto y crece a lo ancho (hasta 2,8 veces su alto), o conserva 1280 de ancho y crece a lo alto, para llenar la ventana. La pantalla con elementos agregados o corridos a mano en el editor sigue en 16:9 exacto. La ilustración de fondo va a la derecha con su proporción y se funde con el color de la pantalla; las actividades ocupan todo el alto en un panel con franja de título, y el narrador se achica. «Escuchar narración» pasa al pie. Clasificar muestra un elemento a la vez. La letra baja hasta el 80 %, no el 70 %, y si aun así no cabe, la zona se desplaza con el botón de seguir pegado abajo.
 - **Alternativas:** agrandar solo el 16:9 (las franjas siguen en toda ventana más ancha); dejar que el contenido fluya sin lienzo (vuelve el scroll que la ADR-030 quitó); reducir más la letra (ilegible).
 - **Consecuencias:** la misma pantalla se ve con más o menos aire según la ventana, y el fondo del kit se recorta un poco arriba y abajo en ventanas muy anchas. No cambia el JSON del curso ni el kit. Los paquetes ya exportados no cambian: hay que exportarlos de nuevo.
+
+## ADR-037 · Movimiento de las ilustraciones con Gemini Omni
+
+- **Contexto:** el responsable del producto pidió el 2026-12-30 generar animaciones con la API de Gemini y eligió «Ilustraciones, donde yo elija»: un botón por pantalla, con el costo antes de generar y la imagen fija de respaldo.
+- **Decisión:**
+  - `gemini-omni-1.2-flash`, por la API de Interactions del SDK `@google/genai` y la misma `GEMINI_API_KEY`. La ilustración va como primer y último cuadro, para que el clip de 8 s se repita sin salto.
+  - El worker le quita el sonido, recorta el relleno para que conserve la proporción de la imagen y lo comprime. Se guarda en el bloque `imagen` como `movimiento: { recursoId, de }`; `de` es la imagen de la que salió, y si se reemplaza, el video deja de usarse.
+  - El reproductor lo pone encima de la imagen, mudo, en bucle y con botón de pausa (WCAG 2.2.2). Con «reducir movimiento», en el editor, en el video narrado o si no carga, va la imagen.
+  - Nunca se genera solo: cada clip lo pide una persona que vio el costo. Cuenta en el límite mensual de Ilustraciones y se intenta una sola vez.
+- **Alternativas:** animar por código las capas de la ilustración (gratis, pero la ilustración es una sola imagen, sin capas); Kling o Veo por fal (exige saldo en fal, que se quiso evitar en la ADR-035); mover todas las ilustraciones al generar (encarece cada curso sin que alguien lo decida).
+- **Consecuencias:** la decisión 7 no cambia: el personaje sigue siendo SVG, cuadros o el clip de Kling; este modelo no se usa para que hable. Cada clip cuesta unos US$ 0,56 según la página de precios del 30-12-2026 y agrega peso al paquete. Está probado con respuestas simuladas: falta un clip con una llave real para juzgar la calidad y el bucle.

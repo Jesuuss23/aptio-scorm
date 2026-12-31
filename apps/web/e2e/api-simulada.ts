@@ -295,6 +295,8 @@ export interface OpcionesSimulacion {
   /** ADR-027 · `modo-cliente`: con ficha y el kit en el modo «personaje del cliente en video». */
   /** `con-viejos` (ADR-033): modo cliente con dos clips listos que ya no corresponden a su pantalla (p01 por la voz, p30 por el texto). */
   clipsAvatar?: 'sin-ficha' | 'con-ficha' | 'modo-cliente' | 'con-viejos';
+  /** HU-2025 · La ilustración de p05 tiene archivo y se le puede dar movimiento; con 'falla', el pedido no sale. */
+  movimiento?: 'listo' | 'falla' | 'sin-llave';
   /** ADR-028 · El kit de Minera Andina ya trae una escena (una oficina con pizarra, el contenido a la derecha). */
   escenasKit?: boolean;
   /** HU-2016 · Voces diseñadas del kit: sin la opción, la tarjeta no aparece; «rechazada» hace que la prueba en Eleven v4 falle. */
@@ -590,7 +592,8 @@ export interface EnlaceSitioSim {
 }
 const RUTA_SITIO_SIM = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/;
 
-export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, tarjetasEnP15 = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, clipsAvatar, escenasKit = false, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+export async function simularApi(page: Page, { conSesion, rol, segundoFactor = 'verificar', kitEnConflicto, conProyectos, generacion = 'normal', porRegenerar: desactualizadas = [], cascada = 'normal', propuestaFalla, retoquesP05, conVideo, conIlustraciones, revisorEditaActividad = false, anaEnDecision = false, tarjetasEnP15 = false, cursoTraducido, sinIngles = [], navegacionCurso, conAudioCliente, movimiento, clipsAvatar, escenasKit = false, vocesDisenadas, mediciones: medicionesIniciales, comentarios = [], paginasSitio = [], bloquesSitio = [], elementosSitio = [], enlacesSitio = [], entornoSitio = 'produccion', versionSitio = false, prerenderSitio = 'listo', ajustesSitio, blogSitio, wordpress, redireccionesSitio = [], robotsSitio = '', seoIaSitio = {}, leadsSitio = [], crmSitio = {}, popupsSitio = [], agendaSitio = {}, chatbotSitio, visitasSitio = [], planesSitio, pasarelasSitio, facturacionSitio, cuotaSitio, cobranzaSitio, ingresosSitio, facturacionOrgSitio, pruebaOrg, llavesSitio }: OpcionesSimulacion) {
+  let movimientoSim: Record<string, unknown> | null = null;
   const planesSim = crearPlanesSim(planesSitio);
   const pasarelasSim = crearPasarelasSim(pasarelasSitio, () => entornoSitio);
   const comprobantesSim = crearComprobantesSim(facturacionSitio, () => entornoSitio);
@@ -2437,6 +2440,10 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const urlsRecursos = Object.fromEntries((revision.documento.recursos as { id: string; tipo: string; nombre: string }[])
         .filter((r) => r.tipo === 'audio' || (conVideo && r.tipo === 'video') || biblioteca.some((b) => b.id === r.id))
         .map((r) => [r.id, r.tipo === 'video' ? `${origen}/s3-simulado/video-60s.webm` : biblioteca.some((b) => b.id === r.id) ? `${origen}/s3-simulado/${r.id}` : `${origen}/s3-simulado/${r.nombre.replace(/\.mp3$/, '.wav')}`]));
+      if (movimiento) {
+        urlsRecursos['img-p05-tablero'] = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#12355B"/><circle cx="8" cy="4.5" r="3" fill="#F2A900"/></svg>')}`;
+        if (movimientoSim?.estado === 'LISTO') urlsRecursos['mov-p05'] = `${origen}/s3-simulado/video-60s.webm`;
+      }
       return responder(200, {
         id: CURSO_ID, proyectoId: p.id, versionEsquema: '0.2.0', version: revision.version,
         documento: navegacionCurso ? { ...revision.documento, navegacion: navegacionCurso() } : revision.documento, actualizadoEn: '2026-11-10T10:00:00.000Z',
@@ -2468,6 +2475,35 @@ export async function simularApi(page: Page, { conSesion, rol, segundoFactor = '
       const { resuelto } = req.postDataJSON() as { resuelto: boolean };
       Object.assign(c, resuelto ? { resuelto, resueltoPor: usuario.nombre, resueltoEn: new Date().toISOString() } : { resuelto, resueltoPor: null, resueltoEn: null });
       return responder(200, c);
+    }
+    // HU-2025 · «Dar movimiento»: el pedido queda «Generándose» y la segunda consulta lo trae listo, ya en la pantalla.
+    if (ruta.startsWith(`/cursos/${CURSO_ID}/movimientos`)) {
+      const imagenP05 = () => (revision.documento as unknown as { modulos: { capsulas: { pantallas: { id: string; bloques: { id: string; recursoId?: string; movimiento?: unknown }[] }[] }[] }[] }).modulos
+        .flatMap((m) => m.capsulas.flatMap((c) => c.pantallas)).find((p) => p.id === 'p05')!.bloques.find((b) => b.id === 'p05-imagen')!;
+      if (req.method() === 'DELETE') {
+        delete imagenP05().movimiento;
+        revision.version += 1;
+        return responder(200, { version: revision.version, regenerando: [] });
+      }
+      if (req.method() === 'POST') {
+        const d = req.postDataJSON() as { pantallaId: string; bloqueId: string; indicacion?: string; confirmarCosto: boolean };
+        if (!d.confirmarCosto) return responder(409, { codigo: 'CONFIRMAR_COSTO', mensaje: 'Costaría unos US$ 0.56: confírmalo para seguir' });
+        movimientoSim = { id: '00000000-0000-4000-8000-000000009925', pantallaId: d.pantallaId, bloqueId: d.bloqueId, estado: 'GENERANDO', indicacion: d.indicacion ?? null, costoEstimadoUsd: 0.556, costoUsd: 0, motivo: null, bytes: null, creadoEn: new Date().toISOString() };
+        return responder(202, movimientoSim);
+      }
+      const actual = movimientoSim;
+      if (actual?.estado === 'GENERANDO') {
+        if (movimiento === 'falla') movimientoSim = { ...actual, estado: 'ERROR', motivo: 'Google rechazó la imagen' };
+        else {
+          movimientoSim = { ...actual, estado: 'LISTO', costoUsd: 0.55, bytes: 900_000 };
+          const b = imagenP05();
+          b.movimiento = { recursoId: 'mov-p05', de: b.recursoId };
+          (revision.documento.recursos as unknown[]).push({ id: 'mov-p05', tipo: 'video', origen: 'generado', nombre: 'mov-p05.webm', mime: 'video/webm' });
+          revision.version += 1;
+        }
+      }
+      const sinLlave = movimiento === 'sin-llave';
+      return responder(200, { disponible: !sinLlave, motivo: sinLlave ? 'Falta la llave de Google (GEMINI_API_KEY)' : null, modelo: 'gemini-omni-1.2-flash', duracionS: 8, costoEstimadoUsd: 0.556, movimientos: movimientoSim ? [movimientoSim] : [] });
     }
     // HU-2015 · Clips hablados: el clip pedido queda «Haciéndose» y la siguiente consulta lo trae listo (Pro, 720p).
     const rutaClips = ruta === `/cursos/${CURSO_ID}/clips-avatar` || ruta === `/cursos/${CURSO_ID}/clips-avatar/todas`;

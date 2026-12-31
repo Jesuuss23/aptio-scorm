@@ -1831,6 +1831,26 @@ ul.fila-chips {
   outline: 2px solid var(--color-cobalto);
   outline-offset: 3px;
 }
+.movimiento-ilustracion {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.movimiento-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.movimiento-cabeza h2,
+.movimiento-ilustracion p {
+  margin: 0;
+}
+.movimiento-muestra {
+  width: min(100%, 360px);
+  border-radius: 8px;
+  background: #000;
+}
 .editor-propiedades h2 {
   overflow-wrap: anywhere;
 }

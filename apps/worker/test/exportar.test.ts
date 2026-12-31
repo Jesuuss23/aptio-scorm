@@ -445,7 +445,11 @@ describe.skipIf(!baseLista && !process.env.CI)('exportar SCORM 1.2 (HU-1202)', (
       const informe = (await prisma.exportacion.findUniqueOrThrow({ where: { id: exp.id } })).informe as { audio: unknown; advertencias: string[] };
       expect(informe.audio).toEqual({ narraciones: 1, formato: 'MP3 mono 64 kbps', lufs: -16 });
       // RN · El alumno inicia el audio: ningún archivo del paquete lo reproduce solo.
-      for (const nombre of Object.keys(zip.files).filter((n) => /\.(html|js)$/.test(n))) expect(await zip.file(nombre)!.async('string')).not.toMatch(/autoplay/i);
+      // HU-2025 · La única excepción es el movimiento de las ilustraciones, que se crea mudo: cualquier otro caso falla.
+      for (const nombre of Object.keys(zip.files).filter((n) => /\.(html|js)$/.test(n))) {
+        const codigo = (await zip.file(nombre)!.async('string')).replace('autoplay:!0,loop:!0,muted:!0', '');
+        expect({ nombre, autoplay: /autoplay/i.test(codigo) }).toEqual({ nombre, autoplay: false });
+      }
     }
     // La copia liviana queda junto al original: la segunda exportación no la vuelve a hacer.
     expect(llamadas).toHaveLength(1);

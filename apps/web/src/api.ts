@@ -209,6 +209,13 @@ export interface ClipsAvatar {
   costoPendientesUsd: number;
 }
 
+/** HU-2025 (ADR-037) · «Dar movimiento» a una ilustración. */
+export interface Movimiento {
+  id: string; pantallaId: string; bloqueId: string; estado: 'GENERANDO' | 'LISTO' | 'ERROR'; indicacion: string | null;
+  costoEstimadoUsd: number; costoUsd: number; motivo: string | null; bytes: number | null; creadoEn: string;
+}
+export interface Movimientos { disponible: boolean; motivo: string | null; modelo: string; duracionS: number; costoEstimadoUsd: number; movimientos: Movimiento[] }
+
 export interface FichaPersonaje {
   id: string;
   estado: 'GENERANDO' | 'PROPUESTA' | 'APROBADA' | 'ERROR' | 'REEMPLAZADA';
@@ -1623,6 +1630,12 @@ export const api = {
   clipsAvatar: (cursoId: string) => pedir<ClipsAvatar>(`/cursos/${cursoId}/clips-avatar`),
   pedirClipAvatar: (cursoId: string, datos: { pantallaId: string; confirmarCosto?: boolean }) =>
     pedir<ClipAvatar>(`/cursos/${cursoId}/clips-avatar`, json(datos)),
+  /** HU-2025 (ADR-037) · Movimiento de las ilustraciones. */
+  movimientos: (cursoId: string) => pedir<Movimientos>(`/cursos/${cursoId}/movimientos`),
+  pedirMovimiento: (cursoId: string, datos: { pantallaId: string; bloqueId: string; indicacion?: string; confirmarCosto: boolean }) =>
+    pedir<Movimiento>(`/cursos/${cursoId}/movimientos`, json(datos)),
+  quitarMovimiento: (cursoId: string, pantallaId: string, bloqueId: string) =>
+    pedir<{ version: number }>(`/cursos/${cursoId}/movimientos/${encodeURIComponent(pantallaId)}/${encodeURIComponent(bloqueId)}`, { method: 'DELETE' }),
   /** ADR-027 · Los clips de todas las pantallas narradas que no tienen uno, con el costo total confirmado. */
   pedirClipsTodas: (cursoId: string, datos: { idioma?: 'es' | 'en'; confirmarCosto: boolean }) =>
     pedir<{ pedidos: number; costoEstimadoUsd: number; clips: ClipAvatar[] }>(`/cursos/${cursoId}/clips-avatar/todas`, json(datos)),

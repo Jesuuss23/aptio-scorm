@@ -284,6 +284,9 @@ export interface DatosFalEscenaIa { escenaId: string }
 /** HU-2015 (ADR-025) · Clip hablado del personaje del cliente (Kling AI Avatar v2). */
 export const TAREA_FAL_CLIP_AVATAR = 'fal-clip-avatar';
 export interface DatosFalClipAvatar { clipId: string }
+/** HU-2025 (ADR-037) · «Dar movimiento» a una ilustración con Gemini Omni. Va en esta cola porque tarda minutos, aunque no use fal. */
+export const TAREA_MOVIMIENTO = 'movimiento-imagen';
+export interface DatosMovimiento { movimientoId: string }
 /** HU-2016 (ADR-025) · Voz diseñada desde una descripción (diseñador de voces de ElevenLabs). */
 export const TAREA_FAL_VOZ_DISENADA = 'fal-voz-disenada';
 export interface DatosFalVozDisenada { vozId: string }

@@ -202,6 +202,20 @@ button:disabled{cursor:not-allowed}
   .ap-escenario-zona .ap-contenido.ap-contenido{flex-direction:column;align-items:stretch}
 }
 .ap-imagen img,.ap-video video{display:block;width:100%;height:auto;border-radius:10px}
+/* HU-2025 · La ilustración en movimiento: el video tapa a la imagen solo cuando ya se está viendo. */
+.ap-mov-caja{position:relative}
+.ap-mov-caja>.ap-mov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:10px}
+.ap-modo-escenario .ap-escenario-zona .ap-mov-caja>.ap-mov{border-radius:20px}
+.ap-escenario>.ap-mov{position:absolute;top:0;right:0}
+.ap-mov{opacity:0;pointer-events:none}
+.ap-mov-activo>.ap-mov{opacity:1}
+.ap-mov-activo>img{opacity:0}
+.ap-mov-boton{position:absolute;right:12px;top:12px;z-index:4;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:var(--ap-primario);color:#fff;font-size:15px;line-height:1;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.ap-mov-boton[hidden]{display:none}
+.ap-mov-boton:focus-visible{outline:3px solid var(--ap-acento);outline-offset:3px}
+.ap-sin-movimiento :is(.ap-mov,.ap-mov-boton){display:none}
+.ap-sin-movimiento .ap-mov-activo>img{opacity:1}
+@media (prefers-reduced-motion:reduce){.ap-mov,.ap-mov-boton{display:none}.ap-mov-activo>img{opacity:1}}
 .ap-sin-imagen{display:grid;place-items:center;min-height:120px;width:100%;padding:12px;border:2px dashed color-mix(in srgb,currentColor 35%,transparent);border-radius:10px;font-size:13px;text-align:center;opacity:.8}
 .ap-video .ap-sin-imagen{aspect-ratio:16/9;background:#0E1512;color:#fff;border:0}
 .ap-video-marco{position:relative}
@@ -623,6 +637,8 @@ button:disabled{cursor:not-allowed}
 .ap-modo-escenario .ap-escena-actividad .ap-escenario-zona>.ap-medios{grid-column:2;grid-row:2;position:relative;min-height:240px;align-items:stretch}
 .ap-modo-escenario .ap-escena-actividad .ap-medios>.ap-imagen{position:relative;flex:1}
 .ap-modo-escenario .ap-escena-actividad .ap-medios>.ap-imagen img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;object-position:72% 50%;border-radius:0}
+.ap-modo-escenario .ap-escena-actividad .ap-medios>.ap-imagen .ap-mov-caja{position:absolute;inset:0}
+.ap-modo-escenario .ap-escena-actividad .ap-medios>.ap-imagen .ap-mov{object-fit:cover;object-position:72% 50%;border-radius:0}
 .ap-modo-escenario .ap-escena-actividad .ap-escenario-zona>.ap-actividad{grid-column:1;padding:20px 36px 22px;border-radius:0;background:none;gap:12px}
 .ap-modo-escenario .ap-actividad .ap-juego,.ap-modo-escenario .ap-actividad .ap-juego>:first-child{flex:1 1 auto}
 .ap-modo-escenario .ap-actividad .ap-instruccion{font-size:18px;color:var(--ap-primario)}

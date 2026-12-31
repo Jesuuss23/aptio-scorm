@@ -3,6 +3,7 @@
 // botón que lo abrió. Las preferencias de accesibilidad (tamaño del texto, alto contraste, menos movimiento) se aplican
 // al instante y se recuerdan en el navegador; sin almacenamiento, duran lo que dure la página.
 import { h } from './dom.ts';
+import { alternarMovimientos } from './movimiento.ts';
 import { t } from './textos.ts';
 import type { Textos } from './textos.ts';
 import type { Idioma, TextoI18n } from './tipos.ts';
@@ -163,6 +164,7 @@ export function aplicarPreferencias(raiz: HTMLElement, p: PreferenciasAccesibili
   raiz.dataset.texto = p.texto;
   raiz.classList.toggle('ap-alto-contraste', p.contraste);
   raiz.classList.toggle('ap-sin-movimiento', p.movimiento);
+  alternarMovimientos(raiz, p.movimiento);
 }
 
 export function abrirAccesibilidad(o: {

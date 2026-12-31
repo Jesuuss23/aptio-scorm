@@ -5,6 +5,7 @@ import { mostrarBoca, mostrarPose, svgEnLinea } from './boca.ts';
 import { presentadorCroma } from './croma.ts';
 import { zonaUtil } from './lienzo.ts';
 import { h } from './dom.ts';
+import { capaMovimiento, urlMovimiento } from './movimiento.ts';
 import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepararEsqueleto } from './gestos.ts';
 import { t, type Textos } from './textos.ts';
 import { esPieza, piezaSvg } from './biblioteca.ts';
@@ -180,6 +181,16 @@ function dibujarExtra(e: ElementoExtra, p: Pantalla, ctx: ContextoPantalla): HTM
 }
 
 /** SUP-485 · La imagen de la pantalla que hace de escena de su exploración (INT-06) si la suya no tiene archivo. */
+/** HU-2025 · La imagen con su video encima, si lo tiene; en el editor y en la captura de video, solo la imagen. */
+function conMovimiento(img: HTMLImageElement, b: BloqueImagen, ctx: ContextoPantalla): HTMLElement {
+  const url = ctx.capasQuietas === true ? undefined : urlMovimiento(b, ctx.urlRecurso);
+  if (!url) return img;
+  const caja: HTMLElement = h('div', { class: 'ap-mov-caja' }, img);
+  const { video, boton } = capaMovimiento(url, ctx.tx, () => caja);
+  caja.append(video, boton);
+  return caja;
+}
+
 function imagenDeExploracion(p: Pantalla, url: ContextoPantalla['urlRecurso']): BloqueImagen | null {
   const x = p.bloques.find((b) => b.tipo === 'interaccion' && b.interaccion.tipo === 'INT-06');
   if (x?.tipo !== 'interaccion') return null;
@@ -225,6 +236,11 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
     : ctx.escena && admiteEscena(p) ? (ctx.escena.url ?? (ctx.escena.recursoId ? ctx.urlRecurso(ctx.escena.recursoId) : undefined)) : undefined;
   const escena: EscenaReproductor | null = ilustracion ? { zona: ZONA_ILUSTRACION, personaje: 'derecha' } : urlEscena ? ctx.escena! : null;
   const enEscena: Node[] = [];
+  // HU-2025 · El fondo en movimiento va con las mismas reglas que la imagen; su botón queda fuera de la escena, que
+  // puede estar oculta para el lector de pantalla.
+  const urlVideoFondo = ilustracion && ctx.capasQuietas !== true ? urlMovimiento(ilustracion, ctx.urlRecurso) : undefined;
+  const fondoVivo = urlVideoFondo ? capaMovimiento(urlVideoFondo, ctx.tx, () => cajaEscenario, 'ap-escenario-img') : null;
+  let cajaEscenario: HTMLElement | null = null;
   // ADR-036 · Lo que dice el narrador va en un globo junto a él cuando está parado en la escena.
   const globos: HTMLElement[] = [];
   // SUP-485 · Exploración cuya escena no llegó a dibujarse: usa la ilustración de la pantalla, que muestra lo mismo.
@@ -283,7 +299,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
       const url = ctx.urlRecurso(b.recursoId);
       const alt = b.decorativa ? '' : t(b.alt, ctx.idioma);
       medios.push(aj(h('figure', { class: 'ap-imagen', 'data-bloque': b.id },
-        url ? h('img', { src: url, alt }) : h('span', { class: 'ap-sin-imagen', role: b.decorativa ? null : 'img', 'aria-label': b.decorativa ? null : alt }, alt || ctx.tx.imagenPendiente))));
+        url ? conMovimiento(h('img', { src: url, alt }), b, ctx) : h('span', { class: 'ap-sin-imagen', role: b.decorativa ? null : 'img', 'aria-label': b.decorativa ? null : alt }, alt || ctx.tx.imagenPendiente))));
     } else if (b.tipo === 'video') {
       let el: HTMLElement;
       if (ctx.video) el = ctx.video(b, p);
@@ -340,9 +356,10 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
     if (fondoClip) return [h('div', { class: 'ap-capa-contenido' }, contenido, actividades)];
     if (escena) {
       return [
-        h('div', { class: 'ap-escenario', 'aria-hidden': conPresentadorClip || altFondo ? null : 'true' }, h('img', { class: 'ap-escenario-img', src: urlEscena!, alt: altFondo }), enEscena.length ? h('div', { class: `ap-escenario-personaje ap-lado-${escena.personaje}` }, enEscena) : null),
+        cajaEscenario = h('div', { class: 'ap-escenario', 'aria-hidden': conPresentadorClip || altFondo ? null : 'true' }, h('img', { class: 'ap-escenario-img', src: urlEscena!, alt: altFondo }), fondoVivo?.video, enEscena.length ? h('div', { class: `ap-escenario-personaje ap-lado-${escena.personaje}` }, enEscena) : null),
         globo,
         h('div', { class: 'ap-escenario-zona' }, contenido, aparte ? cajaMedios : null, actividades),
+        fondoVivo?.boton ?? null,
       ];
     }
     return [contenido, ...actividades];

@@ -62,6 +62,7 @@ Con esto se actualiza **DA-03** (proveedor de imágenes): Recraft, a confirmar c
 | Proveedor | Uso comercial | Indemnización | Entrena con nuestros datos | A tener en cuenta | Fuente |
 | --- | --- | --- | --- | --- | --- |
 | Google Veo (Vertex AI) | Sí | Sí, solo versiones GA | No en Vertex | — | [Servicios indemnizados](https://cloud.google.com/terms/generative-ai-indemnified-services) |
+| Google Gemini Omni (API de Gemini, ADR-037) | Solo el nivel de pago, el único que lo ofrece | No verificado | No en el nivel de pago, según la página de precios de Google (2026-12-30) | Movimiento de las ilustraciones, sin voz ni personas reales. No se probó con una llave real | [Omni](https://aistudio.google.com/docs/omni) · [Precios](https://aistudio.google.com/docs/pricing) |
 | OpenAI Sora | **No disponible**: la API se retiró el 24/09/2026 | — | — | — | [Retiros](https://developers.openai.com/api/docs/deprecations) |
 | Runway | Sí | Solo en Enterprise | En Enterprise no entrena y no retiene datos | Los permisos de imagen de personas son nuestra responsabilidad | [Uso comercial](https://dev.runwayml.com/learn/commercial-use) |
 | Luma | Sí, con suscripción | No | La API no entrena | Prohíbe revender | [Términos de la API](https://lumalabs.ai/legal/api-terms-of-use) |

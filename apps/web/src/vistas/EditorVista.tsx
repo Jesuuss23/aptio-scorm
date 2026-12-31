@@ -53,11 +53,14 @@ import { EditorActividad } from './EditorActividad';
 import { marcasDisparo } from './disparadores-panel';
 import { nombreDiseno } from './disenos-pantalla';
 import { type AccionesRetoque, BarraElemento, PanelPropiedades } from './propiedades';
+import { MovimientoIlustracion } from './MovimientoIlustracion';
 import './fuentes-kit';
 import { kitReproductor } from './kit-reproductor';
 
 const NOMBRE_ESTADO: Record<string, string> = { borrador: 'Borrador', 'propuesta-ia': 'Propuesta de la IA', aprobado: 'Aprobada' };
 const mensajeDe = (e: unknown, otro: string) => (e instanceof ErrorApi ? e.message : otro);
+/** HU-2025 · Lo que el editor lee de una imagen del curso. */
+type BloqueConImagen = { id: string; tipo: string; recursoId?: string; alt?: { es?: string }; movimiento?: { recursoId: string; de: string } };
 /** HU-1819 · Cada cuánto se pregunta por el trabajo de la IA y hasta cuándo se espera. */
 const CADA_MS = 1500;
 const LIMITE_MS = 120_000;
@@ -1027,6 +1030,16 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
     void enviar(actual, { disposicion }, `Diseño aplicado: ${nombreDiseno(disposicion)}. Ctrl+Z lo deshace.`);
   };
   const guardando = ocupado || guardado === 'guardando';
+  /** HU-2025 · Las ilustraciones de la pantalla y su video, si es de esa misma imagen. No la que hace de escena de una
+   * exploración (SUP-485): ahí va con sus puntos encima y el movimiento no se vería. */
+  const exploracion = actual.bloques.find((b) => b.interaccion?.tipo === 'INT-06')?.interaccion;
+  const enExploracion = exploracion && !curso?.urlsRecursos?.[String(exploracion.datos.imagenId ?? '')];
+  const deEscena = enExploracion ? (actual.bloques as BloqueConImagen[]).find((b) => b.tipo === 'imagen' && curso?.urlsRecursos?.[b.recursoId ?? ''])?.id : null;
+  const ilustraciones = (actual.bloques as BloqueConImagen[]).flatMap((b, i) => {
+    if (b.tipo !== 'imagen' || !b.recursoId || b.id === deEscena || !curso?.urlsRecursos?.[b.recursoId]) return [];
+    const m = b.movimiento?.de === b.recursoId ? b.movimiento : null;
+    return [{ bloqueId: b.id, nombre: b.alt?.es || `Ilustración ${i + 1}`, url: (m && curso.urlsRecursos?.[m.recursoId]) ?? null }];
+  });
   const irA = (id: string) => navegar(`/proyectos/${proyectoId}/editor?pantalla=${id}`);
   return (
     <div className="editor">
@@ -1084,6 +1097,10 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
           <p className="editor-ayuda">
             {modo === 'libre' ? 'Modo Libre: arrastra un elemento para moverlo, o elígelo y usa las flechas (0,5 % por pulsación).' : 'Modo Automático: la disposición acomoda los elementos. Cambia a Libre para moverlos.'}
           </p>
+          {editan && curso && ilustraciones.length ? (
+            <MovimientoIlustracion key={actual.id} cursoId={curso.id} pantallaId={actual.id} imagenes={ilustraciones} ocupado={guardando}
+              alCambiar={async (texto) => { await recargar(); setAviso(texto); }} />
+          ) : null}
         </section>
         <PanelPropiedades elegido={datosElegido} paleta={paleta} ocupado={ocupado} modo={modo} acciones={acciones}
           imagenes={imagenes} alCambiarExtra={cambiarExtra} revisarAlt={Boolean(extraElegido && altPorRevisar(extraElegido, imagenes))}

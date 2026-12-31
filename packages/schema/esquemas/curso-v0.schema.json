@@ -1716,6 +1716,23 @@
                 "type": "boolean",
                 "description": "SUP-470 · La imagen es el fondo de la pantalla: llega a los cuatro bordes del lienzo y el texto va en la zona libre de la izquierda (42 %). Solo en pantallas sin actividad ni video; en las demás se ve como una imagen normal"
               },
+              "movimiento": {
+                "type": "object",
+                "description": "HU-2025 (ADR-037) · Video mudo y en bucle hecho desde esta imagen; se dibuja encima y la imagen queda de respaldo. Solo se usa si `de` es el `recursoId` actual del bloque",
+                "additionalProperties": false,
+                "required": [
+                  "recursoId",
+                  "de"
+                ],
+                "properties": {
+                  "recursoId": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "de": {
+                    "$ref": "#/$defs/id"
+                  }
+                }
+              },
               "alt": {
                 "$ref": "#/$defs/textoI18n"
               },

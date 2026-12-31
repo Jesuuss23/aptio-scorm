@@ -30,6 +30,7 @@ export {
   costoImagen, type GeneradorImagen, generadorImagenDesdeEntorno, costoGeminiImage, costoGptImage, geminiImageSimulado, generarGeminiImage, generarGptImage, generarNanoBanana, generarRecraft, gptImageSimulado, MODELO_GPT_IMAGE, MODELO_GEMINI_IMAGE, PREVISTO_GEMINI_IMAGE_USD, PREVISTO_GPT_IMAGE_USD, TARIFA_GEMINI_IMAGE_USD_MILLON, TOKENS_GEMINI_IMAGE, TAMANO_GPT_IMAGE, TARIFA_GPT_IMAGE_USD_MILLON, MODELO_NANO_BANANA, type ImagenGenerada, ImagenNoDisponible, imagenSimulada, licenciaImagen,
   MODELO_RECRAFT, type PedidoImagenProveedor, type RelacionAspecto, TARIFA_RECRAFT_USD,
 } from './imagen.js';
+export { type GeneradorMovimiento, generadorMovimientoDesdeEntorno, generarMovimientoGemini, type MovimientoGenerado, type PedidoMovimiento } from './movimiento.js';
 // HU-2002 y HU-2003 (ADR-025) · Conexión con fal: cola, webhook firmado, archivos y tarifas.
 export * from './fal/cliente.js';
 export * from './fal/firma.js';

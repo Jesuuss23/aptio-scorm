@@ -7,7 +7,7 @@ import {
   CADA_FAL_REVISAR_MS, COLA_AGENDA, COLA_COMPROBANTES, COLA_CRM, COLA_FAL, TAREA_FAL_REENVIAR, TAREA_FAL_REVISAR, COLA_SUSCRIPCIONES, COLAS, crearRedis, type DatosRespaldo, type DatosTrabajo, opcionesRedis, PATRON_RESPALDO, prefijoColas, TAREA_EXPORTAR, TAREA_RESPALDO, TAREA_PUBLICAR_PAGINAS, CADA_PUBLICAR_PAGINAS_MS,
   type DatosPrerender, idPrerender, idRehacerPrerender, TAREA_PRERENDER, CADA_BLOG_MS, type DatosBlog, TAREA_BLOG,
   CADA_RENOVAR_MS, CADA_CONSULTAR_COMPROBANTES_MS, TAREA_CONSULTAR_COMPROBANTES, type DatosComprobante, opcionesTareaComprobante, TAREA_EMITIR_COMPROBANTE, TAREA_RENOVAR_SUSCRIPCIONES,
-  PATRON_FAL_CONCILIAR, PATRON_FAL_TARIFAS, TAREA_FAL_CONCILIAR, TAREA_FAL_TARIFAS, type DatosFalPiezaAudio, TAREA_FAL_PIEZA_AUDIO, type DatosFalFichaPersonaje, TAREA_FAL_FICHA_PERSONAJE, type DatosFalEscenaIa, TAREA_FAL_ESCENA_IA, type DatosFalClipAvatar, TAREA_FAL_CLIP_AVATAR, type DatosFalVozDisenada, TAREA_FAL_VOZ_DISENADA,
+  PATRON_FAL_CONCILIAR, PATRON_FAL_TARIFAS, TAREA_FAL_CONCILIAR, TAREA_FAL_TARIFAS, type DatosFalPiezaAudio, TAREA_FAL_PIEZA_AUDIO, type DatosFalFichaPersonaje, TAREA_FAL_FICHA_PERSONAJE, type DatosFalEscenaIa, TAREA_FAL_ESCENA_IA, type DatosFalClipAvatar, TAREA_FAL_CLIP_AVATAR, type DatosMovimiento, TAREA_MOVIMIENTO, type DatosFalVozDisenada, TAREA_FAL_VOZ_DISENADA,
 } from '@aptio/colas';
 import { sincronizarBlog } from './blog.js';
 import { crearTrabajadorCrm } from './crm.js';
@@ -20,7 +20,7 @@ import { opcionesRenderDesdeEnv } from '@aptio/sitio';
 import { bucketRespaldosDesdeEnv, crearRespaldo, purgarRespaldos } from '@aptio/respaldo';
 import { configurarAvisoLimite } from './conexiones.js';
 import { correoDesdeEntorno } from './correo.js';
-import { clienteFalDesdeEntorno, conRitmo, generadorImagenDesdeEntorno, proveedorDesdeEntorno, proveedorSimulado, sintetizadorDesdeEntorno, transcribirScribe, transcriptorDesdeEntorno } from '@aptio/ai';
+import { clienteFalDesdeEntorno, conRitmo, generadorImagenDesdeEntorno, generadorMovimientoDesdeEntorno, proveedorDesdeEntorno, proveedorSimulado, sintetizadorDesdeEntorno, transcribirScribe, transcriptorDesdeEntorno } from '@aptio/ai';
 import { Almacen } from '@aptio/almacen';
 import { borrarLeadsVencidos, prisma, publicarProgramadas, ultimaVersion } from '@aptio/db';
 import { prerenderizarVersion, versionPendienteDePrerender } from './sitio-prerender.js';
@@ -74,6 +74,7 @@ import { crearPersonajes } from './personaje.js';
 import { TAREA_PERSONAJE } from '@aptio/schema/personaje-ia';
 import { TAREA_KIT } from '@aptio/schema/extraccion-kit';
 import { TAREA_GRABACION, TAREA_LIMPIAR } from '@aptio/schema/grabacion';
+import { generarMovimiento } from './movimiento.js';
 import { borrarDocumentosVencidos, COLA_MANTENIMIENTO, PATRON_BORRADO, TAREA_BORRADO } from './retencion.js';
 import { CADA_PRUEBAS_MS, revisarPruebas, TAREA_PRUEBAS } from './pruebas.js';
 import { CADA_RECARGA_LLAVES_MS, crearRecargaLlaves } from './llaves.js';
@@ -309,6 +310,7 @@ const trabajadorFal = crearTrabajadorFal(prisma, depsFal, {
     [TAREA_FAL_FICHA_PERSONAJE]: (datos) => generarFicha(prisma, { ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) }, (datos as DatosFalFichaPersonaje).fichaId),
     [TAREA_FAL_ESCENA_IA]: (datos) => generarEscenaIa(prisma, { ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) }, (datos as DatosFalEscenaIa).escenaId),
     [TAREA_FAL_CLIP_AVATAR]: (datos) => generarClip(prisma, { ...depsFal, cliente: depsFal.cliente, urlFirmada: (clave) => almacen.urlDescarga(clave) }, (datos as DatosFalClipAvatar).clipId),
+    [TAREA_MOVIMIENTO]: (datos) => generarMovimiento(prisma, { generar: generadorMovimientoDesdeEntorno(process.env), almacen }, (datos as DatosMovimiento).movimientoId),
     [TAREA_FAL_VOZ_DISENADA]: (datos) => generarVoz(prisma, depsFal, (datos as DatosFalVozDisenada).vozId),
   },
 });

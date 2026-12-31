@@ -7,6 +7,7 @@ import { cursoBilingue, IDIOMAS_BILINGUE, type ModoIdioma } from './bilingue.ts'
 import type { Creditos, CursoReproductor, Idioma, KitReproductor } from '@aptio/player';
 import JSZip from 'jszip';
 import { idsDescargables } from '@aptio/schema/descargables';
+import { sinMovimientosViejos } from '@aptio/schema/movimiento';
 import { fuentesDelKit, HOJA_FUENTES } from './fuentes.ts';
 import { escaparXml, manifiestoScorm12 } from './manifiesto.ts';
 
@@ -98,7 +99,8 @@ export interface ContenidoPaquete {
 /** Arma index.html, el reproductor, datos.js, iniciar.js y `recursos/`. `extra` se agrega a `datos.js`. */
 export function armarContenido(entrada: EntradaScorm12, extra: Record<string, unknown> = {}): ContenidoPaquete {
   const bilingue = entrada.modoIdioma === 'mismo-paquete';
-  const curso = bilingue ? cursoBilingue(entrada.curso) : entrada.curso;
+  const base = sinMovimientosViejos(entrada.curso);
+  const curso = bilingue ? cursoBilingue(base) : base;
   const idioma: Idioma = bilingue ? 'es' : entrada.idioma ?? curso.idiomas[0] ?? 'es';
   const idiomas: Idioma[] = bilingue ? [...IDIOMAS_BILINGUE] : [idioma];
   const titulo = textoDe(curso.metadatos.titulo, idioma) || curso.id;

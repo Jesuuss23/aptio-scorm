@@ -102,6 +102,8 @@ const TEXTOS = {
     abiertos: (a: number, n: number) => `Revisaste ${a} de ${n} puntos`,
     afirmacion: (i: number, n: number) => `Afirmación ${i} de ${n}`,
     imagenPendiente: 'Imagen pendiente',
+    pausarMovimiento: 'Pausar el movimiento de la imagen',
+    reanudarMovimiento: 'Reanudar el movimiento de la imagen',
     videoPendiente: 'Video del cliente',
     videoNoCarga: 'El video no se pudo cargar; puedes continuar.',
     // HU-0901 · Preguntas en el video.
@@ -246,6 +248,8 @@ const TEXTOS = {
     abiertos: (a: number, n: number) => `You reviewed ${a} of ${n} points`,
     afirmacion: (i: number, n: number) => `Statement ${i} of ${n}`,
     imagenPendiente: 'Image pending',
+    pausarMovimiento: 'Pause the image motion',
+    reanudarMovimiento: 'Resume the image motion',
     videoPendiente: 'Client video',
     videoNoCarga: 'The video could not be loaded; you can continue.',
     preguntaEn: (tiempo: string) => `Question at ${tiempo}`,

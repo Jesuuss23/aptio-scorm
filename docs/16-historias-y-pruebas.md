@@ -5101,6 +5101,39 @@ Entonces se crea, se copia y se desactiva el enlace, y quien lo recibe usa el ma
 
 Pruebas: `apps/api/test/exportaciones.e2e.test.ts` y `apps/web/e2e/probar-scorm.spec.ts`.
 
+### HU-2025 · Dar movimiento a una ilustración
+
+Como diseñador, quiero dar movimiento a la ilustración que elija, viendo el costo antes, para que la pantalla llame la atención sin animarla a mano (ADR-037).
+
+```gherkin
+# CP-427 · El pedido a Google
+Dado una ilustración
+Entonces va como primer y último cuadro, en 16:9, 720p y 8 s, y los errores de llave, cuota o rechazo dicen qué revisar
+
+# CP-428 · El curso
+Dado una imagen con movimiento
+Entonces el curso valida, quitarlo saca su video y uno hecho de una imagen ya reemplazada no se dibuja ni se exporta
+
+# CP-429 · El clip
+Dado el video de Google
+Entonces queda sin sonido, con la proporción de la imagen, ligado a ella y con su costo; si falla o la imagen cambió, el curso no cambia y un pedido repetido por la cola no se paga dos veces
+
+# CP-430 · La API
+Dado un pedido
+Entonces exige confirmar el costo, respeta el límite mensual de Ilustraciones, un solo pedido a la vez por imagen, roles y organización
+
+# CP-431 · El reproductor
+Dado una imagen con movimiento
+Entonces el video va mudo y en bucle sobre la imagen, con un botón para pausarlo; con «reducir movimiento», si no carga y en el editor queda la imagen fija
+
+# CP-432 · El editor
+Dado una pantalla con ilustración
+Cuando el equipo pide el movimiento y confirma el costo
+Entonces ve que se está generando, mira el resultado y puede rehacerlo o quitarlo
+```
+
+Pruebas: `packages/ai/test/movimiento.test.ts`, `packages/schema/test/movimiento.test.ts`, `apps/worker/test/movimiento.test.ts`, `apps/api/test/movimiento.e2e.test.ts`, `packages/player/test/movimiento.test.ts`, `packages/exporters/test/movimiento.test.ts` y `apps/web/e2e/movimiento.spec.ts`. No se probó con una llave real de Google.
+
 ### HU-1304 · Ilustraciones por kit en Conexiones IA (corrección)
 
 ```gherkin

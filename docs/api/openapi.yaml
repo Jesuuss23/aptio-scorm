@@ -7090,6 +7090,107 @@ paths:
           $ref: '#/components/responses/Conflicto'
         '422':
           $ref: '#/components/responses/NoValido'
+  /cursos/{cursoId}/movimientos:
+    get:
+      tags:
+      - Curso
+      summary: Movimiento de las ilustraciones del curso (HU-2025)
+      operationId: get_cursos_cursoId_movimientos
+      description: Si se puede pedir, lo que costaría un clip y el último pedido de cada imagen.
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Movimientos'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+    post:
+      tags:
+      - Curso
+      summary: Dar movimiento a una ilustración (HU-2025, ADR-037)
+      operationId: post_cursos_cursoId_movimientos
+      description: Encola un clip con Gemini Omni desde la imagen del bloque. El gasto cuenta en el límite mensual de Ilustraciones. Un solo intento por pedido.
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovimientoEntrada'
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Movimiento'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: '`CONFIRMAR_COSTO` o `MOVIMIENTO_EN_CURSO`'
+        '422':
+          description: '`IMAGEN_SIN_ARCHIVO` o `LIMITE_GASTO`'
+        '503':
+          description: '`SIN_LLAVE`: falta GEMINI_API_KEY'
+  /cursos/{cursoId}/movimientos/{pantallaId}/{bloqueId}:
+    delete:
+      tags:
+      - Curso
+      summary: Quitar el movimiento y dejar la imagen fija (HU-2025)
+      operationId: delete_cursos_cursoId_movimientos_pantallaId_bloqueId
+      parameters:
+      - name: cursoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pantallaId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bloqueId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CambioResultado'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
   /cursos/{cursoId}/clips-avatar:
     get:
       tags:
@@ -20440,6 +20541,87 @@ components:
           description: HU-2024 · El enlace público, si está activo
           allOf:
           - $ref: '#/components/schemas/EnlaceMaterial'
+    MovimientoEntrada:
+      type: object
+      required:
+      - pantallaId
+      - bloqueId
+      - confirmarCosto
+      properties:
+        pantallaId:
+          type: string
+        bloqueId:
+          type: string
+        indicacion:
+          type: string
+          maxLength: 200
+          description: Qué debe moverse
+        confirmarCosto:
+          type: boolean
+    Movimiento:
+      type: object
+      required:
+      - id
+      - pantallaId
+      - bloqueId
+      - estado
+      - costoEstimadoUsd
+      - costoUsd
+      - creadoEn
+      properties:
+        id:
+          type: string
+          format: uuid
+        pantallaId:
+          type: string
+        bloqueId:
+          type: string
+        estado:
+          type: string
+          enum:
+          - GENERANDO
+          - LISTO
+          - ERROR
+        indicacion:
+          type: string
+          nullable: true
+        costoEstimadoUsd:
+          type: number
+        costoUsd:
+          type: number
+        motivo:
+          type: string
+          nullable: true
+        bytes:
+          type: integer
+          nullable: true
+        creadoEn:
+          type: string
+          format: date-time
+    Movimientos:
+      type: object
+      required:
+      - disponible
+      - modelo
+      - duracionS
+      - costoEstimadoUsd
+      - movimientos
+      properties:
+        disponible:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+        modelo:
+          type: string
+        duracionS:
+          type: integer
+        costoEstimadoUsd:
+          type: number
+        movimientos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Movimiento'
     EnlaceMaterial:
       type: object
       required:
