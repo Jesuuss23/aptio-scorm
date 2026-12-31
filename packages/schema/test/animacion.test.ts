@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ajustesAnimacion, aplicarAnimacion, elementosAnimables, erroresAnimacion, MARGEN_RESALTE_MS, marcasDePantalla, palabrasNumeradas,
+  ajustesAnimacion, animacionBase, aplicarAnimacion, elementosAnimables, tieneAnimacion, erroresAnimacion, MARGEN_RESALTE_MS, marcasDePantalla, palabrasNumeradas,
   type PantallaAnimable, type SalidaAnimacion,
 } from '../src/animacion.js';
 import { pantallasDe, type CursoDoc } from '../src/revision.js';
@@ -80,5 +80,55 @@ describe('IA-22 · animación con intención (HU-1819)', () => {
     const m = marcasPalabra(nuevo, nuevo.length * 65);
     expect(recalcularAnclas(ajustes, m)).toEqual([]);
     expect(ajustes.dato!.resaltarS).toBeCloseTo(m[6]!.inicioS, 2);
+  });
+});
+
+describe('animación base del generador (QA 2026-12-31)', () => {
+  const pantallas = pantallasDe(doc) as unknown as (PantallaAnimable & { tipo: string; disposicion?: string })[];
+
+  it('cada pantalla con voz de LOTO recibe una animación que pasa las reglas de IA-22', () => {
+    const conVoz = pantallas.filter((p) => marcasDePantalla(p).length);
+    expect(conVoz.length).toBeGreaterThan(10);
+    expect(pantallas.filter((p) => !marcasDePantalla(p).length).map((p) => animacionBase(p, []))).toEqual(pantallas.filter((p) => !marcasDePantalla(p).length).map(() => null));
+    const errores = conVoz.flatMap((p) => {
+      const m = marcasDePantalla(p);
+      const s = animacionBase(p, m)!;
+      const faltan = elementosAnimables(p).map((e) => e.id).filter((id) => !s.elementos.some((e) => e.elementoId === id));
+      return [...erroresAnimacion(s, p, m), ...faltan.map((id) => `falta ${id}`)].map((e) => `${p.id}: ${e}`);
+    });
+    expect(errores).toEqual([]);
+  });
+
+  it('lo que la voz nombra después entra después, el título y las actividades están desde el inicio, y nada pasa del 75 % de la voz', () => {
+    const marcas = [...'Hoy veremos tres energías: primero la eléctrica del motor, luego la mecánica de la faja y al final la neumática'.split(' ')]
+      .map((texto, indice) => ({ indice, texto, inicioS: indice, finS: indice + 1 }));
+    const p = {
+      id: 'px', tipo: 'contenido', bloques: [
+        { id: 'px-titulo', tipo: 'texto', rol: 'titulo', contenido: { es: 'Tres energías' } },
+        { id: 'px-item-1', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Eléctrica: el motor' } },
+        { id: 'px-item-2', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Mecánica: la faja' } },
+        { id: 'px-item-3', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Neumática' } },
+        { id: 'px-act', tipo: 'interaccion', interaccion: {} },
+      ],
+    };
+    const s = animacionBase(p, marcas)!;
+    const de = (id: string) => s.elementos.find((e) => e.elementoId === id)!;
+    expect(de('px-titulo').aparece).toBeNull();
+    expect(de('px-act')).toMatchObject({ aparece: null, entrada: 'ninguna' });
+    expect(de('px-item-1').aparece!.palabra).toBe('eléctrica');
+    expect(de('px-item-2').aparece!.palabra).toBe('mecánica');
+    // «neumática» es la última de 20 palabras de 1 s: entra como tarde en la palabra 15, la del 75 % de la voz.
+    expect(de("px-item-3").aparece!.indice).toBe(15);
+    expect(de('px-item-1').orden).toBeLessThan(de('px-item-2').orden);
+    expect(s.transicion).toBe('deslizar');
+    expect(erroresAnimacion(s, p, marcas)).toEqual([]);
+  });
+
+  it('no toca una pantalla que ya tiene tiempos, entradas o transición', () => {
+    expect(tieneAnimacion({ ajustes: {} })).toBe(false);
+    expect(tieneAnimacion({ ajustes: { a: { animacion: 'auto' } } })).toBe(false);
+    expect(tieneAnimacion({ ajustes: { a: { retardoS: 2 } } })).toBe(true);
+    expect(tieneAnimacion({ ajustes: { a: { animacion: 'zoom' } } })).toBe(true);
+    expect(tieneAnimacion({ transicion: 'fundido' })).toBe(true);
   });
 });

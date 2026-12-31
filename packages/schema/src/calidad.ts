@@ -6,6 +6,7 @@
 import { CONTRASTE_AA, type Paleta, revisarPaleta } from './marca.js';
 import type { CursoDoc, PantallaDoc } from './revision.js';
 import { desborda, textosDe } from './traduccion.js';
+import { dicenLoMismo } from './repeticion.js';
 
 export type SeveridadObservacion = 'info' | 'aviso' | 'bloquea-entrega';
 export type TipoObservacion = 'CALIDAD' | 'ALINEACION' | 'IDIOMA' | 'ACCESIBILIDAD' | 'MATERIAL_FALTANTE';
@@ -145,6 +146,13 @@ export function observacionesDePantalla(p: PantallaDoc, anteriores: (string | un
   for (const b of p.bloques.filter((x) => x.tipo === 'interaccion' && x.interaccion)) {
     if (sinRetroalimentacion(b.interaccion!)) agregar('CALIDAD', 'aviso', 'faltante', 'La actividad no tiene retroalimentación: agrega qué decir al acertar y al fallar.', rutaBloque(b.id));
   }
+  // QA 2026-12-31 · La instrucción de la actividad repite el texto de la cabecera: el alumno lee dos veces lo mismo.
+  for (const b of p.bloques.filter((x) => x.tipo === 'interaccion' && x.interaccion)) {
+    const instruccion = (b.interaccion as { instruccion?: { es?: string } }).instruccion?.es;
+    if (instruccion && textos.some((x) => x.rol !== 'titulo' && dicenLoMismo(instruccion, x.contenido?.es))) {
+      agregar('CALIDAD', 'info', 'diseno', 'La instrucción de la actividad repite el texto de la pantalla: el reproductor la deja solo para el lector de pantalla. Usa el texto para el contexto o el reto, no para repetir qué hacer.', rutaBloque(b.id));
+    }
+  }
   // SUP-453 (piloto LOTO, E9) · El título pide otra actividad: «Ordena…» sobre una sopa de letras.
   const pedida = actividadDelTitulo(p.titulo?.es);
   const real = actividad?.tipo === 'interaccion' ? actividad.interaccion?.tipo : undefined;
@@ -208,6 +216,13 @@ export function observacionesRegla(doc: CursoDoc, contexto: ContextoCalidad = {}
       obs.push({ pantallaId: t.pantallaId, tipo: 'IDIOMA', severidad: 'aviso', categoria: 'longitud', ruta: t.ruta,
         mensaje: `En inglés, «${recortar(t.en.trim())}» no cabe en su espacio (${t.en.trim().length} de ${t.limite} caracteres): revísalo en Idiomas.` });
     }
+  }
+  // QA 2026-12-31 · El título del curso es lo que el alumno ve en la barra y el LMS en su lista: un código o el nombre
+  // corto del proyecto («V5») no sirve.
+  const tituloCurso = (doc as { metadatos?: { titulo?: { es?: string } } }).metadatos?.titulo?.es?.trim() ?? '';
+  if (palabras(tituloCurso) < 3) {
+    obs.push({ pantallaId: null, tipo: 'CALIDAD', severidad: 'aviso', categoria: 'coherencia', ruta: '/metadatos/titulo',
+      mensaje: `El curso se llama «${tituloCurso || 'sin título'}»: es lo que el alumno ve en la barra y el LMS en su lista. Ponle un título que diga de qué trata.` });
   }
   // Alineación básica: cada objetivo tiene al menos una actividad o pregunta (la matriz por nivel es la HU-1001).
   const practicados = objetivosConActividad(doc);

@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 2.01 · 31 de diciembre de 2026**
+**Versión 2.02 · 31 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -754,6 +754,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 2.02 | 31-12-2026 | Informe de QA: `animacionBase` y `tieneAnimacion` en `@aptio/schema/animacion`, aplicadas por `animarSiFalta` en la etapa de voz; `.ap-escena-viva` y `seguirPuntero` en `pantalla.ts`; `dicenLoMismo` en `repeticion.ts` (schema y reproductor); `tituloDelCurso` en la etapa 4. |
 | 2.01 | 31-12-2026 | SUP-493: `mirar` en `gestos.ts` (los iris, no los ojos), `torso.x` en `senalar_izquierda` y el personaje al 84 % en el círculo. |
 | 2.00 | 31-12-2026 | SUP-492: el lienzo también con `marco: false`; `anchoPantalla` y `anchoEnPantalla` en el editor; `.ap-midiendo` en `ajustarAlLienzo`. |
 | 1.99 | 31-12-2026 | SUP-491: `conMovimientos` en el reproductor, `data-pedido` en `movimiento.ts` y `AvisoAnimaciones` en la web. |

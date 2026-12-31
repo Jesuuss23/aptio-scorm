@@ -9,6 +9,7 @@ import { capaMovimiento, urlMovimiento } from './movimiento.ts';
 import { esArticulado, gestoBase, gestoEn, movimientoReducido, ponerGesto, prepararEsqueleto } from './gestos.ts';
 import { t, type Textos } from './textos.ts';
 import { esPieza, piezaSvg } from './biblioteca.ts';
+import { dicenLoMismo } from './repeticion.ts';
 import { elementoVideo } from './video.ts';
 import type { AjusteElemento, Bloque, BloqueImagen, BloqueInteraccion, BloqueVideo, ElementoExtra, EscenaReproductor, Idioma, ModoPersonajeReproductor, Pantalla, PersonajeAnimadoReproductor, RolColor } from './tipos.ts';
 import { figuraAnimada, gestoDePantalla } from './personaje-animado.ts';
@@ -79,6 +80,12 @@ function capasEscena(seccion: HTMLElement, quietas: boolean): HTMLElement {
     h('div', { class: 'ap-capa ap-capa-fondo' }),
     h('div', { class: 'ap-capa ap-capa-medio' }, h('span', { class: 'ap-forma ap-forma-1' }), h('span', { class: 'ap-forma ap-forma-2' }), h('span', { class: 'ap-forma ap-forma-3' })));
   if (quietas) return capas;
+  seguirPuntero(seccion);
+  return capas;
+}
+
+/** El ratón sobre la pantalla mueve un poco los planos (`--ap-px` y `--ap-py`, de -1 a 1). Nunca con el dedo ni con «reducir movimiento». */
+function seguirPuntero(seccion: HTMLElement) {
   const movimientoReducido = () => seccion.closest('.ap-sin-movimiento') !== null
     || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   seccion.addEventListener('pointermove', (e) => {
@@ -94,7 +101,6 @@ function capasEscena(seccion: HTMLElement, quietas: boolean): HTMLElement {
     seccion.style.removeProperty('--ap-px');
     seccion.style.removeProperty('--ap-py');
   });
-  return capas;
 }
 
 /** Luminancia relativa (WCAG) de un color #RRGGBB. */
@@ -138,6 +144,15 @@ function insignia(): SVGSVGElement {
     svg.append(el);
   }
   return svg;
+}
+
+/**
+ * QA 2026-12-31 · La instrucción de la actividad, salvo que repita lo que ya dice un texto de la pantalla (la cabecera
+ * suele pedir lo mismo con otras palabras): entonces queda solo para el lector de pantalla, junto a la actividad.
+ */
+function instruccion(texto: string, p: Pantalla, idioma: Idioma): HTMLElement {
+  const repetida = p.bloques.some((b) => b.tipo === 'texto' && b.rol !== 'titulo' && dicenLoMismo(texto, t(b.contenido, idioma)));
+  return h('p', { class: repetida ? 'ap-instruccion ap-oculto' : 'ap-instruccion' }, texto);
 }
 
 /** HU-0606 · Un extra en su lugar (x, y y ancho en %), con los mismos ajustes que un bloque (SUP-45). */
@@ -317,7 +332,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
     } else if (b.tipo === 'interaccion') {
       actividades.push(h('div', { class: 'ap-actividad', 'data-bloque': b.id, 'data-interaccion': b.interaccion.tipo },
         ctx.revision ? h('span', { class: 'ap-id' }, `${b.interaccion.tipo} · ${b.interaccion.modo}`) : null,
-        b.interaccion.instruccion ? h('p', { class: 'ap-instruccion' }, t(b.interaccion.instruccion, ctx.idioma)) : null,
+        b.interaccion.instruccion ? instruccion(t(b.interaccion.instruccion, ctx.idioma), p, ctx.idioma) : null,
         ctx.actividad(paraExplorar && b.interaccion.tipo === 'INT-06' ? conImagen(b, paraExplorar) : b, p)));
     }
   }
@@ -339,10 +354,13 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   // ADR-028 · La escena del kit reemplaza a las capas decorativas del fondo.
   const conCapas = TIPOS_CON_CAPAS.has(p.tipo) && !escena;
   const quietas = ctx.capasQuietas === true;
+  // QA 2026-12-31 · Con escena, los planos de la escena entran y se mueven igual que las capas: la escena llega, el
+  // presentador entra por su lado y el contenido sube. Antes la escena quedaba fija y todo entraba con un fundido.
+  const escenaViva = Boolean(escena) && !fondoClip && !quietas;
   // SUP-456 · La zona del contenido crece hasta un mínimo útil: la de la imagen puede ser muy chica.
   const zona = ilustracion ? ZONA_ILUSTRACION : escena && !fondoClip ? zonaUtil(escena.zona, { presentador: enEscena.length ? escena.personaje : null, actividad: actividades.length > 0 }) : null;
   const seccion = h('section', {
-    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${ilustracion ? ' ap-fondo-ilustracion' : ''}${escena && !fondoClip ? ` ap-con-escenario ap-escenario-${escena.personaje}${enEscena.length ? ' ap-con-presentador' : ''}${actividades.length ? ' ap-escena-actividad' : ''}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}`,
+    class: `ap-pantalla ap-d-${disposicion}${oscuro ? ' ap-oscuro' : ''}${medios.length ? ' ap-con-medios' : ''}${conClip ? ' ap-con-clip' : ''}${fondoClip ? ` ap-pantalla-completa ap-zona-${ctx.modoPersonaje?.zona ?? 'izquierda'}` : ''}${ilustracion ? ' ap-fondo-ilustracion' : ''}${escena && !fondoClip ? ` ap-con-escenario ap-escenario-${escena.personaje}${enEscena.length ? ' ap-con-presentador' : ''}${actividades.length ? ' ap-escena-actividad' : ''}` : ''}${conCapas ? ` ap-con-capas${quietas ? ' ap-capas-quietas' : ''}` : ''}${escenaViva ? ' ap-escena-viva' : ''}`,
     style: `--ap-bg:var(--ap-${fondo});--ap-paralaje-fondo:${PARALAJE.fondo}px;--ap-paralaje-medio:${PARALAJE.medio}px${zona ? `;--ap-ez-x:${zona.x}%;--ap-ez-y:${zona.y}%;--ap-ez-ancho:${zona.ancho}%;--ap-ez-alto:${zona.alto}%` : ''}`,
     'data-pantalla': p.id, 'aria-labelledby': idTitulo,
   },
@@ -368,5 +386,6 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   })(),
   extras.length ? h('div', { class: 'ap-extras' }, extras.map((e) => dibujarExtra(e, p, ctx))) : null);
   if (conCapas) seccion.prepend(capasEscena(seccion, quietas));
+  if (escenaViva) seguirPuntero(seccion);
   return seccion;
 }

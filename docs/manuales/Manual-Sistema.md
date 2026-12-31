@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.49 · 31 de diciembre de 2026**
+**Versión 1.50 · 31 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -1180,6 +1180,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.50 | 31-12-2026 | La etapa «Voz en español» deja cada pantalla narrada con su animación base (sin IA ni costo extra) y el reproductor anima la escena del kit; sin migración ni variables nuevas. |
 | 1.49 | 31-12-2026 | Movimiento de las ilustraciones con Gemini Omni: llave, `ffmpeg`, límite de gasto y migración `20261231040000_movimiento_imagen`. |
 | 1.48 | 30-12-2026 | Probar SCORM: `/api/v1/visor-scorm` con su propia CSP y `frame-src 'self'` en la web (5 y A). Enlace público del material (5). |
 | 1.47 | 30-12-2026 | `KIT_CLIENTE` crea el kit listo con otro nombre y una segunda corrida repone sus archivos (A.6, SUP-484). |

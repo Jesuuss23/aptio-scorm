@@ -168,3 +168,91 @@ export function aplicarAnimacion(
   }
   return { ajustes: nuevos, omitidos };
 }
+
+// ---------- Animación base del generador (QA 2026-12-31) ----------
+
+/** Lo más tarde que entra un elemento, como parte de la voz: así queda tiempo para leerlo antes de que termine. */
+export const TOPE_ENTRADA = 0.75;
+/** Palabras que no sirven para encontrar a un elemento en la narración (aparecen en cualquier frase). */
+const COMUNES = new Set(['para', 'como', 'cada', 'esta', 'este', 'estos', 'estas', 'porque', 'cuando', 'donde', 'todo', 'todos', 'todas', 'tiene', 'tienen', 'antes', 'despues', 'sobre', 'entre', 'hasta', 'desde', 'pero', 'tambien', 'solo', 'siempre', 'nunca', 'puede', 'puedes', 'debes', 'debe', 'hace', 'haces', 'that', 'with', 'your', 'this', 'from', 'have', 'when', 'each', 'they', 'what', 'will']);
+const raiz = (w: string) => (w.length >= 5 ? w.slice(0, 5) : w);
+const significativas = (texto: string) => (texto.match(/\S+/g) ?? []).map(normalizarPalabra).filter((w) => w.length >= 4 && !COMUNES.has(w));
+
+type PantallaBase = PantallaAnimable & { tipo?: string; disposicion?: string; bloques: (ElementoPantalla & { interaccion?: unknown })[] };
+
+function entradaDe(e: ElementoPantalla): Entrada {
+  if (e.tipo === 'imagen') return 'zoom';
+  if (e.rol === 'titulo' || e.tipo === 'titulo') return 'deslizar';
+  if (/-(dato|dato-grande|numero)$/.test(e.id) || e.rol === 'dato') return 'rebotar';
+  if (/-item-\d+$/.test(e.id)) return 'deslizar';
+  return 'aparecer';
+}
+
+function transicionDe(p: PantallaBase): Transicion {
+  if (p.tipo === 'portada') return 'fundido';
+  if (p.disposicion === 'seccion' || p.tipo === 'cierre') return 'zoom';
+  return 'deslizar';
+}
+
+/**
+ * La animación que el generador pone sola en cada pantalla con voz, sin IA y sin costo: lo que se ve sigue a lo que se
+ * dice. El título, el personaje y las actividades están desde el inicio; cada otro elemento entra cuando la voz dice por
+ * primera vez una de sus palabras (desde la última palabra usada, para que entren en el orden en que se nombran), y lo
+ * que no se nombra entra junto con el anterior. Nada entra después del 75 % de la voz. La salida tiene la forma de IA-22
+ * y pasa sus mismas reglas (`erroresAnimacion`), así se guarda, se aplica y se reancla igual que una propuesta de IA-22,
+ * que el diseñador puede seguir pidiendo en el editor para afinarla.
+ */
+export function animacionBase(p: PantallaBase, marcas: readonly MarcaPalabra[]): SalidaAnimacion | null {
+  if (!marcas.length) return null;
+  const dichas = marcas.map((m) => normalizarPalabra(m.texto));
+  const fin = marcas.at(-1)!.finS;
+  let tope = 0;
+  for (const m of marcas) if (m.inicioS <= fin * TOPE_ENTRADA) tope = m.indice;
+  const actividades = new Set(p.bloques.filter((b) => b.tipo === 'interaccion' || b.tipo === 'video').map((b) => b.id));
+  const buscar = (texto: string, desde: number): number | undefined => {
+    for (const w of significativas(texto)) {
+      for (let i = desde; i < dichas.length; i++) if (dichas[i] === w || (w.length >= 5 && raiz(dichas[i]!) === raiz(w))) return i;
+    }
+    return undefined;
+  };
+  let cursor = 0;
+  let previa: number | null = null;
+  const crudos = elementosAnimables(p).map((e, i) => {
+    const original = [...p.bloques, ...(p.extras ?? [])].find((x) => x.id === e.id)!;
+    const alInicio = original.tipo === 'personaje' || original.rol === 'titulo' || original.tipo === 'titulo' || actividades.has(e.id);
+    let indice: number | null = null;
+    if (!alInicio) {
+      const hallada = buscar(e.texto, cursor) ?? (e.texto ? buscar(e.texto, 0) : undefined);
+      if (hallada !== undefined && hallada >= cursor) {
+        indice = Math.min(hallada, tope);
+        cursor = indice + 1;
+      } else indice = previa;
+      previa = indice;
+    }
+    return { e, original, i, indice };
+  });
+  // El orden sigue al tiempo: primero lo que está desde el inicio, luego por la palabra con que entra.
+  const enOrden = [...crudos].sort((a, b) => (a.indice ?? -1) - (b.indice ?? -1) || a.i - b.i);
+  // Lo que está desde el inicio entra escalonado de a 0,3 s: una palabra que suena antes de su turno no lo adelanta.
+  enOrden.forEach((x, k) => { if (x.indice !== null && marcas[x.indice]!.inicioS < k * ESCALONADO_S) x.indice = null; });
+  return {
+    pantallaId: p.id,
+    transicion: transicionDe(p),
+    resumen: 'Animación base del generador: cada elemento entra cuando la voz lo nombra.',
+    elementos: enOrden.map((x, k) => ({
+      elementoId: x.e.id,
+      orden: k + 1,
+      // Las actividades no esperan ni se mueven al entrar: se usan desde el primer instante (SUP-456).
+      entrada: actividades.has(x.e.id) ? 'ninguna' : entradaDe(x.original),
+      aparece: x.indice === null ? null : { indice: x.indice, palabra: marcas[x.indice]!.texto },
+      resaltar: null,
+      motivo: x.indice === null ? 'Está desde el inicio de la pantalla' : `Entra cuando la voz dice «${marcas[x.indice]!.texto}»`,
+    })),
+  };
+}
+
+/** ¿La pantalla ya tiene tiempos o entradas puestos por una persona o por IA-22? Entonces la animación base no la toca. */
+export function tieneAnimacion(p: { transicion?: unknown; ajustes?: Record<string, { retardoS?: unknown; animacion?: unknown; finS?: unknown } | undefined> }): boolean {
+  if (p.transicion) return true;
+  return Object.values(p.ajustes ?? {}).some((a) => a && (typeof a.retardoS === 'number' || typeof a.finS === 'number' || (a.animacion !== undefined && a.animacion !== 'auto')));
+}

@@ -162,3 +162,22 @@ describe('SUP-475 · CP-393 · la actividad que pide el texto', () => {
     expect(actividadCoherente(tipo, pantalla, textos)).toBe(esperado);
   });
 });
+
+describe('control de calidad: lo que hace ver básico el paquete (QA 2026-12-31)', () => {
+  it('avisa el curso con un título de código o de proyecto («V5»), que el alumno y el LMS ven', () => {
+    const doc = loto();
+    (doc as unknown as { metadatos: { titulo: { es: string } } }).metadatos.titulo.es = 'V5';
+    expect(observacionesRegla(doc)).toEqual([expect.objectContaining({
+      pantallaId: null, severidad: 'aviso', categoria: 'coherencia', ruta: '/metadatos/titulo', mensaje: expect.stringMatching(/^El curso se llama «V5»/),
+    })]);
+  });
+
+  it('avisa la instrucción de la actividad que repite el texto de la pantalla', () => {
+    const doc = loto();
+    const p = pantalla(doc, 'p07');
+    const actividad = bloque(p, 'interaccion').interaccion as unknown as { instruccion?: { es: string } };
+    actividad.instruccion = { es: 'Toca los tres puntos de la faja 3 para ver cada energía y cómo se aísla.' };
+    p.bloques.push({ id: 'p07-texto', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Un equipo suele tener varias energías. Toca cada punto de la faja 3 y descubre qué energía tiene y cómo se aísla.' } } as Bloque);
+    expect(observacionesRegla(doc).map((o) => [o.pantallaId, o.severidad, o.categoria])).toEqual([['p07', 'info', 'diseno']]);
+  });
+});

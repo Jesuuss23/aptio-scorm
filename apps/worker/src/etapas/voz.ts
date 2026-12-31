@@ -22,6 +22,7 @@ import { type AudioVoz, costoVoz, duracionAudio, hashNarracion, licenciaVoz, typ
 import { Prisma } from '@aptio/db';
 import { validarCurso } from '@aptio/schema';
 import { duracionLegible, type NarracionLista, type VozCurso } from '@aptio/schema/generacion';
+import { ajustesAnimacion, animacionBase, aplicarAnimacion, elementosAnimables, type PantallaAnimable, tieneAnimacion } from '@aptio/schema/animacion';
 import { marcasPalabra, mensajeRevisarTiempo, ORIGEN_REVISAR_TIEMPO, recalcularAnclas } from '@aptio/schema/tiempos';
 import { esGrabacion } from '@aptio/schema/grabacion';
 import { aplicarPronunciacion, cadenaDeVoces, type TerminoPronunciacion, type VozKit } from '@aptio/schema/voz';
@@ -329,6 +330,9 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000, enviar }: De
         es.duracionMs = n.duracionMs;
         es.hashTexto = n.hash;
         usados.add(n.recursoId);
+        // QA 2026-12-31 · Lo que se ve sigue a la voz desde la primera generación: cada elemento entra cuando la narración
+        // lo nombra. Solo en pantallas sin tiempos ni entradas (no pisa retoques ni una animación de IA-22).
+        if (idioma === 'es') animarSiFalta(p, marcasPalabra(n.texto, n.duracionMs));
       }
       // El audio de una grabación del cliente se queda en el curso (HU-0704).
       const grabados = new Set(pantallasDe(doc).flatMap((p) => {
@@ -364,4 +368,16 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000, enviar }: De
     const aviso = retiradas.length ? ` · la voz ${retiradas.map((r) => r.voz).join(', ')} no estaba disponible: se usó ${cadena[indiceVoz]}` : '';
     return { texto: `${textoVoz(listas.size, conNarracion.length, true, total, voces, idioma)}${aviso}`, datos: { ...datos(), ...(idioma === 'en' ? { idioma } : {}) } };
   };
+}
+
+/** Pone la animación base (`animacionBase`) en una pantalla que todavía no tiene tiempos, entradas ni transición. */
+export function animarSiFalta(p: unknown, marcas: ReturnType<typeof marcasPalabra>): boolean {
+  const pantalla = p as PantallaAnimable & { tipo?: string; disposicion?: string; transicion?: string; ajustes?: Record<string, Record<string, unknown>> };
+  if (tieneAnimacion(pantalla as Parameters<typeof tieneAnimacion>[0])) return false;
+  const base = animacionBase(pantalla, marcas);
+  if (!base) return false;
+  const ids = new Set(elementosAnimables(pantalla).map((e) => e.id));
+  pantalla.ajustes = aplicarAnimacion(pantalla.ajustes, ajustesAnimacion(base, marcas), ids).ajustes;
+  pantalla.transicion = base.transicion;
+  return true;
 }

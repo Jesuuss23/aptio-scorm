@@ -51,6 +51,20 @@ describe('escenas del kit en el reproductor (CP-296)', () => {
     expect(s.classList.contains(indice % 2 === 0 ? 'ap-escenario-izquierda' : 'ap-escenario-derecha')).toBe(true);
   });
 
+  it('QA 2026-12-31 · con escena, la pantalla entra viva (escena, presentador y contenido), y en el editor queda quieta', () => {
+    const s = abrir({ escenas: [OFICINA] }, 'p01').raiz.querySelector<HTMLElement>('[data-pantalla="p01"]')!;
+    expect(s.classList.contains('ap-escena-viva')).toBe(true);
+    // El ratón mueve los planos (paralaje), como en las capas sin escena.
+    s.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType: 'mouse', clientX: 0, clientY: 0 }));
+    s.dispatchEvent(new Event('pointerleave'));
+    expect(s.style.getPropertyValue('--ap-px')).toBe('');
+    const contenedor = document.createElement('div');
+    document.body.replaceChildren(contenedor);
+    const r = montar(contenedor, cursoLotoBase(), { idioma: 'es', urlRecurso: (id) => URLS[id], kit: { escenas: [OFICINA] }, sinTiempos: true });
+    r.ir('p01');
+    expect(contenedor.shadowRoot!.querySelector('[data-pantalla="p01"]')!.classList.contains('ap-escena-viva')).toBe(false);
+  });
+
   it('sin escenas en el kit, la pantalla se arma como siempre', () => {
     const s = abrir({}, 'p01').raiz.querySelector<HTMLElement>('[data-pantalla="p01"]')!;
     expect(s.classList.contains('ap-con-escenario')).toBe(false);

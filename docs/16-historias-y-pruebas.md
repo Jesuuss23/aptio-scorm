@@ -5163,6 +5163,36 @@ Y al mirar a un lado se mueven los iris, no los ojos
 
 Pruebas: `apps/web/e2e/gestos-completos.spec.ts` y `packages/player/test/gestos.test.ts`.
 
+### QA 2026-12-31 · El SCORM ya no se ve como diapositivas
+
+Como responsable del producto, quiero que lo que se ve siga a la voz y que la escena se mueva, para que la cápsula no se vea como una diapositiva con voz encima (informe de QA del 2026-12-31).
+
+```gherkin
+# CP-438 · Animación base del generador
+Dado un curso generado de punta a punta
+Cuando termina la etapa «Voz en español»
+Entonces cada pantalla narrada sin tiempos trae su transición y una entrada por elemento
+Y cada elemento que la voz nombra aparece con esa palabra, en el orden en que se nombran, y nunca después del 75 % de la voz
+Y el título, el personaje y las actividades están desde el inicio
+Y una pantalla con tiempos, entradas o transición puestos por una persona o por IA-22 no cambia
+
+# CP-439 · Escena viva
+Dado un kit con escenas
+Cuando el alumno llega a una pantalla
+Entonces la escena se acerca, el presentador entra por su lado y el contenido sube, en menos de 1,6 s
+Y con el ratón la escena se mueve menos que el presentador
+Y en el editor y con «reducir movimiento» todo queda quieto
+
+# CP-440 · Título del curso e instrucción repetida
+Dado un proyecto con un nombre interno de menos de 3 palabras («V5») y un solo módulo
+Cuando se arma el curso
+Entonces el curso se llama como el módulo, en la barra del alumno y en el manifiesto
+Y Control de calidad avisa un título de curso de menos de 3 palabras
+Y la instrucción de una actividad que repite el texto de la pantalla queda solo para el lector de pantalla, con un aviso informativo en Control de calidad
+```
+
+Pruebas: `packages/schema/test/animacion.test.ts`, `apps/worker/test/voz.test.ts` (CP-438), `packages/player/test/escenas.test.ts` (CP-439), `apps/worker/test/pantallas.test.ts`, `packages/schema/test/calidad.test.ts` y `packages/schema/test/repeticion.test.ts` con su copia en `packages/player/test/repeticion.test.ts` (CP-440).
+
 ### HU-2026 · Narración automática
 
 Como responsable del producto, quiero que la narración empiece sola al llegar a cada pantalla, para que el alumno no tenga que pulsar «Escuchar narración» cada vez (ADR-038).

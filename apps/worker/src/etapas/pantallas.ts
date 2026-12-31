@@ -30,6 +30,16 @@ type SalidaIa = Omit<PantallaCompuesta, 'orden' | 'capsulaId' | 'titulo'> & { pa
 type Bloque = Record<string, unknown>;
 type Origen = { tipo: 'documento' | 'ia' | 'manual'; documentoId?: string; paginas?: number[]; revisado: boolean };
 
+/**
+ * QA 2026-12-31 · El título que ven el alumno (en la barra) y el LMS (en el manifiesto). El nombre del proyecto suele ser
+ * interno («V5», «LOTO v2»): si tiene menos de 3 palabras y el curso es de un solo módulo, va el título del módulo.
+ */
+export function tituloDelCurso(nombreProyecto: string, modulos: readonly { titulo: { es?: string } }[]): string {
+  const palabras = (t: string | undefined) => (t?.trim() ? t.trim().split(/\s+/).length : 0);
+  const delModulo = modulos.length === 1 ? modulos[0]!.titulo.es?.trim() : undefined;
+  return palabras(nombreProyecto) < 3 && delModulo && palabras(delModulo) >= 3 ? delModulo : nombreProyecto;
+}
+
 /** Reglas propias además del esquema (solo con un proveedor real: el simulado responde siempre el caso LOTO). */
 export function revisarPantalla(p: { pantalla: Pick<PantallaGuion, 'id' | 'actividad'>; permitidas: readonly string[]; vecinas: string[] }) {
   return (datos: unknown): string[] => {
@@ -370,7 +380,7 @@ export const componerPantallas: EjecutorEtapa = async (ctx: ContextoEtapa) => {
     versionEsquema: VERSION_ESQUEMA,
     id: `curso-${proyecto.id}`,
     metadatos: {
-      titulo: { es: proyecto.nombre }, cliente: { id: proyecto.cliente.id, nombre: proyecto.cliente.nombre }, publico: proyecto.publico ?? '',
+      titulo: { es: tituloDelCurso(proyecto.nombre, modulos) }, cliente: { id: proyecto.cliente.id, nombre: proyecto.cliente.nombre }, publico: proyecto.publico ?? '',
       duracionEstimadaMin: modulos.flatMap((m) => m.capsulas).reduce((n, c) => n + c.duracionEstimadaMin, 0), autor: 'Generador Aptio', creado: ahora, actualizado: ahora,
     },
     idiomas: ['es'], modoIdioma: 'unico', kitMarcaId: kit?.id ?? 'estilo-base',

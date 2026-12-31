@@ -9,7 +9,7 @@ import { DISPOSICIONES } from '@aptio/schema/marca';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EJECUTORES } from '../src/etapas/index.js';
 import { composicionDePuntos } from '../src/etapas/ilustraciones.js';
-import { bloquesDe, pedidosDeExploracion, revisarPantalla, textoPantallas } from '../src/etapas/pantallas.js';
+import { bloquesDe, pedidosDeExploracion, revisarPantalla, textoPantallas, tituloDelCurso } from '../src/etapas/pantallas.js';
 import { baseLista, comoReal, conteo, escenario, etapaDe, leerCaso } from './apoyo-generacion.js';
 
 type Salida = Omit<PantallaCompuesta, 'id' | 'orden' | 'capsulaId' | 'titulo'> & { pantallaId: string; actividad?: { tipo: string } };
@@ -20,6 +20,14 @@ const referencia = (id: string) => CURSO.modulos[0]!.capsulas[0]!.pantallas.find
 const TODAS = [...DISPOSICIONES];
 
 describe('reglas de la etapa 4', () => {
+  it('QA 2026-12-31 · el título del curso no es el nombre interno del proyecto («V5»): con un solo módulo va el suyo', () => {
+    const modulo = { titulo: { es: 'Bloqueo y etiquetado de energías peligrosas' } };
+    expect(tituloDelCurso('V5', [modulo])).toBe('Bloqueo y etiquetado de energías peligrosas');
+    expect(tituloDelCurso('Inducción de seguridad 2027', [modulo])).toBe('Inducción de seguridad 2027');
+    expect(tituloDelCurso('V5', [modulo, modulo])).toBe('V5');
+    expect(tituloDelCurso('V5', [{ titulo: { es: 'LOTO' } }])).toBe('V5');
+  });
+
   it('convierte los campos de IA-15 en los mismos bloques de texto que el curso de referencia LOTO', () => {
     const origen = { tipo: 'ia' as const, revisado: false };
     for (const id of SALIDAS.map((x) => x.pantallaId)) {
