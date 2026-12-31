@@ -213,9 +213,9 @@ button:disabled{cursor:not-allowed}
 .ap-mov-boton{position:absolute;right:12px;top:12px;z-index:4;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:var(--ap-primario);color:#fff;font-size:15px;line-height:1;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .ap-mov-boton[hidden]{display:none}
 .ap-mov-boton:focus-visible{outline:3px solid var(--ap-acento);outline-offset:3px}
-.ap-sin-movimiento :is(.ap-mov,.ap-mov-boton){display:none}
-.ap-sin-movimiento .ap-mov-activo>img{opacity:1}
-@media (prefers-reduced-motion:reduce){.ap-mov,.ap-mov-boton{display:none}.ap-mov-activo>img{opacity:1}}
+.ap-sin-movimiento .ap-mov:not([data-pedido]){display:none}
+.ap-sin-movimiento .ap-mov-activo:not(:has(>[data-pedido]))>img{opacity:1}
+@media (prefers-reduced-motion:reduce){.ap-mov:not([data-pedido]){display:none}.ap-mov-activo:not(:has(>[data-pedido]))>img{opacity:1}}
 .ap-sin-imagen{display:grid;place-items:center;min-height:120px;width:100%;padding:12px;border:2px dashed color-mix(in srgb,currentColor 35%,transparent);border-radius:10px;font-size:13px;text-align:center;opacity:.8}
 .ap-video .ap-sin-imagen{aspect-ratio:16/9;background:#0E1512;color:#fff;border:0}
 .ap-video-marco{position:relative}

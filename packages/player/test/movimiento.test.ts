@@ -74,7 +74,41 @@ describe('ilustración en movimiento (CP-431)', () => {
     expect([v.paused, el.querySelector('.ap-mov-activo')]).toEqual([true, null]);
   });
 
-  it('solo la imagen: en el editor, si la imagen ya es otra o si falta el video', () => {
+  it('CP-435 · si no arranca solo, queda la imagen con ▶ y la persona decide verlo', async () => {
+    document.body.className = 'ap-sin-movimiento';
+    const el = dibujar();
+    const v = simular(el.querySelector<HTMLVideoElement>('video.ap-mov')!);
+    const boton = el.querySelector<HTMLButtonElement>('.ap-mov-boton')!;
+    v.dispatchEvent(new Event('loadeddata'));
+    expect([v.paused, boton.hidden, boton.textContent]).toEqual([true, false, '▶']);
+    boton.click();
+    expect([v.paused, el.querySelector('.ap-mov-activo') !== null]).toEqual([false, true]);
+    // Volver a pedir menos movimiento lo detiene.
+    alternarMovimientos(document, true);
+    expect(v.paused).toBe(true);
+  });
+
+  it('CP-435 · si el navegador bloquea el arranque, vuelve a intentarlo con el primer toque', async () => {
+    const el = dibujar();
+    const v = simular(el.querySelector<HTMLVideoElement>('video.ap-mov')!);
+    const permitido = v.play;
+    v.play = vi.fn<() => Promise<void>>(() => Promise.reject(new Error('NotAllowedError')));
+    v.dispatchEvent(new Event('loadeddata'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect([v.paused, el.querySelector<HTMLButtonElement>('.ap-mov-boton')!.hidden]).toEqual([true, false]);
+    v.play = permitido;
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    expect(v.paused).toBe(false);
+  });
+
+  it('CP-435 · en el lienzo del editor también se mueve', () => {
+    const ctx = { capasQuietas: true, conMovimientos: true };
+    expect(dibujar({}, ctx).querySelector('.ap-mov-caja > video')).not.toBeNull();
+    expect(dibujar({ comoFondo: true }, ctx).querySelector('.ap-escenario > video')).not.toBeNull();
+  });
+
+  it('solo la imagen: en la captura y las miniaturas, si la imagen ya es otra o si falta el video', () => {
     for (const el of [dibujar({}, { capasQuietas: true }), dibujar({ comoFondo: true }, { capasQuietas: true }), dibujar({ movimiento: { recursoId: 'mov', de: 'otra' } }), dibujar({ movimiento: { recursoId: 'no-vino', de: 'img' } })]) {
       expect(el.querySelector('video,.ap-mov-boton')).toBeNull();
       expect(el.querySelector('img')!.getAttribute('src')).toBe('ilustracion.webp');

@@ -467,6 +467,7 @@ export function EditorVista({ proyectoId, pantallaId, elementoId = null, rol, al
       inicio: actual.id,
       sinAcciones: true,
       sinTiempos: true,
+      conMovimientos: true,
       // HU-0610 · Con ▶ Reproducir, un «ir a otra pantalla» se avisa sin salir del editor.
       alSalto: ({ pantallaId }) => {
         const todas = pantallasDe(documento);

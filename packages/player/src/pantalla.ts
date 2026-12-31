@@ -29,6 +29,8 @@ export interface ContextoPantalla {
   alSiguiente?: (() => void) | undefined;
   /** HU-1817 · Capas de la escena sin movimiento (el editor las muestra quietas para poder elegir y mover). */
   capasQuietas?: boolean;
+  /** SUP-491 · Las ilustraciones con movimiento se mueven aunque las capas estén quietas (el lienzo del editor). */
+  conMovimientos?: boolean;
   /** ADR-027 · Modo del personaje del kit: con «cliente», el SVG no se dibuja y el clip va a pantalla completa. */
   modoPersonaje?: ModoPersonajeReproductor | undefined;
   /** ADR-032 · Los cuadros del personaje del cliente animado (solo si el modo es «animado» y están listos). */
@@ -181,9 +183,9 @@ function dibujarExtra(e: ElementoExtra, p: Pantalla, ctx: ContextoPantalla): HTM
 }
 
 /** SUP-485 · La imagen de la pantalla que hace de escena de su exploración (INT-06) si la suya no tiene archivo. */
-/** HU-2025 · La imagen con su video encima, si lo tiene; en el editor y en la captura de video, solo la imagen. */
+/** HU-2025 · La imagen con su video encima, si lo tiene; en la captura de video y en las miniaturas, solo la imagen. */
 function conMovimiento(img: HTMLImageElement, b: BloqueImagen, ctx: ContextoPantalla): HTMLElement {
-  const url = ctx.capasQuietas === true ? undefined : urlMovimiento(b, ctx.urlRecurso);
+  const url = ctx.capasQuietas === true && !ctx.conMovimientos ? undefined : urlMovimiento(b, ctx.urlRecurso);
   if (!url) return img;
   const caja: HTMLElement = h('div', { class: 'ap-mov-caja' }, img);
   const { video, boton } = capaMovimiento(url, ctx.tx, () => caja);
@@ -238,7 +240,7 @@ export function dibujarPantalla(p: Pantalla, ctx: ContextoPantalla): HTMLElement
   const enEscena: Node[] = [];
   // HU-2025 · El fondo en movimiento va con las mismas reglas que la imagen; su botón queda fuera de la escena, que
   // puede estar oculta para el lector de pantalla.
-  const urlVideoFondo = ilustracion && ctx.capasQuietas !== true ? urlMovimiento(ilustracion, ctx.urlRecurso) : undefined;
+  const urlVideoFondo = ilustracion && (ctx.capasQuietas !== true || ctx.conMovimientos) ? urlMovimiento(ilustracion, ctx.urlRecurso) : undefined;
   const fondoVivo = urlVideoFondo ? capaMovimiento(urlVideoFondo, ctx.tx, () => cajaEscenario, 'ap-escenario-img') : null;
   let cajaEscenario: HTMLElement | null = null;
   // ADR-036 · Lo que dice el narrador va en un globo junto a él cuando está parado en la escena.

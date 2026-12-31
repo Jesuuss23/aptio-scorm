@@ -5124,12 +5124,17 @@ Entonces exige confirmar el costo, respeta el límite mensual de Ilustraciones, 
 
 # CP-431 · El reproductor
 Dado una imagen con movimiento
-Entonces el video va mudo y en bucle sobre la imagen, con un botón para pausarlo; con «reducir movimiento», si no carga y en el editor queda la imagen fija
+Entonces el video va mudo y en bucle sobre la imagen, con un botón para pausarlo; con «reducir movimiento», si no carga y en la captura de video queda la imagen fija
 
 # CP-432 · El editor
 Dado una pantalla con ilustración
 Cuando el equipo pide el movimiento y confirma el costo
 Entonces ve que se está generando, mira el resultado y puede rehacerlo o quitarlo
+
+# CP-435 · Cuando no arranca solo (SUP-491)
+Dado un equipo con las animaciones apagadas o un navegador que bloquea la reproducción automática
+Entonces la imagen fija muestra ▶ y la persona puede verla moverse; con el bloqueo, también arranca con el primer toque
+Y el editor y la vista previa dicen que el equipo tiene apagadas las animaciones; en el lienzo la ilustración se mueve
 ```
 
 Pruebas: `packages/ai/test/movimiento.test.ts`, `packages/schema/test/movimiento.test.ts`, `apps/worker/test/movimiento.test.ts`, `apps/api/test/movimiento.e2e.test.ts`, `packages/player/test/movimiento.test.ts`, `packages/exporters/test/movimiento.test.ts` y `apps/web/e2e/movimiento.spec.ts`. No se probó con una llave real de Google.

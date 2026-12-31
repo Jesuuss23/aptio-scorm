@@ -87,6 +87,8 @@ export interface OpcionesReproductor {
   alSalto?: (salto: { pantallaId: string; bloqueado: string | null }) => void;
   /** HU-0608 · true en el editor: se ve todo, sin reloj ni entrada escalonada, hasta que se mueve la aguja. */
   sinTiempos?: boolean;
+  /** SUP-491 · Con `sinTiempos`, las ilustraciones con movimiento se mueven igual (el lienzo del editor). */
+  conMovimientos?: boolean;
   alCambiar?: (estado: EstadoReproductor) => void;
   /**
    * HU-1105 · Avance guardado con el que se vuelve al curso (no se usa en modo revisión). Con `preguntar`, antes de
@@ -695,7 +697,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     const p = pantallas[i]!.pantalla;
     let el = dibujadas.get(p.id);
     if (!el) {
-      el = dibujarPantalla(p, { idioma, tx, paleta, urlRecurso, revision, actividad: crearActividad, video: crearVideo, cargarSvg, alSiguiente: opciones.sinAcciones ? undefined : () => irA(actual + 1, true), capasQuietas: opciones.sinTiempos === true, modoPersonaje: opciones.kit?.modoPersonaje ?? undefined, personajeAnimado: conAnimado ? opciones.kit!.personajeAnimado! : undefined, escena: escenaDe(i), globoEnTexto: corto });
+      el = dibujarPantalla(p, { idioma, tx, paleta, urlRecurso, revision, actividad: crearActividad, video: crearVideo, cargarSvg, alSiguiente: opciones.sinAcciones ? undefined : () => irA(actual + 1, true), capasQuietas: opciones.sinTiempos === true, conMovimientos: opciones.conMovimientos === true, modoPersonaje: opciones.kit?.modoPersonaje ?? undefined, personajeAnimado: conAnimado ? opciones.kit!.personajeAnimado! : undefined, escena: escenaDe(i), globoEnTexto: corto });
       if (!opciones.sinTiempos) escalonar(el, p);
       dibujadas.set(p.id, el);
     }

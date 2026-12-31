@@ -1,9 +1,9 @@
 // HU-2025 (ADR-037) · «Dar movimiento»: la persona elige la pantalla y su ilustración, ve el costo y lo confirma. La
-// ilustración queda en movimiento en la vista previa y en el paquete; la imagen fija sigue debajo de respaldo. En el
-// lienzo se ve quieta para poder editar, así que el clip se mira aquí.
+// ilustración queda en movimiento en el lienzo, en la vista previa y en el paquete; la imagen fija sigue debajo de respaldo.
 import { DURACION_MOVIMIENTO_S, LARGO_INDICACION } from '@aptio/schema/movimiento';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, ErrorApi, type Movimientos } from '../api';
+import { AvisoAnimaciones } from './AvisoAnimaciones';
 
 export interface ImagenConMovimiento { bloqueId: string; nombre: string; url: string | null }
 
@@ -37,7 +37,7 @@ export function MovimientoIlustracion({ cursoId, pantallaId, imagenes, ocupado, 
       api.movimientos(cursoId).then(async (d) => {
         if (!vivo) return;
         const m = d.movimientos.find((x) => x.id === pedido.id);
-        if (m?.estado === 'LISTO') await avisar.current('La ilustración ya tiene movimiento. Mírala en la vista previa.');
+        if (m?.estado === 'LISTO') await avisar.current('La ilustración ya tiene movimiento, aquí y en la vista previa. Para tenerla en el SCORM, vuelve a exportar.');
         if (vivo) setDatos(d);
       }, () => { if (vivo) setDatos((d) => (d ? { ...d } : d)); });
     }, 4000);
@@ -89,6 +89,7 @@ export function MovimientoIlustracion({ cursoId, pantallaId, imagenes, ocupado, 
         </label>
       ) : null}
       {imagen.url && !generando ? <video className="movimiento-muestra" src={imagen.url} controls muted loop playsInline preload="metadata" aria-label="Movimiento de la ilustración" /> : null}
+      {imagen.url && !generando ? <AvisoAnimaciones /> : null}
       {generando ? <p className="sec" role="status">Google está animando la ilustración. Puede tardar unos minutos: sigue trabajando.</p> : null}
       {pedido?.estado === 'ERROR' ? <p className="nota error" role="alert">No salió: {pedido.motivo ?? 'inténtalo otra vez'}. La ilustración sigue fija.</p> : null}
       {!datos.disponible ? <p className="nota aviso" role="note">{datos.motivo}.</p> : abierto && !generando ? (

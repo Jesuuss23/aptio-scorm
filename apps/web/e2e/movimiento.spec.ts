@@ -33,8 +33,11 @@ test('CP-432 · con el costo confirmado, la ilustración queda en movimiento, se
   await expect(page.getByText('La ilustración ya tiene movimiento')).toBeVisible({ timeout: 15_000 });
   await expect(panel(page).getByLabel('Movimiento de la ilustración', { exact: true }).last()).toBeVisible();
   await revisarAxe(page);
-  // En el lienzo se edita quieta.
-  await expect(page.locator('.revision-reproductor video')).toHaveCount(0);
+  // SUP-491 · También se mueve en el lienzo; su botón la pausa sin elegir la imagen.
+  const lienzo = page.locator('.revision-reproductor');
+  await lienzo.getByRole('button', { name: 'Pausar el movimiento de la imagen' }).click({ timeout: 15_000 });
+  await expect(lienzo.getByRole('button', { name: 'Reanudar el movimiento de la imagen' })).toBeVisible();
+  await expect(page.getByText('Elige un elemento en el lienzo')).toBeVisible();
 
   await page.goto(`/proyectos/${PROYECTO}/vista-previa`);
   await page.getByRole('button', { name: 'Revisión' }).click();
@@ -49,6 +52,12 @@ test('CP-432 · con el costo confirmado, la ilustración queda en movimiento, se
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(video).toBeHidden();
   await expect(page.locator('.ap-mov-caja > img')).toHaveCSS('opacity', '1');
+  // CP-435 · Con las animaciones apagadas se dice la causa y ▶ la muestra igual.
+  await expect(page.getByRole('note')).toContainText('Este equipo tiene apagadas las animaciones');
+  await page.getByRole('button', { name: 'Reanudar el movimiento de la imagen' }).click();
+  await expect(video).toBeVisible();
+  await expect(video).toHaveCSS('opacity', '1');
+  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
   await page.emulateMedia({ reducedMotion: null });
 
   await page.goto(`/proyectos/${PROYECTO}/editor?pantalla=p05`);

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, type Curso, ErrorApi, type Kit, type Proyecto } from '../api';
 import { navegar } from '../ruta';
 import './fuentes-kit';
+import { AvisoAnimaciones } from './AvisoAnimaciones';
 import { esModo, esPatron, NOMBRE_MODO, NOMBRE_PATRON } from './patrones-navegacion';
 import { kitReproductor } from './kit-reproductor';
 
@@ -145,6 +146,7 @@ export function VistaPrevia({ proyectoId, alCargar, prueba }: { proyectoId: stri
             onClick={(e) => { e.preventDefault(); navegar(`/proyectos/${proyectoId}/editor?pantalla=${estado.pantallaId}`); }}>✎ Editar esta pantalla</a>
         ) : null}
       </div>
+      {pantallas.some((p) => p.bloques.some((b) => b.tipo === 'imagen' && b.movimiento?.de === b.recursoId)) ? <AvisoAnimaciones /> : null}
       <div className="vista-previa">
         <div className={`vista-previa-marco ${dispositivo}`}>
           <div ref={contenedor} className="vista-previa-reproductor" data-dispositivo={dispositivo} />
