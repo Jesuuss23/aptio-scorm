@@ -692,6 +692,8 @@ button:disabled{cursor:not-allowed}
 .ap-modo-escenario .ap-fondo-ilustracion:not(:has(.ap-personaje-clip,.ap-personaje-animado)) .ap-escenario-personaje{z-index:2;left:64px;right:auto;bottom:32px;width:152px;height:152px;border-radius:50%;overflow:hidden;border:6px solid var(--ap-acento);background:color-mix(in srgb,var(--ap-acento) 22%,var(--ap-blanco))}
 .ap-modo-escenario .ap-fondo-ilustracion:not(:has(.ap-personaje-clip,.ap-personaje-animado)) .ap-escenario-personaje .ap-personaje{display:block;height:auto}
 .ap-modo-escenario .ap-fondo-ilustracion:not(:has(.ap-personaje-clip,.ap-personaje-animado)) .ap-escenario-personaje .ap-personaje :is(svg,img){display:block;width:100%;height:auto;max-height:none}
+/* SUP-493 · En el círculo el personaje va un poco más chico y subido: los brazos extendidos caben a la altura del centro. */
+.ap-modo-escenario .ap-fondo-ilustracion:not(:has(.ap-personaje-clip,.ap-personaje-animado)) .ap-escenario-personaje .ap-personaje svg{width:84%;margin:-8% auto 0}
 .ap-modo-escenario .ap-fondo-ilustracion:has(.ap-personaje-clip,.ap-personaje-animado) .ap-escenario-personaje{height:58%;width:22%}
 .ap-modo-escenario .ap-fondo-ilustracion>.ap-escenario-globo{left:236px;right:auto;top:auto;bottom:62px;width:min(420px,34cqi)}
 .ap-modo-escenario .ap-fondo-ilustracion>.ap-escenario-globo .ap-burbuja::after{left:-13px;bottom:auto;top:calc(50% - 12px);width:15px;height:26px;clip-path:polygon(100% 0,100% 100%,0 55%)}

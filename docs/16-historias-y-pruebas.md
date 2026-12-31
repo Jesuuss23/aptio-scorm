@@ -5151,6 +5151,18 @@ Y un elemento arrastrado queda donde se soltó, sin cambiar la letra del resto
 
 Pruebas: `apps/web/e2e/editor-fiel.spec.ts` y `apps/web/e2e/editor.spec.ts` (CP-058).
 
+### SUP-493 · Gestos del personaje sin cortes
+
+```gherkin
+# CP-437 · Manos y mirada
+Dado la narradora del kit, parada en la escena o dentro del círculo
+Cuando hace cada gesto del catálogo
+Entonces las manos levantadas se ven enteras, sin quedar detrás del contenido
+Y al mirar a un lado se mueven los iris, no los ojos
+```
+
+Pruebas: `apps/web/e2e/gestos-completos.spec.ts` y `packages/player/test/gestos.test.ts`.
+
 ### HU-2026 · Narración automática
 
 Como responsable del producto, quiero que la narración empiece sola al llegar a cada pantalla, para que el alumno no tenga que pulsar «Escuchar narración» cada vez (ADR-038).

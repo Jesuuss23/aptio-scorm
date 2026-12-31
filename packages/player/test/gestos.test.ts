@@ -97,8 +97,19 @@ describe('esqueleto de Ana', () => {
     ponerGesto(svg, 'senalar_derecha', { quieto: true });
     expect(svg.getAttribute('data-gesto')).toBe('senalar_derecha');
     expect(svg.querySelector<SVGElement>('[id="art_brazo_der"]')!.style.transform).toBe(transformacion([54, 58], { r: -95 }));
-    expect(svg.querySelector<SVGElement>('[id="ojos_abiertos"]')!.style.transform).toBe(transformacion([0, 0], { x: 2 }));
+    expect(svg.querySelector<SVGElement>('[id="ojos_abiertos"]')!.style.transform).toBe(transformacion([0, 0], { x: 0.75 }));
     expect(animar).not.toHaveBeenCalled();
+  });
+
+  it('CP-437 · con iris y blanco, mirar a un lado mueve los iris y no los ojos, y al volver se centran', () => {
+    const svg = svgEnLinea(readFileSync(join(import.meta.dirname, '../../db/recursos/kit-listo/narradora.svg'), 'utf8'), document)!;
+    const ojos = svg.querySelector<SVGElement>('[id="ojos_abiertos"]')!;
+    const iris = () => new Set([...ojos.querySelectorAll('circle')].map((c) => c.style.transform));
+    ponerGesto(svg, 'senalar_izquierda', { quieto: true });
+    expect(ojos.style.transform).toBe(transformacion([0, 0]));
+    expect(iris()).toEqual(new Set(['translate(-0.75px, 0px)']));
+    ponerGesto(svg, 'reposo', { quieto: true });
+    expect(iris()).toEqual(new Set(['translate(0px, 0px)']));
   });
 
   it('al cambiar de gesto cada articulación va de donde está a su postura en 400 ms y luego empieza el vaivén', () => {

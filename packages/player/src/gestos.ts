@@ -39,16 +39,17 @@ export interface DefinicionGesto {
 export const CATALOGO_GESTOS: Record<Gesto, DefinicionGesto> = {
   reposo: { postura: {}, vaiven: { cambio: { torso: { y: -0.6 } }, ms: 1800 } },
   explicar: { postura: { brazoDer: { r: -70 }, antebrazoDer: { r: -35 }, manoDer: { r: -10 }, cejas: { y: -0.4 } }, vaiven: { cambio: { antebrazoDer: { r: 10 } }, ms: 900 } },
-  celebrar: { postura: { brazoIzq: { r: 150 }, antebrazoIzq: { r: 15 }, brazoDer: { r: -150 }, antebrazoDer: { r: -15 }, cejas: { y: -1 } }, vaiven: { cambio: { manoIzq: { r: 15 }, manoDer: { r: -15 }, torso: { y: -1.2 } }, ms: 350 } },
-  pensar: { postura: { brazoDer: { r: 25 }, antebrazoDer: { r: 135 }, cabeza: { r: -7 }, cejas: { y: -0.8 }, ojos: { x: 1.2, y: -1 } }, vaiven: { cambio: { cabeza: { r: -3 } }, ms: 1400 } },
+  celebrar: { postura: { brazoIzq: { r: 150 }, antebrazoIzq: { r: 15 }, brazoDer: { r: -150 }, antebrazoDer: { r: -15 }, cejas: { y: -0.6 } }, vaiven: { cambio: { manoIzq: { r: 15 }, manoDer: { r: -15 }, torso: { y: -1.2 } }, ms: 350 } },
+  pensar: { postura: { brazoDer: { r: 25 }, antebrazoDer: { r: 135 }, cabeza: { r: -7 }, cejas: { y: -0.5 }, ojos: { x: 1.2, y: -1 } }, vaiven: { cambio: { cabeza: { r: -3 } }, ms: 1400 } },
   advertir: { postura: { brazoDer: { r: -160 }, antebrazoDer: { r: -5 }, cejas: { y: 0.8 } }, vaiven: { cambio: { manoDer: { r: 8 } }, ms: 700 } },
   saludar: { postura: { brazoDer: { r: -145 }, antebrazoDer: { r: -10 } }, vaiven: { cambio: { antebrazoDer: { r: 25 } }, ms: 300 } },
-  senalar_izquierda: { postura: { brazoIzq: { r: 95 }, antebrazoIzq: { r: 5 }, cabeza: { r: -5 }, ojos: { x: -2 } } },
+  // SUP-493 · El cuerpo se corre hacia el otro lado: a la izquierda del dibujo hay menos espacio y la mano quedaba cortada.
+  senalar_izquierda: { postura: { torso: { x: 12 }, brazoIzq: { r: 95 }, antebrazoIzq: { r: 5 }, cabeza: { r: -5 }, ojos: { x: -2 } } },
   senalar_derecha: { postura: { brazoDer: { r: -95 }, antebrazoDer: { r: -5 }, cabeza: { r: 5 }, ojos: { x: 2 } } },
   enumerar: { postura: { brazoDer: { r: -40 }, antebrazoDer: { r: -70 }, brazoIzq: { r: 25 }, antebrazoIzq: { r: -95 } }, vaiven: { cambio: { manoDer: { r: -12 } }, ms: 500 } },
   asentir: { postura: { cabeza: { r: 0 } }, vaiven: { cambio: { cabeza: { y: 1.4, r: 3 } }, ms: 380 } },
   negar: { postura: { cabeza: { r: -5 } }, vaiven: { cambio: { cabeza: { r: 10 } }, ms: 380 } },
-  encogerse: { postura: { brazoIzq: { r: 30 }, antebrazoIzq: { r: -60 }, brazoDer: { r: -30 }, antebrazoDer: { r: 60 }, cabeza: { y: 2 }, cejas: { y: -1.2 } } },
+  encogerse: { postura: { brazoIzq: { r: 30 }, antebrazoIzq: { r: -60 }, brazoDer: { r: -30 }, antebrazoDer: { r: 60 }, cabeza: { y: 2 }, cejas: { y: -0.7 } } },
   mirar_pantalla: { postura: { cabeza: { r: 6 }, ojos: { x: 2.5 } } },
 };
 
@@ -124,7 +125,12 @@ export function esArticulado(svg: Element): boolean {
 export function prepararEsqueleto(svg: Element): void {
   for (const el of svg.querySelectorAll<SVGElement>('[id^="pose_"]')) el.style.display = 'none';
   const esqueleto = buscar(svg, 'esqueleto');
-  if (esqueleto) { esqueleto.removeAttribute('display'); esqueleto.style.display = 'inline'; }
+  if (esqueleto) {
+    esqueleto.removeAttribute('display');
+    esqueleto.style.display = 'inline';
+    // SUP-493 · Un brazo extendido que pasa el borde del dibujo se ve entero.
+    (svg as SVGElement).style.overflow = 'visible';
+  }
 }
 
 const PIVOTES: Record<Articulacion, [number, number]> = {
@@ -163,6 +169,25 @@ export interface OpcionesGesto {
   duracionMs?: number;
 }
 
+/** Lo que se mueve el iris sin salirse del ojo, en unidades del personaje. */
+const MIRADA = { x: 0.75, y: 0.5 } as const;
+/**
+ * SUP-493 · Mirar a un lado mueve los iris, no los ojos: con los ojos enteros corridos la cara se veía torcida. Los iris
+ * son los círculos del grupo y el blanco, su elipse; un dibujo hecho de otro modo corre el grupo, pero apenas.
+ */
+function mirar(ojos: Element, p: Postura, duracion: number): Postura {
+  const iris = [...ojos.children].filter((x): x is SVGElement => x.tagName.toLowerCase() === 'circle');
+  const conBlanco = [...ojos.children].some((x) => x.tagName.toLowerCase() === 'ellipse');
+  const entre = (v: number, max: number) => Math.min(max, Math.max(-max, v));
+  const [x, y] = [entre(p.x ?? 0, MIRADA.x), entre(p.y ?? 0, MIRADA.y)];
+  if (!iris.length || !conBlanco) return { x, y };
+  for (const c of iris) {
+    c.style.transition = duracion ? `transform ${duracion}ms ease-in-out` : 'none';
+    c.style.transform = `translate(${x}px, ${y}px)`;
+  }
+  return {};
+}
+
 /** Las animaciones que este módulo dejó en cada articulación, para cancelarlas al cambiar de gesto. */
 const animaciones = new WeakMap<Element, Animation[]>();
 
@@ -183,6 +208,9 @@ export function ponerGesto(svg: SVGElement | Element, gesto: Gesto, opciones: Op
   for (const a of Object.keys(ARTICULACIONES) as Articulacion[]) {
     const el = buscar(svg, ARTICULACIONES[a]);
     if (!el) continue;
+    if (a === 'ojos') destino.ojos = mirar(el, destino.ojos, opciones.quieto ? 0 : duracion);
+    // Los párpados cerrados no miran a ningún lado.
+    if (a === 'ojosCerrados') destino.ojosCerrados = {};
     const pivote = pivoteDe(el, a);
     const hasta = transformacion(pivote, destino[a]);
     const puedeAnimar = !opciones.quieto && typeof el.animate === 'function';
