@@ -60,6 +60,34 @@ describe('narración automática (CP-433)', () => {
     expect(x.sonidos).toHaveLength(1);
   });
 
+  it('SUP-497 · si el navegador la bloquea, arranca con el primer toque o tecla en cualquier parte, una sola vez', async () => {
+    for (const evento of ['click', 'keydown']) {
+      const x = abrir();
+      x.boton().click();
+      x.r.destruir();
+      const play = HTMLMediaElement.prototype.play;
+      let bloqueado = true;
+      HTMLMediaElement.prototype.play = function () { return bloqueado ? Promise.reject(new DOMException('sin toque', 'NotAllowedError')) : play.call(this); };
+      const contenedor = document.createElement('div');
+      document.body.replaceChildren(contenedor);
+      x.sonidos.length = 0;
+      const r = montar(contenedor, cursoLotoBase() as CursoReproductor, { idioma: 'es', urlRecurso: (id) => `https://cdn/${id}` });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(x.sonidos).toHaveLength(0);
+      bloqueado = false;
+      const tocar = () => contenedor.shadowRoot!.querySelector('.ap-lienzo')!.dispatchEvent(new Event(evento, { bubbles: true, composed: true }));
+      tocar();
+      expect(x.sonidos).toHaveLength(1);
+      // Después de pausarla, otro toque no la vuelve a iniciar.
+      contenedor.shadowRoot!.querySelector<HTMLButtonElement>('.ap-narracion button')!.click();
+      tocar();
+      expect(x.sonidos).toHaveLength(1);
+      r.destruir();
+      restaurar();
+    }
+  });
+
   it('un video con su propio sonido la detiene; el mudo de una ilustración, no', () => {
     const x = abrir();
     const v = document.createElement('video');

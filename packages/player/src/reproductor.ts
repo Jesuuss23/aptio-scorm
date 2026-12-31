@@ -316,13 +316,23 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
   audio.addEventListener('seeked', alinearClip);
   audio.addEventListener('timeupdate', alinearClip);
   // ADR-038 · La narración empieza sola al llegar a una pantalla. Quien la pausa no la vuelve a oír sola hasta que pulse
-  // «Escuchar narración». Si el navegador no la deja sonar (antes del primer toque), queda el botón. No en revisión ni en
+  // «Escuchar narración». Si el navegador no la deja sonar (antes del primer toque), arranca
+  // con el primer toque o tecla en cualquier parte del curso (SUP-497); el botón también queda. No en revisión ni en
   // el editor. El personaje hablado (ADR-033) arranca aunque el curso la tenga apagada.
   let vozPausada = false;
   const arrancarNarracion = () => {
     if (revision || opciones.sinTiempos || vozPausada || enMapa || !audio.getAttribute('src')) return;
-    if (clip || curso.navegacion?.narracionAutomatica !== false) void audio.play()?.catch(() => undefined);
+    if (clip || curso.navegacion?.narracionAutomatica !== false) void audio.play()?.catch((e: unknown) => { if ((e as { name?: string } | null)?.name === 'NotAllowedError') esperarToque(); });
   };
+  const alPrimerToque = (e: Event) => {
+    // El botón de la narración ya hace lo suyo, y con «Siguiente» la pantalla nueva ya empezó a sonar.
+    if (e.composedPath().includes(botonNarracion)) return;
+    dejarDeEsperar();
+    if (vivo && audio.paused && !audio.ended) arrancarNarracion();
+  };
+  const esperarToque = () => { if (vivo) for (const tipo of ['click', 'keydown']) document.addEventListener(tipo, alPrimerToque); };
+  const dejarDeEsperar = () => { for (const tipo of ['click', 'keydown']) document.removeEventListener(tipo, alPrimerToque); };
+  audio.addEventListener('play', dejarDeEsperar);
   // ADR-032 · El personaje del cliente animado (por cuadros) recibe las mismas bocas que el SVG del narrador.
   const personaje = () => escena.querySelector('.ap-personaje-animado, .ap-personaje svg:not(.ap-silueta)');
   const botonNarracion = h('button', { type: 'button', class: 'ap-boton', 'aria-pressed': 'false', onclick: () => { vozPausada = !audio.paused; if (vozPausada) audio.pause(); else void audio.play().catch(() => undefined); } }, tx.escuchar);
@@ -1155,6 +1165,7 @@ function montarUno(contenedor: HTMLElement, curso: CursoReproductor, opciones: O
     encajar: () => { if (conEscenario) medir(); },
     destruir: () => {
       vivo = false;
+      dejarDeEsperar();
       observador?.disconnect();
       vigiaTexto?.disconnect();
       cancelAnimationFrame(latido);

@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.98 · 31 de diciembre de 2026**
+**Versión 1.99 · 31 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -814,7 +814,7 @@ Todas las actividades se juegan de verdad: memoria, clasificar, ordenar pasos, t
 Ten en cuenta:
 - La vista previa usa el patrón de navegación del curso (LOTO, Historias); se cambia en **Navegación** (15.6).
 - Las imágenes y el video sin archivo aparecen como un recuadro con su descripción. El personaje del kit sí aparece, con los colores del cliente.
-- La narración empieza sola al llegar a cada pantalla, y Ana habla con la boca sincronizada y parpadea. **Pausar narración** la detiene, y desde ahí no vuelve a sonar sola hasta que pulses **Escuchar narración**. En la primera pantalla el navegador puede pedir que toques algo antes; ahí la inicias con el botón.
+- La narración empieza sola al llegar a cada pantalla, y Ana habla con la boca sincronizada y parpadea. **Pausar narración** la detiene, y desde ahí no vuelve a sonar sola hasta que pulses **Escuchar narración**. Al abrir el curso, el navegador puede bloquear el sonido hasta que toques algo: toca cualquier parte de la pantalla y empieza.
 - El botón **CC** de la barra superior activa los subtítulos. Mientras suena la narración ves la frase que Ana está diciendo; en pausa, el texto completo. Si lo dejas activado, la próxima vez que abras la vista previa en ese navegador seguirá activado.
 - Si la cápsula está configurada para que **Siguiente** se habilite al terminar la narración, el botón espera a que termine el audio y explica «Escucha la narración para continuar».
 
@@ -2364,6 +2364,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.99 | 31-12-2026 | Si el navegador bloquea el sonido al abrir, la narración empieza con el primer toque en cualquier parte (14). |
 | 1.98 | 31-12-2026 | Las pantallas llegan animadas desde la generación; con escena, la escena y el presentador entran con movimiento; el curso toma el título del módulo y la instrucción repetida ya no se ve dos veces (15). |
 | 1.97 | 31-12-2026 | Los gestos del personaje se ven completos, también dentro del círculo, y la mirada es más natural (15.3). |
 | 1.96 | 31-12-2026 | El editor, Revisión y las miniaturas de Diseños muestran la pantalla igual que el paquete (15.3). |

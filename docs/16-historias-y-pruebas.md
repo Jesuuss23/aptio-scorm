@@ -5208,6 +5208,11 @@ Cuando el alumno llega a una pantalla
 Entonces la narración empieza sola; si la pausa, las siguientes esperan hasta que la inicie; un video con sonido la detiene
 Y no empieza sola en Revisión, en el editor, con la opción apagada ni mientras se pregunta si continuar
 
+# CP-441 · El primer toque (SUP-497)
+Dado un navegador que bloquea el sonido al abrir el curso
+Cuando el alumno toca cualquier parte o pulsa una tecla
+Entonces la narración empieza, y si la pausa, otro toque no la vuelve a iniciar
+
 # CP-434 · La opción
 Dado Navegación
 Cuando el equipo apaga «Empezar sola en cada pantalla»
