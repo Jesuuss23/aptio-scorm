@@ -1,6 +1,6 @@
 # Manual del programador · Aptio SCORM
 
-**Versión 1.95 · 30 de diciembre de 2026**
+**Versión 1.96 · 30 de diciembre de 2026**
 
 Guía para quien desarrolla y mantiene Aptio SCORM: cómo preparar el entorno, cómo está organizado el monorepo, el stack, el contrato OpenAPI, los comandos, las pruebas, las migraciones de Prisma, los patrones obligatorios y cómo extender el sistema sin romper lo existente.
 
@@ -446,6 +446,10 @@ Para que un PR en rojo no se pueda fusionar, el administrador del repositorio de
 - Escenas del kit (ADR-028): `armarContenido` copia las imágenes de `kit.escenas` a `recursos/<id><ext>`, las suma a `rutas` (o a `faltantes`) y quita su `url` del kit del paquete. El worker (`exportar.ts`) carga sus filas con las de `curso.recursos` y las agrega a los créditos.
 - La API (`ExportacionesService.validar`) pide las filas de `Recurso` solo para ids con forma de UUID: los ids de ejemplo del caso LOTO no son filas y salen como faltantes.
 
+- Probar SCORM (HU-2023): `abrirZip` (`apps/web/src/vistas/probar-scorm.ts`) lee el ZIP en el navegador y `revisarPaquete` (`packages/schema/src/probar-scorm.ts`) lo revisa sin ejecutarlo. `VisorPaquete` lo pasa con `postMessage` a un iframe con `sandbox` y sin `allow-same-origin`, que carga `/api/v1/visor-scorm` (`paginaVisor()` de `src/visor.ts`). La página trae su propia CSP con el hash de su guion y sin `connect-src`: no agregues `allow-same-origin`, porque el paquete podría leer la sesión. Cada llamada a la API de SCORM vuelve a la vista, y `anotarLlamada` y `volverAEntrar` llevan el estado del LMS simulado. Si cambias la estructura del paquete (`index.html`, `datos.js`, `iniciar.js`), corre `apps/web/e2e/probar-scorm.spec.ts`.
+
+- Enlace público (HU-2024): `EnlaceMaterial` guarda un token de 32 bytes por exportación; borrar la fila lo desactiva. `GET /material-publico/{token}` (sin sesión, 300 por minuto y por IP) devuelve el paquete firmado por 15 minutos y `MaterialPublico` lo abre con `VisorPaquete`. En `App.tsx`, `/ver/{token}` va antes de la sesión. No sirvas el paquete desde el dominio de la app: su código correría con la sesión de quien lo abre.
+
 ### 11.5.2 Idiomas y traducción (M08)
 
 - `@aptio/schema/traduccion` es la base: `textosDe(doc)` recorre los textos `{ es, en }` (un objeto con solo esas claves y `es` no vacío) con su ruta JSON Pointer y su pantalla; `aplicarTraducciones(doc, { ruta: en })` devuelve una copia; `huellaTexto` es la huella del español; `sincronizarFilas` dice qué filas crear, reiniciar y borrar; `erroresGlosario` y `erroresLote` validan la salida de IA-10. Las usan la API y el worker: no repitas esa lógica.
@@ -747,6 +751,7 @@ Ninguna clave real va al repositorio.
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.96 | 30-12-2026 | HU-2023: Probar SCORM (`paginaVisor`, `@aptio/schema/probar-scorm`, `VisorPaquete`) (11.5.1). HU-2024: enlace público (`EnlaceMaterial`, `/material-publico/{token}`, `/ver/{token}`). |
 | 1.95 | 30-12-2026 | SUP-486: opción `cuadro` y método `encajar()` del reproductor, `LIENZO_CUADRO`, `AJUSTE_CUADRO`, `escenaDeColor`, clase `ap-espera` y `acomodar()` en la captura. |
 | 1.94 | 30-12-2026 | ADR-036 y SUP-485: `colocarLienzo` devuelve también `ancho` y `alto` (y acepta `fijo`), `PROPORCION_MAXIMA`, `AJUSTE_MINIMO` 0,8, `.ap-escenario-globo`, clasificar de a uno (`.ap-mazo`, `.ap-cubo`, `.ap-ficha`), `pedidosDeExploracion` y `composicionDePuntos`. |
 | 1.93 | 30-12-2026 | SUP-484: `cargarKitListo` acepta `cliente` y, si ya existe, `reponerArchivos` vuelve a subir por sha256 (`repuestas`). |

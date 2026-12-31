@@ -11,6 +11,8 @@ import { NuevoScorm } from './vistas/NuevoScorm';
 import { ProyectoDetalle } from './vistas/ProyectoDetalle';
 import { Proyectos } from './vistas/Proyectos';
 import { RevisionVista } from './vistas/RevisionVista';
+import { MaterialPublico } from './vistas/MaterialPublico';
+import { ProbarScorm } from './vistas/ProbarScorm';
 import { VistaPrevia } from './vistas/VistaPrevia';
 import { EntregaVista } from './vistas/EntregaVista';
 import { IdiomasVista } from './vistas/IdiomasVista';
@@ -52,7 +54,14 @@ const PUBLICAS = ['/ingresar', '/olvido', '/clave', '/ingresar/segundo-factor'];
 /** La landing (el sitio comercial): quien llega a la raíz sin sesión la ve, y el ingreso queda en /ingresar. */
 export const RUTA_LANDING = '/s/';
 
+/** HU-2024 · /ver/{token} es pública: va antes de la sesión, que quien recibe el enlace no tiene. */
 export function App() {
+  const { camino } = useRuta();
+  const token = /^\/ver\/([^/]+)$/.exec(camino)?.[1];
+  return token ? <MaterialPublico key={token} token={token} /> : <AppInterna />;
+}
+
+function AppInterna() {
   const { camino, busqueda } = useRuta();
   // undefined = comprobando la sesión; null = sin sesión.
   const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined);
@@ -240,6 +249,8 @@ export function App() {
         <Rentabilidad rol={usuario.rol} />
       ) : vista?.activo === '/nuevo' && puedeCrear ? (
         <NuevoScorm />
+      ) : vista?.activo === '/probar-scorm' ? (
+        <ProbarScorm rol={usuario.rol} key={busqueda} parametros={new URLSearchParams(busqueda)} />
       ) : vista?.activo === '/clientes' && vista.id ? (
         <ClienteDetalle key={vista.id} id={vista.id} rol={usuario.rol} alCargar={alCargar} />
       ) : vista?.activo === '/clientes' ? (

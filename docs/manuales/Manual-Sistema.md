@@ -1,6 +1,6 @@
 # Manual del sistema · Aptio SCORM
 
-**Versión 1.47 · 30 de diciembre de 2026**
+**Versión 1.48 · 30 de diciembre de 2026**
 
 Describe cómo está construido Aptio SCORM y cómo se opera: su arquitectura en AWS, los datos (PostgreSQL, Redis con BullMQ y S3), la seguridad, las copias de seguridad y la recuperación, y la operación diaria. Está pensado para el ingeniero a cargo, el área de infraestructura y quien audite el sistema. El anexo A explica cómo montar el sistema en un VPS con Ubuntu, que es donde corre el piloto interno (ADR-022): la infraestructura de AWS queda escrita y sin uso hasta la arquitectura siguiente.
 
@@ -205,6 +205,8 @@ Todo objeto se guarda con `ServerSideEncryption: aws:kms` y la clave de `KMS_KEY
 | **Google** | OpenID Connect con PKCE, `state` y `nonce`, y firma del id_token verificada. Solo entran correos invitados; nunca se crean cuentas. |
 | **Roles y alcance** | Una guarda global por rol. Toda consulta se limita a la organización de la sesión, y la del revisor del cliente, a su cliente. El superadmin no tiene organización y es el único que entra a `/api/v1/sitio/*`, captación y ventas. |
 | **CSP y cabeceras** | La web y la API salen con `CSP_WEB` (sin scripts en línea ni `eval`); el sitio, con la CSP de su versión. HSTS de un año, `nosniff`, `Referrer-Policy` y `X-Frame-Options`. Con `NODE_ENV=production` la API no publica `/api/v1/docs` ni `X-Powered-By`. |
+| **Probar SCORM (HU-2023)** | El paquete se abre en un marco aislado (`sandbox` sin `allow-same-origin`) que sirve `/api/v1/visor-scorm` con su propia CSP: no lee la sesión ni sale a la red. El ZIP no se sube. |
+| **Enlace público (HU-2024)** | `/ver/{token}` abre un paquete exportado sin cuenta, en el mismo marco aislado. Token al azar de 32 bytes, sin vencimiento hasta que se desactiva, 300 aperturas por minuto y por IP; no guarda datos de quien lo abre. Crear y desactivar quedan en auditoría. |
 | **WAF** | AWS WAF delante de CloudFront con reputación de IP, entradas maliciosas conocidas y límites por IP (§3.3). En el VPS, Nginx aplica sus propios límites (anexo A). |
 | **Archivos** | Cifrados con KMS en buckets privados, solo con URL firmadas de 15 minutos; tipo verificado por contenido y SVG saneado. |
 | **Inyección en la IA** | El material del cliente va escapado y delimitado en `<material_cliente>`. Lo que parece una orden se marca y nunca se obedece. Toda salida de IA se valida contra su esquema antes de guardarse. |
@@ -507,7 +509,7 @@ sudo ln -s /etc/nginx/sites-available/aptio /etc/nginx/sites-enabled/ && sudo ng
 sudo certbot --nginx -d pruebas.<tu-dominio>     # HTTPS con Let's Encrypt y renovación automática
 ```
 
-La API ya envía la CSP y las cabeceras de seguridad de la web y del sitio; agrega en el bloque `server` de HTTPS `add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;`. La web estática que sirve Nginx necesita la misma CSP que CloudFront (`CSP_WEB` en `infra/src/entorno.ts`): cópiala en un `add_header Content-Security-Policy` del bloque `location /`.
+La API ya envía la CSP y las cabeceras de seguridad de la web y del sitio; agrega en el bloque `server` de HTTPS `add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;`. La web estática que sirve Nginx necesita la misma CSP que CloudFront (`CSP_WEB` en `infra/src/entorno.ts`): cópiala en un `add_header Content-Security-Policy` del bloque `location /`. Desde la versión 0.2.5 esa política lleva `frame-src 'self'`: sin ese permiso, **Probar SCORM** (HU-2023) dice que el visor no respondió. No agregues una CSP propia en `location /api/`: la página `/api/v1/visor-scorm` trae la suya.
 
 ### A.10 Cortafuegos
 
@@ -1177,6 +1179,7 @@ Los comentarios son por pantalla (`Comentario` con `cursoId` y `pantallaId`, ín
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 1.48 | 30-12-2026 | Probar SCORM: `/api/v1/visor-scorm` con su propia CSP y `frame-src 'self'` en la web (5 y A). Enlace público del material (5). |
 | 1.47 | 30-12-2026 | `KIT_CLIENTE` crea el kit listo con otro nombre y una segunda corrida repone sus archivos (A.6, SUP-484). |
 | 1.46 | 30-12-2026 | El kit listo ilustra con `GEMINI_API_KEY` y, si falla, con `OPENAI_API_KEY` (A.6, SUP-480). |
 | 1.45 | 29-12-2026 | Correos con diseño y seguimiento del proveedor SMTP (HU-2022). |

@@ -1,6 +1,6 @@
 # Manual de usuario · Aptio SCORM
 
-**Versión 1.91 · 30 de diciembre de 2026**
+**Versión 1.92 · 30 de diciembre de 2026**
 
 Este manual explica cómo usar Aptio SCORM paso a paso, organizado por rol. Primero dice qué hace cada persona y en qué orden (Parte II); después explica cada módulo con **qué es**, **por qué** existe y **cómo se usa** (Parte III). No hace falta saber de programación.
 
@@ -139,6 +139,7 @@ Puedes pedir el enlace hasta 3 veces por hora.
 - **A la izquierda**, la barra azul con el menú:
   - **Inicio → Proyectos:** la lista de todos tus proyectos.
   - **Inicio → Nuevo SCORM:** para crear un proyecto.
+  - **Inicio → Probar SCORM:** abre un zip exportado y lo muestra como en un LMS (16.11).
   - **Empresa → Clientes y kits:** los clientes y su identidad visual.
   - **Empresa → Rentabilidad:** cuánto cuesta cada SCORM hoy y con el generador, las horas medidas y el gasto en IA por proyecto, cliente y proveedor (solo administración y diseño instruccional).
   - **Empresa → Conexiones IA:** qué proveedor y modelo usa cada tarea de IA, el gasto del mes y su límite (solo administración). Administración ve además, al pie del menú, el medidor **Costo de IA del mes**.
@@ -1403,6 +1404,48 @@ Con la voz nueva ves cuánto cuesta por formato y, si exportas varios formatos, 
 
 El rótulo va arriba y los subtítulos abajo, con las letras del kit. Con la voz nueva de la historia no se usa el clip, porque el personaje diría otras palabras: va la pantalla del curso.
 
+### 16.11 Probar SCORM
+
+**Qué es.** Un lugar para abrir el zip que exportaste y recorrerlo como lo verá el alumno, sin subirlo a un LMS.
+
+**Por qué.** Revisas el archivo que vas a entregar, no una vista previa, y ves qué le reporta al LMS.
+
+**Cómo se usa.**
+
+1. En **Entrega**, pulsa **Probar** al lado del paquete. O entra a **Inicio → Probar SCORM** y arrastra el zip (también puedes usar **Elegir el zip**).
+2. Recorre el material. Con **Computadora**, **Tableta** y **Celular** cambias el tamaño, y con **Pantalla completa** lo ves solo.
+3. Mira **Lo que recibe el LMS**: estado, nota, pantalla guardada, tiempo y cuántas veces guardó.
+4. Pulsa **Salir y volver a entrar** para comprobar que retoma donde quedó. **Empezar de cero** borra ese avance de prueba.
+5. Lee **Revisión del paquete**: avisa si falta un archivo o si algo falló al abrirlo.
+
+**Qué puede abrir.** Los paquetes **SCORM 1.2** y **HTML autocontenido** hechos en Aptio. El HTML no reporta nota ni avance. El SCORM dinámico se revisa con la **Vista previa**, y los paquetes de otras herramientas no se abren aquí.
+
+**Tu archivo no se sube.** Se abre en tu navegador y no se guarda: al cerrar la página desaparece.
+
+**Es un LMS simulado.** Cada LMS tiene sus particularidades: antes de una entrega importante, pruébalo también en el del cliente.
+
+### 16.12 Compartir el material con un enlace
+
+**Qué es.** Una dirección que cualquiera puede abrir para ver y usar el material, sin cuenta y sin LMS.
+
+**Por qué.** Sirve para mostrar una cápsula a un cliente o darla a un grupo que no tiene LMS.
+
+**Cómo se usa.**
+
+1. En **Entrega**, pulsa **Compartir** al lado de un paquete **SCORM 1.2** o **HTML**. También puedes hacerlo desde **Probar SCORM** con el zip abierto.
+2. Pulsa **Crear enlace público** y luego **Copiar enlace**.
+3. Envíalo. Quien lo abre ve el material a ventana completa, en computadora, tableta o celular.
+
+**Qué debes saber.**
+
+- Quien tenga el enlace puede entrar y también pasarlo a otros: no lo uses con material reservado.
+- No guarda nota ni avance. Si necesitas nota, sube el SCORM al LMS.
+- Muestra el paquete que compartiste. Si cambias el curso, exporta de nuevo y comparte el paquete nuevo.
+- El mismo cuadro dice cuántas veces se abrió.
+- **Desactivar enlace** cierra esa dirección para siempre. Si vuelves a compartir, se crea otra.
+- Desde **Probar SCORM** solo se comparten los zip que están en el historial de tu organización. Si no lo encuentra, expórtalo de nuevo.
+- Lo comparten administración, diseño instruccional y producción.
+
 ## 17. Empresa: rentabilidad, conexiones y operación
 
 ### 17.1 Rentabilidad y costo de IA
@@ -2303,6 +2346,7 @@ El producto acordado está completo. Lo que sigue depende de cuentas, personas o
 | 1.54 | 16-12-2026 | Las ilustraciones llegan sin recuadro de fondo y, si la dirección de arte no indica otro, piden el color de fondo del kit (12.3 y 14.1). |
 | 1.55 | 16-12-2026 | Escenas de las pantallas en el kit: hasta 3 imágenes de fondo con la zona del contenido y el lado del narrador, alternadas en las pantallas (12.2 y 12.3.1). |
 | 1.56 | 16-12-2026 | Generar escenas con IA desde el kit, con el costo a la vista, y usarlas o descartarlas (12.3.1). |
+| 1.92 | 30-12-2026 | **Probar SCORM**: abrir el zip exportado y ver lo que recibe el LMS (16.11). **Compartir** el material con un enlace público (16.12). |
 | 1.91 | 30-12-2026 | El video corto llena el cuadro en 1:1, 9:16 y 16:9, sin contenido cortado (16.10). |
 | 1.90 | 30-12-2026 | Las pantallas llenan toda la ventana, las actividades tienen más lugar y clasificar va de a un elemento. |
 | 1.89 | 30-12-2026 | Conexiones IA muestra qué proveedor de ilustraciones usa cada kit (17.2). |

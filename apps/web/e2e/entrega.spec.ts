@@ -128,6 +128,8 @@ test('CP-091 · exportar desde Entrega: el perfil cambia las recomendaciones, se
 
   const historial = page.getByRole('region', { name: 'Historial de exportaciones' });
   await expect(historial.getByRole('row')).toHaveCount(2);
+  await expect(historial.getByRole('link', { name: 'Probar bloqueo-y-etiquetado-scorm12-v1.zip' })).toHaveAttribute('href', `/probar-scorm?exportacion=00000000-0000-4000-8000-00000000e001&proyecto=${PROYECTO}`);
+  await expect(historial.getByRole('button', { name: 'Compartir bloqueo-y-etiquetado-scorm12-v1.zip' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Exportar SCORM 1.2' }).click();
   // RN-12-3: con pantallas sin aprobar se confirma antes de exportar.

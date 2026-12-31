@@ -13,6 +13,7 @@ export {
   LADO_INSIGNIA, lineas, LMS_KIT, type LmsKit, type MarcaKit, NOMBRE_LMS, type NivelInsignia, nombreLms, PALETA_KIT_BASE, type PlanGamificacion, planGamificacion, svgInsignia,
 } from './kit-gamificacion.ts';
 export { CARPETA_FUENTES, fuentesDelKit, type FuentesPaquete, HOJA_FUENTES, pesoFuentes } from './fuentes.ts';
+export { paginaVisor, RUTA_VISOR, VISOR_JS } from './visor.ts';
 export { ARCHIVOS_ENVOLTORIO, construirEnvoltorio, type EntradaEnvoltorio, type Envoltorio, ENVOLTORIO_JS, indexEnvoltorio, RUTA_DINAMICO, urlApiPublica, urlServidorDinamico } from './dinamico.ts';
 export {
   aCuadros, argsTramo, argsTramoClip, argsUnir, capaDe, PATRON_CAPA, CALIDAD_CUADRO, CAPTURA_JS, cuadroDe, cuadrosDe, cuadrosEn, type DatosVideo, estimarVideo, type FraseVideo, IDIOMA_PISTA, listaConcat, MIME_VIDEO, paginaCaptura, PATRON_CUADRO, type PlanVideo, planVideo, type SegmentoVideo,

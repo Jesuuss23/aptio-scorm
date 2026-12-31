@@ -5058,6 +5058,49 @@ Entonces lleva el texto plano de siempre y la versión con diseño
 
 Pruebas: `packages/schema/test/correo.test.ts` y `apps/worker/test/correo.test.ts`.
 
+### HU-2023 · Probar SCORM
+
+Como equipo de producción, quiero abrir en Aptio el zip que exporté y ver qué le reporta al LMS, para revisarlo como lo verá el alumno antes de entregarlo.
+
+```gherkin
+# CP-421 · Revisar el zip
+Dado un zip
+Cuando no lo exportó Aptio, está dañado, es SCORM dinámico o le faltan archivos
+Entonces se dice cuál es el problema y, si el paquete puede abrirse, se abre con el aviso
+
+# CP-422 · LMS simulado
+Dado un paquete SCORM 1.2 abierto
+Cuando el alumno avanza, sale y vuelve a entrar
+Entonces se guardan estado, nota, pantalla y tiempo acumulado, y se avisa de un valor que SCORM 1.2 no admite
+
+# CP-423 · En la web
+Dado un zip arrastrado, elegido o abierto con «Probar» desde Entrega
+Entonces se ve en computadora, tableta y celular, retoma al volver a entrar y no puede leer la sesión ni salir a la red
+
+# CP-424 · Página del visor
+Cuando se pide /api/v1/visor-scorm
+Entonces responde una página aislada, con su propia política de contenido y sin conexiones permitidas
+```
+
+Pruebas: `packages/schema/test/probar-scorm.test.ts`, `apps/web/e2e/probar-scorm.spec.ts`, `apps/api/test/visor-scorm.test.ts` e `infra/test/entorno.test.ts`.
+
+### HU-2024 · Enlace público del material
+
+Como equipo de producción, quiero compartir un paquete con un enlace, para que cualquiera vea y use el material sin cuenta ni LMS.
+
+```gherkin
+# CP-425 · El enlace
+Dado un paquete SCORM 1.2 o HTML terminado
+Cuando alguien que puede exportar lo comparte
+Entonces recibe una dirección que abre sin sesión y cuenta las aperturas; al desactivarla deja de abrir y compartir otra vez crea una distinta
+
+# CP-426 · En la web
+Dado un zip abierto en «Probar SCORM» o un paquete de Entrega
+Entonces se crea, se copia y se desactiva el enlace, y quien lo recibe usa el material a ventana completa en computadora y celular
+```
+
+Pruebas: `apps/api/test/exportaciones.e2e.test.ts` y `apps/web/e2e/probar-scorm.spec.ts`.
+
 ### HU-1304 · Ilustraciones por kit en Conexiones IA (corrección)
 
 ```gherkin

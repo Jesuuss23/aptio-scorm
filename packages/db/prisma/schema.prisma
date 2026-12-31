@@ -42,6 +42,7 @@ model Organizacion {
   recursos          Recurso[]
   exportaciones     Exportacion[]
   publicaciones     PublicacionDinamica[]
+  enlacesMaterial   EnlaceMaterial[]
   mediciones        MedicionProceso[]
   parametrosNegocio ParametrosNegocio?
   conexionesIA      ConfigProveedor[]
@@ -818,9 +819,27 @@ model Exportacion {
   curso        Curso        @relation(fields: [cursoId], references: [id], onDelete: Cascade)
   creadoPor    Usuario      @relation(fields: [creadoPorId], references: [id])
   organizacion Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  enlace       EnlaceMaterial?
 
   // Cierre §6 · Claves foráneas que se consultan por organización o proyecto y no tenían índice.
   @@index([cursoId])
+  @@index([organizacionId])
+}
+
+/// HU-2024 · Enlace público de un paquete exportado (SCORM 1.2 o HTML): quien lo tiene ve y usa el material, sin cuenta.
+/// Uno por exportación. Desactivarlo borra la fila: el token anterior no vuelve a servir.
+model EnlaceMaterial {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizacionId String   @db.Uuid
+  exportacionId  String   @unique @db.Uuid
+  token          String   @unique // 32 bytes al azar en base64url
+  aperturas      Int      @default(0)
+  creadoPorId    String   @db.Uuid
+  creadoEn       DateTime @default(now())
+
+  exportacion  Exportacion  @relation(fields: [exportacionId], references: [id], onDelete: Cascade)
+  organizacion Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+
   @@index([organizacionId])
 }
 

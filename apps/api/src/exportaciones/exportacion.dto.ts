@@ -76,6 +76,20 @@ export class InformeExportacionDto {
   @ApiPropertyOptional({ type: Object, description: 'HU-2011 · Videos: { lufs (-14, o null si es silencio), picoDbtp, musica (nombre de la pista o null), duckingDb, efectos }' }) audio?: Record<string, unknown>;
 }
 
+/** HU-2024 · El enlace público de un paquete exportado. */
+export class EnlaceMaterialDto {
+  @ApiProperty({ description: 'La página pública es /ver/{token}' }) token: string;
+  @ApiProperty({ description: 'Veces que se abrió' }) aperturas: number;
+  @ApiProperty() creadoEn: string;
+}
+
+/** HU-2024 · Lo que recibe quien abre un enlace público. */
+export class MaterialPublicoDto {
+  @ApiProperty({ example: 'Bloqueo y etiquetado' }) titulo: string;
+  @ApiProperty() bytes: number;
+  @ApiProperty({ format: 'uri', description: 'Paquete firmado por 15 minutos' }) paqueteUrl: string;
+}
+
 export class ExportacionDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) cursoId: string;
@@ -91,6 +105,7 @@ export class ExportacionDto {
   @ApiProperty({ nullable: true, description: 'Nombre del archivo: <proyecto>-scorm12-v<versión>.zip' }) nombreArchivo: string | null;
   @ApiProperty({ nullable: true, format: 'uri', description: 'Solo en COMPLETADO y en GET /exportaciones/{id}: descarga firmada por 15 minutos' }) descargaUrl: string | null;
   @ApiProperty() creadoEn: string;
+  @ApiProperty({ type: EnlaceMaterialDto, nullable: true, description: 'HU-2024 · El enlace público, si está activo' }) enlace: EnlaceMaterialDto | null;
 }
 
 export class RecursoPesadoDto {

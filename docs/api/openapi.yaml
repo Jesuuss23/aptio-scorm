@@ -7973,6 +7973,125 @@ paths:
           description: Recurso del curso; `Location` es la descarga firmada
         '404':
           $ref: '#/components/responses/NoEncontrado'
+  /visor-scorm:
+    get:
+      tags:
+      - Entrega
+      summary: La página donde «Probar SCORM» abre un paquete exportado (HU-2023)
+      operationId: get_visor_scorm
+      security: []
+      description: Página fija, sin datos. Trae su propia política de contenido (`sandbox` sin mismo origen, guiones solo `blob:` y ninguna conexión de red); el navegador le pasa los archivos del ZIP, que no llegan al servidor.
+      responses:
+        '200':
+          description: La página
+          content:
+            text/html:
+              schema:
+                type: string
+  /exportaciones:
+    get:
+      tags:
+      - Entrega
+      summary: La exportación que tiene exactamente ese archivo (HU-2024)
+      operationId: get_exportaciones
+      description: Para compartir un zip abierto a mano en «Probar SCORM». El zip no se sube; solo viaja su huella. 404 `SIN_EXPORTACION` si no es del historial de la organización.
+      parameters:
+      - name: huella
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exportacion'
+        '400':
+          description: La huella no es un SHA-256
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /exportaciones/{exportacionId}/enlace:
+    post:
+      tags:
+      - Entrega
+      summary: Crear el enlace público del paquete (HU-2024)
+      operationId: post_exportaciones_exportacionId_enlace
+      description: Administración, diseño instruccional y producción. Si ya tiene uno, lo devuelve. Queda en auditoría (`ENLACE_MATERIAL_CREADO`).
+      parameters:
+      - name: exportacionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnlaceMaterial'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '422':
+          description: '`FORMATO_SIN_ENLACE` (solo SCORM 1.2 y HTML) o `PAQUETE_SIN_TERMINAR`'
+    delete:
+      tags:
+      - Entrega
+      summary: Desactivar el enlace público (HU-2024)
+      operationId: delete_exportaciones_exportacionId_enlace
+      description: La dirección deja de abrir para siempre; compartir otra vez crea una distinta. Queda en auditoría (`ENLACE_MATERIAL_BORRADO`).
+      parameters:
+      - name: exportacionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Desactivado
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /material-publico/{token}:
+    get:
+      tags:
+      - Entrega
+      summary: Abrir un material por su enlace público (HU-2024)
+      operationId: get_material_publico_token
+      security: []
+      description: Sin sesión. Suma una apertura; no guarda nota ni datos de quien lo abre. Máximo 300 por minuto y por IP.
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialPublico'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '429':
+          description: Demasiadas aperturas seguidas
   /exportaciones/{exportacionId}:
     get:
       tags:
@@ -20315,6 +20434,42 @@ components:
         creadoEn:
           type: string
           format: date-time
+        enlace:
+          type: object
+          nullable: true
+          description: HU-2024 · El enlace público, si está activo
+          allOf:
+          - $ref: '#/components/schemas/EnlaceMaterial'
+    EnlaceMaterial:
+      type: object
+      required:
+      - token
+      - aperturas
+      - creadoEn
+      properties:
+        token:
+          type: string
+          description: La página pública es /ver/{token}
+        aperturas:
+          type: integer
+        creadoEn:
+          type: string
+          format: date-time
+    MaterialPublico:
+      type: object
+      required:
+      - titulo
+      - bytes
+      - paqueteUrl
+      properties:
+        titulo:
+          type: string
+        bytes:
+          type: integer
+        paqueteUrl:
+          type: string
+          format: uri
+          description: Paquete firmado por 15 minutos
     PublicacionDinamica:
       type: object
       description: HU-1815 · La publicación del SCORM dinámico de un curso, por modo de idioma

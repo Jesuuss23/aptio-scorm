@@ -5,7 +5,7 @@ import type { GrupoMenu } from '@aptio/ui';
  * agregan con sus historias: Nuevo SCORM, Producción, Revisión, Editor, Entrega, Rentabilidad…
  */
 export const MENU: GrupoMenu[] = [
-  { nombre: 'Inicio', items: [{ ruta: '/', nombre: 'Proyectos' }, { ruta: '/nuevo', nombre: 'Nuevo SCORM' }] },
+  { nombre: 'Inicio', items: [{ ruta: '/', nombre: 'Proyectos' }, { ruta: '/nuevo', nombre: 'Nuevo SCORM' }, { ruta: '/probar-scorm', nombre: 'Probar SCORM' }] },
   { nombre: 'Empresa', items: [{ ruta: '/clientes', nombre: 'Clientes y kits' }, { ruta: '/rentabilidad', nombre: 'Rentabilidad' }, { ruta: '/conexiones-ia', nombre: 'Conexiones IA' }, { ruta: '/biblioteca-audio', nombre: 'Música y efectos' }, { ruta: '/operacion', nombre: 'Operación' }, { ruta: '/plan', nombre: 'Plan y suscripción' }, { ruta: '/facturacion', nombre: 'Facturación' }] },
   // HU-1501 · Solo el superadmin (ADR-011). Páginas, Contenido y Blog (HU-1511); SEO se suma con su historia.
   { nombre: 'Sitio web', items: [{ ruta: '/sitio', nombre: 'Resumen' }, { ruta: '/sitio/paginas', nombre: 'Páginas' }, { ruta: '/sitio/contenido', nombre: 'Contenido' }, { ruta: '/sitio/blog', nombre: 'Blog' }, { ruta: '/sitio/seo', nombre: 'SEO' }, { ruta: '/sitio/seo-ia', nombre: 'SEO para IA' }] },
@@ -25,6 +25,7 @@ export const GRUPOS_SUPERADMIN = [GRUPO_SITIO, 'Captación', 'Ventas', 'Configur
 export function resolverVista(camino: string): { grupo: string; nombre: string; activo: string; id?: string; sub?: 'vista-previa' | 'revision' | 'editor' | 'entrega' | 'idiomas' | 'alineacion' | 'navegacion' | 'video' | 'voz' | 'editor-pagina' } | null {
   if (camino === '/') return { grupo: 'Inicio', nombre: 'Proyectos', activo: '/' };
   if (camino === '/nuevo') return { grupo: 'Inicio', nombre: 'Nuevo SCORM', activo: '/nuevo' };
+  if (camino === '/probar-scorm') return { grupo: 'Inicio', nombre: 'Probar SCORM', activo: '/probar-scorm' };
   const proyecto = camino.match(/^\/proyectos\/([0-9a-f-]{36})$/i);
   if (proyecto) return { grupo: 'Inicio', nombre: 'Proyecto', activo: '/', id: proyecto[1]! };
   const vistaPrevia = camino.match(/^\/proyectos\/([0-9a-f-]{36})\/vista-previa$/i);

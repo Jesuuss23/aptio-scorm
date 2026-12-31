@@ -1122,6 +1122,107 @@ ul.fila-chips {
   }
 }
 
+/* HU-2023 · Probar SCORM: la zona para soltar el zip y el paquete corriendo dentro del mismo marco de la vista previa. */
+.probar-zona {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 320px;
+  border: 2px dashed var(--color-borde);
+  text-align: center;
+}
+.probar-zona.encima {
+  border-color: var(--color-cobalto);
+  background: var(--color-cobalto-suave);
+}
+.probar-zona h2 {
+  margin: 0;
+  font-size: var(--dato);
+}
+.probar-visor {
+  display: block;
+  border: 0;
+}
+.probar-lado {
+  flex: 0 1 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.probar-controles {
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .probar-lado {
+    flex: 1 1 100%;
+  }
+}
+.probar-lado .vista-previa-seguimiento {
+  flex: 0 0 auto;
+}
+/* HU-2024 · Compartir el material y su página pública (/ver/{token}). */
+.confirmar-exportar.compartir-material {
+  width: min(600px, calc(100vw - 32px));
+  max-width: none;
+}
+.compartir-material > * {
+  margin: 0 0 16px;
+}
+.compartir-material > h2 {
+  margin-bottom: 4px;
+}
+.compartir-material > :last-child,
+.compartir-material > [role='status']:empty {
+  margin-bottom: 0;
+}
+.compartir-material .campo input {
+  width: 100%;
+}
+.ver-material {
+  position: fixed;
+  inset: 0;
+  background: var(--color-superficie);
+}
+.ver-material .probar-visor {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ver-material-aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px;
+  text-align: center;
+}
+.ver-material-aviso h1 {
+  margin: 0;
+  font-size: var(--dato);
+}
+.probar-avisos,
+.probar-registro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.probar-registro {
+  max-height: 260px;
+  margin-top: 8px;
+  overflow: auto;
+}
+.probar-registro code {
+  overflow-wrap: anywhere;
+}
+
 /* HU-0501 · Revisión (PNT-20): lista con filtros, la pantalla en el centro y calidad, origen y aprobación al lado. */
 .revision-cifras {
   display: flex;

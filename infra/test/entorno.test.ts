@@ -58,7 +58,7 @@ describe('HU-1405 · HTTPS en toda entrada', () => {
   it('CloudFront redirige o exige HTTPS en todos los comportamientos, con TLS 1.2 como mínimo', () => {
     const { cfg } = comportamientos(t);
     const todos = [cfg.DefaultCacheBehavior, ...cfg.CacheBehaviors];
-    expect(todos.length).toBe(5);
+    expect(todos.length).toBe(6);
     for (const b of todos) expect(['redirect-to-https', 'https-only']).toContain(b.ViewerProtocolPolicy);
     expect(cfg.DefaultCacheBehavior.ViewerProtocolPolicy).toBe('redirect-to-https');
     expect(cfg.ViewerCertificate ?? { CloudFrontDefaultCertificate: true }).toMatchObject({ CloudFrontDefaultCertificate: true });
@@ -257,7 +257,7 @@ describe('HU-1405 · comportamientos de CloudFront', () => {
   const ALL_VIEWER_EXCEPT_HOST = 'b689b0a8-53d0-40ab-baf2-68738e2966ac';
 
   it('la web estática sale del bucket con caché optimizada y las rutas de la SPA caen en index.html', () => {
-    expect(Object.keys(porRuta).sort()).toEqual(['/api/*', '/assets/*', '/s', '/s/*']);
+    expect(Object.keys(porRuta).sort()).toEqual(['/api/*', '/api/v1/visor-scorm', '/assets/*', '/s', '/s/*']);
     expect(cfg.DefaultRootObject).toBe('index.html');
     expect(cfg.DefaultCacheBehavior.CachePolicyId).toBe(CACHING_OPTIMIZED);
     expect(cfg.DefaultCacheBehavior.FunctionAssociations).toEqual([expect.objectContaining({ EventType: 'viewer-request' })]);
@@ -309,7 +309,7 @@ describe('HU-1405 · comportamientos de CloudFront', () => {
 
   it('las cabeceras de seguridad del sitio no reemplazan la CSP que arma cada versión (SUP-266)', () => {
     const politicas = recursos(t, 'AWS::CloudFront::ResponseHeadersPolicy');
-    expect(politicas).toHaveLength(2);
+    expect(politicas).toHaveLength(3);
     // La del sitio no trae CSP (la pone cada versión); la de la web sí (M3, más abajo).
     const sitio = politicas.find((p) => p.Properties.ResponseHeadersPolicyConfig.Name.endsWith('cabeceras-sitio'))!;
     expect(sitio.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy).toBeUndefined();
@@ -394,6 +394,10 @@ describe('Revisión de seguridad para la nube · infraestructura', () => {
     expect(CSP_WEB).not.toContain('unsafe-eval');
     expect(CSP_WEB).toContain("object-src 'none'");
     expect(CSP_WEB).toContain("frame-ancestors 'self'");
+    // HU-2023 · «Probar SCORM» enmarca una página propia, que trae su CSP desde la API.
+    expect(CSP_WEB).toContain("frame-src 'self' https://checkout.culqi.com");
+    const visor = politicas.find((p) => p.Properties.ResponseHeadersPolicyConfig.Name === 'aptio-pruebas-cabeceras-visor')!;
+    expect(visor.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy).toBeUndefined();
     // El sitio público conserva la CSP propia de cada versión (SUP-266).
     const sitio = politicas.find((p) => p.Properties.ResponseHeadersPolicyConfig.Name === 'aptio-pruebas-cabeceras-sitio')!;
     expect(sitio.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy).toBeUndefined();

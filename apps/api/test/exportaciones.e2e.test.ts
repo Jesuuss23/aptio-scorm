@@ -11,7 +11,7 @@
 // HU-1816 · CP-181 · VIDEO: valida como HTML con la duración y el peso estimados y el aviso; se exporta (202) en un solo
 // idioma, con perfil generico y sin diagnóstico; con ES + EN responde 422 IDIOMA_NO_DISPONIBLE.
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -362,6 +362,45 @@ describe.skipIf((!hayBase || !hayS3) && !process.env.CI)('exportar SCORM 1.2 (HU
       await prisma.exportacion.delete({ where: { id: e.id } });
     } finally {
       await prisma.organizacion.delete({ where: { id: ajena.id } });
+    }
+  });
+
+  it('HU-2024 · CP-425 · el enlace público abre el paquete sin sesión, cuenta aperturas y al desactivarlo deja de servir', async () => {
+    const u = await prisma.usuario.findFirstOrThrow({ where: { email: correo('productor') } });
+    const huella = randomBytes(32).toString('hex');
+    const r = await prisma.recurso.create({ data: { organizacionId: orgId, clienteId, tipo: 'DOCUMENTO', origen: 'GENERADO', nombre: 'loto-scorm12-v7.zip', claveS3: `org/${orgId}/enlace-${sufijo}`, mime: 'application/zip', bytes: 1234n, hash: huella } });
+    const base = { organizacionId: orgId, cursoId, versionCurso: 7, modoIdioma: 'unico', creadoPorId: u.id };
+    const e = await prisma.exportacion.create({ data: { ...base, formato: 'SCORM12', estado: 'COMPLETADO', recursoId: r.id } });
+    const video = await prisma.exportacion.create({ data: { ...base, formato: 'VIDEO', estado: 'COMPLETADO', recursoId: r.id } });
+    const enCola = await prisma.exportacion.create({ data: { ...base, formato: 'HTML' } });
+    try {
+      // Lo comparten quienes exportan.
+      expect((await como('grafico').post(`/exportaciones/${e.id}/enlace`)).status).toBe(403);
+      expect((await como('productor').post(`/exportaciones/${video.id}/enlace`)).body.codigo).toBe('FORMATO_SIN_ENLACE');
+      expect((await como('productor').post(`/exportaciones/${enCola.id}/enlace`)).body.codigo).toBe('PAQUETE_SIN_TERMINAR');
+      const [a, b] = await Promise.all([como('productor').post(`/exportaciones/${e.id}/enlace`), como('productor').post(`/exportaciones/${e.id}/enlace`)]);
+      expect(a.status).toBe(200);
+      expect(a.body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(b.body.token).toBe(a.body.token);
+
+      const publico = await request(servidor).get(`/api/v1/material-publico/${a.body.token}`);
+      expect(publico.status).toBe(200);
+      expect(publico.body).toEqual({ titulo: loto().metadatos.titulo.es, bytes: 1234, paqueteUrl: expect.stringContaining(`enlace-${sufijo}`) });
+      expect(publico.headers['cache-control']).toBe('no-store');
+      expect((await como('productor').get(`/exportaciones/${e.id}`)).body.enlace).toMatchObject({ token: a.body.token, aperturas: 1 });
+      // Un zip abierto a mano se reconoce por su huella; uno que no está en el historial, no.
+      expect((await como('productor').get(`/exportaciones?huella=${huella}`)).status).toBe(200);
+      expect((await como('productor').get(`/exportaciones?huella=${'0'.repeat(64)}`)).body.codigo).toBe('SIN_EXPORTACION');
+      expect((await como('productor').get('/exportaciones?huella=nada')).status).toBe(400);
+
+      expect((await request(servidor).delete(`/api/v1/exportaciones/${e.id}/enlace`).set('Cookie', cookies.productor!)).status).toBe(204);
+      expect((await request(servidor).get(`/api/v1/material-publico/${a.body.token}`)).status).toBe(404);
+      expect((await request(servidor).get('/api/v1/material-publico/corto')).status).toBe(404);
+      const nuevo = await como('productor').post(`/exportaciones/${e.id}/enlace`);
+      expect(nuevo.body.token).not.toBe(a.body.token);
+    } finally {
+      await prisma.exportacion.deleteMany({ where: { id: { in: [e.id, video.id, enCola.id] } } });
+      await prisma.recurso.delete({ where: { id: r.id } });
     }
   });
 

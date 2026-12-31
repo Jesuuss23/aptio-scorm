@@ -675,6 +675,9 @@ async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
 
 const json = (datos: unknown, method = 'POST'): RequestInit => ({ method, body: JSON.stringify(datos) });
 
+/** HU-2024 · El enlace público de un paquete: la página es /ver/{token}. */
+export interface EnlaceMaterial { token: string; aperturas: number; creadoEn: string }
+
 /** HU-1202 · Una exportación del curso (M12): queda ligada a la versión del curso que se exportó (RN-12-4). */
 export interface Exportacion {
   id: string;
@@ -690,6 +693,8 @@ export interface Exportacion {
   relacion?: Relacion;
   motivo: string | null;
   nombreArchivo: string | null;
+  /** HU-2024 · El enlace público, si está activo. */
+  enlace?: EnlaceMaterial | null;
   /** Solo al pedir una exportación terminada: descarga firmada por 15 minutos. */
   descargaUrl: string | null;
   creadoEn: string;
@@ -1582,6 +1587,11 @@ export const api = {
   validar: (cursoId: string, datos: { formato: FormatoExportacion; perfilLms: PerfilExportacion; modoIdioma?: ModoIdiomaExportacion }) => pedir<Validacion>(`/cursos/${cursoId}/validar`, json(datos)),
   exportaciones: (cursoId: string) => pedir<Exportacion[]>(`/cursos/${cursoId}/exportaciones`),
   exportacion: (id: string) => pedir<Exportacion>(`/exportaciones/${id}`),
+  // HU-2024 · Enlace público del material.
+  exportacionPorHuella: (sha256: string) => pedir<Exportacion>(`/exportaciones?huella=${sha256}`),
+  compartirMaterial: (id: string) => pedir<EnlaceMaterial>(`/exportaciones/${id}/enlace`, { method: 'POST' }),
+  dejarDeCompartir: (id: string) => pedir<void>(`/exportaciones/${id}/enlace`, { method: 'DELETE' }),
+  materialPublico: (token: string) => pedir<{ titulo: string; bytes: number; paqueteUrl: string }>(`/material-publico/${encodeURIComponent(token)}`),
   // HU-1815 · Publicaciones del SCORM dinámico.
   publicaciones: (cursoId: string) => pedir<PublicacionDinamica[]>(`/cursos/${cursoId}/publicaciones`),
   cambiarPublicacion: (id: string, activa: boolean) => pedir<PublicacionDinamica>(`/publicaciones/${id}`, json({ activa }, 'PATCH')),

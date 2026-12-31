@@ -39,7 +39,7 @@ export const CSP_WEB = [
   "media-src 'self' blob: https://*.amazonaws.com",
   "font-src 'self' data:",
   "connect-src 'self' https://*.amazonaws.com https://secure.culqi.com https://api.culqi.com",
-  "frame-src https://checkout.culqi.com",
+  "frame-src 'self' https://checkout.culqi.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -275,6 +275,15 @@ export class EntornoStack extends Stack {
       },
     });
 
+    const respuestaVisor = new cloudfront.ResponseHeadersPolicy(this, 'CabecerasVisor', {
+      responseHeadersPolicyName: nombre('cabeceras-visor'),
+      comment: 'Visor de paquetes SCORM: la CSP la pone la API (HU-2023)',
+      securityHeadersBehavior: {
+        strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: true, override: true },
+        contentTypeOptions: { override: true },
+      },
+    });
+
     // El sitio público respeta el Cache-Control del origen y no reenvía cookies ni la cadena de consulta (SUP-197, SUP-238).
     const cacheSitio = new cloudfront.CachePolicy(this, 'CacheSitio', {
       cachePolicyName: nombre('cache-sitio'),
@@ -356,6 +365,8 @@ export class EntornoStack extends Stack {
           responseHeadersPolicy: respuestaWeb,
           compress: true,
         },
+        // HU-2023 · La página de «Probar SCORM» trae su propia CSP: la de la web no deja correr los guiones del paquete.
+        '/api/v1/visor-scorm': { origin: origenApi, ...haciaApi, responseHeadersPolicy: respuestaVisor },
         '/api/*': { origin: origenApi, ...haciaApi },
         '/s/*': { origin: origenApi, ...haciaSitio },
         '/s': { origin: origenApi, ...haciaSitio },

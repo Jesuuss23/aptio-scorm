@@ -22,6 +22,7 @@ import { api, type Curso, ErrorApi, EXPORTAN, type Exportacion, type FormatoExpo
 import { navegar } from '../ruta';
 import { type CursoDoc, pantallasDe } from '@aptio/schema/revision';
 import { urlEditor, usoDeRecurso } from './ir-a-corregir';
+import { CompartirMaterial } from './CompartirMaterial';
 import { CreditosLicencias } from './CreditosLicencias';
 import { KitGamificacion } from './KitGamificacion';
 import { VideoCorto } from './VideoCorto';
@@ -51,6 +52,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [compartiendo, setCompartiendo] = useState<Exportacion | null>(null);
   /** La última validación y para qué formato y LMS fue: si no coincide con lo elegido, se está validando de nuevo. */
   const [validada, setValidada] = useState<{ clave: string; v: Validacion } | null>(null);
   const confirmar = useRef<HTMLDialogElement>(null);
@@ -199,6 +201,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
     }
   }
 
+  const urlProbar = (id: string) => `/probar-scorm?exportacion=${id}&proyecto=${proyectoId}`;
   async function descargar(id: string) {
     setError('');
     try {
@@ -402,7 +405,16 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
                       <td>{megas(e.bytes)}</td>
                       <td>
                         {e.estado === 'COMPLETADO' ? (
-                          <button className="boton" type="button" onClick={() => void descargar(e.id)} aria-label={`Descargar ${e.nombreArchivo ?? 'paquete'}`}>Descargar</button>
+                          <div className="kit-fila">
+                            {/* HU-2023 · El paquete se abre en «Probar SCORM» sin descargarlo. */}
+                            {e.formato === 'SCORM12' || e.formato === 'HTML' ? (
+                              <a className="boton" href={urlProbar(e.id)} onClick={(ev) => { ev.preventDefault(); navegar(urlProbar(e.id)); }} aria-label={`Probar ${e.nombreArchivo ?? 'paquete'}`}>Probar</a>
+                            ) : null}
+                            {puedeExportar && (e.formato === 'SCORM12' || e.formato === 'HTML') ? (
+                              <button className="boton" type="button" onClick={() => setCompartiendo(e)} aria-label={`Compartir ${e.nombreArchivo ?? 'paquete'}`}>{e.enlace ? 'Compartido' : 'Compartir'}</button>
+                            ) : null}
+                            <button className="boton" type="button" onClick={() => void descargar(e.id)} aria-label={`Descargar ${e.nombreArchivo ?? 'paquete'}`}>Descargar</button>
+                          </div>
                         ) : null}
                       </td>
                     </tr>
@@ -474,6 +486,7 @@ export function EntregaVista({ proyectoId, rol, alCargar }: { proyectoId: string
         <KitGamificacion cursoId={curso.id} version={curso.version} perfilInicial={perfilPropuesto(proyecto.datosTecnicos).toLowerCase() as PerfilExportacion} puedeExportar={puedeExportar} alPedir={(e) => setLista((l) => [e, ...l])} />
       ) : null}
       <CreditosLicencias proyectoId={proyectoId} documento={curso.documento} creditos={veHistorial && v ? (v.creditos ?? null) : undefined} conVistaPrevia={veHistorial} />
+      {compartiendo ? <CompartirMaterial exportacion={compartiendo} alCambiar={(enlace) => setLista((l) => l.map((x) => (x.id === compartiendo.id ? { ...x, enlace } : x)))} alCerrar={() => setCompartiendo(null)} /> : null}
     </>
   );
 }

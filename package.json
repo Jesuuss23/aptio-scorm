@@ -1,6 +1,6 @@
 {
   "name": "aptio-scorm",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "scripts": {
     "dev:infra": "docker compose up -d",
@@ -45,7 +45,7 @@
     ],
     "overrides": {
       "wasm-feature-detect": "1.8.0",
-      "ws@>=8.0.0 <8.23.0": "^8.23.0",
+      "ws@>=8.0.0 <8.23.4": "^8.23.4",
       "effect@<=3.22.0": "^3.22.1",
       "deepmerge-ts@<8.0.0": "^8.0.0"
     }

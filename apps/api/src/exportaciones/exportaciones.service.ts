@@ -15,8 +15,9 @@
 // HU-1901 · VIDEO_CORTO: el video para redes desde el guion revisado (`videoCorto`), en un solo idioma y solo al exportar.
 // El guion se valida contra el curso actual (GUION_NO_VALIDO) y se guarda en `opciones` para el worker.
 import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { TAREA_EXPORTAR } from '@aptio/colas';
-import type { Exportacion, PublicacionDinamica } from '@aptio/db';
+import type { EnlaceMaterial, Exportacion, PublicacionDinamica } from '@aptio/db';
 import { armarCreditos, codigoReproductor, cursoBilingue, estimarVideo, MB, planVideo, urlServidorDinamico, type ModoIdioma, textosEnIngles, validarExportacion } from '@aptio/exporters';
 import { erroresCurso } from '@aptio/schema';
 import { escenasDe } from '@aptio/schema/escenas-kit';
@@ -28,7 +29,7 @@ import { organizacionDe } from '../comun/organizacion.js';
 import type { UsuarioSesion } from '../comun/roles.js';
 import { AlmacenService } from '../recursos/almacen.service.js';
 import { ColasService } from '../trabajos/colas.service.js';
-import type { ExportacionDto, ExportacionEntradaDto, InformeExportacionDto, PublicacionCambioDto, PublicacionDinamicaDto, ValidacionDto } from './exportacion.dto.js';
+import type { EnlaceMaterialDto, ExportacionDto, ExportacionEntradaDto, InformeExportacionDto, PublicacionCambioDto, PublicacionDinamicaDto, ValidacionDto } from './exportacion.dto.js';
 
 /** Límite de subida que se usa para advertir cuando el cliente no tiene ficha de compatibilidad (configurable). */
 export const LIMITE_REFERENCIA_MB = 100;
@@ -221,18 +222,55 @@ export class ExportacionesService {
 
   async listar(u: UsuarioSesion, cursoId: string): Promise<ExportacionDto[]> {
     await this.curso(u, cursoId);
-    const lista = await this.bd.exportacion.findMany({ where: { cursoId }, orderBy: { creadoEn: 'desc' }, take: 50 });
+    const lista = await this.bd.exportacion.findMany({ where: { cursoId }, orderBy: { creadoEn: 'desc' }, take: 50, include: { enlace: true } });
     const nombres = await this.nombres(lista);
     return lista.map((e) => this.dto(e, nombres.get(e.recursoId ?? '') ?? null, null));
   }
 
   async ver(u: UsuarioSesion, id: string): Promise<ExportacionDto> {
-    const e = await this.bd.exportacion.findFirst({ where: { id, organizacionId: organizacionDe(u) } });
+    const e = await this.bd.exportacion.findFirst({ where: { id, organizacionId: organizacionDe(u) }, include: { enlace: true } });
     if (!e) throw new NotFoundException('Exportación no encontrada');
     const r = e.estado === 'COMPLETADO' && e.recursoId
       ? await this.bd.recurso.findFirst({ where: { id: e.recursoId, organizacionId: e.organizacionId }, select: { claveS3: true, nombre: true } })
       : null;
     return this.dto(e, r?.nombre ?? null, r ? await this.almacenes.almacen.urlDescarga(r.claveS3, r.nombre) : null);
+  }
+
+  private enlaceDto(x: EnlaceMaterial): EnlaceMaterialDto {
+    return { token: x.token, aperturas: x.aperturas, creadoEn: x.creadoEn.toISOString() };
+  }
+
+  /** HU-2024 · La exportación de la organización que tiene exactamente ese archivo (SHA-256), para compartir un zip abierto a mano. */
+  async porHuella(u: UsuarioSesion, huella: string): Promise<ExportacionDto> {
+    const organizacionId = organizacionDe(u);
+    const recursos = await this.bd.recurso.findMany({ where: { organizacionId, hash: huella.toLowerCase() }, select: { id: true }, take: 50 });
+    const e = await this.bd.exportacion.findFirst({ where: { organizacionId, estado: 'COMPLETADO', recursoId: { in: recursos.map((r) => r.id) } }, orderBy: { creadoEn: 'desc' }, select: { id: true } });
+    if (!e) throw new NotFoundException({ codigo: 'SIN_EXPORTACION', mensaje: 'Este zip no está en el historial de tu organización: expórtalo de nuevo desde Entrega y comparte ese.' });
+    return this.ver(u, e.id);
+  }
+
+  /** HU-2024 · Crea el enlace público del paquete (o devuelve el que ya tiene). Queda en auditoría. */
+  async compartir(u: UsuarioSesion, id: string): Promise<EnlaceMaterialDto> {
+    const e = await this.bd.exportacion.findFirst({ where: { id, organizacionId: organizacionDe(u) }, include: { enlace: true } });
+    if (!e) throw new NotFoundException('Exportación no encontrada');
+    if (e.enlace) return this.enlaceDto(e.enlace);
+    if (e.formato !== 'SCORM12' && e.formato !== 'HTML') throw new UnprocessableEntityException({ codigo: 'FORMATO_SIN_ENLACE', mensaje: 'Solo se comparten los paquetes SCORM 1.2 y HTML' });
+    if (e.estado !== 'COMPLETADO' || !e.recursoId) throw new UnprocessableEntityException({ codigo: 'PAQUETE_SIN_TERMINAR', mensaje: 'El paquete todavía no está listo' });
+    // SUP-365 · La prueba sin descarga tampoco reparte el paquete por un enlace.
+    if (await this.sinDescarga(e.organizacionId)) throw new ForbiddenException({ codigo: 'PRUEBA_SIN_DESCARGA', mensaje: 'En tu prueba puedes ver la cápsula en la vista previa; para compartirla, suscríbete con este mismo correo.' });
+    // Dos clics a la vez: gana el primero y los dos reciben el mismo enlace.
+    await this.bd.enlaceMaterial.createMany({ data: [{ organizacionId: e.organizacionId, exportacionId: e.id, token: randomBytes(32).toString('base64url'), creadoPorId: u.id }], skipDuplicates: true });
+    const enlace = await this.bd.enlaceMaterial.findUniqueOrThrow({ where: { exportacionId: e.id } });
+    await this.bd.auditoria.create({ data: { organizacionId: e.organizacionId, usuarioId: u.id, accion: 'ENLACE_MATERIAL_CREADO', entidad: 'Exportacion', entidadId: e.id, datos: { cursoId: e.cursoId } } });
+    return this.enlaceDto(enlace);
+  }
+
+  /** HU-2024 · Desactiva el enlace: la dirección deja de abrir para siempre; compartir otra vez crea una distinta. */
+  async dejarDeCompartir(u: UsuarioSesion, id: string): Promise<void> {
+    const e = await this.bd.exportacion.findFirst({ where: { id, organizacionId: organizacionDe(u) } });
+    if (!e) throw new NotFoundException('Exportación no encontrada');
+    const { count } = await this.bd.enlaceMaterial.deleteMany({ where: { exportacionId: id } });
+    if (count) await this.bd.auditoria.create({ data: { organizacionId: e.organizacionId, usuarioId: u.id, accion: 'ENLACE_MATERIAL_BORRADO', entidad: 'Exportacion', entidadId: e.id, datos: { cursoId: e.cursoId } } });
   }
 
   /** HU-1815 · Las publicaciones del SCORM dinámico del curso (una por modo de idioma). */
@@ -264,11 +302,11 @@ export class ExportacionesService {
     return new Map(filas.map((r) => [r.id, r.nombre]));
   }
 
-  private dto(e: Exportacion, nombreArchivo: string | null, descargaUrl: string | null): ExportacionDto {
+  private dto(e: Exportacion & { enlace?: EnlaceMaterial | null }, nombreArchivo: string | null, descargaUrl: string | null): ExportacionDto {
     return {
       id: e.id, cursoId: e.cursoId, formato: e.formato, perfilLms: e.perfilLms, modoIdioma: e.modoIdioma, versionCurso: e.versionCurso, estado: e.estado,
       bytes: e.bytes === null ? null : Number(e.bytes), informe: (e.informe as InformeExportacionDto | null) ?? null, motivo: e.motivo,
-      nombreArchivo, descargaUrl, creadoEn: e.creadoEn.toISOString(),
+      nombreArchivo, descargaUrl, creadoEn: e.creadoEn.toISOString(), enlace: e.enlace ? this.enlaceDto(e.enlace) : null,
       ...(e.formato === 'VIDEO_CORTO' && (e.opciones as { relacion?: string } | null)?.relacion ? { relacion: (e.opciones as { relacion: string }).relacion } : {}),
     };
   }
