@@ -194,43 +194,96 @@ function transicionDe(p: PantallaBase): Transicion {
   return 'deslizar';
 }
 
+/** Lo más que espera la primera entrada: con solo el título a la vista, la pantalla parece vacía. */
+export const ESPERA_MAXIMA_S = 3;
+/** Separación mínima entre dos entradas que caerían juntas en el tope. */
+const SEPARACION_S = 0.4;
+/** Palabras de la narración que se miran juntas para decidir de qué elemento habla la voz. */
+const VENTANA = 8;
+
+/** Está desde el inicio: el título, los rótulos, el globo (es lo que la voz está diciendo), las imágenes y el personaje. */
+const alInicio = (e: ElementoPantalla) => e.tipo === 'personaje' || e.tipo === 'imagen' || e.tipo === 'titulo'
+  || e.rol === 'titulo' || e.rol === 'subtitulo' || /-(subtitulo|numero|burbuja)$/.test(e.id);
+
+/**
+ * Con qué palabra de la voz va cada texto, sin cambiar su orden: entre todas las formas de repartirlos gana la que suma más
+ * coincidencias en las palabras que siguen (un término que comparten varios textos o que la voz repite pesa menos, y el
+ * rótulo antes de «:» pesa el doble). Así «candado», que está en toda la pantalla, no decide solo. Sin coincidencia, null.
+ */
+function repartir(textos: readonly string[], dichas: readonly string[]): (number | null)[] {
+  const voz = dichas.map((w) => (w.length >= 4 && !COMUNES.has(w) ? raiz(w) : ''));
+  const raices = textos.map((x) => new Set(significativas(x).map(raiz)));
+  const rotulos = textos.map((x) => new Set(x.includes(':') ? significativas(x.split(':')[0]!).map(raiz) : []));
+  const peso = (r: string) => 1 / (raices.filter((x) => x.has(r)).length * voz.filter((w) => w === r).length);
+  const puntaje = (e: number, i: number) => {
+    if (!raices[e]!.has(voz[i]!)) return 0;
+    const cerca = new Set(voz.slice(i, i + VENTANA).filter((r) => raices[e]!.has(r)));
+    return [...cerca].reduce((n, r) => n + peso(r) * (rotulos[e]!.has(r) ? 2 : 1), 0);
+  };
+  // mejor[i]: el mejor reparto de los textos ya vistos usando solo palabras anteriores a `i`.
+  let mejor: { total: number; indices: (number | null)[] }[] = Array.from({ length: voz.length + 1 }, () => ({ total: 0, indices: [] }));
+  textos.forEach((_, e) => {
+    const siguiente = [{ total: mejor[0]!.total, indices: [...mejor[0]!.indices, null] as (number | null)[] }];
+    for (let i = 0; i < voz.length; i++) {
+      let m = siguiente[i]!;
+      const sinEste = mejor[i + 1]!;
+      if (sinEste.total > m.total) m = { total: sinEste.total, indices: [...sinEste.indices, null] };
+      const p = puntaje(e, i);
+      if (p > 0 && mejor[i]!.total + p > m.total) m = { total: mejor[i]!.total + p, indices: [...mejor[i]!.indices, i] };
+      siguiente.push(m);
+    }
+    mejor = siguiente;
+  });
+  // Entra con la primera palabra que es solo suya, no con la frase donde más coincide.
+  let anterior = -1;
+  return mejor.at(-1)!.indices.map((indice, e) => {
+    if (indice === null) return null;
+    const suya = voz.findIndex((r, i) => i > anterior && i < indice && raices[e]!.has(r) && raices.every((x, k) => k === e || !x.has(r)));
+    anterior = suya === -1 ? indice : suya;
+    return anterior;
+  });
+}
+
 /**
  * La animación que el generador pone sola en cada pantalla con voz, sin IA y sin costo: lo que se ve sigue a lo que se
- * dice. El título, el personaje y las actividades están desde el inicio; cada otro elemento entra cuando la voz dice por
- * primera vez una de sus palabras (desde la última palabra usada, para que entren en el orden en que se nombran), y lo
- * que no se nombra entra junto con el anterior. Nada entra después del 75 % de la voz. La salida tiene la forma de IA-22
- * y pasa sus mismas reglas (`erroresAnimacion`), así se guarda, se aplica y se reancla igual que una propuesta de IA-22,
- * que el diseñador puede seguir pidiendo en el editor para afinarla.
+ * dice. El título, los rótulos, las imágenes y el personaje están desde el inicio, y en una pantalla con actividad o video,
+ * todo (la instrucción no puede llegar después de la actividad). Cada otro texto entra cuando la voz habla de él
+ * (`repartir`); el que no se nombra entra repartido entre sus vecinos. El primero no espera más de 3 s y nada entra después
+ * del 75 % de la voz. La salida tiene la forma de IA-22 y pasa sus mismas reglas (`erroresAnimacion`), así se guarda, se
+ * aplica y se reancla igual que una propuesta de IA-22, que el diseñador puede seguir pidiendo en el editor para afinarla.
  */
 export function animacionBase(p: PantallaBase, marcas: readonly MarcaPalabra[]): SalidaAnimacion | null {
   if (!marcas.length) return null;
-  const dichas = marcas.map((m) => normalizarPalabra(m.texto));
-  const fin = marcas.at(-1)!.finS;
-  let tope = 0;
-  for (const m of marcas) if (m.inicioS <= fin * TOPE_ENTRADA) tope = m.indice;
+  const tope = marcas.at(-1)!.finS * TOPE_ENTRADA;
+  /** La última palabra que empieza en ese segundo o antes. */
+  const palabraHasta = (s: number) => marcas.reduce((n, m) => (m.inicioS <= s ? m.indice : n), 0);
   const actividades = new Set(p.bloques.filter((b) => b.tipo === 'interaccion' || b.tipo === 'video').map((b) => b.id));
-  const buscar = (texto: string, desde: number): number | undefined => {
-    for (const w of significativas(texto)) {
-      for (let i = desde; i < dichas.length; i++) if (dichas[i] === w || (w.length >= 5 && raiz(dichas[i]!) === raiz(w))) return i;
-    }
-    return undefined;
-  };
-  let cursor = 0;
-  let previa: number | null = null;
-  const crudos = elementosAnimables(p).map((e, i) => {
-    const original = [...p.bloques, ...(p.extras ?? [])].find((x) => x.id === e.id)!;
-    const alInicio = original.tipo === 'personaje' || original.rol === 'titulo' || original.tipo === 'titulo' || actividades.has(e.id);
-    let indice: number | null = null;
-    if (!alInicio) {
-      const hallada = buscar(e.texto, cursor) ?? (e.texto ? buscar(e.texto, 0) : undefined);
-      if (hallada !== undefined && hallada >= cursor) {
-        indice = Math.min(hallada, tope);
-        cursor = indice + 1;
-      } else indice = previa;
-      previa = indice;
-    }
-    return { e, original, i, indice };
-  });
+  const originales = new Map([...p.bloques, ...(p.extras ?? [])].map((x) => [x.id, x]));
+  const elementos = elementosAnimables(p);
+  const esperan = actividades.size ? [] : elementos.filter((e) => !alInicio(originales.get(e.id)!));
+
+  const segundos: (number | null)[] = repartir(esperan.map((e) => e.texto), marcas.map((m) => normalizarPalabra(m.texto)))
+    .map((i) => (i === null ? null : marcas[i]!.inicioS));
+  // Lo que la voz no nombra se reparte entre el anterior y el siguiente.
+  for (let i = 0; i < segundos.length; i++) {
+    if (segundos[i] !== null) continue;
+    let fin = i;
+    while (fin < segundos.length && segundos[fin] === null) fin++;
+    const desde = i ? segundos[i - 1]! : 0;
+    const hasta = fin < segundos.length ? segundos[fin]! : Math.max(tope, desde);
+    const paso = (hasta - desde) / (fin - i + 1);
+    for (let k = i; k < fin; k++) segundos[k] = desde + paso * (k - i + 1);
+  }
+  if (segundos.length) segundos[0] = Math.min(segundos[0]!, ESPERA_MAXIMA_S);
+  // De atrás hacia adelante: nada pasa del tope y lo que caería junto se separa.
+  let limite = tope;
+  for (let i = segundos.length - 1; i >= 0; i--) {
+    segundos[i] = Math.max(0, Math.min(segundos[i]!, limite));
+    limite = segundos[i]! - SEPARACION_S;
+  }
+  const indiceDe = new Map(esperan.map((e, i) => [e.id, palabraHasta(segundos[i]!)]));
+
+  const crudos = elementos.map((e, i) => ({ e, original: originales.get(e.id)!, i, indice: indiceDe.get(e.id) ?? null }));
   // El orden sigue al tiempo: primero lo que está desde el inicio, luego por la palabra con que entra.
   const enOrden = [...crudos].sort((a, b) => (a.indice ?? -1) - (b.indice ?? -1) || a.i - b.i);
   // Lo que está desde el inicio entra escalonado de a 0,3 s: una palabra que suena antes de su turno no lo adelanta.

@@ -94,8 +94,8 @@ describe.skipIf(!baseLista && !process.env.CI)('etapa 6 en el generador', () => 
       expect(Object.values(p.ajustes ?? {}).every((a) => typeof a.retardoS === 'number' && a.animacion)).toBe(true);
     }
     const ancladas = (narradas as unknown as Animada[]).filter((p) => Object.values(p.ajustes ?? {}).some((a) => typeof a.anclaPalabra === 'number'));
-    // En LOTO son 15 de 30: las 11 de actividad o video y las de globo o cifra sola dejan todo desde el inicio.
-    expect(ancladas.length).toBeGreaterThanOrEqual(15);
+    // En LOTO son 12 de 30: las de actividad o video, y las de rótulos o globo solos, dejan todo desde el inicio.
+    expect(ancladas.length).toBeGreaterThanOrEqual(12);
 
     // El diccionario del cliente se aplica: «candado» va con su pronunciación en el SSML de las 7 que lo dicen.
     const conTermino = pedidos.filter((p) => p.ssml.includes('<sub alias="can-da-do">candado</sub>'));

@@ -65,6 +65,22 @@ describe('escenas del kit en el reproductor (CP-296)', () => {
     expect(contenedor.shadowRoot!.querySelector('[data-pantalla="p01"]')!.classList.contains('ap-escena-viva')).toBe(false);
   });
 
+  it('la instrucción que repite un texto se oculta, pero no si ese texto entra tarde: la actividad nunca queda sin ella', () => {
+    const clases = (retardoS?: number) => {
+      const curso = cursoLotoBase();
+      const p = curso.modulos.flatMap((m) => m.capsulas.flatMap((c) => c.pantallas)).find((x) => x.id === 'p07')! as unknown as { bloques: Record<string, unknown>[]; ajustes?: unknown };
+      const actividad = p.bloques.find((b) => b.tipo === 'interaccion')!.interaccion as { instruccion?: unknown };
+      actividad.instruccion = { es: 'Elige qué hacer en cada situación y observa la consecuencia.' };
+      p.bloques.push({ id: 'p07-repetido', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Elige qué hacer y mira la consecuencia de tu decisión.' } });
+      if (retardoS !== undefined) p.ajustes = { 'p07-repetido': { retardoS } };
+      const caja = document.createElement('div');
+      document.body.replaceChildren(caja);
+      montar(caja, curso, { idioma: 'es', urlRecurso: (id) => URLS[id], kit: { escenas: [OFICINA] } }).ir('p07');
+      return caja.shadowRoot!.querySelector('.ap-instruccion')!.classList.contains('ap-oculto');
+    };
+    expect([clases(), clases(0.6), clases(9.7)]).toEqual([true, true, false]);
+  });
+
   it('sin escenas en el kit, la pantalla se arma como siempre', () => {
     const s = abrir({}, 'p01').raiz.querySelector<HTMLElement>('[data-pantalla="p01"]')!;
     expect(s.classList.contains('ap-con-escenario')).toBe(false);

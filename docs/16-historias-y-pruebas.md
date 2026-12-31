@@ -5173,7 +5173,10 @@ Dado un curso generado de punta a punta
 Cuando termina la etapa «Voz en español»
 Entonces cada pantalla narrada sin tiempos trae su transición y una entrada por elemento
 Y cada elemento que la voz nombra aparece con esa palabra, en el orden en que se nombran, y nunca después del 75 % de la voz
-Y el título, el personaje y las actividades están desde el inicio
+Y el título, los rótulos, las imágenes y el personaje están desde el inicio
+Y en una pantalla con actividad o video todo está desde el inicio
+Y el primer texto no espera más de 3 s y una palabra repetida no junta las tarjetas al final (curso V5)
+Y al regenerar la voz de una pantalla solo cambia esa pantalla
 Y una pantalla con tiempos, entradas o transición puestos por una persona o por IA-22 no cambia
 
 # CP-439 · Escena viva
@@ -5189,6 +5192,7 @@ Cuando se arma el curso
 Entonces el curso se llama como el módulo, en la barra del alumno y en el manifiesto
 Y Control de calidad avisa un título de curso de menos de 3 palabras
 Y la instrucción de una actividad que repite el texto de la pantalla queda solo para el lector de pantalla, con un aviso informativo en Control de calidad
+Y si ese texto entra tarde por sus tiempos, la instrucción sigue a la vista
 ```
 
 Pruebas: `packages/schema/test/animacion.test.ts`, `apps/worker/test/voz.test.ts` (CP-438), `packages/player/test/escenas.test.ts` (CP-439), `apps/worker/test/pantallas.test.ts`, `packages/schema/test/calidad.test.ts` y `packages/schema/test/repeticion.test.ts` con su copia en `packages/player/test/repeticion.test.ts` (CP-440).

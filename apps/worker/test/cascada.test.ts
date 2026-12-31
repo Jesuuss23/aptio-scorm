@@ -121,6 +121,18 @@ describe.skipIf(!baseLista && !process.env.CI)('regeneración en cascada (HU-050
     expect((await prisma.narracion.findFirstOrThrow({ where: { cursoId, pantallaId: 'p07' } })).estado).toBe('ACTUALIZADA');
   });
 
+  it('CP-438 · en un curso sin animación, cambiar una narración anima solo esa pantalla', async () => {
+    const c = await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } });
+    const doc = c.documento as unknown as Doc;
+    type Animable = { transicion?: string; ajustes?: unknown };
+    for (const p of pantallas(doc) as Animable[]) { delete p.transicion; delete p.ajustes; }
+    await prisma.curso.update({ where: { id: cursoId }, data: { documento: doc as object, version: c.version + 1 } });
+    await corregir(cursoId, 'p08', 'Después de apagar, libera la energía residual que queda en la manguera.');
+    expect(await correrCascada(cursoId, 'p08')).toEqual({ estado: 'COMPLETADO' });
+    const despues = (await prisma.curso.findUniqueOrThrow({ where: { id: cursoId } })).documento as unknown as Doc;
+    expect(pantallas(despues).filter((p) => (p as Animable).transicion).map((p) => p.id)).toEqual(['p08']);
+  });
+
   it('no procesa cursos de otra organización', async () => {
     await expect(cascada({ data: { trabajoId: cursoId, organizacionId: '00000000-0000-4000-8000-000000000000', tarea: TAREA_CASCADA, pantallaId: 'p05' }, queueName: 'voz', updateProgress: async () => undefined }))
       .rejects.toThrow(/no existe en la organización/);

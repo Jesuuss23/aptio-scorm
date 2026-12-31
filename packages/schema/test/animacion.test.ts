@@ -99,29 +99,72 @@ describe('animación base del generador (QA 2026-12-31)', () => {
     expect(errores).toEqual([]);
   });
 
-  it('lo que la voz nombra después entra después, el título y las actividades están desde el inicio, y nada pasa del 75 % de la voz', () => {
-    const marcas = [...'Hoy veremos tres energías: primero la eléctrica del motor, luego la mecánica de la faja y al final la neumática'.split(' ')]
-      .map((texto, indice) => ({ indice, texto, inicioS: indice, finS: indice + 1 }));
-    const p = {
-      id: 'px', tipo: 'contenido', bloques: [
-        { id: 'px-titulo', tipo: 'texto', rol: 'titulo', contenido: { es: 'Tres energías' } },
-        { id: 'px-item-1', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Eléctrica: el motor' } },
-        { id: 'px-item-2', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Mecánica: la faja' } },
-        { id: 'px-item-3', tipo: 'texto', rol: 'cuerpo', contenido: { es: 'Neumática' } },
-        { id: 'px-act', tipo: 'interaccion', interaccion: {} },
-      ],
-    };
+  const marcasDe = (voz: string, segundosPorPalabra: number) => voz.split(' ')
+    .map((texto, indice) => ({ indice, texto, inicioS: indice * segundosPorPalabra, finS: (indice + 1) * segundosPorPalabra }));
+  const texto = (id: string, es: string, rol = 'cuerpo') => ({ id, tipo: 'texto', rol, contenido: { es } });
+  const animada = (bloques: Parameters<typeof animacionBase>[0]['bloques'], voz: string, segundosPorPalabra = 0.4) => {
+    const p = { id: 'px', tipo: 'contenido', bloques };
+    const marcas = marcasDe(voz, segundosPorPalabra);
     const s = animacionBase(p, marcas)!;
-    const de = (id: string) => s.elementos.find((e) => e.elementoId === id)!;
+    expect(erroresAnimacion(s, p, marcas)).toEqual([]);
+    return { s, marcas, de: (id: string) => s.elementos.find((e) => e.elementoId === id)! };
+  };
+
+  it('lo que la voz nombra después entra después, el título está desde el inicio y nada pasa del 75 % de la voz', () => {
+    const { s, de } = animada([
+      texto('px-titulo', 'Tres energías', 'titulo'), texto('px-item-1', 'Eléctrica: el motor'), texto('px-item-2', 'Mecánica: la faja'), texto('px-item-3', 'Neumática'),
+    ], 'Hoy veremos tres energías: primero la eléctrica del motor, luego la mecánica de la faja y al final la neumática');
     expect(de('px-titulo').aparece).toBeNull();
-    expect(de('px-act')).toMatchObject({ aparece: null, entrada: 'ninguna' });
     expect(de('px-item-1').aparece!.palabra).toBe('eléctrica');
     expect(de('px-item-2').aparece!.palabra).toBe('mecánica');
-    // «neumática» es la última de 20 palabras de 1 s: entra como tarde en la palabra 15, la del 75 % de la voz.
-    expect(de("px-item-3").aparece!.indice).toBe(15);
-    expect(de('px-item-1').orden).toBeLessThan(de('px-item-2').orden);
+    // «neumática» es la última de 20 palabras: entra como tarde en la palabra 15, la del 75 % de la voz.
+    expect(de('px-item-3').aparece!.indice).toBe(15);
     expect(s.transicion).toBe('deslizar');
-    expect(erroresAnimacion(s, p, marcas)).toEqual([]);
+  });
+
+  it('una palabra que se repite no junta las tarjetas al final (curso V5, pantallas p02, p07 y p10)', () => {
+    const p10 = animada([
+      texto('px-titulo', 'Candado, tarjeta y caja grupal', 'titulo'), texto('px-subtitulo', 'Cuatro reglas de tu candado personal', 'subtitulo'),
+      texto('px-item-1', 'Candado amarillo y tarjeta: Una llave, un dueño: solo tú lo pones y lo retiras. La tarjeta indica quién bloqueó y por qué.'),
+      texto('px-item-2', 'Bloqueo grupal: Cada uno pone su candado en la caja grupal. Las llaves van a la caja.'),
+      texto('px-item-3', 'Cambio de turno: El trabajador entrante bloquea primero.'),
+      texto('px-item-4', 'Candado ajeno: Un candado ajeno no se toca: alguien puede estar dentro.'),
+    ], 'Tu candado amarillo tiene una sola llave: solo tú lo pones y retiras. La tarjeta indica quién bloqueó y por qué. En grupo, las llaves van a la caja. En el cambio de turno, el entrante bloquea primero. Un candado ajeno no se toca.', 0.34);
+    expect(p10.de('px-subtitulo').aparece).toBeNull();
+    const segundos = (a: typeof p10) => a.s.elementos.filter((e) => /item/.test(e.elementoId)).map((e) => (e.aparece ? a.marcas[e.aparece.indice]!.inicioS : 0));
+    expect(segundos(p10)[0]).toBeLessThan(1);
+    expect(['llaves', 'caja.']).toContain(p10.de('px-item-2').aparece!.palabra);
+    expect(p10.de('px-item-3').aparece!.palabra).toBe('cambio');
+    expect(new Set(segundos(p10)).size).toBe(4);
+
+    const p02 = animada([
+      texto('px-titulo', 'Lo que lograrás en esta cápsula', 'titulo'), texto('px-subtitulo', 'Son tres metas concretas.', 'subtitulo'),
+      texto('px-item-1', 'Clasificar las energías peligrosas de un equipo: Por su tipo y su forma de aislamiento.'),
+      texto('px-item-2', 'Aplicar los seis pasos del bloqueo en orden: Según el PRO-SEG-014, incluida la prueba de arranque.'),
+      texto('px-item-3', 'Aplicar las reglas del candado personal: En bloqueo grupal, cambio de turno y ante un candado ajeno.'),
+    ], 'Al terminar, podrás clasificar las energías peligrosas de un equipo. También aplicarás los seis pasos del bloqueo, siempre en orden. Y sabrás usar bien tu candado personal. Son tres metas concretas.');
+    // «Aplicar» lo comparten dos metas: la segunda entra con «seis», la primera palabra que es solo suya.
+    expect(['px-item-1', 'px-item-2'].map((id) => p02.de(id).aparece!.palabra)).toEqual(['clasificar', 'seis']);
+    expect(segundos(p02)[2]).toBeGreaterThan(segundos(p02)[1]!);
+  });
+
+  it('el primer texto no espera más de 3 s y lo que la voz no nombra entra repartido', () => {
+    const { s, marcas } = animada([
+      texto('px-titulo', 'Antes de tocar', 'titulo'), texto('px-texto', 'Aísla las fuentes.'), texto('px-otro', 'Xilófono.'), texto('px-dato', 'Mira el incidente.'),
+    ], `Te presento ${'al señor de la faja '.repeat(5)}debe aislar todo antes de mirar cada incidente que hubo aquí en la planta durante el año pasado sin falta`);
+    const t = s.elementos.slice(1).map((e) => marcas[e.aparece!.indice]!.inicioS);
+    expect(t[0]).toBeLessThanOrEqual(3);
+    expect(t[1]).toBeGreaterThan(t[0]!);
+    expect(t[2]).toBeGreaterThan(t[1]!);
+  });
+
+  it('en una pantalla con actividad, la instrucción, los textos y la imagen están desde el inicio', () => {
+    const { s, de } = animada([
+      texto('px-titulo', '¿Qué haces tú?', 'titulo'), { id: 'px-act', tipo: 'interaccion', interaccion: {} }, texto('px-texto', 'Elige qué hacer y mira la consecuencia.'),
+      { id: 'px-img', tipo: 'imagen', alt: { es: 'Candado puesto' } },
+    ], 'Primero llega el cambio de turno en la faja y luego un candado puesto y al final elige qué hacer en cada caso');
+    expect(s.elementos.map((e) => e.aparece)).toEqual([null, null, null, null]);
+    expect(de('px-act').entrada).toBe('ninguna');
   });
 
   it('no toca una pantalla que ya tiene tiempos, entradas o transición', () => {

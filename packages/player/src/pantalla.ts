@@ -146,12 +146,16 @@ function insignia(): SVGSVGElement {
   return svg;
 }
 
+/** El texto entra después de los primeros 2 s (lo que dura la entrada escalonada) o sale antes de terminar. */
+const esperaONoQueda = (a: AjusteElemento | undefined) => (a?.retardoS ?? 0) > 2 || typeof a?.finS === 'number';
+
 /**
  * QA 2026-12-31 · La instrucción de la actividad, salvo que repita lo que ya dice un texto de la pantalla (la cabecera
- * suele pedir lo mismo con otras palabras): entonces queda solo para el lector de pantalla, junto a la actividad.
+ * suele pedir lo mismo con otras palabras): entonces queda solo para el lector de pantalla, junto a la actividad. Si ese
+ * texto entra tarde o sale antes por sus tiempos, la instrucción se queda a la vista: la actividad nunca está sin ella.
  */
 function instruccion(texto: string, p: Pantalla, idioma: Idioma): HTMLElement {
-  const repetida = p.bloques.some((b) => b.tipo === 'texto' && b.rol !== 'titulo' && dicenLoMismo(texto, t(b.contenido, idioma)));
+  const repetida = p.bloques.some((b) => b.tipo === 'texto' && b.rol !== 'titulo' && !esperaONoQueda(p.ajustes?.[b.id]) && dicenLoMismo(texto, t(b.contenido, idioma)));
   return h('p', { class: repetida ? 'ap-instruccion ap-oculto' : 'ap-instruccion' }, texto);
 }
 

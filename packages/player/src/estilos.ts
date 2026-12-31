@@ -443,8 +443,8 @@ button:disabled{cursor:not-allowed}
 .ap-r.ap-sin-movimiento .ap-resaltado::after{animation:none!important}
 @keyframes ap-resaltar{0%{opacity:0;scale:.96}25%{opacity:1;scale:1.02}100%{opacity:0;scale:1}}
 /* QA 2026-12-31 · Escena viva: la escena se acerca, el presentador aparece en su lugar (sin moverse: su caja no sale del lienzo ni pisa el contenido) y el contenido sube, cada uno a su
-   ritmo (menos de 1,6 s); con el ratón, la escena se mueve menos que el presentador. «Reducir movimiento»: quietos. */
-.ap-escena-viva .ap-escenario-img{animation:ap-capa-fondo 1.6s ease-out both;translate:calc(var(--ap-px,0) * var(--ap-paralaje-fondo) * -1) calc(var(--ap-py,0) * var(--ap-paralaje-fondo) * -1);transition:translate .6s ease-out}
+   ritmo (menos de 1,6 s); con el ratón, la escena se mueve menos que el presentador y es un 2 % más grande, para que su borde no se vea. «Reducir movimiento»: quietos. */
+.ap-escena-viva .ap-escenario-img{animation:ap-capa-fondo 1.6s ease-out both;scale:1.02;translate:calc(var(--ap-px,0) * var(--ap-paralaje-fondo) * -1) calc(var(--ap-py,0) * var(--ap-paralaje-fondo) * -1);transition:translate .6s ease-out}
 .ap-escena-viva .ap-escenario-personaje{animation:ap-aparecer .6s .3s ease-out both;translate:calc(var(--ap-px,0) * var(--ap-paralaje-medio)) 0;transition:translate .45s ease-out}
 .ap-escena-viva .ap-escenario-zona>.ap-contenido{animation:ap-capa-objeto .7s .12s cubic-bezier(.2,.8,.3,1) both}
 .ap-escena-viva .ap-escenario-globo{animation:ap-burbuja .35s .9s ease-out both}
@@ -591,6 +591,8 @@ button:disabled{cursor:not-allowed}
 .ap-modo-escenario .ap-con-escenario>.ap-escenario{position:absolute;inset:0;aspect-ratio:auto}
 .ap-modo-escenario .ap-escenario-zona>*,.ap-modo-escenario .ap-pantalla:not(.ap-con-escenario)>:is(.ap-contenido,.ap-actividad){zoom:var(--ap-ajuste,1)}
 .ap-modo-escenario .ap-desborda.ap-desborda{overflow:auto}
+/* La entrada del contenido (sube 18 px) tampoco cuenta al medir: achicaba la letra. */
+.ap-midiendo>.ap-contenido{transform:none!important}
 .ap-midiendo :is(.ap-desp,.ap-desp-escritorio,.ap-desp-celular){translate:none!important;transition:none!important}
 .ap-modo-escenario .ap-con-escenario.ap-con-escenario>.ap-escenario-zona:has(.ap-desp,.ap-desp-escritorio):not(.ap-desborda){overflow:visible}
 .ap-modo-escenario .ap-titulo-pantalla{font-size:46px;line-height:1.08;letter-spacing:-.01em}

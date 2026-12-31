@@ -331,8 +331,9 @@ export function crearEtapaVoz({ sintetizar, subir, esperaMs = 1000, enviar }: De
         es.hashTexto = n.hash;
         usados.add(n.recursoId);
         // QA 2026-12-31 · Lo que se ve sigue a la voz desde la primera generación: cada elemento entra cuando la narración
-        // lo nombra. Solo en pantallas sin tiempos ni entradas (no pisa retoques ni una animación de IA-22).
-        if (idioma === 'es') animarSiFalta(p, marcasPalabra(n.texto, n.duracionMs));
+        // lo nombra. Solo en pantallas sin tiempos ni entradas (no pisa retoques ni una animación de IA-22)
+        // y, si se pidió regenerar unas pantallas, solo en esas.
+        if (idioma === 'es' && (!solo || solo.has(p.id))) animarSiFalta(p, marcasPalabra(n.texto, n.duracionMs));
       }
       // El audio de una grabación del cliente se queda en el curso (HU-0704).
       const grabados = new Set(pantallasDe(doc).flatMap((p) => {
